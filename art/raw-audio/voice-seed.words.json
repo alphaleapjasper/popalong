@@ -1,0 +1,530 @@
+[
+ {
+  "text": "[warm,",
+  "type": "word",
+  "start": 0,
+  "end": 0.028
+ },
+ {
+  "text": "playful,",
+  "type": "word",
+  "start": 0.035,
+  "end": 0.056
+ },
+ {
+  "text": "reading",
+  "type": "word",
+  "start": 0.063,
+  "end": 0.07
+ },
+ {
+  "text": "slowly",
+  "type": "word",
+  "start": 0.077,
+  "end": 0.09
+ },
+ {
+  "text": "to",
+  "type": "word",
+  "start": 0.097,
+  "end": 0.104
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 0.111,
+  "end": 0.118
+ },
+ {
+  "text": "small",
+  "type": "word",
+  "start": 0.125,
+  "end": 0.132
+ },
+ {
+  "text": "child]",
+  "type": "word",
+  "start": 0.139,
+  "end": 0.153
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 0.16,
+  "end": 0.32
+ },
+ {
+  "text": "Little",
+  "type": "word",
+  "start": 0.48,
+  "end": 0.8
+ },
+ {
+  "text": "Seed.",
+  "type": "word",
+  "start": 1.04,
+  "end": 1.56
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 1.6,
+  "end": 1.84
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 2.28,
+  "end": 2.76
+ },
+ {
+  "text": "A",
+  "type": "word",
+  "start": 2.8,
+  "end": 2.88
+ },
+ {
+  "text": "little",
+  "type": "word",
+  "start": 3.04,
+  "end": 3.28
+ },
+ {
+  "text": "seed",
+  "type": "word",
+  "start": 3.52,
+  "end": 3.92
+ },
+ {
+  "text": "sleeps",
+  "type": "word",
+  "start": 4.08,
+  "end": 4.44
+ },
+ {
+  "text": "in",
+  "type": "word",
+  "start": 4.48,
+  "end": 4.56
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 4.64,
+  "end": 4.72
+ },
+ {
+  "text": "soil.",
+  "type": "word",
+  "start": 4.8,
+  "end": 5.48
+ },
+ {
+  "text": "[whispering]",
+  "type": "word",
+  "start": 5.68,
+  "end": 5.96
+ },
+ {
+  "text": "Shhh!",
+  "type": "word",
+  "start": 6.02,
+  "end": 6.48
+ },
+ {
+  "text": "[curious]",
+  "type": "word",
+  "start": 6.64,
+  "end": 6.736
+ },
+ {
+  "text": "Can",
+  "type": "word",
+  "start": 6.768,
+  "end": 6.8
+ },
+ {
+  "text": "you",
+  "type": "word",
+  "start": 6.88,
+  "end": 7.04
+ },
+ {
+  "text": "wake",
+  "type": "word",
+  "start": 7.16,
+  "end": 7.28
+ },
+ {
+  "text": "it?",
+  "type": "word",
+  "start": 7.36,
+  "end": 7.64
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 7.68,
+  "end": 7.76
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 8.24,
+  "end": 8.8
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 8.88,
+  "end": 9.12
+ },
+ {
+  "text": "Down",
+  "type": "word",
+  "start": 9.2,
+  "end": 9.28
+ },
+ {
+  "text": "comes",
+  "type": "word",
+  "start": 9.36,
+  "end": 9.68
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 9.76,
+  "end": 9.84
+ },
+ {
+  "text": "rain.",
+  "type": "word",
+  "start": 9.92,
+  "end": 10.44
+ },
+ {
+  "text": "[playful]",
+  "type": "word",
+  "start": 10.56,
+  "end": 10.613
+ },
+ {
+  "text": "Pitter,",
+  "type": "word",
+  "start": 10.627,
+  "end": 10.92
+ },
+ {
+  "text": "patter!",
+  "type": "word",
+  "start": 10.96,
+  "end": 11.56
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 11.76,
+  "end": 11.856
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 11.888,
+  "end": 11.92
+ },
+ {
+  "text": "seed",
+  "type": "word",
+  "start": 12,
+  "end": 12.32
+ },
+ {
+  "text": "drinks",
+  "type": "word",
+  "start": 12.4,
+  "end": 12.88
+ },
+ {
+  "text": "and",
+  "type": "word",
+  "start": 12.96,
+  "end": 13.12
+ },
+ {
+  "text": "grows",
+  "type": "word",
+  "start": 13.2,
+  "end": 13.52
+ },
+ {
+  "text": "roots.",
+  "type": "word",
+  "start": 13.6,
+  "end": 14.12
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 14.16,
+  "end": 14.24
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 14.68,
+  "end": 15.2
+ },
+ {
+  "text": "Out",
+  "type": "word",
+  "start": 15.28,
+  "end": 15.36
+ },
+ {
+  "text": "comes",
+  "type": "word",
+  "start": 15.44,
+  "end": 15.68
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 15.76,
+  "end": 15.92
+ },
+ {
+  "text": "sun.",
+  "type": "word",
+  "start": 16.12,
+  "end": 16.44
+ },
+ {
+  "text": "[excited]",
+  "type": "word",
+  "start": 16.56,
+  "end": 16.624
+ },
+ {
+  "text": "Pop!",
+  "type": "word",
+  "start": 16.64,
+  "end": 17.16
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 17.28,
+  "end": 17.34
+ },
+ {
+  "text": "Up",
+  "type": "word",
+  "start": 17.36,
+  "end": 17.52
+ },
+ {
+  "text": "comes",
+  "type": "word",
+  "start": 17.6,
+  "end": 17.92
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 18.08,
+  "end": 18.16
+ },
+ {
+  "text": "little",
+  "type": "word",
+  "start": 18.24,
+  "end": 18.48
+ },
+ {
+  "text": "green",
+  "type": "word",
+  "start": 18.56,
+  "end": 18.88
+ },
+ {
+  "text": "shoot.",
+  "type": "word",
+  "start": 19.04,
+  "end": 19.48
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 19.52,
+  "end": 19.84
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 20,
+  "end": 20.24
+ },
+ {
+  "text": "It",
+  "type": "word",
+  "start": 20.32,
+  "end": 20.4
+ },
+ {
+  "text": "grows",
+  "type": "word",
+  "start": 20.48,
+  "end": 21.04
+ },
+ {
+  "text": "and",
+  "type": "word",
+  "start": 21.12,
+  "end": 21.36
+ },
+ {
+  "text": "grows.",
+  "type": "word",
+  "start": 21.44,
+  "end": 22.2
+ },
+ {
+  "text": "[amazed]",
+  "type": "word",
+  "start": 22.32,
+  "end": 22.427
+ },
+ {
+  "text": "Taller",
+  "type": "word",
+  "start": 22.453,
+  "end": 22.72
+ },
+ {
+  "text": "than",
+  "type": "word",
+  "start": 22.8,
+  "end": 22.88
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 22.96,
+  "end": 23.04
+ },
+ {
+  "text": "snail!",
+  "type": "word",
+  "start": 23.12,
+  "end": 23.8
+ },
+ {
+  "text": "Taller",
+  "type": "word",
+  "start": 23.92,
+  "end": 24.24
+ },
+ {
+  "text": "than",
+  "type": "word",
+  "start": 24.32,
+  "end": 24.48
+ },
+ {
+  "text": "you!",
+  "type": "word",
+  "start": 24.64,
+  "end": 25.16
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 25.28,
+  "end": 25.52
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 25.64,
+  "end": 25.771
+ },
+ {
+  "text": "[joyful]",
+  "type": "word",
+  "start": 25.783,
+  "end": 25.829
+ },
+ {
+  "text": "A",
+  "type": "word",
+  "start": 25.84,
+  "end": 26.08
+ },
+ {
+  "text": "big",
+  "type": "word",
+  "start": 26.16,
+  "end": 26.4
+ },
+ {
+  "text": "yellow",
+  "type": "word",
+  "start": 26.56,
+  "end": 26.96
+ },
+ {
+  "text": "flower!",
+  "type": "word",
+  "start": 27.04,
+  "end": 27.76
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 27.92,
+  "end": 27.98
+ },
+ {
+  "text": "And",
+  "type": "word",
+  "start": 28,
+  "end": 28.16
+ },
+ {
+  "text": "inside,",
+  "type": "word",
+  "start": 28.24,
+  "end": 29.12
+ },
+ {
+  "text": "new",
+  "type": "word",
+  "start": 29.28,
+  "end": 29.44
+ },
+ {
+  "text": "seeds",
+  "type": "word",
+  "start": 29.6,
+  "end": 29.92
+ },
+ {
+  "text": "for",
+  "type": "word",
+  "start": 30,
+  "end": 30.08
+ },
+ {
+  "text": "next",
+  "type": "word",
+  "start": 30.16,
+  "end": 30.48
+ },
+ {
+  "text": "year.",
+  "type": "word",
+  "start": 30.6,
+  "end": 31.04
+ }
+]

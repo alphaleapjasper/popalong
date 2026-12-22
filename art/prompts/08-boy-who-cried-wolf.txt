@@ -1,0 +1,23 @@
+Please make 10 images for my toddler pop-up book, one after another without stopping to ask me. Only generate images: do not post, share, send or schedule anything.
+
+STYLE FOR EVERY IMAGE: Same handmade cut-paper collage style as the first rooster, cow and pig sheet: layered pieces of paper hand painted with gouache, visible dry brush strokes and pigment grain, slightly wobbly scissor-cut edges, small soft shadows between the layers, rounded friendly toddler shapes, big simple black dot eyes, rosy cheeks. No text, letters, numbers, labels or watermarks anywhere.
+
+CHARACTER SHEETS. Landscape 3:2, highest resolution. Six separate die-cut puppets, 3 columns and 2 rows, wide gaps, nothing touching or overlapping, nothing cropped. Each has a thin off-white paper border around its whole silhouette. The bottom row shows the very same three characters as the top row, same design and same size, in their second pose. Background perfectly flat pure #FF00FF, exactly RGB 255, 0, 255 in every background pixel, no shadow on it.
+chars-wolf-1.png: column 1: a shepherd boy with curly dark hair, a straw hat, a blue tunic and a wooden crook, top row standing, looking bored, bottom row a huge yawn, stretching; column 2: the same shepherd boy, top row hands cupped round his mouth, cheeky smile, bottom row shouting with his mouth wide open, laughing; column 3: the same shepherd boy, top row worried, holding his hat, bottom row calling for help, both arms waving.
+chars-wolf-2.png: column 1: the same shepherd boy, top row head bowed, hands together, sorry, bottom row hugging a small white lamb, smiling; column 2: a tiny white lamb with a pink nose, top row standing, bottom row bleating, little jump; column 3: a grey wolf, sly but not frightening, with a bushy tail, top row tiptoeing to the left, bottom row howling, head thrown back.
+chars-wolf-3.png: column 1: a round friendly woman baker with a white hat and apron, top row running, holding a rolling pin, bottom row hands on hips, cross, eyebrows down; column 2: a tall farmer with a grey beard, green hat and boots, top row running, holding a broom, bottom row scratching his head, puzzled; column 3: a black and white sheepdog, top row sitting, bottom row barking, one paw up.
+
+STAGE SCENERY. Landscape 3:2, highest resolution. Two separate long paper cut-outs, one above the other, each running the full width of the image from the left edge to the right edge, with a clear flat #FF00FF gap between them. The upper one is tall and fills the top 62 percent: a complete painted scene with its own sky, straight along the bottom, with a wavy scissor-cut outline along the top. The lower one is a low strip in the bottom 28 percent, straight along the bottom, with an uneven cut-out outline along the top. Thin off-white paper border on the cut outlines. No characters, people or animals unless named. Do not paint a sun or a moon in the sky, because I add those myself. Everything outside the two cut-outs is perfectly flat pure #FF00FF, exactly RGB 255, 0, 255, with no shadow on it.
+scene-wolf-1.png: upper: green mountain meadows with a small village and a church tower far away, blue sky. Lower: a dry stone wall with grass and buttercups.
+scene-wolf-2.png: upper: a hillside with a path up from village houses with red roofs. Lower: a wooden sheep fence with grass.
+scene-wolf-3.png: upper: the same hillside in the afternoon with long shadows and orange clouds. Lower: a wooden sheep fence with thistles.
+scene-wolf-4.png: upper: a dusky purple pine forest at the edge of a meadow. Lower: dark bushes, ferns and stones.
+scene-wolf-5.png: upper: a cosy evening village square with lit windows and a warm pink sky. Lower: a low hedge with lanterns and flowers.
+
+PAGE GROUND. Landscape 3:2, full bleed, seen straight from above, very simple and low contrast so that characters stand out on top. Painted gouache paper, no characters, no objects, no horizon, no border.
+ground-wolf.png: a mountain meadow in fresh soft greens with tiny white flower dots.
+
+BOOK COVER. Portrait 4:5, full bleed, highest resolution. The characters fill the lower two thirds. Keep the top third a calm, nearly empty area of painted paper because I add the title myself.
+cover-wolf.png: the shepherd boy in a straw hat shouting with his hands round his mouth, white sheep around him, a grey wolf's tail behind a bush; meadow green and orange sky.
+
+When you finish, give me all the images together in one zip file, using the file names above.

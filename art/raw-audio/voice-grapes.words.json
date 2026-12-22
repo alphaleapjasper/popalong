@@ -1,0 +1,542 @@
+[
+ {
+  "text": "[warm,",
+  "type": "word",
+  "start": 0,
+  "end": 0.088
+ },
+ {
+  "text": "playful,",
+  "type": "word",
+  "start": 0.092,
+  "end": 0.104
+ },
+ {
+  "text": "reading",
+  "type": "word",
+  "start": 0.108,
+  "end": 0.115
+ },
+ {
+  "text": "slowly",
+  "type": "word",
+  "start": 0.119,
+  "end": 0.127
+ },
+ {
+  "text": "to",
+  "type": "word",
+  "start": 0.131,
+  "end": 0.135
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 0.139,
+  "end": 0.143
+ },
+ {
+  "text": "small",
+  "type": "word",
+  "start": 0.147,
+  "end": 0.152
+ },
+ {
+  "text": "child]",
+  "type": "word",
+  "start": 0.156,
+  "end": 0.165
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 0.245,
+  "end": 0.325
+ },
+ {
+  "text": "Fox",
+  "type": "word",
+  "start": 0.485,
+  "end": 1.045
+ },
+ {
+  "text": "and",
+  "type": "word",
+  "start": 1.205,
+  "end": 1.365
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 1.405,
+  "end": 1.445
+ },
+ {
+  "text": "Grapes.",
+  "type": "word",
+  "start": 1.605,
+  "end": 2.285
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 2.325,
+  "end": 2.845
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 3.105,
+  "end": 3.445
+ },
+ {
+  "text": "Fox",
+  "type": "word",
+  "start": 3.525,
+  "end": 3.845
+ },
+ {
+  "text": "is",
+  "type": "word",
+  "start": 3.925,
+  "end": 4.085
+ },
+ {
+  "text": "hungry.",
+  "type": "word",
+  "start": 4.325,
+  "end": 5.205
+ },
+ {
+  "text": "High",
+  "type": "word",
+  "start": 5.525,
+  "end": 5.765
+ },
+ {
+  "text": "up",
+  "type": "word",
+  "start": 5.845,
+  "end": 5.925
+ },
+ {
+  "text": "on",
+  "type": "word",
+  "start": 6.005,
+  "end": 6.085
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 6.125,
+  "end": 6.165
+ },
+ {
+  "text": "vine,",
+  "type": "word",
+  "start": 6.245,
+  "end": 6.805
+ },
+ {
+  "text": "he",
+  "type": "word",
+  "start": 6.885,
+  "end": 7.045
+ },
+ {
+  "text": "sees",
+  "type": "word",
+  "start": 7.125,
+  "end": 7.445
+ },
+ {
+  "text": "purple",
+  "type": "word",
+  "start": 7.525,
+  "end": 7.925
+ },
+ {
+  "text": "grapes.",
+  "type": "word",
+  "start": 8.005,
+  "end": 8.736
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 8.828,
+  "end": 9.011
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 9.102,
+  "end": 9.285
+ },
+ {
+  "text": "Fox",
+  "type": "word",
+  "start": 9.365,
+  "end": 9.685
+ },
+ {
+  "text": "jumps",
+  "type": "word",
+  "start": 9.925,
+  "end": 10.165
+ },
+ {
+  "text": "up",
+  "type": "word",
+  "start": 10.245,
+  "end": 10.325
+ },
+ {
+  "text": "high.",
+  "type": "word",
+  "start": 10.485,
+  "end": 10.925
+ },
+ {
+  "text": "[excited]",
+  "type": "word",
+  "start": 11.045,
+  "end": 11.109
+ },
+ {
+  "text": "Hup!",
+  "type": "word",
+  "start": 11.125,
+  "end": 11.565
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 11.765,
+  "end": 11.825
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 11.845,
+  "end": 12.005
+ },
+ {
+  "text": "grapes",
+  "type": "word",
+  "start": 12.085,
+  "end": 12.405
+ },
+ {
+  "text": "are",
+  "type": "word",
+  "start": 12.485,
+  "end": 12.645
+ },
+ {
+  "text": "out",
+  "type": "word",
+  "start": 12.725,
+  "end": 12.805
+ },
+ {
+  "text": "of",
+  "type": "word",
+  "start": 12.925,
+  "end": 13.045
+ },
+ {
+  "text": "reach.",
+  "type": "word",
+  "start": 13.125,
+  "end": 13.645
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 13.685,
+  "end": 14.005
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 14.165,
+  "end": 14.365
+ },
+ {
+  "text": "Fox",
+  "type": "word",
+  "start": 14.405,
+  "end": 14.725
+ },
+ {
+  "text": "runs",
+  "type": "word",
+  "start": 14.885,
+  "end": 15.285
+ },
+ {
+  "text": "and",
+  "type": "word",
+  "start": 15.365,
+  "end": 15.605
+ },
+ {
+  "text": "jumps.",
+  "type": "word",
+  "start": 15.685,
+  "end": 16.245
+ },
+ {
+  "text": "[playful]",
+  "type": "word",
+  "start": 16.405,
+  "end": 16.512
+ },
+ {
+  "text": "Boing!",
+  "type": "word",
+  "start": 16.538,
+  "end": 17.165
+ },
+ {
+  "text": "[gasps]",
+  "type": "word",
+  "start": 17.285,
+  "end": 17.805
+ },
+ {
+  "text": "Oh",
+  "type": "word",
+  "start": 17.845,
+  "end": 18.005
+ },
+ {
+  "text": "no,",
+  "type": "word",
+  "start": 18.165,
+  "end": 18.885
+ },
+ {
+  "text": "down",
+  "type": "word",
+  "start": 18.965,
+  "end": 19.205
+ },
+ {
+  "text": "he",
+  "type": "word",
+  "start": 19.285,
+  "end": 19.445
+ },
+ {
+  "text": "goes.",
+  "type": "word",
+  "start": 19.605,
+  "end": 20.285
+ },
+ {
+  "text": "Bump!",
+  "type": "word",
+  "start": 20.485,
+  "end": 20.965
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 21.068,
+  "end": 21.274
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 21.376,
+  "end": 21.582
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 21.685,
+  "end": 21.925
+ },
+ {
+  "text": "Fox",
+  "type": "word",
+  "start": 22.005,
+  "end": 22.085
+ },
+ {
+  "text": "is",
+  "type": "word",
+  "start": 22.165,
+  "end": 22.325
+ },
+ {
+  "text": "cross.",
+  "type": "word",
+  "start": 22.405,
+  "end": 23.205
+ },
+ {
+  "text": "[grumpy,",
+  "type": "word",
+  "start": 23.365,
+  "end": 23.401
+ },
+ {
+  "text": "silly]",
+  "type": "word",
+  "start": 23.409,
+  "end": 23.436
+ },
+ {
+  "text": "Those",
+  "type": "word",
+  "start": 23.445,
+  "end": 23.685
+ },
+ {
+  "text": "grapes",
+  "type": "word",
+  "start": 23.765,
+  "end": 24.085
+ },
+ {
+  "text": "are",
+  "type": "word",
+  "start": 24.205,
+  "end": 24.325
+ },
+ {
+  "text": "sour!",
+  "type": "word",
+  "start": 24.485,
+  "end": 25.205
+ },
+ {
+  "text": "I",
+  "type": "word",
+  "start": 25.285,
+  "end": 25.365
+ },
+ {
+  "text": "never",
+  "type": "word",
+  "start": 25.485,
+  "end": 25.605
+ },
+ {
+  "text": "wanted",
+  "type": "word",
+  "start": 25.685,
+  "end": 25.925
+ },
+ {
+  "text": "them",
+  "type": "word",
+  "start": 26.045,
+  "end": 26.165
+ },
+ {
+  "text": "anyway.",
+  "type": "word",
+  "start": 26.245,
+  "end": 26.795
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 26.865,
+  "end": 27.005
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 27.075,
+  "end": 27.215
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 27.285,
+  "end": 27.465
+ },
+ {
+  "text": "But",
+  "type": "word",
+  "start": 27.525,
+  "end": 27.605
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 27.685,
+  "end": 27.765
+ },
+ {
+  "text": "grapes",
+  "type": "word",
+  "start": 27.845,
+  "end": 28.245
+ },
+ {
+  "text": "were",
+  "type": "word",
+  "start": 28.365,
+  "end": 28.485
+ },
+ {
+  "text": "sweet!",
+  "type": "word",
+  "start": 28.765,
+  "end": 29.525
+ },
+ {
+  "text": "Next",
+  "type": "word",
+  "start": 29.605,
+  "end": 29.845
+ },
+ {
+  "text": "time,",
+  "type": "word",
+  "start": 29.925,
+  "end": 30.205
+ },
+ {
+  "text": "Fox,",
+  "type": "word",
+  "start": 30.245,
+  "end": 30.885
+ },
+ {
+  "text": "ask",
+  "type": "word",
+  "start": 31.005,
+  "end": 31.125
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 31.205,
+  "end": 31.285
+ },
+ {
+  "text": "friend",
+  "type": "word",
+  "start": 31.405,
+  "end": 31.525
+ },
+ {
+  "text": "to",
+  "type": "word",
+  "start": 31.605,
+  "end": 31.685
+ },
+ {
+  "text": "help.",
+  "type": "word",
+  "start": 31.845,
+  "end": 32.245
+ }
+]

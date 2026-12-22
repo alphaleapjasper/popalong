@@ -1,0 +1,638 @@
+[
+ {
+  "text": "[bright,",
+  "type": "word",
+  "start": 0,
+  "end": 0.088
+ },
+ {
+  "text": "encouraging,",
+  "type": "word",
+  "start": 0.092,
+  "end": 0.107
+ },
+ {
+  "text": "naming",
+  "type": "word",
+  "start": 0.111,
+  "end": 0.119
+ },
+ {
+  "text": "things",
+  "type": "word",
+  "start": 0.122,
+  "end": 0.128
+ },
+ {
+  "text": "for",
+  "type": "word",
+  "start": 0.131,
+  "end": 0.135
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 0.139,
+  "end": 0.142
+ },
+ {
+  "text": "small",
+  "type": "word",
+  "start": 0.146,
+  "end": 0.151
+ },
+ {
+  "text": "child]",
+  "type": "word",
+  "start": 0.154,
+  "end": 0.162
+ },
+ {
+  "text": "T-rex!",
+  "type": "word",
+  "start": 0.166,
+  "end": 1.006
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 1.046,
+  "end": 1.126
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 1.606,
+  "end": 2.166
+ },
+ {
+  "text": "Triceratops!",
+  "type": "word",
+  "start": 2.246,
+  "end": 3.566
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 3.606,
+  "end": 3.926
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 4.086,
+  "end": 4.366
+ },
+ {
+  "text": "Stegosaurus!",
+  "type": "word",
+  "start": 4.486,
+  "end": 5.793
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 5.899,
+  "end": 6.113
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 6.219,
+  "end": 6.406
+ },
+ {
+  "text": "Brachiosaurus!",
+  "type": "word",
+  "start": 6.486,
+  "end": 7.806
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 7.846,
+  "end": 8.166
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 8.326,
+  "end": 8.526
+ },
+ {
+  "text": "Ankylosaurus!",
+  "type": "word",
+  "start": 8.566,
+  "end": 9.726
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 9.766,
+  "end": 10.086
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 10.246,
+  "end": 10.433
+ },
+ {
+  "text": "Pteranodon!",
+  "type": "word",
+  "start": 10.459,
+  "end": 11.406
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 11.446,
+  "end": 11.766
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 11.926,
+  "end": 12.126
+ },
+ {
+  "text": "Plesiosaur!",
+  "type": "word",
+  "start": 12.166,
+  "end": 13.166
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 13.206,
+  "end": 13.486
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 13.626,
+  "end": 13.846
+ },
+ {
+  "text": "Parasaurolophus!",
+  "type": "word",
+  "start": 13.926,
+  "end": 15.313
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 15.419,
+  "end": 15.633
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 15.739,
+  "end": 15.926
+ },
+ {
+  "text": "Volcano!",
+  "type": "word",
+  "start": 16.086,
+  "end": 16.926
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 16.966,
+  "end": 17.286
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 17.446,
+  "end": 17.646
+ },
+ {
+  "text": "A",
+  "type": "word",
+  "start": 17.686,
+  "end": 17.846
+ },
+ {
+  "text": "dinosaur",
+  "type": "word",
+  "start": 17.926,
+  "end": 18.486
+ },
+ {
+  "text": "egg!",
+  "type": "word",
+  "start": 18.646,
+  "end": 18.926
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 18.966,
+  "end": 19.286
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 19.446,
+  "end": 19.686
+ },
+ {
+  "text": "Baby",
+  "type": "word",
+  "start": 19.766,
+  "end": 20.006
+ },
+ {
+  "text": "Triceratops!",
+  "type": "word",
+  "start": 20.086,
+  "end": 21.246
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 21.286,
+  "end": 21.566
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 21.706,
+  "end": 21.886
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 21.926,
+  "end": 22.166
+ },
+ {
+  "text": "fire",
+  "type": "word",
+  "start": 22.246,
+  "end": 22.486
+ },
+ {
+  "text": "pole!",
+  "type": "word",
+  "start": 22.646,
+  "end": 23.086
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 23.126,
+  "end": 23.606
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 23.646,
+  "end": 23.726
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 23.766,
+  "end": 23.846
+ },
+ {
+  "text": "alarm",
+  "type": "word",
+  "start": 23.926,
+  "end": 24.326
+ },
+ {
+  "text": "bell!",
+  "type": "word",
+  "start": 24.406,
+  "end": 24.766
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 24.806,
+  "end": 25.126
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 25.286,
+  "end": 25.486
+ },
+ {
+  "text": "Helmet",
+  "type": "word",
+  "start": 25.526,
+  "end": 25.926
+ },
+ {
+  "text": "and",
+  "type": "word",
+  "start": 26.006,
+  "end": 26.086
+ },
+ {
+  "text": "boots!",
+  "type": "word",
+  "start": 26.246,
+  "end": 26.766
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 26.806,
+  "end": 27.086
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 27.226,
+  "end": 27.406
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 27.446,
+  "end": 27.686
+ },
+ {
+  "text": "fire",
+  "type": "word",
+  "start": 27.766,
+  "end": 28.006
+ },
+ {
+  "text": "engine!",
+  "type": "word",
+  "start": 28.166,
+  "end": 28.686
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 28.726,
+  "end": 28.806
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 29.086,
+  "end": 29.446
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 29.526,
+  "end": 29.606
+ },
+ {
+  "text": "siren!",
+  "type": "word",
+  "start": 29.646,
+  "end": 30.353
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 30.459,
+  "end": 30.673
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 30.779,
+  "end": 30.926
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 30.966,
+  "end": 31.126
+ },
+ {
+  "text": "water",
+  "type": "word",
+  "start": 31.286,
+  "end": 31.446
+ },
+ {
+  "text": "tank!",
+  "type": "word",
+  "start": 31.526,
+  "end": 31.946
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 31.966,
+  "end": 32.006
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 32.286,
+  "end": 32.606
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 32.646,
+  "end": 32.806
+ },
+ {
+  "text": "hose!",
+  "type": "word",
+  "start": 32.886,
+  "end": 33.619
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 33.713,
+  "end": 33.899
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 33.993,
+  "end": 34.166
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 34.246,
+  "end": 34.406
+ },
+ {
+  "text": "ladder!",
+  "type": "word",
+  "start": 34.446,
+  "end": 34.966
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 35.046,
+  "end": 35.526
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 35.566,
+  "end": 35.659
+ },
+ {
+  "text": "A",
+  "type": "word",
+  "start": 35.713,
+  "end": 35.766
+ },
+ {
+  "text": "firefighter!",
+  "type": "word",
+  "start": 35.846,
+  "end": 36.966
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 37.286,
+  "end": 37.313
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 37.326,
+  "end": 37.353
+ },
+ {
+  "text": "Astronaut",
+  "type": "word",
+  "start": 37.366,
+  "end": 38.006
+ },
+ {
+  "text": "Pip!",
+  "type": "word",
+  "start": 38.086,
+  "end": 38.593
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 38.699,
+  "end": 38.913
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 39.019,
+  "end": 39.166
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 39.206,
+  "end": 39.366
+ },
+ {
+  "text": "rocket!",
+  "type": "word",
+  "start": 39.446,
+  "end": 40.046
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 40.086,
+  "end": 40.406
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 40.566,
+  "end": 40.766
+ },
+ {
+  "text": "Robot!",
+  "type": "word",
+  "start": 40.806,
+  "end": 41.473
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 41.499,
+  "end": 42.006
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 42.046,
+  "end": 42.126
+ },
+ {
+  "text": "Blast",
+  "type": "word",
+  "start": 42.166,
+  "end": 42.646
+ },
+ {
+  "text": "off!",
+  "type": "word",
+  "start": 42.726,
+  "end": 43.166
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 43.206,
+  "end": 43.606
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 43.686,
+  "end": 43.806
+ },
+ {
+  "text": "Planet",
+  "type": "word",
+  "start": 43.846,
+  "end": 44.246
+ },
+ {
+  "text": "Earth!",
+  "type": "word",
+  "start": 44.406,
+  "end": 44.979
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 45.073,
+  "end": 45.259
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 45.353,
+  "end": 45.526
+ },
+ {
+  "text": "A",
+  "type": "word",
+  "start": 45.606,
+  "end": 45.686
+ },
+ {
+  "text": "satellite!",
+  "type": "word",
+  "start": 45.766,
+  "end": 46.646
+ }
+]

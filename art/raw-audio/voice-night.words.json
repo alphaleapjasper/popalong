@@ -1,0 +1,476 @@
+[
+ {
+  "text": "[soft,",
+  "type": "word",
+  "start": 0,
+  "end": 0.018
+ },
+ {
+  "text": "gentle,",
+  "type": "word",
+  "start": 0.022,
+  "end": 0.036
+ },
+ {
+  "text": "sleepy",
+  "type": "word",
+  "start": 0.04,
+  "end": 0.049
+ },
+ {
+  "text": "bedtime",
+  "type": "word",
+  "start": 0.053,
+  "end": 0.062
+ },
+ {
+  "text": "voice,",
+  "type": "word",
+  "start": 0.067,
+  "end": 0.077
+ },
+ {
+  "text": "reading",
+  "type": "word",
+  "start": 0.081,
+  "end": 0.401
+ },
+ {
+  "text": "slowly",
+  "type": "word",
+  "start": 0.43,
+  "end": 0.487
+ },
+ {
+  "text": "to",
+  "type": "word",
+  "start": 0.515,
+  "end": 0.544
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 0.572,
+  "end": 0.601
+ },
+ {
+  "text": "small",
+  "type": "word",
+  "start": 0.63,
+  "end": 0.658
+ },
+ {
+  "text": "child]",
+  "type": "word",
+  "start": 0.687,
+  "end": 0.744
+ },
+ {
+  "text": "Sleepy",
+  "type": "word",
+  "start": 0.772,
+  "end": 0.881
+ },
+ {
+  "text": "Little",
+  "type": "word",
+  "start": 1.041,
+  "end": 1.281
+ },
+ {
+  "text": "Forest.",
+  "type": "word",
+  "start": 1.441,
+  "end": 2.241
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 2.401,
+  "end": 2.841
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 3.061,
+  "end": 3.334
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 3.388,
+  "end": 3.441
+ },
+ {
+  "text": "moon",
+  "type": "word",
+  "start": 3.521,
+  "end": 3.761
+ },
+ {
+  "text": "is",
+  "type": "word",
+  "start": 3.841,
+  "end": 3.921
+ },
+ {
+  "text": "up.",
+  "type": "word",
+  "start": 4.081,
+  "end": 4.521
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 4.721,
+  "end": 4.801
+ },
+ {
+  "text": "stars",
+  "type": "word",
+  "start": 4.961,
+  "end": 5.441
+ },
+ {
+  "text": "are",
+  "type": "word",
+  "start": 5.521,
+  "end": 5.681
+ },
+ {
+  "text": "bright.",
+  "type": "word",
+  "start": 5.921,
+  "end": 6.441
+ },
+ {
+  "text": "Little",
+  "type": "word",
+  "start": 6.721,
+  "end": 6.881
+ },
+ {
+  "text": "owl",
+  "type": "word",
+  "start": 7.041,
+  "end": 7.441
+ },
+ {
+  "text": "says",
+  "type": "word",
+  "start": 7.601,
+  "end": 7.841
+ },
+ {
+  "text": "goodnight.",
+  "type": "word",
+  "start": 7.921,
+  "end": 8.601
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 8.721,
+  "end": 8.961
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 9.081,
+  "end": 9.241
+ },
+ {
+  "text": "Goodnight,",
+  "type": "word",
+  "start": 9.281,
+  "end": 9.721
+ },
+ {
+  "text": "bunny.",
+  "type": "word",
+  "start": 9.761,
+  "end": 10.481
+ },
+ {
+  "text": "Goodnight,",
+  "type": "word",
+  "start": 10.561,
+  "end": 10.921
+ },
+ {
+  "text": "mouse.",
+  "type": "word",
+  "start": 10.961,
+  "end": 11.841
+ },
+ {
+  "text": "Snuggle",
+  "type": "word",
+  "start": 11.921,
+  "end": 12.321
+ },
+ {
+  "text": "in",
+  "type": "word",
+  "start": 12.401,
+  "end": 12.561
+ },
+ {
+  "text": "your",
+  "type": "word",
+  "start": 12.641,
+  "end": 12.801
+ },
+ {
+  "text": "cosy",
+  "type": "word",
+  "start": 12.881,
+  "end": 13.281
+ },
+ {
+  "text": "house.",
+  "type": "word",
+  "start": 13.441,
+  "end": 14.028
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 14.134,
+  "end": 14.348
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 14.454,
+  "end": 14.641
+ },
+ {
+  "text": "Goodnight,",
+  "type": "word",
+  "start": 14.761,
+  "end": 15.121
+ },
+ {
+  "text": "bear.",
+  "type": "word",
+  "start": 15.201,
+  "end": 16.001
+ },
+ {
+  "text": "One",
+  "type": "word",
+  "start": 16.081,
+  "end": 16.321
+ },
+ {
+  "text": "big",
+  "type": "word",
+  "start": 16.561,
+  "end": 16.801
+ },
+ {
+  "text": "yawn!",
+  "type": "word",
+  "start": 16.961,
+  "end": 18.001
+ },
+ {
+  "text": "Sleep",
+  "type": "word",
+  "start": 18.161,
+  "end": 18.561
+ },
+ {
+  "text": "until",
+  "type": "word",
+  "start": 18.641,
+  "end": 18.961
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 19.041,
+  "end": 19.201
+ },
+ {
+  "text": "early",
+  "type": "word",
+  "start": 19.361,
+  "end": 19.521
+ },
+ {
+  "text": "dawn.",
+  "type": "word",
+  "start": 19.601,
+  "end": 20.028
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 20.054,
+  "end": 20.294
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 20.508,
+  "end": 20.801
+ },
+ {
+  "text": "Goodnight,",
+  "type": "word",
+  "start": 20.881,
+  "end": 21.361
+ },
+ {
+  "text": "frog,",
+  "type": "word",
+  "start": 21.521,
+  "end": 21.921
+ },
+ {
+  "text": "and",
+  "type": "word",
+  "start": 22.041,
+  "end": 22.161
+ },
+ {
+  "text": "goodnight,",
+  "type": "word",
+  "start": 22.241,
+  "end": 22.641
+ },
+ {
+  "text": "snail.",
+  "type": "word",
+  "start": 22.721,
+  "end": 23.521
+ },
+ {
+  "text": "Goodnight,",
+  "type": "word",
+  "start": 23.601,
+  "end": 24.001
+ },
+ {
+  "text": "deer",
+  "type": "word",
+  "start": 24.161,
+  "end": 24.321
+ },
+ {
+  "text": "with",
+  "type": "word",
+  "start": 24.401,
+  "end": 24.561
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 24.601,
+  "end": 24.641
+ },
+ {
+  "text": "fluffy",
+  "type": "word",
+  "start": 24.801,
+  "end": 25.121
+ },
+ {
+  "text": "tail.",
+  "type": "word",
+  "start": 25.201,
+  "end": 25.628
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 25.654,
+  "end": 25.761
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 26.001,
+  "end": 26.264
+ },
+ {
+  "text": "[whispering]",
+  "type": "word",
+  "start": 26.287,
+  "end": 26.401
+ },
+ {
+  "text": "Now",
+  "type": "word",
+  "start": 26.521,
+  "end": 26.641
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 26.721,
+  "end": 26.801
+ },
+ {
+  "text": "forest",
+  "type": "word",
+  "start": 26.881,
+  "end": 27.361
+ },
+ {
+  "text": "is",
+  "type": "word",
+  "start": 27.441,
+  "end": 27.601
+ },
+ {
+  "text": "quiet",
+  "type": "word",
+  "start": 27.681,
+  "end": 28.161
+ },
+ {
+  "text": "and",
+  "type": "word",
+  "start": 28.241,
+  "end": 28.481
+ },
+ {
+  "text": "deep.",
+  "type": "word",
+  "start": 28.681,
+  "end": 29.281
+ },
+ {
+  "text": "Shhh.",
+  "type": "word",
+  "start": 29.361,
+  "end": 30.321
+ },
+ {
+  "text": "Everyone",
+  "type": "word",
+  "start": 30.641,
+  "end": 30.961
+ },
+ {
+  "text": "is",
+  "type": "word",
+  "start": 31.041,
+  "end": 31.201
+ },
+ {
+  "text": "fast",
+  "type": "word",
+  "start": 31.361,
+  "end": 31.761
+ },
+ {
+  "text": "asleep.",
+  "type": "word",
+  "start": 31.881,
+  "end": 32.641
+ }
+]

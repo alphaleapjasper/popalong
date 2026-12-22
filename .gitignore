@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+test-results
+playwright-report
+.venv
+.DS_Store
+*.log
+
+# Original artwork, about 1.9 GB. The finished pictures are in public/art.
+art/raw
+art/inbox
+art/*.zip
+art/.cut-cache.json
+art/duet-task.txt

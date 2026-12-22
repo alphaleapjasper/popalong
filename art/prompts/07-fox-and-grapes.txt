@@ -1,0 +1,23 @@
+Please make 10 images for my toddler pop-up book, one after another without stopping to ask me. Only generate images: do not post, share, send or schedule anything.
+
+STYLE FOR EVERY IMAGE: Same handmade cut-paper collage style as the first rooster, cow and pig sheet: layered pieces of paper hand painted with gouache, visible dry brush strokes and pigment grain, slightly wobbly scissor-cut edges, small soft shadows between the layers, rounded friendly toddler shapes, big simple black dot eyes, rosy cheeks. No text, letters, numbers, labels or watermarks anywhere.
+
+CHARACTER SHEETS. Landscape 3:2, highest resolution. Six separate die-cut puppets, 3 columns and 2 rows, wide gaps, nothing touching or overlapping, nothing cropped. Each has a thin off-white paper border around its whole silhouette. The bottom row shows the very same three characters as the top row, same design and same size, in their second pose. Background perfectly flat pure #FF00FF, exactly RGB 255, 0, 255 in every background pixel, no shadow on it.
+chars-grapes-1.png: column 1: an orange fox in a green waistcoat, top row rubbing its tummy, looking up, bottom row licking its lips, paws up; column 2: the same fox in a green waistcoat, top row crouching, ready to jump, bottom row leaping straight up, arms stretched, mouth open; column 3: the same fox in a green waistcoat, top row running to the right, bottom row sitting on its bottom on the ground, dizzy, small paper stars around its head.
+chars-grapes-2.png: column 1: the same fox in a green waistcoat, top row arms folded, frowning, bottom row nose in the air, eyes closed, turning away; column 2: the same fox in a green waistcoat, top row smiling, one paw held out, bottom row happily eating purple grapes, cheeks full; column 3: a big bunch of purple grapes hanging from a leafy vine branch, no face, top row hanging straight, bottom row swinging to one side, leaves flying.
+chars-grapes-3.png: column 1: a glossy black crow with a yellow beak, top row standing, bottom row laughing, wings open, beak wide open; column 2: a round fuzzy bee with a smile, top row hovering, bottom row looping, dotted flight trail behind it, mouth open; column 3: a red squirrel sitting on a branch with a bunch of purple grapes, top row holding the grapes, bottom row dropping the grapes down, laughing.
+
+STAGE SCENERY. Landscape 3:2, highest resolution. Two separate long paper cut-outs, one above the other, each running the full width of the image from the left edge to the right edge, with a clear flat #FF00FF gap between them. The upper one is tall and fills the top 62 percent: a complete painted scene with its own sky, straight along the bottom, with a wavy scissor-cut outline along the top. The lower one is a low strip in the bottom 28 percent, straight along the bottom, with an uneven cut-out outline along the top. Thin off-white paper border on the cut outlines. No characters, people or animals unless named. Do not paint a sun or a moon in the sky, because I add those myself. Everything outside the two cut-outs is perfectly flat pure #FF00FF, exactly RGB 255, 0, 255, with no shadow on it.
+scene-grapes-1.png: upper: a sunny vineyard on a hill with a stone farmhouse on the left and rows of green vines. Lower: grass with small purple flowers and stones.
+scene-grapes-2.png: upper: a tall wooden trellis covered in vine leaves along the top against a bright blue sky. Lower: wild flowers and curly vine shoots.
+scene-grapes-3.png: upper: a leafy vineyard path with a wooden gate and warm yellow sky. Lower: tufts of grass, pebbles and fallen vine leaves.
+scene-grapes-4.png: upper: the same vineyard under a cool grey-green cloudy sky. Lower: thistles, long grass and a wooden bucket.
+scene-grapes-5.png: upper: a golden evening vineyard with lanterns hanging from the trellis. Lower: baskets full of purple and green grapes with leaves.
+
+PAGE GROUND. Landscape 3:2, full bleed, seen straight from above, very simple and low contrast so that characters stand out on top. Painted gouache paper, no characters, no objects, no horizon, no border.
+ground-grapes.png: warm dry earth and pale green grass patches with a few painted vine leaves.
+
+BOOK COVER. Portrait 4:5, full bleed, highest resolution. The characters fill the lower two thirds. Keep the top third a calm, nearly empty area of painted paper because I add the title myself.
+cover-grapes.png: the orange fox in a green waistcoat leaping up towards a big bunch of purple grapes on a vine; warm lilac background.
+
+When you finish, give me all the images together in one zip file, using the file names above.

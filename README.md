@@ -1,0 +1,60 @@
+# Popalong
+
+Fifteen pop-up story books for toddlers, on one tall paper bookcase. Scroll down it and the day goes by, from a sunny
+morning to a starry bedtime. Tap a book, the cover opens, and the paper scenery folds up
+from the page. Tap the characters and they move, change pose, make their sound and show their word.
+
+| Kind | Books |
+| --- | --- |
+| First books | Wake Up, Sun! (animal sounds), One, Two, Splash! (counting), What Colour Is Coco? (colours), Beep Beep, Big Red Bus! (vehicles), Sleepy Little Forest (bedtime) |
+| Old fables | The Tortoise and the Hare, The Fox and the Grapes, The Boy Who Cried Wolf, The Lion and the Mouse, The North Wind and the Sun |
+| Finding out | Stomp, Stomp, Dinosaurs!, How a Fire Engine Works, Zoom to the Moon! (counting down), The Little Seed (how plants grow), How Do You Feel? (feelings) |
+
+## Run it
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # finished site in dist/
+npm run preview    # serves dist/, including offline reading
+```
+
+## Test it
+
+```bash
+npm test                 # logic: folding, page turning, lessons, layout
+npm run test:coverage
+npm run test:e2e         # laptop, Android phone, iPad and iPhone
+```
+
+Set `WEBKIT_PATH` to use a Safari engine that is already installed instead of the one Playwright asks for.
+
+## Where things are
+
+- `src/core` holds the logic with no graphics in it. `fold.ts` is the pop-up geometry: scenery is a true V-fold, so the
+  paper stays rigid at every angle of the page.
+- `src/data/books` holds the stories: words, characters, positions, sounds. Change a story here.
+- `src/scene` draws the book, puppets and shelf with Three.js.
+- `src/app` runs the shelf, page turning and taps.
+- `tools` turns raw artwork and recordings into web files.
+
+## Change the art
+
+1. `python3 tools/make_brief.py` writes an image prompt for each book that still needs pictures to `art/prompts`.
+2. Put the finished pictures, or a zip of them, in `art/inbox`.
+3. `python3 tools/sort_inbox.py` files them, then `npm run art` cuts them out and puts them in the app.
+
+Character sheets are six puppets on a flat pink backing: three across, resting poses on top and tapped poses below.
+Pictures that have not been made yet show as plain paper stand-ins.
+
+## Change the sound
+
+Recordings live in `art/raw-audio`. `python3 tools/build_audio.py` trims and levels them, slices the narration into
+pages, and saves the timing that lights up each word as it is read. It stops with an error if any speech would be cut off.
+
+For exact word timings, join the finished clips, transcribe the recording, and run `tools/align_words.py`.
+
+## Reading without a connection
+
+A book is saved on the device when it is opened. On Wi-Fi, or on a computer, the whole library is saved. This needs the
+site to be on `https` or `localhost`.

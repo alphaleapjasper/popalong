@@ -1,0 +1,23 @@
+Please make 10 images for my toddler pop-up book, one after another without stopping to ask me. Only generate images: do not post, share, send or schedule anything.
+
+STYLE FOR EVERY IMAGE: Same handmade cut-paper collage style as the first rooster, cow and pig sheet: layered pieces of paper hand painted with gouache, visible dry brush strokes and pigment grain, slightly wobbly scissor-cut edges, small soft shadows between the layers, rounded friendly toddler shapes, big simple black dot eyes, rosy cheeks. No text, letters, numbers, labels or watermarks anywhere.
+
+CHARACTER SHEETS. Landscape 3:2, highest resolution. Six separate die-cut puppets, 3 columns and 2 rows, wide gaps, nothing touching or overlapping, nothing cropped. Each has a thin off-white paper border around its whole silhouette. The bottom row shows the very same three characters as the top row, same design and same size, in their second pose. Background perfectly flat pure #FF00FF, exactly RGB 255, 0, 255 in every background pixel, no shadow on it.
+chars-seed-1.png: column 1: a striped sunflower seed with a face in a small mound of brown soil, top row fast asleep, bottom row awake, yawning and stretching two tiny arms; column 2: a pink earthworm with a smile, half out of the soil, top row resting, bottom row wiggling in an S shape, laughing; column 3: a soft grey cloud with a kind face, top row no rain, bottom row raining big blue paper drops, mouth open.
+chars-seed-2.png: column 1: the same striped seed cut away under the soil, top row one tiny white root, bottom row long white roots spreading down, drinking happily; column 2: a small green shoot in a mound of soil, with a face, top row bent over, just out of the soil, bottom row standing up straight with two open leaves, smiling; column 3: a sunflower plant with a closed green bud and a face, top row short stem, two leaves, bottom row a very tall stem, at least twice as high, many leaves, bud at the top.
+chars-seed-3.png: column 1: a small girl with short black hair, green overalls and red wellies, top row holding a yellow watering can, bottom row pouring water from the can, amazed face; column 2: the same small girl, top row holding sunflower seeds in her open hands, bottom row scattering seeds in the air, laughing; column 3: a yellow duckling in a red rain hat in a small blue puddle, top row standing, bottom row jumping, big splash.
+
+STAGE SCENERY. Landscape 3:2, highest resolution. Two separate long paper cut-outs, one above the other, each running the full width of the image from the left edge to the right edge, with a clear flat #FF00FF gap between them. The upper one is tall and fills the top 62 percent: a complete painted scene with its own sky, straight along the bottom, with a wavy scissor-cut outline along the top. The lower one is a low strip in the bottom 28 percent, straight along the bottom, with an uneven cut-out outline along the top. Thin off-white paper border on the cut outlines. No characters, people or animals unless named. Do not paint a sun or a moon in the sky, because I add those myself. Everything outside the two cut-outs is perfectly flat pure #FF00FF, exactly RGB 255, 0, 255, with no shadow on it.
+scene-seed-1.png: upper: a cut-away garden: a thin strip of green grass and pale sky at the top, and deep brown soil layers below with stones and roots. Lower: dark soil with pebbles, a snail shell and tiny roots.
+scene-seed-2.png: upper: a rainy garden with grey-blue sky, a shed on the left and wet green hedges. Lower: puddles, wet grass and big leaves with drops.
+scene-seed-3.png: upper: a fresh spring garden with a white fence, a shed on the left and clear blue sky. Lower: small green shoots, grass and white daisies.
+scene-seed-4.png: upper: a summer vegetable garden with bean poles, a greenhouse on the right and blue sky. Lower: lettuces, carrots, strawberries and flower pots.
+scene-seed-5.png: upper: a field of tall yellow sunflowers without faces under a golden sky. Lower: sunflower leaves, poppies and cornflowers.
+
+PAGE GROUND. Landscape 3:2, full bleed, seen straight from above, very simple and low contrast so that characters stand out on top. Painted gouache paper, no characters, no objects, no horizon, no border.
+ground-seed.png: rich brown garden soil with soft green grass patches.
+
+BOOK COVER. Portrait 4:5, full bleed, highest resolution. The characters fill the lower two thirds. Keep the top third a calm, nearly empty area of painted paper because I add the title myself.
+cover-seed.png: a small green sprout with a smiling face standing in brown soil, a bee and a watering can beside it; sunny pale yellow background.
+
+When you finish, give me all the images together in one zip file, using the file names above.

@@ -1,0 +1,24 @@
+Please make 11 images for my toddler pop-up book, one after another without stopping to ask me. Only generate images: do not post, share, send or schedule anything.
+
+STYLE FOR EVERY IMAGE: Same handmade cut-paper collage style as the first rooster, cow and pig sheet: layered pieces of paper hand painted with gouache, visible dry brush strokes and pigment grain, slightly wobbly scissor-cut edges, small soft shadows between the layers, rounded friendly toddler shapes, big simple black dot eyes, rosy cheeks. No text, letters, numbers, labels or watermarks anywhere.
+
+CHARACTER SHEETS. Landscape 3:2, highest resolution. Six separate die-cut puppets, 3 columns and 2 rows, wide gaps, nothing touching or overlapping, nothing cropped. Each has a thin off-white paper border around its whole silhouette. The bottom row shows the very same three characters as the top row, same design and same size, in their second pose. Background perfectly flat pure #FF00FF, no shadow on the background.
+chars-night-1.png: column 1: a round brown owl, top row awake, big open eyes, bottom row fast asleep, eyes closed, head sunk into feathers; column 2: a small orange fox, top row sitting awake, bottom row curled up asleep, tail over nose; column 3: a soft grey bunny, top row sitting awake, ears up, bottom row asleep lying down, ears flopped, hugging a leaf blanket.
+chars-night-2.png: column 1: a tiny brown mouse, top row standing awake, bottom row asleep, curled in half a walnut shell; column 2: a hedgehog, top row standing awake, bottom row asleep, curled into a ball, small smile; column 3: a big brown bear, top row sitting awake, bottom row asleep sitting up, head on paws, mouth slightly open.
+chars-night-3.png: column 1: a grey raccoon with a striped tail, top row sitting awake, bottom row asleep, hugging its own tail; column 2: a red squirrel holding an acorn, top row awake, bottom row asleep, wrapped in its fluffy tail; column 3: a dark green frog on a lily pad, top row awake, eyes open, bottom row asleep, eyes closed, small smile.
+chars-night-4.png: column 1: a snail with a swirly plum shell, top row awake, eye stalks up, bottom row asleep, tucked into its shell, only a sleepy face showing; column 2: a young spotted deer with a fluffy white tail, top row standing awake, bottom row lying down asleep, legs folded, eyes closed; column 3: a round cream full moon with a gentle face and rosy cheeks, top row awake, smiling, bottom row asleep, eyes closed, wearing a purple nightcap.
+
+STAGE SCENERY. Landscape 3:2, highest resolution. Two separate long paper cut-outs, one above the other, each running the full width of the image from the left edge to the right edge, with a clear flat #FF00FF gap between them. The upper one is tall and fills the top 62 percent: a complete painted scene with its own sky, straight along the bottom, with a wavy scissor-cut outline along the top. The lower one is a low strip in the bottom 28 percent, straight along the bottom, with an uneven cut-out outline along the top. Thin off-white paper border on the cut outlines. No characters, people or animals unless named. Everything outside the two cut-outs is perfectly flat pure #FF00FF.
+scene-night-1.png: upper: a dusky purple forest with tall round trees, a big hollow oak on the left and early stars. Lower: ferns, toadstools and grass in dark blue green.
+scene-night-2.png: upper: a violet twilight forest with a cosy burrow door in a mossy hill, lit round windows and stars. Lower: clover, bluebells and small mushrooms.
+scene-night-3.png: upper: a blue evening forest with a big rocky bear cave in the middle, pines at both ends and a starry sky. Lower: berry bushes, stones and fallen leaves.
+scene-night-4.png: upper: a deep blue night pond with willow branches hanging from both ends, stars and mist. Lower: lily pads, cattails and small glowing flowers.
+scene-night-5.png: upper: a very dark midnight blue forest clearing with a huge starry sky, soft clouds and quiet trees at both ends. Lower: sleeping flowers, moss and tiny glowing fireflies.
+
+PAGE GROUND. Landscape 3:2, full bleed, seen straight from above, very simple and low contrast so that characters stand out on top. Painted gouache paper, no characters, no objects, no horizon, no border.
+ground-night.png: a night forest floor: deep blue green moss with small pale dots of light.
+
+BOOK COVER. Portrait 4:5, full bleed, highest resolution. The characters fill the lower two thirds. Keep the top third a calm, nearly empty area of painted paper because I add the title myself.
+cover-night.png: the round brown owl asleep on a branch beside a cream full moon, small sleeping fox below, stars; deep indigo background.
+
+When you finish, give me all the images together in one zip file, using the file names above.

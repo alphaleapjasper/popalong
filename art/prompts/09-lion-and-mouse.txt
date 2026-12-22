@@ -1,0 +1,23 @@
+Please make 10 images for my toddler pop-up book, one after another without stopping to ask me. Only generate images: do not post, share, send or schedule anything.
+
+STYLE FOR EVERY IMAGE: Same handmade cut-paper collage style as the first rooster, cow and pig sheet: layered pieces of paper hand painted with gouache, visible dry brush strokes and pigment grain, slightly wobbly scissor-cut edges, small soft shadows between the layers, rounded friendly toddler shapes, big simple black dot eyes, rosy cheeks. No text, letters, numbers, labels or watermarks anywhere.
+
+CHARACTER SHEETS. Landscape 3:2, highest resolution. Six separate die-cut puppets, 3 columns and 2 rows, wide gaps, nothing touching or overlapping, nothing cropped. Each has a thin off-white paper border around its whole silhouette. The bottom row shows the very same three characters as the top row, same design and same size, in their second pose. Background perfectly flat pure #FF00FF, exactly RGB 255, 0, 255 in every background pixel, no shadow on it.
+chars-lion-1.png: column 1: a big golden lion with a fluffy orange mane, lying down, top row fast asleep, smiling, bottom row snoring, mouth open, mane blown forward; column 2: the same lion, sitting up, top row grumpy, just woken, eyebrows down, bottom row a giant roar, mouth wide open, mane spread; column 3: the same lion, sitting, top row smiling kindly, bottom row laughing, eyes closed, paws on tummy.
+chars-lion-2.png: column 1: the same lion caught under a brown rope net, top row sad, looking out through the net, bottom row struggling, calling for help; column 2: the same lion with a tiny grey mouse in a red neckerchief standing on his head, top row both smiling, bottom row both cheering, arms up; column 3: a tiny grey mouse in a red neckerchief, top row running to the right, bottom row jumping in surprise, squeaking.
+chars-lion-3.png: column 1: the same tiny grey mouse in a red neckerchief, top row paws together, asking nicely, bottom row one paw raised in a promise, smiling; column 2: the same tiny grey mouse with a thick brown rope, top row holding the rope, bottom row nibbling the rope, bits flying, the rope snapping; column 3: a slim sandy meerkat, top row standing tall, looking out, bottom row ducking down, paws over eyes.
+
+STAGE SCENERY. Landscape 3:2, highest resolution. Two separate long paper cut-outs, one above the other, each running the full width of the image from the left edge to the right edge, with a clear flat #FF00FF gap between them. The upper one is tall and fills the top 62 percent: a complete painted scene with its own sky, straight along the bottom, with a wavy scissor-cut outline along the top. The lower one is a low strip in the bottom 28 percent, straight along the bottom, with an uneven cut-out outline along the top. Thin off-white paper border on the cut outlines. No characters, people or animals unless named. Do not paint a sun or a moon in the sky, because I add those myself. Everything outside the two cut-outs is perfectly flat pure #FF00FF, exactly RGB 255, 0, 255, with no shadow on it.
+scene-lion-1.png: upper: a golden savannah with flat-topped acacia trees and far blue hills. Lower: tall yellow grass and round rocks.
+scene-lion-2.png: upper: a rocky lion den in warm orange stone with acacia trees at both ends. Lower: dry grass, pebbles and small cactus flowers.
+scene-lion-3.png: upper: an open savannah with a blue waterhole and zebras tiny in the distance. Lower: reeds, grass and white flowers.
+scene-lion-4.png: upper: a leafy jungle edge with hanging vines and tall trees in deep green. Lower: big leaves, roots and ferns.
+scene-lion-5.png: upper: a glowing pink and orange savannah sunset with acacia trees. Lower: tall grass with red and yellow flowers.
+
+PAGE GROUND. Landscape 3:2, full bleed, seen straight from above, very simple and low contrast so that characters stand out on top. Painted gouache paper, no characters, no objects, no horizon, no border.
+ground-lion.png: golden savannah earth with straw yellow grass patches.
+
+BOOK COVER. Portrait 4:5, full bleed, highest resolution. The characters fill the lower two thirds. Keep the top third a calm, nearly empty area of painted paper because I add the title myself.
+cover-lion.png: the big golden lion lying down with the tiny grey mouse in a red neckerchief standing on his nose; warm orange background.
+
+When you finish, give me all the images together in one zip file, using the file names above.

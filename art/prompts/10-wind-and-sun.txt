@@ -1,0 +1,23 @@
+Please make 10 images for my toddler pop-up book, one after another without stopping to ask me. Only generate images: do not post, share, send or schedule anything.
+
+STYLE FOR EVERY IMAGE: Same handmade cut-paper collage style as the first rooster, cow and pig sheet: layered pieces of paper hand painted with gouache, visible dry brush strokes and pigment grain, slightly wobbly scissor-cut edges, small soft shadows between the layers, rounded friendly toddler shapes, big simple black dot eyes, rosy cheeks. No text, letters, numbers, labels or watermarks anywhere.
+
+CHARACTER SHEETS. Landscape 3:2, highest resolution. Six separate die-cut puppets, 3 columns and 2 rows, wide gaps, nothing touching or overlapping, nothing cropped. Each has a thin off-white paper border around its whole silhouette. The bottom row shows the very same three characters as the top row, same design and same size, in their second pose. Background perfectly flat pure #FF00FF, exactly RGB 255, 0, 255 in every background pixel, no shadow on it.
+chars-wind-1.png: column 1: the North Wind as a big blue-grey cloud with a face, bushy eyebrows and swirls, top row proud smile, bottom row cheeks puffed out, blowing white paper swirls to the left; column 2: the same wind cloud, tired and pink in the face, top row taking a deep breath, bottom row blowing as hard as it can, eyes shut, huge swirls to the left; column 3: the same wind cloud, soft and pale blue, top row shy smile, bottom row blowing a gentle little breeze with tiny leaves.
+chars-wind-2.png: column 1: a cheerful man with a moustache in a long red buttoned coat and yellow scarf, walking to the right, top row walking, bottom row waving, mouth open; column 2: the same man in the red coat, top row shivering, holding his collar, bottom row hugging the coat very tightly, scarf blown sideways, eyes shut; column 3: the same man, top row red coat still on, wiping his forehead, bottom row coat off and over his arm, white shirt, big happy smile.
+chars-wind-3.png: column 1: a brown felt hat with a feather, no face, top row resting, bottom row tumbling in the air, small swirl lines; column 2: a diamond kite in red, yellow and blue with a smiling face and a ribbon tail, top row upright, bottom row swooping, tail curled, laughing; column 3: a pink tulip with a sleepy face, top row closed bud, eyes shut, bottom row wide open bloom, happy face.
+
+STAGE SCENERY. Landscape 3:2, highest resolution. Two separate long paper cut-outs, one above the other, each running the full width of the image from the left edge to the right edge, with a clear flat #FF00FF gap between them. The upper one is tall and fills the top 62 percent: a complete painted scene with its own sky, straight along the bottom, with a wavy scissor-cut outline along the top. The lower one is a low strip in the bottom 28 percent, straight along the bottom, with an uneven cut-out outline along the top. Thin off-white paper border on the cut outlines. No characters, people or animals unless named. Do not paint a sun or a moon in the sky, because I add those myself. Everything outside the two cut-outs is perfectly flat pure #FF00FF, exactly RGB 255, 0, 255, with no shadow on it.
+scene-wind-1.png: upper: a wide pale blue sky with small clouds over a winding road and hills. Lower: a grassy bank with milestones without writing.
+scene-wind-2.png: upper: a windy grey-blue sky with swirling clouds and trees bent to the left. Lower: bent grass and flying autumn leaves.
+scene-wind-3.png: upper: a stormy dark blue sky with big paper swirls and bare trees bent to the left. Lower: bushes blown to the left, puddles and leaves.
+scene-wind-4.png: upper: a clear warm yellow and blue sky over green hills and an orchard. Lower: closed and open tulips in every colour.
+scene-wind-5.png: upper: a gentle spring sky with soft clouds, blossom trees at both ends and a lake. Lower: a flowery meadow with a picnic rug and basket.
+
+PAGE GROUND. Landscape 3:2, full bleed, seen straight from above, very simple and low contrast so that characters stand out on top. Painted gouache paper, no characters, no objects, no horizon, no border.
+ground-wind.png: a pale winding road over soft green grass.
+
+BOOK COVER. Portrait 4:5, full bleed, highest resolution. The characters fill the lower two thirds. Keep the top third a calm, nearly empty area of painted paper because I add the title myself.
+cover-wind.png: a big blue cloud with a face blowing from one side and a smiling golden sun on the other, the man in a red coat walking between them; pale blue background.
+
+When you finish, give me all the images together in one zip file, using the file names above.

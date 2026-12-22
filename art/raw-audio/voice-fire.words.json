@@ -1,0 +1,482 @@
+[
+ {
+  "text": "[warm,",
+  "type": "word",
+  "start": 0,
+  "end": 0.095
+ },
+ {
+  "text": "playful,",
+  "type": "word",
+  "start": 0.103,
+  "end": 0.126
+ },
+ {
+  "text": "reading",
+  "type": "word",
+  "start": 0.133,
+  "end": 0.141
+ },
+ {
+  "text": "slowly",
+  "type": "word",
+  "start": 0.149,
+  "end": 0.164
+ },
+ {
+  "text": "to",
+  "type": "word",
+  "start": 0.171,
+  "end": 0.179
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 0.187,
+  "end": 0.194
+ },
+ {
+  "text": "small",
+  "type": "word",
+  "start": 0.202,
+  "end": 0.21
+ },
+ {
+  "text": "child]",
+  "type": "word",
+  "start": 0.217,
+  "end": 0.232
+ },
+ {
+  "text": "How",
+  "type": "word",
+  "start": 0.24,
+  "end": 0.48
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 0.64,
+  "end": 0.76
+ },
+ {
+  "text": "Fire",
+  "type": "word",
+  "start": 0.88,
+  "end": 1.2
+ },
+ {
+  "text": "Engine",
+  "type": "word",
+  "start": 1.28,
+  "end": 1.6
+ },
+ {
+  "text": "Works.",
+  "type": "word",
+  "start": 1.68,
+  "end": 2.28
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 2.32,
+  "end": 2.4
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 2.84,
+  "end": 3.32
+ },
+ {
+  "text": "[excited]",
+  "type": "word",
+  "start": 3.36,
+  "end": 3.424
+ },
+ {
+  "text": "Ring,",
+  "type": "word",
+  "start": 3.44,
+  "end": 3.64
+ },
+ {
+  "text": "ring!",
+  "type": "word",
+  "start": 3.68,
+  "end": 4.4
+ },
+ {
+  "text": "Fire!",
+  "type": "word",
+  "start": 4.56,
+  "end": 5.36
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 5.6,
+  "end": 5.696
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 5.728,
+  "end": 5.76
+ },
+ {
+  "text": "firefighters",
+  "type": "word",
+  "start": 5.84,
+  "end": 6.64
+ },
+ {
+  "text": "slide",
+  "type": "word",
+  "start": 6.72,
+  "end": 7.12
+ },
+ {
+  "text": "down",
+  "type": "word",
+  "start": 7.2,
+  "end": 7.36
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 7.44,
+  "end": 7.52
+ },
+ {
+  "text": "pole.",
+  "type": "word",
+  "start": 7.6,
+  "end": 8.04
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 8.08,
+  "end": 8.6
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 8.86,
+  "end": 9.2
+ },
+ {
+  "text": "In",
+  "type": "word",
+  "start": 9.28,
+  "end": 9.36
+ },
+ {
+  "text": "they",
+  "type": "word",
+  "start": 9.48,
+  "end": 9.6
+ },
+ {
+  "text": "jump.",
+  "type": "word",
+  "start": 9.8,
+  "end": 10.16
+ },
+ {
+  "text": "[playful]",
+  "type": "word",
+  "start": 10.32,
+  "end": 10.384
+ },
+ {
+  "text": "Nee-naw!",
+  "type": "word",
+  "start": 10.4,
+  "end": 11.44
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 11.6,
+  "end": 11.696
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 11.728,
+  "end": 11.76
+ },
+ {
+  "text": "siren",
+  "type": "word",
+  "start": 11.8,
+  "end": 12.24
+ },
+ {
+  "text": "says,",
+  "type": "word",
+  "start": 12.4,
+  "end": 12.72
+ },
+ {
+  "text": "make",
+  "type": "word",
+  "start": 12.88,
+  "end": 13.12
+ },
+ {
+  "text": "way!",
+  "type": "word",
+  "start": 13.2,
+  "end": 13.64
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 13.68,
+  "end": 14.16
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 14.4,
+  "end": 14.68
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 14.72,
+  "end": 14.88
+ },
+ {
+  "text": "big",
+  "type": "word",
+  "start": 14.96,
+  "end": 15.2
+ },
+ {
+  "text": "tank",
+  "type": "word",
+  "start": 15.28,
+  "end": 15.6
+ },
+ {
+  "text": "is",
+  "type": "word",
+  "start": 15.68,
+  "end": 16
+ },
+ {
+  "text": "full",
+  "type": "word",
+  "start": 16.12,
+  "end": 16.24
+ },
+ {
+  "text": "of",
+  "type": "word",
+  "start": 16.32,
+  "end": 16.48
+ },
+ {
+  "text": "water.",
+  "type": "word",
+  "start": 16.84,
+  "end": 17.253
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 17.307,
+  "end": 17.36
+ },
+ {
+  "text": "pump",
+  "type": "word",
+  "start": 17.44,
+  "end": 17.84
+ },
+ {
+  "text": "pushes",
+  "type": "word",
+  "start": 17.92,
+  "end": 18.24
+ },
+ {
+  "text": "it",
+  "type": "word",
+  "start": 18.32,
+  "end": 18.4
+ },
+ {
+  "text": "out.",
+  "type": "word",
+  "start": 18.48,
+  "end": 18.76
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 18.8,
+  "end": 19.28
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 19.52,
+  "end": 19.783
+ },
+ {
+  "text": "[excited]",
+  "type": "word",
+  "start": 19.806,
+  "end": 19.897
+ },
+ {
+  "text": "Up,",
+  "type": "word",
+  "start": 19.92,
+  "end": 20.2
+ },
+ {
+  "text": "up,",
+  "type": "word",
+  "start": 20.24,
+  "end": 20.56
+ },
+ {
+  "text": "up",
+  "type": "word",
+  "start": 20.64,
+  "end": 20.88
+ },
+ {
+  "text": "goes",
+  "type": "word",
+  "start": 20.96,
+  "end": 21.2
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 21.32,
+  "end": 21.44
+ },
+ {
+  "text": "long",
+  "type": "word",
+  "start": 21.64,
+  "end": 21.84
+ },
+ {
+  "text": "ladder.",
+  "type": "word",
+  "start": 21.92,
+  "end": 22.653
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 22.667,
+  "end": 22.707
+ },
+ {
+  "text": "Hold",
+  "type": "word",
+  "start": 22.72,
+  "end": 22.88
+ },
+ {
+  "text": "on",
+  "type": "word",
+  "start": 22.96,
+  "end": 23.12
+ },
+ {
+  "text": "tight!",
+  "type": "word",
+  "start": 23.2,
+  "end": 24.08
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 24.56,
+  "end": 24.604
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 24.625,
+  "end": 24.669
+ },
+ {
+  "text": "[playful]",
+  "type": "word",
+  "start": 24.691,
+  "end": 24.778
+ },
+ {
+  "text": "Swoosh!",
+  "type": "word",
+  "start": 24.8,
+  "end": 25.68
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 25.84,
+  "end": 25.984
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 26.032,
+  "end": 26.08
+ },
+ {
+  "text": "fire",
+  "type": "word",
+  "start": 26.28,
+  "end": 26.48
+ },
+ {
+  "text": "is",
+  "type": "word",
+  "start": 26.56,
+  "end": 26.8
+ },
+ {
+  "text": "out.",
+  "type": "word",
+  "start": 26.88,
+  "end": 27.4
+ },
+ {
+  "text": "[joyful]",
+  "type": "word",
+  "start": 27.6,
+  "end": 27.813
+ },
+ {
+  "text": "Well",
+  "type": "word",
+  "start": 27.867,
+  "end": 27.92
+ },
+ {
+  "text": "done,",
+  "type": "word",
+  "start": 28.08,
+  "end": 28.48
+ },
+ {
+  "text": "firefighters!",
+  "type": "word",
+  "start": 28.68,
+  "end": 29.68
+ }
+]

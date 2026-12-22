@@ -1,0 +1,518 @@
+[
+ {
+  "text": "[warm,",
+  "type": "word",
+  "start": 0,
+  "end": 0.095
+ },
+ {
+  "text": "playful,",
+  "type": "word",
+  "start": 0.103,
+  "end": 0.126
+ },
+ {
+  "text": "reading",
+  "type": "word",
+  "start": 0.133,
+  "end": 0.141
+ },
+ {
+  "text": "slowly",
+  "type": "word",
+  "start": 0.149,
+  "end": 0.164
+ },
+ {
+  "text": "to",
+  "type": "word",
+  "start": 0.171,
+  "end": 0.179
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 0.187,
+  "end": 0.194
+ },
+ {
+  "text": "small",
+  "type": "word",
+  "start": 0.202,
+  "end": 0.21
+ },
+ {
+  "text": "child]",
+  "type": "word",
+  "start": 0.217,
+  "end": 0.232
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 0.24,
+  "end": 0.32
+ },
+ {
+  "text": "North",
+  "type": "word",
+  "start": 0.48,
+  "end": 0.8
+ },
+ {
+  "text": "Wind",
+  "type": "word",
+  "start": 0.88,
+  "end": 1.36
+ },
+ {
+  "text": "and",
+  "type": "word",
+  "start": 1.52,
+  "end": 1.68
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 1.76,
+  "end": 1.84
+ },
+ {
+  "text": "Sun.",
+  "type": "word",
+  "start": 2,
+  "end": 2.52
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 2.56,
+  "end": 3.013
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 3.387,
+  "end": 3.88
+ },
+ {
+  "text": "[proud]",
+  "type": "word",
+  "start": 4,
+  "end": 4.12
+ },
+ {
+  "text": "I",
+  "type": "word",
+  "start": 4.16,
+  "end": 4.4
+ },
+ {
+  "text": "am",
+  "type": "word",
+  "start": 4.48,
+  "end": 4.64
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 4.76,
+  "end": 4.88
+ },
+ {
+  "text": "strongest,",
+  "type": "word",
+  "start": 4.96,
+  "end": 6
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 6.16,
+  "end": 6.22
+ },
+ {
+  "text": "says",
+  "type": "word",
+  "start": 6.24,
+  "end": 6.48
+ },
+ {
+  "text": "Wind.",
+  "type": "word",
+  "start": 6.56,
+  "end": 7.16
+ },
+ {
+  "text": "[gentle]",
+  "type": "word",
+  "start": 7.44,
+  "end": 7.504
+ },
+ {
+  "text": "Let",
+  "type": "word",
+  "start": 7.52,
+  "end": 7.6
+ },
+ {
+  "text": "us",
+  "type": "word",
+  "start": 7.68,
+  "end": 7.84
+ },
+ {
+  "text": "see,",
+  "type": "word",
+  "start": 7.92,
+  "end": 8.4
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 8.56,
+  "end": 8.62
+ },
+ {
+  "text": "says",
+  "type": "word",
+  "start": 8.64,
+  "end": 8.88
+ },
+ {
+  "text": "Sun.",
+  "type": "word",
+  "start": 8.96,
+  "end": 9.44
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 9.6,
+  "end": 10.08
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 10.32,
+  "end": 10.613
+ },
+ {
+  "text": "Who",
+  "type": "word",
+  "start": 10.667,
+  "end": 10.72
+ },
+ {
+  "text": "can",
+  "type": "word",
+  "start": 10.8,
+  "end": 10.88
+ },
+ {
+  "text": "take",
+  "type": "word",
+  "start": 10.96,
+  "end": 11.12
+ },
+ {
+  "text": "off",
+  "type": "word",
+  "start": 11.2,
+  "end": 11.28
+ },
+ {
+  "text": "his",
+  "type": "word",
+  "start": 11.36,
+  "end": 11.52
+ },
+ {
+  "text": "coat?",
+  "type": "word",
+  "start": 11.6,
+  "end": 12.2
+ },
+ {
+  "text": "Wind",
+  "type": "word",
+  "start": 12.48,
+  "end": 12.8
+ },
+ {
+  "text": "blows",
+  "type": "word",
+  "start": 12.88,
+  "end": 13.2
+ },
+ {
+  "text": "first.",
+  "type": "word",
+  "start": 13.28,
+  "end": 13.92
+ },
+ {
+  "text": "[excited]",
+  "type": "word",
+  "start": 14.08,
+  "end": 14.208
+ },
+ {
+  "text": "Whoosh!",
+  "type": "word",
+  "start": 14.24,
+  "end": 15.12
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 15.28,
+  "end": 15.76
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 16,
+  "end": 16.253
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 16.267,
+  "end": 16.307
+ },
+ {
+  "text": "The",
+  "type": "word",
+  "start": 16.32,
+  "end": 16.48
+ },
+ {
+  "text": "harder",
+  "type": "word",
+  "start": 16.56,
+  "end": 16.96
+ },
+ {
+  "text": "Wind",
+  "type": "word",
+  "start": 17.08,
+  "end": 17.2
+ },
+ {
+  "text": "blows,",
+  "type": "word",
+  "start": 17.28,
+  "end": 17.88
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 18,
+  "end": 18.16
+ },
+ {
+  "text": "tighter",
+  "type": "word",
+  "start": 18.24,
+  "end": 18.64
+ },
+ {
+  "text": "he",
+  "type": "word",
+  "start": 18.72,
+  "end": 18.88
+ },
+ {
+  "text": "holds",
+  "type": "word",
+  "start": 19,
+  "end": 19.12
+ },
+ {
+  "text": "his",
+  "type": "word",
+  "start": 19.2,
+  "end": 19.36
+ },
+ {
+  "text": "coat.",
+  "type": "word",
+  "start": 19.56,
+  "end": 19.96
+ },
+ {
+  "text": "[shivering]",
+  "type": "word",
+  "start": 20.16,
+  "end": 20.267
+ },
+ {
+  "text": "Brrr!",
+  "type": "word",
+  "start": 20.293,
+  "end": 20.96
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 21.12,
+  "end": 21.64
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 21.9,
+  "end": 22.2
+ },
+ {
+  "text": "[gentle]",
+  "type": "word",
+  "start": 22.24,
+  "end": 22.304
+ },
+ {
+  "text": "Now",
+  "type": "word",
+  "start": 22.32,
+  "end": 22.64
+ },
+ {
+  "text": "Sun",
+  "type": "word",
+  "start": 22.8,
+  "end": 23.04
+ },
+ {
+  "text": "smiles.",
+  "type": "word",
+  "start": 23.2,
+  "end": 24.12
+ },
+ {
+  "text": "Warm,",
+  "type": "word",
+  "start": 24.4,
+  "end": 25.2
+ },
+ {
+  "text": "warmer,",
+  "type": "word",
+  "start": 25.36,
+  "end": 26.32
+ },
+ {
+  "text": "warmest.",
+  "type": "word",
+  "start": 26.48,
+  "end": 27.36
+ },
+ {
+  "text": "[cheerful]",
+  "type": "word",
+  "start": 27.52,
+  "end": 27.587
+ },
+ {
+  "text": "Off",
+  "type": "word",
+  "start": 27.6,
+  "end": 27.84
+ },
+ {
+  "text": "comes",
+  "type": "word",
+  "start": 27.96,
+  "end": 28.08
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 28.16,
+  "end": 28.24
+ },
+ {
+  "text": "coat!",
+  "type": "word",
+  "start": 28.44,
+  "end": 28.8
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 28.96,
+  "end": 29.4
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 29.62,
+  "end": 29.92
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 29.936,
+  "end": 29.984
+ },
+ {
+  "text": "Being",
+  "type": "word",
+  "start": 30,
+  "end": 30.32
+ },
+ {
+  "text": "kind",
+  "type": "word",
+  "start": 30.4,
+  "end": 30.8
+ },
+ {
+  "text": "and",
+  "type": "word",
+  "start": 30.88,
+  "end": 30.96
+ },
+ {
+  "text": "gentle",
+  "type": "word",
+  "start": 31.04,
+  "end": 31.6
+ },
+ {
+  "text": "works",
+  "type": "word",
+  "start": 31.68,
+  "end": 32
+ },
+ {
+  "text": "better",
+  "type": "word",
+  "start": 32.08,
+  "end": 32.32
+ },
+ {
+  "text": "than",
+  "type": "word",
+  "start": 32.4,
+  "end": 32.64
+ },
+ {
+  "text": "huffing",
+  "type": "word",
+  "start": 32.68,
+  "end": 33.04
+ },
+ {
+  "text": "and",
+  "type": "word",
+  "start": 33.12,
+  "end": 33.2
+ },
+ {
+  "text": "puffing.",
+  "type": "word",
+  "start": 33.28,
+  "end": 33.92
+ }
+]

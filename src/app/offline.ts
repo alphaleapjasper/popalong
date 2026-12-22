@@ -1,0 +1,73 @@
+import artwork from '../data/art.json';
+import { bookcaseArt } from '../data/bookcase';
+import { LIBRARY } from '../data/library';
+import type { BookDef } from '../data/types';
+import voices from '../data/voice.json';
+
+const picture = (name: string): string => `./art/${name}.webp`;
+const sound = (name: string): string => `./audio/${name}.mp3`;
+const unique = (files: readonly string[]): string[] => [...new Set(files)];
+
+/** Sounds and pictures that belong to the shelf rather than to one book. */
+function sharedFiles(): string[] {
+  const words = Object.keys(voices).filter((name) => /^(word|say)-/.test(name));
+  const effects = ['music-shelf', 'page-turn', 'pop', 'tap', 'whoosh', 'found-all', 'cheer'];
+  return [...['grain', ...bookcaseArt()].map(picture), ...[...words, ...effects].map(sound)];
+}
+
+/** Everything one book needs to be read without a connection. */
+export function bookFiles(book: BookDef): string[] {
+  const puppets = book.spreads.flatMap((spread) => spread.puppets);
+  const looks = puppets.flatMap((p) => (p.art === 'coco' ? Object.keys(artwork).filter((n) => /^coco-(?!rainbow)/.test(n)) : [`${p.art}-a`, `${p.art}-b`]));
+  const scenes = book.spreads.flatMap((spread) => [`scene-${spread.scenery}-back`, `scene-${spread.scenery}-mid`]);
+  const voicesUsed = [book.titleVoice, ...book.spreads.map((s) => s.voice), ...puppets.flatMap((p) => p.say ?? [])];
+  return unique([
+    ...[book.cover, book.ground, ...scenes, ...looks].map(picture),
+    ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound)].map(sound),
+    ...sharedFiles(),
+  ]);
+}
+
+export function libraryFiles(): string[] {
+  return unique(LIBRARY.flatMap(bookFiles));
+}
+
+/** The page itself, with its code and lettering, which loaded before there was anything to save them. */
+function appFiles(): string[] {
+  const loaded = performance.getEntriesByType('resource').map((entry) => new URL(entry.name));
+  const own = loaded.filter((url) => url.origin === location.origin && url.pathname.includes('/assets/'));
+  return ['./', './manifest.webmanifest', './icon.svg', './icon-192.png', ...own.map((url) => url.href)];
+}
+
+interface Connection {
+  readonly saveData?: boolean;
+  readonly type?: string;
+}
+
+/** Fifteen books are a big download, so only take them all at once where that is clearly fine. */
+function hasDataToSpare(): boolean {
+  const { connection } = navigator as Navigator & { connection?: Connection };
+  if (connection?.saveData) return false;
+  if (connection?.type) return connection.type === 'wifi' || connection.type === 'ethernet';
+  // Browsers that do not say are treated as a computer if they have a mouse, and as a phone if not.
+  return window.matchMedia('(pointer: fine)').matches;
+}
+
+async function keep(files: readonly string[]): Promise<void> {
+  if (!('serviceWorker' in navigator)) return;
+  const { active } = await navigator.serviceWorker.ready;
+  active?.postMessage({ type: 'keep', files });
+}
+
+/** Lets the app itself open without a connection, and saves the whole library where data is plentiful. */
+export async function startOffline(): Promise<void> {
+  if (!('serviceWorker' in navigator)) return;
+  await navigator.serviceWorker.register('./sw.js');
+  await keep([...appFiles(), ...sharedFiles(), ...LIBRARY.map((book) => picture(book.cover))]);
+  if (hasDataToSpare()) await keep(libraryFiles());
+}
+
+/** Saves every page of a book that has been opened, including the ones not reached yet. */
+export function keepBook(book: BookDef): void {
+  if (import.meta.env.PROD) keep(bookFiles(book)).catch(() => undefined);
+}

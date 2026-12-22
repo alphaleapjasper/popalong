@@ -1,0 +1,506 @@
+[
+ {
+  "text": "[warm,",
+  "type": "word",
+  "start": 0,
+  "end": 0.103
+ },
+ {
+  "text": "playful,",
+  "type": "word",
+  "start": 0.114,
+  "end": 0.149
+ },
+ {
+  "text": "reading",
+  "type": "word",
+  "start": 0.16,
+  "end": 0.171
+ },
+ {
+  "text": "slowly",
+  "type": "word",
+  "start": 0.183,
+  "end": 0.206
+ },
+ {
+  "text": "to",
+  "type": "word",
+  "start": 0.217,
+  "end": 0.229
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 0.24,
+  "end": 0.251
+ },
+ {
+  "text": "small",
+  "type": "word",
+  "start": 0.263,
+  "end": 0.274
+ },
+ {
+  "text": "child]",
+  "type": "word",
+  "start": 0.286,
+  "end": 0.309
+ },
+ {
+  "text": "Stomp,",
+  "type": "word",
+  "start": 0.32,
+  "end": 0.84
+ },
+ {
+  "text": "Stomp,",
+  "type": "word",
+  "start": 0.96,
+  "end": 1.52
+ },
+ {
+  "text": "Dinosaurs!",
+  "type": "word",
+  "start": 1.68,
+  "end": 3.28
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 3.76,
+  "end": 3.787
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 3.8,
+  "end": 3.827
+ },
+ {
+  "text": "Long,",
+  "type": "word",
+  "start": 3.84,
+  "end": 4.44
+ },
+ {
+  "text": "long",
+  "type": "word",
+  "start": 4.56,
+  "end": 4.8
+ },
+ {
+  "text": "ago,",
+  "type": "word",
+  "start": 4.88,
+  "end": 5.56
+ },
+ {
+  "text": "dinosaurs",
+  "type": "word",
+  "start": 5.76,
+  "end": 6.4
+ },
+ {
+  "text": "lived",
+  "type": "word",
+  "start": 6.48,
+  "end": 6.72
+ },
+ {
+  "text": "here.",
+  "type": "word",
+  "start": 6.8,
+  "end": 7.28
+ },
+ {
+  "text": "[playful]",
+  "type": "word",
+  "start": 7.52,
+  "end": 7.584
+ },
+ {
+  "text": "Stomp,",
+  "type": "word",
+  "start": 7.6,
+  "end": 8.08
+ },
+ {
+  "text": "stomp,",
+  "type": "word",
+  "start": 8.16,
+  "end": 8.64
+ },
+ {
+  "text": "stomp!",
+  "type": "word",
+  "start": 8.72,
+  "end": 9.32
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 9.36,
+  "end": 9.573
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 9.68,
+  "end": 9.893
+ },
+ {
+  "text": "[amazed]",
+  "type": "word",
+  "start": 10,
+  "end": 10.064
+ },
+ {
+  "text": "Brachiosaurus",
+  "type": "word",
+  "start": 10.08,
+  "end": 11.12
+ },
+ {
+  "text": "is",
+  "type": "word",
+  "start": 11.2,
+  "end": 11.44
+ },
+ {
+  "text": "so",
+  "type": "word",
+  "start": 11.52,
+  "end": 11.84
+ },
+ {
+  "text": "tall!",
+  "type": "word",
+  "start": 12,
+  "end": 12.8
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 13.04,
+  "end": 13.184
+ },
+ {
+  "text": "She",
+  "type": "word",
+  "start": 13.232,
+  "end": 13.28
+ },
+ {
+  "text": "munches",
+  "type": "word",
+  "start": 13.36,
+  "end": 13.76
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 13.84,
+  "end": 13.92
+ },
+ {
+  "text": "leaves",
+  "type": "word",
+  "start": 14,
+  "end": 14.32
+ },
+ {
+  "text": "at",
+  "type": "word",
+  "start": 14.4,
+  "end": 14.48
+ },
+ {
+  "text": "the",
+  "type": "word",
+  "start": 14.56,
+  "end": 14.64
+ },
+ {
+  "text": "top.",
+  "type": "word",
+  "start": 14.84,
+  "end": 15.08
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 15.12,
+  "end": 15.44
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 15.6,
+  "end": 15.813
+ },
+ {
+  "text": "Triceratops",
+  "type": "word",
+  "start": 15.867,
+  "end": 16.8
+ },
+ {
+  "text": "has",
+  "type": "word",
+  "start": 16.88,
+  "end": 17.12
+ },
+ {
+  "text": "three",
+  "type": "word",
+  "start": 17.2,
+  "end": 17.52
+ },
+ {
+  "text": "horns.",
+  "type": "word",
+  "start": 17.6,
+  "end": 18.578
+ },
+ {
+  "text": "[counting",
+  "type": "word",
+  "start": 18.596,
+  "end": 18.631
+ },
+ {
+  "text": "slowly]",
+  "type": "word",
+  "start": 18.649,
+  "end": 18.702
+ },
+ {
+  "text": "One,",
+  "type": "word",
+  "start": 18.72,
+  "end": 19.4
+ },
+ {
+  "text": "two,",
+  "type": "word",
+  "start": 19.44,
+  "end": 20.12
+ },
+ {
+  "text": "three!",
+  "type": "word",
+  "start": 20.16,
+  "end": 21.063
+ },
+ {
+  "text": "[curious]",
+  "type": "word",
+  "start": 21.086,
+  "end": 21.154
+ },
+ {
+  "text": "Can",
+  "type": "word",
+  "start": 21.177,
+  "end": 21.2
+ },
+ {
+  "text": "you",
+  "type": "word",
+  "start": 21.28,
+  "end": 21.36
+ },
+ {
+  "text": "count",
+  "type": "word",
+  "start": 21.44,
+  "end": 21.68
+ },
+ {
+  "text": "them?",
+  "type": "word",
+  "start": 21.8,
+  "end": 22.013
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 22.107,
+  "end": 22.293
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 22.387,
+  "end": 22.512
+ },
+ {
+  "text": "[excited]",
+  "type": "word",
+  "start": 22.544,
+  "end": 22.72
+ },
+ {
+  "text": "Look",
+  "type": "word",
+  "start": 22.8,
+  "end": 22.88
+ },
+ {
+  "text": "up!",
+  "type": "word",
+  "start": 23.04,
+  "end": 23.52
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 23.76,
+  "end": 23.808
+ },
+ {
+  "text": "Pteranodon",
+  "type": "word",
+  "start": 23.824,
+  "end": 24.56
+ },
+ {
+  "text": "is",
+  "type": "word",
+  "start": 24.64,
+  "end": 24.72
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 24.96,
+  "end": 24.987
+ },
+ {
+  "text": "flying",
+  "type": "word",
+  "start": 25.013,
+  "end": 25.44
+ },
+ {
+  "text": "reptile.",
+  "type": "word",
+  "start": 25.52,
+  "end": 26.52
+ },
+ {
+  "text": "[playful]",
+  "type": "word",
+  "start": 26.56,
+  "end": 26.624
+ },
+ {
+  "text": "Flap,",
+  "type": "word",
+  "start": 26.64,
+  "end": 27
+ },
+ {
+  "text": "flap,",
+  "type": "word",
+  "start": 27.04,
+  "end": 27.52
+ },
+ {
+  "text": "whoosh!",
+  "type": "word",
+  "start": 27.6,
+  "end": 28.2
+ },
+ {
+  "text": "[long",
+  "type": "word",
+  "start": 28.24,
+  "end": 28.52
+ },
+ {
+  "text": "pause]",
+  "type": "word",
+  "start": 28.66,
+  "end": 28.823
+ },
+ {
+  "text": "[gentle]",
+  "type": "word",
+  "start": 28.846,
+  "end": 28.937
+ },
+ {
+  "text": "Time",
+  "type": "word",
+  "start": 28.96,
+  "end": 29.2
+ },
+ {
+  "text": "for",
+  "type": "word",
+  "start": 29.28,
+  "end": 29.36
+ },
+ {
+  "text": "bed,",
+  "type": "word",
+  "start": 29.44,
+  "end": 29.64
+ },
+ {
+  "text": "dinosaurs.",
+  "type": "word",
+  "start": 29.68,
+  "end": 30.973
+ },
+ {
+  "text": "[warm]",
+  "type": "word",
+  "start": 30.987,
+  "end": 31.027
+ },
+ {
+  "text": "T-rex",
+  "type": "word",
+  "start": 31.04,
+  "end": 31.6
+ },
+ {
+  "text": "gives",
+  "type": "word",
+  "start": 31.64,
+  "end": 31.84
+ },
+ {
+  "text": "a",
+  "type": "word",
+  "start": 32.08,
+  "end": 32.24
+ },
+ {
+  "text": "great",
+  "type": "word",
+  "start": 32.4,
+  "end": 32.56
+ },
+ {
+  "text": "big",
+  "type": "word",
+  "start": 32.64,
+  "end": 32.96
+ },
+ {
+  "text": "goodnight",
+  "type": "word",
+  "start": 33.04,
+  "end": 33.52
+ },
+ {
+  "text": "roar!",
+  "type": "word",
+  "start": 33.76,
+  "end": 34.48
+ }
+]

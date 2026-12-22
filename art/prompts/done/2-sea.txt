@@ -1,0 +1,24 @@
+Please make 11 images for my toddler pop-up book, one after another without stopping to ask me. Only generate images: do not post, share, send or schedule anything.
+
+STYLE FOR EVERY IMAGE: Same handmade cut-paper collage style as the first rooster, cow and pig sheet: layered pieces of paper hand painted with gouache, visible dry brush strokes and pigment grain, slightly wobbly scissor-cut edges, small soft shadows between the layers, rounded friendly toddler shapes, big simple black dot eyes, rosy cheeks. No text, letters, numbers, labels or watermarks anywhere.
+
+CHARACTER SHEETS. Landscape 3:2, highest resolution. Six separate die-cut puppets, 3 columns and 2 rows, wide gaps, nothing touching or overlapping, nothing cropped. Each has a thin off-white paper border around its whole silhouette. The bottom row shows the very same three characters as the top row, same design and same size, in their second pose. Background perfectly flat pure #FF00FF, no shadow on the background.
+chars-sea-1.png: column 1: a big round blue whale with a pale belly, top row smiling, mouth closed, bottom row mouth open, a tall fountain of paper water from the blowhole; column 2: a green sea turtle with a patterned shell, top row swimming, flippers down, bottom row swimming, flippers up, laughing; column 3: a tomato red crab, top row claws down, bottom row claws raised and open, dancing.
+chars-sea-2.png: column 1: a pale coral pink jellyfish with ribbon tentacles and a face, top row tentacles hanging straight, bottom row tentacles curled up, bell glowing yellow, laughing; column 2: a small orange and white striped fish, top row mouth closed, bottom row mouth open, leaping, tail bent; column 3: a violet octopus, top row arms down, bottom row waving four arms, mouth open.
+chars-sea-3.png: column 1: a chubby yellow starfish with a face, top row smiling, bottom row winking and laughing, arms stretched; column 2: a scalloped lilac clam shell with a face, top row shell closed, bottom row shell wide open showing one big white pearl; column 3: a teal seahorse with orange fins, top row tail curled tight, bottom row tail uncurled, mouth open.
+chars-sea-4.png: column 1: a wooden treasure chest with gold bands, top row lid shut, bottom row lid wide open, overflowing with gold coins and jewels; column 2: a silver blue dolphin, top row swimming level, bottom row leaping in an arc, mouth open; column 3: a yellow spotted pufferfish, top row small and flat, bottom row puffed up into a big round spiky ball, surprised face, clearly larger.
+
+STAGE SCENERY. Landscape 3:2, highest resolution. Two separate long paper cut-outs, one above the other, each running the full width of the image from the left edge to the right edge, with a clear flat #FF00FF gap between them. The upper one is tall and fills the top 62 percent: a complete painted scene with its own sky, straight along the bottom, with a wavy scissor-cut outline along the top. The lower one is a low strip in the bottom 28 percent, straight along the bottom, with an uneven cut-out outline along the top. Thin off-white paper border on the cut outlines. No characters, people or animals unless named. Everything outside the two cut-outs is perfectly flat pure #FF00FF.
+scene-sea-1.png: upper: a sunny turquoise sea horizon with big curling waves, small clouds and a tiny lighthouse on a rock on the left. Lower: a row of rolling blue wave crests with white foam.
+scene-sea-2.png: upper: clear shallow blue water with sun rays, tall kelp at both ends and rounded coral arches. Lower: orange, yellow and pink corals with sea grass.
+scene-sea-3.png: upper: warm teal water over sandy dunes, a sunken wooden ship on the right, a big rock arch on the left. Lower: sand ripples with shells, pebbles and small sea plants.
+scene-sea-4.png: upper: the deep dark indigo sea with a tall underwater mountain, glowing dots of plankton and giant kelp. Lower: dark blue rocks with glowing turquoise sea anemones.
+scene-sea-5.png: upper: a peach and gold sunset sky over the sea with big round clouds and a tropical island with palms on the right. Lower: tall playful wave crests with splashes.
+
+PAGE GROUND. Landscape 3:2, full bleed, seen straight from above, very simple and low contrast so that characters stand out on top. Painted gouache paper, no characters, no objects, no horizon, no border.
+ground-sea.png: a sandy sea floor: turquoise fading into pale sand with a few painted ripples.
+
+BOOK COVER. Portrait 4:5, full bleed, highest resolution. The characters fill the lower two thirds. Keep the top third a calm, nearly empty area of painted paper because I add the title myself.
+cover-sea.png: the big round blue whale leaping out of curling waves with a tall fountain, small orange fish around it; turquoise background.
+
+When you finish, give me all the images together in one zip file, using the file names above.
