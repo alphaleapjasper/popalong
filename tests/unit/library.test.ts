@@ -1,6 +1,5 @@
-import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { bookcaseArt, roleOf } from '../../src/data/bookcase';
+import { dressingFor, roleOf } from '../../src/data/bookcase';
 import { findBook, LIBRARY } from '../../src/data/library';
 import { BOOK_IDS } from '../../src/data/types';
 
@@ -49,10 +48,13 @@ describe('the library', () => {
       for (const spread of book.spreads) expect(spread.text.split(/\s+/).length).toBeLessThanOrEqual(13);
   });
 
-  it('has a picture for everything on the bookcase, and a sound for everyone who lives there', () => {
-    expect(bookcaseArt().filter((art) => !existsSync(`public/art/${art}.webp`))).toEqual([]);
-    const friends = bookcaseArt().filter((art) => art.endsWith('-a')).map((art) => art.slice(0, -2));
+  it('has a sound for everyone who lives on the bookcase', () => {
+    const friends = [2, 3, 5].flatMap((columns) => dressingFor(columns).friends.map(({ art }) => art));
     expect(friends.filter((art) => !roleOf(art))).toEqual([]);
+  });
+
+  it('has a view for every shelf, whatever the shape of the screen', () => {
+    for (const columns of [2, 3, 5]) expect(dressingFor(columns).views).toHaveLength(Math.ceil(LIBRARY.length / columns));
   });
 
   it('names at least one thing aloud on every page of the finding-out books', () => {

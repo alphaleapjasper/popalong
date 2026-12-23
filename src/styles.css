@@ -1,9 +1,12 @@
 :root {
-  --paper: #fff8ea;
-  --paper-shade: #ecdcc0;
+  --paper: #fffaf0;
+  --paper-shade: #e2c9a0;
   --ink: #3a2636;
-  --wall: #8fd3ea;
-  --shadow: rgb(58 24 38 / 28%);
+  --wall: #9adcf7;
+  --shadow: rgb(38 18 58 / 30%);
+  /* Light from the top left, like the lamps in the scene. */
+  --clay:
+    inset 0 0.09em 0.05em rgb(255 255 255 / 95%), inset 0 -0.16em 0.22em rgb(190 140 80 / 28%), inset 0.05em 0 0.1em rgb(255 255 255 / 70%);
   --edge: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
   --disc: clamp(56px, 8.4vmin, 84px);
   font-family: Andika, sans-serif;
@@ -90,18 +93,41 @@ button {
   white-space: nowrap;
 }
 
-/* A scrap of coloured paper on a pale mount, cut into a letter. */
+/* Hidden, not gone: it keeps the space where the clay letters stand. */
+.masthead.sculpted .letter {
+  opacity: 0;
+}
+
+/* A fat clay letter on a pale mount. */
 .letter {
+  position: relative;
   display: inline-block;
   font-family: 'Londrina Solid', Andika, sans-serif;
   font-weight: 900;
   line-height: 1;
   color: var(--ink);
   rotate: var(--tilt);
-  -webkit-text-stroke: 0.15em var(--paper);
+  -webkit-text-stroke: 0.17em var(--paper);
   paint-order: stroke fill;
-  filter: drop-shadow(0 0.045em 0.02em var(--shadow));
+  text-shadow:
+    0 0.025em 0 #ecd6ae,
+    0 0.05em 0 #dfc394,
+    0 0.075em 0 #cfb07e,
+    0 0.13em 0.1em rgb(38 18 58 / 38%);
   margin-inline: 0.012em;
+}
+
+/* The shine along the top, and the shade underneath, that make it look plump. */
+.letter::after {
+  content: attr(data-letter);
+  position: absolute;
+  inset: 0;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  color: transparent;
+  background: linear-gradient(rgb(255 255 255 / 62%) 16%, rgb(255 255 255 / 0%) 46%, rgb(60 0 60 / 0%) 62%, rgb(60 0 60 / 26%) 92%);
+  background-clip: text;
+  -webkit-background-clip: text;
 }
 
 .gap {
@@ -154,28 +180,61 @@ button {
 }
 
 .disc {
+  --face: var(--paper);
+  --side: var(--paper-shade);
   display: grid;
   flex: none;
   place-items: center;
   width: var(--disc);
   height: var(--disc);
-  border-radius: 50% 47% 52% 48% / 48% 52% 47% 50%;
-  background: var(--paper);
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 24%, color-mix(in oklab, var(--face) 35%, white) 0%, var(--face) 58%, color-mix(in oklab, var(--face) 88%, var(--side)) 100%);
   color: var(--ink);
+  font-size: calc(var(--disc) * 0.72);
   box-shadow:
-    0 5px 0 var(--paper-shade),
-    0 9px 14px var(--shadow);
+    var(--clay),
+    0 6px 0 var(--side),
+    0 13px 18px var(--shadow);
   pointer-events: auto;
   transition:
-    translate 120ms ease-out,
+    translate 140ms cubic-bezier(0.3, 1.6, 0.5, 1),
+    scale 140ms cubic-bezier(0.3, 1.6, 0.5, 1),
     box-shadow 120ms ease-out;
+}
+
+@media (hover: hover) {
+  .disc:hover {
+    scale: 1.07;
+  }
 }
 
 .disc:active {
   translate: 0 5px;
+  scale: 0.97;
   box-shadow:
-    0 0 0 var(--paper-shade),
-    0 3px 6px var(--shadow);
+    var(--clay),
+    0 1px 0 var(--side),
+    0 4px 7px var(--shadow);
+}
+
+.next {
+  --face: #ffd447;
+  --side: #dc9a1c;
+}
+
+.back {
+  --face: #9fdcf6;
+  --side: #5aa6cc;
+}
+
+.home {
+  --face: #ffb3a4;
+  --side: #dc7a68;
+}
+
+.sound {
+  --face: #c9eaa4;
+  --side: #8abb5c;
 }
 
 .disc svg {
@@ -217,11 +276,12 @@ button {
   flex: 0 1 auto;
   max-width: 30em;
   padding: 0.42em 0.95em 0.5em;
-  border-radius: 16px 22px 15px 24px / 20px 15px 23px 16px;
-  background: var(--paper);
+  border-radius: 1.05em;
+  background: linear-gradient(#ffffff, var(--paper) 55%, #fdf0d8);
   box-shadow:
-    0 4px 0 var(--paper-shade),
-    0 9px 16px var(--shadow);
+    var(--clay),
+    0 6px 0 var(--paper-shade),
+    0 14px 20px var(--shadow);
   font-size: clamp(20px, min(2.7vw, 4.6vh), 36px);
   font-weight: 700;
   line-height: 1.32;
@@ -239,15 +299,19 @@ button {
   display: inline-block;
   border-radius: 0.28em;
   padding-inline: 0.08em;
-  transition: background-color 90ms linear;
+  transition:
+    background-color 90ms linear,
+    scale 160ms cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
 .word.spoken {
-  background: color-mix(in oklab, var(--ink) 34%, var(--paper));
+  background: color-mix(in oklab, var(--ink) 32%, var(--paper));
+  scale: 1.04;
 }
 
 .next.ready {
-  background: #ffd23f;
+  --face: #7fdc6a;
+  --side: #45a83c;
   animation: ready 1.1s cubic-bezier(0.3, 0, 0.3, 1) infinite;
 }
 
@@ -303,8 +367,11 @@ button {
 }
 
 @keyframes letter {
-  from {
-    transform: translateY(0.5em) scale(0);
+  0% {
+    transform: translateY(0.6em) scale(0);
+  }
+  60% {
+    transform: translateY(-0.12em) scale(1.16, 1.08);
   }
 }
 
@@ -319,11 +386,12 @@ button {
   height: fit-content;
   max-width: min(26em, 86vw);
   padding: 20px 28px 24px;
-  border-radius: 22px 18px 24px 17px;
-  background: var(--paper);
+  border-radius: 26px;
+  background: linear-gradient(#ffffff, var(--paper));
   box-shadow:
-    0 5px 0 var(--paper-shade),
-    0 12px 24px var(--shadow);
+    var(--clay),
+    0 6px 0 var(--paper-shade),
+    0 14px 26px var(--shadow);
   font-size: clamp(18px, 2.6vmin, 24px);
   text-align: center;
   pointer-events: auto;
@@ -336,7 +404,10 @@ button {
 .note-action {
   padding: 0.5em 1.3em 0.55em;
   border-radius: 999px;
-  background: #ffd23f;
+  background: #ffd447;
+  box-shadow:
+    var(--clay),
+    0 5px 0 #dc9a1c;
   font-weight: 700;
 }
 
@@ -393,6 +464,11 @@ button {
   .next.ready,
   .burst .letter {
     animation: none;
+  }
+
+  .word.spoken,
+  .disc:hover {
+    scale: 1;
   }
 
   .masthead,

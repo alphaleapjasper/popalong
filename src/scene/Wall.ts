@@ -1,29 +1,16 @@
-import {
-  BoxGeometry,
-  Color,
-  ExtrudeGeometry,
-  Group,
-  Mesh,
-  MeshLambertMaterial,
-  PlaneGeometry,
-  Shape,
-  type BufferGeometry,
-  type Material,
-  type Texture,
-} from 'three';
+import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, type Material } from 'three';
 import type { Bookcase, Screen } from '../core/bookcase';
-import { backdropArt, type Backdrop, type Dressing } from '../data/bookcase';
-import { spriteInfo, WALLPAPER, type ArtFolder } from './art';
-import { cutoutFront } from './paper';
+import type { Dressing, View } from '../data/bookcase';
+import { factsOf } from '../data/toys';
+import type { ArtFolder } from './art';
 import type { Ruler } from './ruler';
 
-const MORNING = new Color('#8fd3ea');
-const MIDNIGHT = new Color('#2b2958');
-/** The wavy top edge of a painting is only wanted on the first shelf. */
-const BELOW_THE_WAVES = 0.82;
 /** The wall is a little further away than the books, so it has to be a little wider than the screen. */
-const SPARE = 1.12;
-const SKY_TILE = 5;
+const SPARE = 1.35;
+/** These shine or float, so a shadow under them would look odd. */
+const ALOFT_SPIN = 0.2;
+/** How far behind the front of the shelf the scenery stands, in book heights. Far enough that no tree pokes through a cover. */
+const RECESS = 0.32;
 
 /** A slice of the page that can be hidden while it is off the screen. */
 export interface Band {
@@ -32,7 +19,7 @@ export interface Band {
   readonly bottom: number;
 }
 
-/** A picture still to be put up, and the part of the page it belongs to. */
+/** Something still to be put up, and the part of the page it belongs to. */
 export interface Chore {
   readonly top: number;
   readonly bottom: number;
@@ -41,49 +28,51 @@ export interface Chore {
   readonly run: () => Promise<void>;
 }
 
-/** Everything on the bookcase that is not a book: sky, scenery, ledges and floor. */
+/** Everything on the bookcase that is not a book: sky, hills, trees and ledges. */
 export class Wall {
-  /** Stays in front of the reader, however far the bookcase has moved. */
-  readonly sky: Mesh<PlaneGeometry, MeshLambertMaterial>;
   readonly bands: Band[] = [];
-  /** The paintings, in case only some of them are needed straight away. */
+  /** The scenery, in case only some of it is needed straight away. */
   readonly chores: Chore[] = [];
-  private readonly art: ArtFolder;
-  private readonly ruler: Ruler;
-  private readonly screen: Screen;
-  private readonly geometries: BufferGeometry[] = [];
-  private readonly materials: Material[] = [];
-  private grain: Texture | null = null;
+  private readonly rubbish: { dispose(): void }[] = [];
   private gone = false;
 
-  constructor(art: ArtFolder, ruler: Ruler, screen: Screen) {
-    this.art = art;
-    this.ruler = ruler;
-    this.screen = screen;
-    const size = Math.max(screen.width, screen.height) * ruler.unit * 1.7;
-    this.sky = new Mesh(new PlaneGeometry(size, size), new MeshLambertMaterial({ color: MORNING }));
-    this.sky.position.z = -0.06;
-    this.sky.receiveShadow = true;
-    this.geometries.push(this.sky.geometry);
-    this.materials.push(this.sky.material);
-  }
+  constructor(
+    private readonly art: ArtFolder,
+    private readonly ruler: Ruler,
+    private readonly screen: Screen,
+    private readonly paint: MeshStandardMaterial,
+  ) {}
 
-  /** Puts up the shelves. The paintings are left as chores. */
+  /** Puts up the shelves. The trees and clouds are left as chores. */
   build(plan: Bookcase, dressing: Dressing): void {
     const { bookHeight, shelves } = plan;
-    const trim = bookHeight * 0.16;
-    this.chores.push({ top: -Infinity, bottom: Infinity, essential: true, run: () => this.paintSky() });
+    const views = shelves.map((_, i) => dressing.views[i] ?? dressing.floor);
     shelves.forEach(({ top, ledge }, i) => {
-      const band = this.addBand(i ? top - trim : -this.screen.height, ledge + trim);
-      this.addLedge(band.group, ledge, bookHeight);
-      const painting = dressing.backdrops[i];
-      if (!painting) return;
-      // Neighbouring paintings overlap behind the ledge between them, so no sky shows through.
-      const [from, to] = [i ? top - trim : top * 0.42, ledge + trim * 0.25];
-      this.hang(band.group, painting, plan.columns, from, to, i === 0, i);
+      const view = views[i] ?? dressing.floor;
+      const next = views[i + 1] ?? dressing.floor;
+      const from = i ? top - bookHeight * 0.16 : -this.screen.height * 1.5;
+      const band = this.addBand(from, ledge + bookHeight * 0.16);
+      const start = i ? top - bookHeight * 0.16 : Math.min(0, top - bookHeight);
+      const behind = this.recess(band.group, bookHeight);
+      this.addSky(behind, from, ledge + bookHeight * 0.16, view.sky, next.sky, i === 0);
+      this.addHills(behind, view, ledge, bookHeight, i);
+      this.addLedge(band.group, view, ledge, bookHeight, i);
+      this.furnish(behind, view, start, ledge, bookHeight, 0.1);
     });
-    const ground = this.addBand(plan.floor - trim, plan.height + this.screen.height);
-    this.hang(ground.group, dressing.floor, plan.columns, plan.floor - trim, plan.height + this.screen.height * 0.04, false, shelves.length);
+    const { floor } = dressing;
+    const from = plan.floor - bookHeight * 0.16;
+    const ground = this.addBand(from, plan.height + this.screen.height);
+    const foot = plan.height - (plan.height - plan.floor) * 0.05;
+    const behind = this.recess(ground.group, bookHeight);
+    this.addSky(behind, from, plan.height + this.screen.height, floor.sky, '#1d2152', false);
+    this.addHills(behind, floor, foot, bookHeight * 1.05, 11);
+    this.addLedge(ground.group, floor, foot, bookHeight * 1.6, 12);
+    this.furnish(behind, floor, from, foot, bookHeight, 0.18);
+  }
+
+  private keep<T extends { dispose(): void }>(thing: T): T {
+    this.rubbish.push(thing);
+    return thing;
   }
 
   private addBand(top: number, bottom: number): Band {
@@ -92,107 +81,140 @@ export class Wall {
     return band;
   }
 
-  private async paintSky(): Promise<void> {
-    try {
-      const paper = (await this.art.load(WALLPAPER)).clone();
-      if (this.gone) return;
-      const tiles = this.sky.geometry.parameters.height / SKY_TILE;
-      paper.repeat.set(tiles, tiles);
-      this.grain = paper;
-      this.sky.material.map = paper;
-      this.sky.material.needsUpdate = true;
-    } catch {
-      // Without its paint the sky is simply plain blue.
-    }
+  /** Somewhere for the scenery, set back from the books. */
+  private recess(into: Group, bookHeight: number): Group {
+    const behind = new Group();
+    behind.position.z = -RECESS * bookHeight * this.ruler.unit;
+    into.add(behind);
+    return behind;
   }
 
-  /** Fills the space between two heights with a painting, standing on the lower one. */
-  private hang(into: Group, backdrop: Backdrop, columns: number, from: number, to: number, wavy: boolean, order: number): void {
-    const name = backdropArt(backdrop.scene, columns);
-    const { w, h } = spriteInfo(name);
+  /** One stretch of sky, fading into the next. */
+  private addSky(into: Group, from: number, to: number, above: string, below: string, isFirst: boolean): void {
+    const { unit, y } = this.ruler;
+    const width = this.screen.width * unit * SPARE * 1.2;
+    const geometry = this.keep(new BufferGeometry());
+    // Paler towards the hills, like a real sky. The very top is held back, so the title always has the same blue behind it.
+    const stops = isFirst ? [from, to - (to - from) * 0.3, to] : [from, to];
+    const points = stops.flatMap((at) => [-width / 2, y(at), 0, width / 2, y(at), 0]);
+    const colours = stops.flatMap((_, i) => {
+      const colour = new Color(above);
+      if (i === stops.length - 1) colour.lerp(new Color(below), 0.25).lerp(new Color('#ffffff'), 0.3);
+      return [...colour.toArray(), ...colour.toArray()];
+    });
+    const faces = stops.slice(1).flatMap((_, i) => [i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3]);
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
+    geometry.setAttribute('color', new BufferAttribute(new Float32Array(colours), 3));
+    geometry.setIndex(faces);
+    const sky = new Mesh(geometry, this.keep(new MeshBasicMaterial({ vertexColors: true })));
+    sky.position.z = -0.1;
+    into.add(sky);
+  }
+
+  /** Two rows of plump hills behind the books. */
+  private addHills(into: Group, view: View, ledge: number, bookHeight: number, seed: number): void {
     const { unit, y } = this.ruler;
     const width = this.screen.width * unit * SPARE;
-    const highest = wavy ? 1 : BELOW_THE_WAVES;
-    const wanted = (to - from) * unit;
-    // As small as it can be while still covering the space.
-    const full = Math.max(width, (wanted * w) / h / highest);
-    const natural = (full * h) / w;
-    const height = wavy ? Math.min(wanted, natural) : wanted;
-    const lowest = wavy ? 1 - height / natural : Math.max(0, highest - height / natural) * 0.5;
-
-    const geometry = new PlaneGeometry(width, height);
-    const uv = geometry.getAttribute('uv');
-    const share = width / full;
-    for (let i = 0; i < uv.count; i += 1)
-      uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) * share, lowest + (uv.getY(i) * height) / natural);
-    this.geometries.push(geometry);
-    const run = async (): Promise<void> => {
-      const map = await this.art.load(name).catch(() => null);
-      if (!map || this.gone) return; // The sky shows through instead.
-      const material = cutoutFront(map);
-      material.color.setScalar(1 - backdrop.strength);
-      material.emissive.set(backdrop.veil).multiplyScalar(backdrop.strength);
-      const painting = new Mesh(geometry, material);
-      painting.position.set(0, y(to) + height / 2, -0.004 * order);
-      painting.receiveShadow = true;
-      this.materials.push(material);
-      into.add(painting);
-    };
-    this.chores.push({ top: from, bottom: to, essential: true, run });
+    const size = bookHeight * unit;
+    view.hills.forEach((colour, row) => {
+      const tall = size * (row ? 0.34 : 0.56);
+      const shape = new Shape();
+      const steps = 60;
+      const top = (x: number): number => tall * (0.66 + 0.24 * Math.sin((x / size) * 1.7 + seed * 2.1 + row * 2) + 0.12 * Math.sin((x / size) * 4.3 + seed + row));
+      shape.moveTo(-width / 2, -size * 0.05);
+      for (let i = 0; i <= steps; i += 1) {
+        const x = (i / steps - 0.5) * width;
+        shape.lineTo(x, top(x));
+      }
+      shape.lineTo(width / 2, -size * 0.05);
+      shape.closePath();
+      const soft = size * 0.035;
+      const geometry = this.keep(new ExtrudeGeometry(shape, { depth: size * 0.03, bevelEnabled: true, bevelThickness: soft, bevelSize: soft, bevelSegments: 5, curveSegments: 2 }));
+      const hill = new Mesh(geometry, this.matt(colour));
+      hill.position.set(0, y(ledge) - soft, -size * 0.06 + row * size * 0.045);
+      hill.receiveShadow = true;
+      hill.castShadow = row > 0;
+      into.add(hill);
+    });
   }
 
-  /** A ledge with a scalloped paper trim. */
-  private addLedge(into: Group, at: number, bookHeight: number): void {
+  private matt(colour: string): Material {
+    return this.keep(new MeshStandardMaterial({ color: colour, roughness: 0.92 }));
+  }
+
+  /** A thick wooden shelf with turf spilling over its edge. */
+  private addLedge(into: Group, view: View, at: number, bookHeight: number, seed: number): void {
     const { unit, y } = this.ruler;
-    const width = this.screen.width * unit * 1.3;
-    const [thick, deep, frill] = [0.046, 0.28, 0.078].map((share) => share * bookHeight * unit) as [number, number, number];
-    const paper = new MeshLambertMaterial({ color: '#fff1d6' });
-    const board = new BoxGeometry(width, thick, deep);
-    const outline = new Shape();
-    const step = width / Math.max(8, Math.round(width / (frill * 2)));
-    outline.moveTo(-width / 2, 0);
-    for (let x = -width / 2; x < width / 2 - step / 2; x += step)
-      outline.bezierCurveTo(x, -frill * 1.3, x + step, -frill * 1.3, x + step, 0);
-    outline.closePath();
-    const edge = 0.04 * thick;
-    const trim = new ExtrudeGeometry(outline, { depth: thick * 0.2, bevelEnabled: false });
-    const boardMesh = new Mesh(board, paper);
-    boardMesh.position.set(0, y(at) - thick / 2, deep / 2);
-    const trimMesh = new Mesh(trim, paper);
-    trimMesh.position.set(0, y(at) - thick + edge, deep - thick * 0.2);
-    for (const mesh of [boardMesh, trimMesh]) {
+    const size = bookHeight * unit;
+    const width = this.screen.width * unit * SPARE;
+    const [thick, deep, back] = [size * 0.075, size * 0.34, size * RECESS];
+    const soft = thick * 0.42;
+    const rounded = (w: number, h: number): Shape => {
+      const shape = new Shape();
+      shape.moveTo(-w / 2, -h / 2);
+      shape.lineTo(w / 2, -h / 2);
+      shape.lineTo(w / 2, h / 2);
+      shape.lineTo(-w / 2, h / 2);
+      shape.closePath();
+      return shape;
+    };
+    const bevel = { bevelEnabled: true, bevelThickness: soft, bevelSize: soft, bevelSegments: 5 };
+    const board = this.keep(new ExtrudeGeometry(rounded(width, thick - soft * 2), { depth: deep + back - soft * 2, ...bevel }));
+    const plank = new Mesh(board, this.matt('#e8b98a'));
+    plank.position.set(0, y(at) - thick * 0.86, soft - back);
+
+    // The turf hangs over in uneven scallops.
+    const lip = new Shape();
+    const step = size * 0.092;
+    const count = Math.ceil(width / step);
+    lip.moveTo(-width / 2, thick * 0.3);
+    lip.lineTo(-width / 2, 0);
+    for (let i = 0; i < count; i += 1) {
+      const x = -width / 2 + i * step;
+      const drop = thick * (0.62 + 0.32 * Math.sin(i * 2.3 + seed) + 0.2 * Math.sin(i * 5.1 + seed));
+      lip.bezierCurveTo(x + step * 0.08, -drop * 1.3, x + step * 0.92, -drop * 1.3, x + step, 0);
+    }
+    lip.lineTo(width / 2 + step, thick * 0.3);
+    lip.closePath();
+    const puff = thick * 0.2;
+    const turf = this.matt(view.turf);
+    const drape = new Mesh(this.keep(new ExtrudeGeometry(lip, { depth: thick * 0.12, bevelEnabled: true, bevelThickness: puff, bevelSize: puff * 0.7, bevelSegments: 4, curveSegments: 7 })), turf);
+    drape.position.set(0, y(at) - thick * 0.3, deep - puff);
+    const top = new Mesh(this.keep(new ExtrudeGeometry(rounded(width, thick * 0.1), { depth: deep + back - soft, bevelEnabled: true, bevelThickness: puff * 0.6, bevelSize: puff * 0.4, bevelSegments: 3 })), turf);
+    top.position.set(0, y(at) - thick * 0.1, puff - back);
+    for (const mesh of [plank, drape, top]) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       into.add(mesh);
     }
-    this.geometries.push(board, trim);
-    this.materials.push(paper);
   }
 
-  /** A thread from the top of something up to somewhere out of sight. */
-  addThread(into: Group, from: number, length: number): void {
-    const { unit } = this.ruler;
-    const geometry = new PlaneGeometry(Math.max(1.6, this.screen.height / 500) * unit, length);
-    const material = new MeshLambertMaterial({ color: '#fff8ea' });
-    const thread = new Mesh(geometry, material);
-    thread.position.set(0, from + length / 2, -0.01);
-    into.add(thread);
-    this.geometries.push(geometry);
-    this.materials.push(material);
-  }
-
-  /** `day` runs from 0 in the morning to 1 at bedtime. `up` is how far the bookcase has moved. */
-  show(day: number, up: number): void {
-    const { material, geometry } = this.sky;
-    // The grain averages a little under white, so lift the paint to land on the chosen colour.
-    material.color.lerpColors(MORNING, MIDNIGHT, day).multiplyScalar(material.map ? 1.2 : 1);
-    if (this.grain) this.grain.offset.y = (-up / geometry.parameters.height) * this.grain.repeat.y;
+  /** Trees, houses, clouds and stars, which arrive when they are ready. */
+  private furnish(into: Group, view: View, top: number, ledge: number, bookHeight: number, forward: number): void {
+    const { unit, x, y } = this.ruler;
+    const size = bookHeight * unit;
+    const add = (prop: string, across: number, foot: number, tall: number, depth: number, stands: boolean): void => {
+      const run = async (): Promise<void> => {
+        const model = await this.art.model(prop).catch(() => null);
+        if (!model || this.gone) return; // The hills are pretty enough without it.
+        const { low, high } = factsOf(prop).a;
+        const thing = new Mesh(model.mesh.geometry, this.paint);
+        const scale = (tall * size) / (high[1] - low[1]);
+        thing.scale.setScalar(scale);
+        thing.position.set(x(across * this.screen.width), y(foot) - (stands ? low[1] * scale : ((low[1] + high[1]) / 2) * scale), depth * size);
+        thing.rotation.y = (across - 0.5) * -ALOFT_SPIN;
+        thing.castShadow = stands;
+        thing.receiveShadow = stands;
+        into.add(thing);
+      };
+      this.chores.push({ top: foot - bookHeight, bottom: foot, essential: false, run });
+    };
+    for (const [prop, across, tall] of view.props) add(prop, across, ledge, tall, forward * 0.6, true);
+    for (const [prop, across, down, tall] of view.aloft) add(prop, across, top + (ledge - top) * down, tall, -0.02, false);
   }
 
   dispose(): void {
     this.gone = true;
-    this.grain?.dispose();
-    for (const geometry of this.geometries.splice(0)) geometry.dispose();
-    for (const material of this.materials.splice(0)) material.dispose();
+    for (const thing of this.rubbish.splice(0)) thing.dispose();
   }
 }

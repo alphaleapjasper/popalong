@@ -8,7 +8,6 @@ export const grapesBook: BookDef = {
   titleLines: ['The Fox', 'and the Grapes'],
   lesson: 'story',
   cover: 'cover-grapes',
-  ground: 'ground-grapes',
   music: 'music-hare',
   titleVoice: 'title-grapes',
   theme: { board: '#7b4fa8', letters: ['#ffd23f', '#ff9a4d', '#fff6df', '#a8e08a'], table: '#b59ad8' },

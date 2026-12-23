@@ -8,7 +8,6 @@ export const hareBook: BookDef = {
   titleLines: ['The Tortoise', 'and the Hare'],
   lesson: 'story',
   cover: 'cover-hare',
-  ground: 'ground-hare',
   music: 'music-hare',
   titleVoice: 'title-hare',
   theme: { board: '#3f8f5b', letters: ['#ffd23f', '#ff7a59', '#fff6df', '#8fd8f2'], table: '#7cc47f' },

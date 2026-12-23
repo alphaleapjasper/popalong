@@ -8,7 +8,6 @@ export const cocoBook: BookDef = {
   titleLines: ['What Colour', 'Is Coco?'],
   lesson: 'colours',
   cover: 'cover-coco',
-  ground: 'ground-coco',
   music: 'music-coco',
   titleVoice: 'title-coco',
   theme: {

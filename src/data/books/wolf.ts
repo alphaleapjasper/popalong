@@ -8,7 +8,6 @@ export const wolfBook: BookDef = {
   titleLines: ['The Boy Who', 'Cried Wolf'],
   lesson: 'story',
   cover: 'cover-wolf',
-  ground: 'ground-wolf',
   music: 'music-sun',
   titleVoice: 'title-wolf',
   theme: { board: '#2f6f9f', letters: ['#fff6df', '#ffd23f', '#ff8a5c', '#a8e08a'], table: '#8fbf6a' },

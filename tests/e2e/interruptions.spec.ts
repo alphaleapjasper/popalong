@@ -72,8 +72,8 @@ test('double-tapping next on page four does not skip the ending', async ({ page 
 test.describe('with a poor connection', () => {
   test.use({ expectNetworkErrors: true });
 
-  test('a book whose pictures never arrive can still be put back', async ({ page }) => {
-    await page.route('**/ground-sun.webp', () => undefined);
+  test('a book whose scenery never arrives can still be put back', async ({ page }) => {
+    await page.route('**/silo.glb', () => undefined);
     await visit(page);
     await page.getByRole('button', { name: SUN }).click();
     await page.waitForTimeout(1500);
@@ -83,7 +83,7 @@ test.describe('with a poor connection', () => {
 
   test('a lost page can be tried again', async ({ page }) => {
     await openBook(page, SUN);
-    await page.route('**/scene-sun-4-back.webp', (route) => route.abort());
+    await page.route('**/pig.glb', (route) => route.abort());
     for (const number of [2, 3]) {
       await page.keyboard.press('ArrowRight');
       await pageIsOpen(page, number);
@@ -91,7 +91,7 @@ test.describe('with a poor connection', () => {
     await page.keyboard.press('ArrowRight');
     const again = page.getByRole('button', { name: 'Try again' });
     await again.waitFor({ timeout: 15_000 });
-    await page.unroute('**/scene-sun-4-back.webp');
+    await page.unroute('**/pig.glb');
     await again.click();
     await expect(again).toBeHidden({ timeout: 12_000 });
     await expect.poll(() => page.evaluate(() => (window as never as { popalong: { ready: boolean } }).popalong.ready)).toBe(true);
@@ -100,7 +100,7 @@ test.describe('with a poor connection', () => {
   test('a page that arrives after the book was put back leaves nothing behind', async ({ page }) => {
     let release = (): void => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/scene-sun-2-back.webp', async (route) => {
+    await page.route('**/coop.glb', async (route) => {
       await held;
       await route.continue();
     });
@@ -111,18 +111,36 @@ test.describe('with a poor connection', () => {
     await pageIsOpen(page, 1);
     release();
     await page.waitForTimeout(1200);
-    const spreads = await page.evaluate(() => (window as never as { popalong: { spreadsInBook: number } }).popalong.spreadsInBook);
-    expect(spreads).toBeLessThanOrEqual(2);
+    await expect.poll(async () => (await snapshot(page)).spreadsInBook, { timeout: 8000 }).toBeLessThanOrEqual(2);
     await isNotStuck(page);
   });
 });
 
-test('putting books back gives their pictures back to the device', async ({ page }) => {
+test('putting books back gives their memory back to the device', async ({ page }) => {
+  // Now and then somebody peeks over a book, and needs a little memory of their own. Not when things are kept calm.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await visit(page);
   // Otherwise pictures still arriving for the bookcase would be counted against the book.
   await picturesHaveArrived(page);
-  const inUse = (): Promise<number> => page.evaluate(() => (window as never as { popalong: { textures: number } }).popalong.textures);
-  const readOnce = async (): Promise<number> => {
+  interface Held {
+    readonly textures: number;
+    readonly shapes: number;
+  }
+  /** What the device is holding, once nothing more is arriving on the bookcase. */
+  const inUse = async (): Promise<Held> => {
+    let before = '';
+    let held: Held = { textures: 0, shapes: 0 };
+    await expect(async () => {
+      const { textures, shapes } = await snapshot(page);
+      held = { textures, shapes };
+      const now = JSON.stringify(held);
+      const isSteady = now === before;
+      before = now;
+      expect(isSteady).toBe(true);
+    }).toPass({ intervals: [1500], timeout: 20_000 });
+    return held;
+  };
+  const readOnce = async (): Promise<Held> => {
     await page.getByRole('button', { name: SUN }).click();
     await pageIsOpen(page, 1);
     await page.keyboard.press('ArrowRight');
@@ -130,10 +148,12 @@ test('putting books back gives their pictures back to the device', async ({ page
     await page.getByRole('button', { name: 'Back to the books' }).click();
     await shelfIsReady(page);
     await picturesHaveArrived(page);
-    await page.waitForTimeout(400);
     return inUse();
   };
+  await inUse();
   const first = await readOnce();
-  expect(await readOnce()).toBeLessThanOrEqual(first);
+  const second = await readOnce();
+  expect(second.textures).toBeLessThanOrEqual(first.textures);
+  expect(second.shapes).toBeLessThanOrEqual(first.shapes);
   expect(await snapshot(page)).toMatchObject({ scene: 'shelf' });
 });

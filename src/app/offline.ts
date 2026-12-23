@@ -1,31 +1,32 @@
-import { bookcaseArt } from '../data/bookcase';
+import { bookcaseModels } from '../data/bookcase';
 import { LIBRARY } from '../data/library';
-import { pictureFile, pictureSize, spreadArt, type PictureSize } from '../data/pictures';
+import { coverFile, fileSize, modelFile, spreadModels, type FileSize } from '../data/files';
 import type { BookDef } from '../data/types';
 import voices from '../data/voice.json';
 
 const sound = (name: string): string => `./audio/${name}.mp3`;
 const unique = (files: readonly string[]): string[] => [...new Set(files)];
 
-/** Sounds and pictures that belong to the shelf rather than to one book. */
-function sharedFiles(size: PictureSize): string[] {
+/** Sounds and models that belong to the shelf rather than to one book. */
+function sharedFiles(size: FileSize): string[] {
   const words = Object.keys(voices).filter((name) => /^(word|say)-/.test(name));
   const effects = ['music-shelf', 'page-turn', 'pop', 'tap', 'whoosh', 'found-all', 'cheer'];
-  return [...['grain', ...bookcaseArt()].map((name) => pictureFile(name, size)), ...[...words, ...effects].map(sound)];
+  return [...bookcaseModels().map((name) => modelFile(name, size)), ...[...words, ...effects].map(sound)];
 }
 
 /** Everything one book needs to be read without a connection. */
-export function bookFiles(book: BookDef, size: PictureSize = pictureSize()): string[] {
+export function bookFiles(book: BookDef, size: FileSize = fileSize()): string[] {
   const puppets = book.spreads.flatMap((spread) => spread.puppets);
   const voicesUsed = [book.titleVoice ?? [], ...book.spreads.map((s) => s.voice ?? []), ...puppets.map((p) => p.say ?? [])].flat();
   return unique([
-    ...[book.cover, book.ground, ...book.spreads.flatMap(spreadArt)].map((name) => pictureFile(name, size)),
+    coverFile(book.cover, size),
+    ...book.spreads.flatMap(spreadModels).map((name) => modelFile(name, size)),
     ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound)].map(sound),
     ...sharedFiles(size),
   ]);
 }
 
-export function libraryFiles(size: PictureSize = pictureSize()): string[] {
+export function libraryFiles(size: FileSize = fileSize()): string[] {
   return unique(LIBRARY.flatMap((book) => bookFiles(book, size)));
 }
 
@@ -33,7 +34,7 @@ export function libraryFiles(size: PictureSize = pictureSize()): string[] {
 function appFiles(): string[] {
   const loaded = performance.getEntriesByType('resource').map((entry) => new URL(entry.name));
   const own = loaded.filter((url) => url.origin === location.origin && url.pathname.includes('/assets/'));
-  return ['./', './manifest.webmanifest', './icon.svg', './icon-192.png', ...own.map((url) => url.href)];
+  return ['./', './manifest.webmanifest', './icon-192.png', ...own.map((url) => url.href)];
 }
 
 interface Connection {
@@ -65,7 +66,7 @@ async function keep(files: readonly string[]): Promise<void> {
 export async function startOffline(): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   await navigator.serviceWorker.register('./sw.js');
-  await keep([...appFiles(), ...sharedFiles(pictureSize()), ...LIBRARY.map((book) => pictureFile(book.cover))]);
+  await keep([...appFiles(), ...sharedFiles(fileSize()), ...LIBRARY.map((book) => coverFile(book.cover))]);
   if (hasDataToSpare()) await keep(libraryFiles());
 }
 

@@ -8,7 +8,6 @@ export const busBook: BookDef = {
   titleLines: ['Beep Beep,', 'Big Red Bus!'],
   lesson: 'vehicles',
   cover: 'cover-bus',
-  ground: 'ground-bus',
   music: 'music-bus',
   titleVoice: 'title-bus',
   theme: {

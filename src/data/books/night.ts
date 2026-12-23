@@ -13,7 +13,6 @@ export const nightBook: BookDef = {
   titleLines: ['Sleepy', 'Little Forest'],
   lesson: 'bedtime',
   cover: 'cover-night',
-  ground: 'ground-night',
   music: 'music-night',
   titleVoice: 'title-night',
   theme: {

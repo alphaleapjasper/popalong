@@ -1,0 +1,8 @@
+# For making models and covers. The app itself does not need any of this.
+bpy>=5.1
+numpy
+scikit-image
+fast-simplification
+fonttools
+brotli
+pillow

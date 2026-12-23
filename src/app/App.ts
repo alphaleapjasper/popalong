@@ -1,4 +1,4 @@
-import { Quaternion, Vector3, type Texture } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
 import { Errands, type Errand } from '../core/errands';
 import { readableInks } from '../core/inks';
@@ -7,12 +7,12 @@ import type { Bounds, Point } from '../core/pick';
 import { PrintQueue } from '../core/print-queue';
 import { roleOf } from '../data/bookcase';
 import { findBook, LIBRARY } from '../data/library';
-import { spreadArt } from '../data/pictures';
+import { spreadModels } from '../data/files';
 import type { BookDef, BookId, LightMood } from '../data/types';
-import { ArtLoader, WALLPAPER } from '../scene/art';
+import { ArtLoader } from '../scene/art';
 import { Book } from '../scene/Book';
-import { Confetti } from '../scene/Confetti';
 import { Shelf } from '../scene/Shelf';
+import { Sparkles } from '../scene/Sparkles';
 import { Stage } from '../scene/Stage';
 import type { Chore } from '../scene/Wall';
 import { Hud } from '../ui/Hud';
@@ -39,23 +39,27 @@ export interface Snapshot {
   readonly page: number;
   readonly open: number;
   readonly settled: boolean;
-  /** Whether the current page has its paper. */
+  /** Whether everybody on the current page is up and about. */
   readonly ready: boolean;
   /** Whether pictures for the bookcase are still being fetched. */
   readonly arriving: boolean;
   readonly spreadsInBook: number;
+  /** What the graphics chip is holding. */
   readonly textures: number;
+  readonly shapes: number;
+  /** How much finery the device is managing, from 0 (everything) to 3. */
+  readonly finery: number;
   /** The clip being spoken. */
   readonly saying: string | null;
 }
 
 const SHELF_MOOD: LightMood = {
-  room: '#8fd3ea',
+  room: '#9adcf7',
   sky: '#fffaf0',
-  ground: '#d9d2c4',
-  key: '#fff4dc',
+  ground: '#e4d8c4',
+  key: '#fff2d8',
   ambient: 2.1,
-  keyPower: 1.7,
+  keyPower: 2,
 };
 /** By the bottom of the bookcase it is nearly bedtime. */
 const BEDTIME_MOOD: LightMood = {
@@ -74,7 +78,10 @@ const SWOOP = 0.27;
 const WALL_RETURNS_AT = 0.46;
 /** A page must be at least this far open before it can be turned again. */
 const TURNABLE = 0.35;
-const MAX_FRAME = 0.05;
+/** Springs stay steady as long as time moves in steps no bigger than this. */
+const MAX_STEP = 0.05;
+/** However slow the computer is, no more than this much time passes between two pictures. */
+const MAX_FRAME = 0.3;
 const RESIZE_PAUSE_MS = 160;
 /** Pictures fetched at once for parts of the bookcase nobody is looking at yet. */
 const ERRANDS_AT_ONCE = 3;
@@ -88,10 +95,10 @@ const ignore = (): void => undefined;
 /** The whole experience: a shelf of books, and one book open on the table. */
 export class App {
   private readonly errands = new Errands(ERRANDS_AT_ONCE);
-  private readonly press: PrintQueue<Texture>;
+  private readonly press: PrintQueue<() => void>;
   private readonly art: ArtLoader;
   private readonly audio = new AudioEngine();
-  private readonly confetti = new Confetti();
+  private readonly sparkles = new Sparkles();
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly stage: Stage;
   private readonly hud: Hud;
@@ -119,6 +126,8 @@ export class App {
   /** 0 shows the shelf, 1 has it fully lifted away. */
   private curtain = 0;
   private lastFrame = 0;
+  /** Seconds between pictures, lately. */
+  private usualFrame = 0.016;
   private time = 0;
   private lastScroll = -1;
   private stillFor = 0;
@@ -127,15 +136,19 @@ export class App {
     this.stage = new Stage(canvas, SHELF_MOOD);
     const { renderer } = this.stage;
     this.press = new PrintQueue({
-      print: (texture) => renderer.initTexture(texture),
+      print: (job) => job(),
       nextFrame: (run) => window.requestAnimationFrame(run),
       working: () => !renderer.getContext().isContextLost(),
     });
-    this.art = new ArtLoader(this.press);
+    this.art = new ArtLoader(this.press, (texture) => renderer.initTexture(texture));
     this.art.setAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
     canvas.addEventListener('webglcontextlost', () => this.art.lose());
-    canvas.addEventListener('webglcontextrestored', () => this.art.reprint());
-    this.stage.scene.add(this.confetti.mesh);
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.stage.dressSet();
+      this.art.reprint();
+    });
+    this.stage.calm = this.calm.matches;
+    this.stage.scene.add(this.sparkles.root);
     this.hud = new Hud(host, LIBRARY, {
       openBook: (id) => void this.openBook(id),
       previewBook: (id) => this.previewBook(id),
@@ -165,10 +178,12 @@ export class App {
       page: book?.current ?? 0,
       open: book?.openAmount ?? 0,
       settled: book?.settled ?? true,
-      ready: book?.spread(book.current) !== undefined,
+      ready: book?.spread(book.current)?.isUp ?? false,
       arriving: this.errands.busy,
       spreadsInBook: book?.loadedSpreads ?? 0,
       textures: this.stage.renderer.info.memory.textures,
+      shapes: this.stage.renderer.info.memory.geometries,
+      finery: this.stage.finery,
       saying: this.audio.saying,
     };
   }
@@ -176,7 +191,6 @@ export class App {
   /** Resolves when the shelf is ready to be used. */
   async start(): Promise<void> {
     void this.audio.playMusic('music-shelf');
-    this.art.borrow(WALLPAPER).then((grain) => this.stage.dressTable(grain), ignore); // Plain colour is fine too.
     const wanted = this.bookInAddress();
     await this.layOut(wanted);
     this.lastFrame = performance.now();
@@ -239,7 +253,7 @@ export class App {
   private async layOut(showing?: BookId): Promise<void> {
     const { innerWidth: width, innerHeight: height } = window;
     this.laidOutFor = `${width}x${height}`;
-    const books = LIBRARY.map((def) => new Book(def, width / height, this.art));
+    const books = LIBRARY.map((def) => new Book(def, width / height, this.art, this.stage.detail));
     const format = books[0]?.format;
     if (!format) return;
     this.stage.resize(width, height, format, this.hud.clearMargins(height));
@@ -258,6 +272,7 @@ export class App {
     this.shelf = shelf;
     this.stage.scene.add(shelf.root);
     shelf.lift(this.curtain);
+    this.sculptTitle(shelf);
     this.hud.placeBooks(shelf.measureBooks((book, at) => this.outlineOf(book, at)), shelf.height);
     this.hud.scrollTo(scroll);
     this.followScroll();
@@ -266,6 +281,14 @@ export class App {
       ...chores.filter((chore) => !isUrgent(chore)).map((chore) => ({ run: chore.run, rank: () => this.awayFrom(chore) })),
       ...books.map(({ def }) => this.firstPageErrand(def, shelf)),
     ]);
+  }
+
+  /** Printed letters stand in for the title until the clay ones are ready. */
+  private sculptTitle(shelf: Shelf): void {
+    this.hud.setTitleSculpted(false);
+    shelf.raiseTitle(this.hud.titleRoom).then(() => {
+      if (this.shelf === shelf) this.hud.setTitleSculpted(true);
+    }, ignore);
   }
 
   /** How far a part of the bookcase is from where the reader is looking, in pixels. */
@@ -284,8 +307,8 @@ export class App {
     return { run: () => this.fetchFirstPage(def), rank };
   }
 
-  private fetchFirstPage({ ground, spreads: [first] }: BookDef): Promise<void> {
-    return this.art.fetchAhead([ground, ...(first ? spreadArt(first) : [])]);
+  private fetchFirstPage({ spreads: [first] }: BookDef): Promise<void> {
+    return this.art.fetchAhead(first ? spreadModels(first) : []);
   }
 
   /** Rebuilds for a new screen shape, then carries on from the same page. */
@@ -297,7 +320,7 @@ export class App {
     const showing = this.visit?.id ?? (this.hud.scrolled > 0 ? this.shelf?.nearest : undefined);
     this.open = null;
     this.travelling = null;
-    this.confetti.clear();
+    this.sparkles.clear();
     try {
       await this.layOut(showing);
     } finally {
@@ -356,6 +379,10 @@ export class App {
   /** The characters around the bookcase like to be tapped too. */
   private tapWall(point: Point): void {
     if (this.scene !== 'shelf') return;
+    if (this.shelf?.tapTitle(point.x, point.y)) {
+      void this.audio.effect('pop', { rate: 0.85 + (point.x / this.stage.width) * 0.6 });
+      return;
+    }
     const friend = this.shelf?.tapFriend(point.x, point.y);
     if (!friend) return;
     const role = roleOf(friend.art);
@@ -407,8 +434,8 @@ export class App {
 
     this.stage.scene.attach(book.root);
     this.stage.setMood(book.def.spreads[0]?.mood ?? SHELF_MOOD);
-    // The page can only pop up once its paper has arrived.
-    const paper = Promise.all([book.prepareGround(), book.prepareSpread(1)]);
+    // The page can only pop up once everybody on it has arrived.
+    const paper = book.prepareSpread(1);
     const [delivery] = await Promise.allSettled([paper, this.fly(book, this.tableSpot(book))]);
     if (journey !== this.journey) return;
     if (delivery.status === 'rejected') {
@@ -435,9 +462,9 @@ export class App {
   private startReading(book: Book, page: number): void {
     this.scene = 'reading';
     this.travelling = null;
-    const { stage, audio, hud, confetti } = this;
-    this.open = { book, reader: new Reader(book, { stage, audio, hud, confetti, calm: this.calm.matches }) };
-    book.prepareGround().catch(ignore); // Plain paper will do until the picture can be fetched.
+    const { stage, audio, hud, sparkles } = this;
+    this.open = { book, reader: new Reader(book, { stage, audio, hud, sparkles, calm: this.calm.matches }) };
+    book.setScale(stage.pixelsPerUnit);
     book.turnTo(page);
     keepBook(book.def);
     this.shownPage = page;
@@ -571,8 +598,17 @@ export class App {
   // --- every frame ----------------------------------------------------------------------------
 
   private frame(now: number): void {
-    const dt = Math.min(MAX_FRAME, Math.max(0, (now - this.lastFrame) / 1000));
+    const took = Math.max(0, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
+    this.usualFrame += (Math.min(MAX_FRAME, took) - this.usualFrame) * 0.12;
+    // After a single hiccup everything carries on from where it was. On a computer that is always slow, the story keeps its speed instead.
+    const passed = Math.min(took, Math.max(MAX_STEP, this.usualFrame * 1.3));
+    const steps = Math.max(1, Math.ceil(passed / MAX_STEP));
+    for (let i = 0; i < steps; i += 1) this.step(passed / steps);
+    if (this.stage.render(took)) this.open?.book.setScale(this.stage.pixelsPerUnit);
+  }
+
+  private step(dt: number): void {
     this.time += dt;
     if (this.flight?.path.update(dt)) {
       const { land } = this.flight;
@@ -584,9 +620,9 @@ export class App {
     this.drawCurtain(dt);
     if (this.open) this.updateOpenBook(this.open, dt);
     this.shelf?.update(dt, this.time);
-    this.confetti.update(dt);
-    this.stage.update(dt);
-    this.stage.render();
+    this.sparkles.update(dt);
+    this.stage.freedom = this.scene === 'reading' ? 1 : 0;
+    this.stage.update(dt, this.time);
   }
 
   private drawCurtain(dt: number): void {

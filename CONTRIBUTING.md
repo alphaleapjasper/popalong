@@ -30,12 +30,10 @@ If you changed what happens on screen, run `npm run test:e2e` too. Install its b
 `npx playwright install`. Every pull request runs the build, the logic tests and the laptop browser tests automatically, so
 if you cannot run the rest, say so in the pull request.
 
-The picture and sound tools in `tools` are only needed if you change artwork or recordings. They use Python 3 with
-`numpy`, `scipy` and `Pillow`, and the sound tool also needs `ffmpeg`.
+The sound tools in `tools` are only needed if you change recordings. They use Python 3 with `numpy`, and
+`ffmpeg`.
 
-**Do not run `npm run art` or `tools/build_art.py` without the original artwork.** The originals are too big for this
-repository, and without them the tool replaces the finished pictures with plain paper stand-ins. If that happens,
-`git restore public/art src/data/art.json` brings the pictures back.
+The characters, scenery and covers are made by the scripts in `studio`. The README explains how to change them.
 
 ## Changing a story
 
@@ -57,7 +55,7 @@ Popalong runs, builds and passes its tests without an ElevenLabs account or any 
 1. Open an issue with the idea and the words for all five pages.
 2. Add the book's id to `BOOK_IDS` in `src/data/types.ts`, its file to `src/data/books`, and the book to
    `src/data/library.ts`.
-3. For the first draft, borrow pictures and sounds that are already in `public/art` and `public/audio`. Describe the new
+3. For the first draft, borrow models and sounds that are already in `public/models` and `public/audio`. Describe the new
    ones you would like in the issue, and the maintainer will help to get them made.
 4. Update `tests/unit/library.test.ts`, which expects fifteen books.
 

@@ -5,7 +5,7 @@ export const BOOK_IDS = [
 ] as const;
 export type BookId = (typeof BOOK_IDS)[number];
 
-/** How a paper puppet moves when it is tapped. */
+/** How a character moves when it is tapped. */
 export const MOVES = [
   'hop',
   'wiggle',
@@ -54,7 +54,7 @@ export const COLOUR_INKS: Record<ColourName, readonly string[]> = {
 export interface PuppetDef {
   /** Unique within its spread. */
   readonly id: string;
-  /** Sprite base name; the art pipeline emits `<art>-a` (resting) and `<art>-b` (tapped). */
+  /** Name of the model, sculpted in `studio/cast`. */
   readonly art: string;
   /** Spoken to assistive tech, e.g. "Rooster". */
   readonly name: string;
@@ -64,14 +64,14 @@ export interface PuppetDef {
   readonly z: number;
   /** Standing height in world units. */
   readonly h: number;
-  /** Height above the page for things in the sky or water, held up by a paper strip. */
+  /** Height above the page for things in the sky or water. */
   readonly lift?: number;
-  /** Glued straight to the scenery, so it needs no paper strip to hold it up. */
+  /** Fixed to the scenery, so it does not bob about in the air. */
   readonly glued?: boolean;
   readonly flip?: boolean;
   readonly move: Move;
   readonly sound: string;
-  /** Cut-paper word that bursts out on tap. */
+  /** Word that bursts out on tap. */
   readonly word: string;
   /** Voice clip to speak after the sound, such as a dinosaur's name. */
   readonly say?: string;
@@ -99,7 +99,7 @@ export interface SpreadDef {
   readonly text: string;
   /** The page read aloud. Leave it out until there is a recording, and the page is silent. */
   readonly voice?: string;
-  /** Two-layer scenery sprite base: `<scenery>-back` and `<scenery>-mid`. */
+  /** Which design in `src/data/sets` stands behind the characters. */
   readonly scenery: string;
   readonly mood: LightMood;
   /** Light the spread moves towards as the child finds everything. */
@@ -114,7 +114,6 @@ export interface BookDef {
   readonly titleLines: readonly string[];
   readonly lesson: Lesson;
   readonly cover: string;
-  readonly ground: string;
   readonly music: string;
   /** The title read aloud, once there is a recording. */
   readonly titleVoice?: string;

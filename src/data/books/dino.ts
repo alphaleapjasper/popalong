@@ -8,7 +8,6 @@ export const dinoBook: BookDef = {
   titleLines: ['Stomp, Stomp,', 'Dinosaurs!'],
   lesson: 'finding-out',
   cover: 'cover-dino',
-  ground: 'ground-dino',
   music: 'music-dino',
   titleVoice: 'title-dino',
   theme: { board: '#1f7f78', letters: ['#ffd23f', '#ff8a5c', '#fff6df', '#a8e08a'], table: '#4fb0a0' },

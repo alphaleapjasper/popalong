@@ -1,0 +1,103 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Turntable</title>
+<style>body { margin: 0; background: #888; } canvas { display: block; }</style>
+<canvas id="c"></canvas>
+<script type="module">
+  // A contact sheet of models, for looking at while sculpting.
+  // cast.html?names=cow,pig&poses=ab&from=/public/models/&cell=300&cols=6&yaw=0
+  import * as THREE from 'three';
+  import { toyMaterial, toyUniforms } from '/src/scene/clay.ts';
+  import { studioReflections } from '/src/scene/studio.ts';
+  import { openModel } from '/src/scene/models.ts';
+
+  const ask = new URLSearchParams(location.search);
+  const names = (ask.get('names') ?? '').split(',').filter(Boolean);
+  const poses = [...(ask.get('poses') ?? 'ab')];
+  const from = ask.get('from') ?? '/public/models/';
+  const cell = Number(ask.get('cell') ?? 300);
+  const cols = Number(ask.get('cols') ?? 6);
+  const spin = ask.get('yaw');
+  const total = names.length * poses.length;
+  const rows = Math.ceil(total / cols);
+  const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#c'), antialias: true, preserveDrawingBuffer: true });
+  renderer.setSize(cell * cols, cell * rows);
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.setScissorTest(true);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(ask.get('back') ?? '#a9cfe0');
+  scene.environment = studioReflections(renderer);
+  scene.environmentIntensity = 0.62;
+  const key = new THREE.DirectionalLight('#fff1dc', 2.5);
+  key.position.set(-1.7, 3.6, 2.9);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.radius = 5;
+  key.shadow.normalBias = 0.012;
+  Object.assign(key.shadow.camera, { left: -1.3, right: 1.3, top: 1.3, bottom: -1.3, near: 0.5, far: 9 });
+  scene.add(key, new THREE.HemisphereLight('#f3f8ff', '#c9b9a4', 0.55));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(3, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: ask.get('floor') ?? '#8fc06a', roughness: 0.9 }));
+  ground.receiveShadow = true;
+  if (ask.get('floor') !== 'none') scene.add(ground);
+  toyUniforms.uRim.value.set('#ffffff').multiplyScalar(0.75);
+  const material = toyMaterial();
+  const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 30);
+  const D = Math.PI / 180;
+
+  let at = 0;
+  const failed = [];
+  for (const name of names) {
+    for (const pose of poses) {
+      const x = at % cols;
+      const y = rows - 1 - Math.floor(at / cols);
+      at += 1;
+      try {
+        const file = await (await fetch(`${from}${name}.glb`)).arrayBuffer();
+        const { mesh, bones, notes } = await openModel(file);
+        mesh.material = material;
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        const holder = new THREE.Group();
+        if (bones) {
+          holder.add(bones, mesh);
+          for (const [bone, { r, t, s }] of Object.entries(notes.poses[pose])) {
+            const b = bones.name === bone ? bones : bones.getObjectByName(bone);
+            if (r) b.rotation.set(r[0] * D, r[1] * D, r[2] * D);
+            if (t) b.position.add(new THREE.Vector3(...t));
+            if (s) b.scale.set(...s);
+          }
+          for (const bone of notes.hidden[pose]) bones.getObjectByName(bone).scale.setScalar(1e-4);
+        } else holder.add(mesh);
+        holder.rotation.y = (spin === null ? notes.yaw : Number(spin)) * D;
+        scene.add(holder);
+        holder.updateMatrixWorld(true);
+        const box = new THREE.Box3();
+        const p = new THREE.Vector3();
+        const pos = mesh.geometry.getAttribute('position');
+        const idx = mesh.geometry.index;
+        for (let i = 0; i < idx.count; i += 7) {
+          p.fromBufferAttribute(pos, idx.getX(i));
+          if (mesh.isSkinnedMesh) mesh.applyBoneTransform(idx.getX(i), p);
+          box.expandByPoint(p.applyMatrix4(holder.matrixWorld));
+        }
+        const c = box.getCenter(new THREE.Vector3());
+        const size = box.getSize(new THREE.Vector3());
+        const far = (Math.max(size.x, size.y) * 0.62 + 0.03) / Math.tan(12 * D) + size.z * 0.4;
+        camera.position.set(c.x, c.y + far * Math.sin(16 * D), c.z + far * Math.cos(16 * D));
+        camera.lookAt(c);
+        renderer.setViewport(x * cell, y * cell, cell, cell);
+        renderer.setScissor(x * cell, y * cell, cell, cell);
+        renderer.render(scene, camera);
+        scene.remove(holder);
+        mesh.geometry.dispose();
+      } catch (e) {
+        failed.push(`${name}-${pose}: ${e.message}`);
+      }
+    }
+  }
+  window.sheet = { failed, info: renderer.info.render };
+  document.documentElement.classList.add('done');
+</script>

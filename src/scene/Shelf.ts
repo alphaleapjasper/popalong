@@ -1,36 +1,22 @@
-import { Group, Mesh, PlaneGeometry, Vector3, type BufferGeometry, type Material, type PerspectiveCamera } from 'three';
+import { Group, Vector3, type MeshStandardMaterial, type PerspectiveCamera } from 'three';
 import { bookcase, type Bookcase, type Screen } from '../core/bookcase';
-import { dressingFor, type FriendDef } from '../data/bookcase';
+import { dressingFor, PEEKERS, type FriendDef } from '../data/bookcase';
+import { fitToy } from '../data/toys';
 import type { BookId } from '../data/types';
-import { spriteInfo, type ArtFolder } from './art';
+import type { ArtFolder } from './art';
 import type { Book } from './Book';
+import { toyMaterial } from './clay';
 import { Friend } from './Friend';
-import { cutoutFront } from './paper';
 import { makeRuler, type Ruler } from './ruler';
+import { Title } from './Title';
+import { IDLE, Toy } from './Toy';
 import { Wall, type Chore } from './Wall';
-
-/** Who peeks over the top of each book. */
-const PEEKERS: Record<BookId, string> = {
-  sun: 'rooster',
-  sea: 'whale',
-  coco: 'coco-green',
-  bus: 'bear-scooter',
-  night: 'owl',
-  hare: 'tortoise-ready',
-  grapes: 'fox-happy',
-  wolf: 'lamb',
-  lion: 'mouse-run',
-  wind: 'sun-awake',
-  dino: 'trex',
-  fire: 'dalmatian',
-  space: 'robot',
-  seed: 'bee',
-  feel: 'elephant-happy',
-};
 
 /** Share of the way to the table. Close enough that the wall never cuts through it. */
 const NEARNESS = 0.5;
 const BOOK_LEAN = 0.1;
+/** Each book is turned a little, so that its spine shows. */
+const BOOK_TURN = 0.13;
 /** The boards stick out this far past the pages. */
 const BOARDS = { across: 0.07, down: 0.14 };
 /** How far the books stand out from the wall, as a share of their height. */
@@ -44,7 +30,8 @@ const X_AXIS = new Vector3(1, 0, 0);
 interface Slot {
   readonly book: Book;
   readonly holder: Group;
-  readonly peeker: Mesh;
+  /** Stands behind the book. Empty until its model has arrived. */
+  readonly peeker: Group;
   readonly peekFrom: number;
   readonly peekTo: number;
   /** Middle of the book, in pixels down the page. */
@@ -52,6 +39,7 @@ interface Slot {
   /** 0 hidden, 1 fully up. */
   peek: number;
   excited: number;
+  toy: Toy | null;
 }
 
 /** The bookcase. It hangs in front of the camera, scrolls past, and lifts away like a stage curtain. */
@@ -62,14 +50,15 @@ export class Shelf {
   private readonly art: ArtFolder;
   private readonly calm: boolean;
   private readonly screen: Screen;
-  private readonly geometries: BufferGeometry[] = [];
-  private readonly materials: Material[] = [];
+  private readonly paint: MeshStandardMaterial = toyMaterial();
   private plan: Bookcase | null = null;
   private ruler: Ruler | null = null;
   private wall: Wall | null = null;
   private slots: Slot[] = [];
   private pictures: Chore[] = [];
   private friends: Friend[] = [];
+  private title: Title | null = null;
+  private titleInset = 0;
   private scroll = 0;
   private nextPeek = PEEK_EVERY;
   private home = new Vector3();
@@ -104,9 +93,8 @@ export class Shelf {
     const plan = bookcase(this.screen, books.length, hero, down / across);
     const reach = plan.bookHeight * (STANDOFF + (books[0]?.thickness ?? 0) / down);
     const ruler = makeRuler(this.screen, { distance, slope, shiftY }, reach);
-    const wall = new Wall(this.art, ruler, this.screen);
+    const wall = new Wall(this.art, ruler, this.screen, this.paint);
     [this.plan, this.ruler, this.wall] = [plan, ruler, wall];
-    this.root.add(wall.sky);
 
     const dressing = dressingFor(plan.columns);
     wall.build(plan, dressing);
@@ -123,6 +111,24 @@ export class Shelf {
     for (const def of dressing.friends) this.pictures.push(this.invite(def, plan, ruler, wall, hero));
   }
 
+  /** Puts the name of the library over the top shelf. Resolves once it is there. */
+  async raiseTitle(room: { readonly middle: number; readonly height: number; readonly share: number }): Promise<void> {
+    const { ruler, wall } = this;
+    const band = wall?.bands[0];
+    if (!ruler || !band) return;
+    const { width } = this.screen;
+    const title = await Title.make({ width: width * room.share, middle: room.middle, height: room.height }, { ...ruler, x: (pixels) => ruler.x(pixels + (width * (1 - room.share)) / 2) }, this.art, this.paint);
+    if (this.wall !== wall) return;
+    this.title = title;
+    this.titleInset = (width * (1 - room.share)) / 2;
+    band.group.add(title.root);
+  }
+
+  /** Whether a tap was on one of the letters of the title. */
+  tapTitle(x: number, y: number): boolean {
+    return this.title?.tap(x - this.titleInset, y) ?? false;
+  }
+
   /** Nobody waits for the friends. They turn up when their pictures arrive. */
   private invite(def: FriendDef, plan: Bookcase, ruler: Ruler, wall: Wall, hero: number): Chore {
     const height = plan.bookHeight * def.size;
@@ -134,13 +140,12 @@ export class Shelf {
     const band = wall.bands[def.on === 'sky' ? 0 : def.on === 'floor' ? plan.shelves.length : def.on];
     const depth = plan.bookHeight * ruler.unit;
     const run = async (): Promise<void> => {
-      const friend = await Friend.make(def, { x: def.x * this.screen.width, foot, height, hangs }, ruler.unit, this.art);
+      const friend = await Friend.make(def, { x: def.x * this.screen.width, foot, height, hangs }, ruler.unit, this.art, this.paint);
       if (!band || this.wall !== wall) {
         friend.dispose();
         return;
       }
-      friend.root.position.set(ruler.x(def.x * this.screen.width), ruler.y(foot), depth * (shelf ? 0.25 : hangs ? 0.04 : 0.12));
-      if (hangs) wall.addThread(friend.root, height * 0.94 * ruler.unit, (def.on === 'sky' ? this.screen.height * 1.5 : foot - height - plan.floor + plan.bookHeight * 0.1) * ruler.unit);
+      friend.root.position.set(ruler.x(def.x * this.screen.width), ruler.y(foot), depth * (shelf ? 0.24 : hangs ? 0.16 : 0.3));
       band.group.add(friend.root);
       this.friends.push(friend);
     };
@@ -152,33 +157,35 @@ export class Shelf {
     const height = (pageDepth + BOARDS.down) * scale;
     const holder = new Group();
     holder.position.copy(at);
+    holder.rotation.y = BOOK_TURN;
     this.seat(book, scale, holder);
 
-    const name = `${PEEKERS[book.def.id]}-a`;
-    const info = spriteInfo(name);
-    const width = Math.min((height * 0.5 * info.w) / info.h, pageWidth * scale * 0.86);
-    const tall = (width * info.h) / info.w;
-    const geometry = new PlaneGeometry(width, tall);
-    this.geometries.push(geometry);
-    const peeker = new Mesh(geometry);
-    peeker.castShadow = true;
+    const name = PEEKERS[book.def.id];
+    const wanted = fitToy(name, height * 0.52);
+    const shrink = Math.min(1, (pageWidth * scale * 0.8) / wanted.width);
+    const tall = wanted.height * shrink;
+    const peeker = new Group();
+    const peekFrom = height - tall * 1.02;
+    peeker.position.set(0, peekFrom, -height * 0.09 - wanted.width * shrink * 0.12);
     peeker.visible = false;
-    const peekFrom = height - tall * 0.62;
-    peeker.position.set(0, peekFrom, -height * 0.075);
-    // Nobody peeks until their picture has arrived. The shelf does not wait for them.
-    const { wall } = this;
-    const run = async (): Promise<void> => {
-      const map = await this.art.load(name);
-      if (this.wall !== wall) return;
-      const material = cutoutFront(map);
-      this.materials.push(material);
-      peeker.material = material;
-      peeker.visible = true;
-    };
-    this.pictures.push({ top: middle, bottom: middle, essential: false, run });
     holder.add(peeker);
     into.add(holder);
-    return { book, holder, peeker, peekFrom, peekTo: height + tall * 0.06, middle, peek: 0, excited: 0 };
+    const slot: Slot = { book, holder, peeker, peekFrom, peekTo: height - tall * 0.42, middle, peek: 0, excited: 0, toy: null };
+    // Nobody peeks until they have arrived. The shelf does not wait for them.
+    const { wall } = this;
+    const run = async (): Promise<void> => {
+      const model = await this.art.model(name);
+      if (this.wall !== wall) return;
+      const toy = new Toy(model, this.paint);
+      toy.root.scale.setScalar(wanted.scale * shrink);
+      toy.root.position.y = wanted.foot * shrink;
+      toy.root.rotation.y = 0.2;
+      toy.airborne = true;
+      peeker.add(toy.root);
+      slot.toy = toy;
+    };
+    this.pictures.push({ top: middle, bottom: middle, essential: false, run });
+    return slot;
   }
 
   /** Stands a closed book upright, cover to the room, leaning back a little. */
@@ -231,7 +238,6 @@ export class Shelf {
     const spare = this.screen.height * OUT_OF_SIGHT;
     for (const { group, top, bottom } of this.wall?.bands ?? [])
       group.visible = bottom > pixels - spare && top < pixels + this.screen.height + spare;
-    this.wall?.show(this.day, up);
   }
 
   /** How far to scroll to bring a book to the middle of the screen. */
@@ -279,13 +285,19 @@ export class Shelf {
     if (!this.root.visible) return;
     this.nextPeek -= dt;
     if (this.nextPeek < 0 && !this.calm) this.peekSomewhere();
+    if (this.wall?.bands[0]?.group.visible) this.title?.update(dt, time, this.calm);
     for (const friend of this.friends) if (friend.root.parent?.visible) friend.update(dt, time, this.calm);
     for (const slot of this.slots) {
       slot.excited = Math.max(0, slot.excited - dt);
       const wanted = slot.excited > 0 ? 1 : 0;
       slot.peek += (wanted - slot.peek) * (1 - Math.exp(-9 * dt));
-      slot.peeker.position.y = slot.peekFrom + (slot.peekTo - slot.peekFrom) * slot.peek;
-      slot.peeker.rotation.z = Math.sin(time * 9) * 0.07 * slot.peek;
+      slot.peeker.visible = slot.peek > 0.02 && slot.toy !== null;
+      if (slot.peeker.visible) {
+        slot.peeker.position.y = slot.peekFrom + (slot.peekTo - slot.peekFrom) * slot.peek;
+        slot.peeker.rotation.z = Math.sin(time * 7) * 0.06 * slot.peek;
+        slot.toy?.strike(slot.excited > 0.25 && slot.peek > 0.5 ? 'b' : 'a');
+        slot.toy?.update(dt, time, IDLE);
+      }
       slot.holder.rotation.z = Math.sin(time * 11) * 0.022 * slot.peek;
     }
   }
@@ -305,8 +317,8 @@ export class Shelf {
     this.wall?.dispose();
     this.wall = null;
     for (const friend of this.friends.splice(0)) friend.dispose();
-    for (const geometry of this.geometries.splice(0)) geometry.dispose();
-    for (const material of this.materials.splice(0)) material.dispose();
+    for (const slot of this.slots) slot.toy?.dispose();
+    this.paint.dispose();
     this.slots = [];
     this.pictures = [];
     this.art.close();

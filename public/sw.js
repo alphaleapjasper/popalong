@@ -1,6 +1,6 @@
 // Keeps the books readable without a connection. Anything seen once is kept, and refreshed quietly
 // in the background the next time there is a connection.
-const SHELF = 'popalong-v4';
+const SHELF = 'popalong-v5';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -37,7 +37,7 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// The app asks for every picture and sound once it is idle, so the books work offline.
+// The app asks for every model, cover and sound once it is idle, so the books work offline.
 self.addEventListener('message', (event) => {
   if (event.data?.type !== 'keep' || !Array.isArray(event.data.files)) return;
   event.waitUntil(
