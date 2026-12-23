@@ -235,7 +235,7 @@ export const friends = {
       const wave = Math.max(0, Math.sin(clamp((t - 45.5 - (who.x + 12) * 0.035) / 0.4) * Math.PI)) * 0.75;
       const beat = t > 46.5 ? Math.abs(Math.sin((t - 46.5) * Math.PI * 2)) * 0.42 * smooth(ramp(t, 46.5, 46.8)) : 0;
       const last = Math.sin(clamp((t - 47.62) / 0.7) * Math.PI) * 0.9;
-      who.root.position.y = who.base + wave + beat * (t < 47.6 ? 1 : 0) + last;
+      who.root.position.y = who.base + wave + beat * (t < 47.5 ? 1 : 0) + last;
       who.root.scale.setScalar(Math.max(0.001, up));
       who.root.visible = up > 0.01;
       who.root.rotation.z = Math.sin(clock * 6 + i) * 0.05 * smooth(ramp(t, 46.5, 47));
