@@ -4,7 +4,7 @@ The [MIT License](LICENSE) covers the code and the words of the stories. It does
 recordings, which are:
 
 - `public/models`, `public/covers` and the app icons in `public`
-- `public/audio`
+- `public/audio` and `film/sound`
 - anything in `art` other than the text prompts
 
 You may use, change and share these files as part of Popalong, or as part of your own version of it. Please do not take
