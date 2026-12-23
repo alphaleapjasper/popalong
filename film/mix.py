@@ -15,11 +15,17 @@ from scipy import signal
 HERE = Path(__file__).resolve().parent
 SOUNDS = HERE.parent / "public/audio"
 RATE = 48000
-LONG = 61.5
+LONG = 63.5
+# The rocket takes one bar more than the film was cut for. Everything after it is written on the old clock, and moved here.
+LATE = 2.0
 # The vertical film leaves out the first two seconds, and the story starts straight away.
 TALL = "--tall" in sys.argv
 SKIP = 2.0 if TALL else 0.0
 rng = np.random.default_rng(7)
+
+
+def on(at: float) -> float:
+    return at + LATE if at > 23.9 else at
 
 
 def load(path: Path) -> np.ndarray:
@@ -124,6 +130,29 @@ def swish(long: float = 0.5, low: float = 300, high: float = 5000) -> np.ndarray
     return np.stack([x * np.sqrt(1 - pan * 0.7), x * np.sqrt(0.3 + pan * 0.7)], 1)
 
 
+def roar(long: float, passes: float) -> np.ndarray:
+    """A rocket engine. It is loudest, and drops in pitch, when it `passes` overhead."""
+    t = seconds(long)
+    near = np.exp(-(((t - passes) / 0.34) ** 2))
+    swell = np.clip(t / 0.45, 0, 1) ** 1.5 * (0.55 + 0.25 * np.clip(t / passes, 0, 1) + 0.75 * near)
+    gone = np.clip((long - t) / (long - passes), 0, 1) ** 1.6
+    noise = rng.standard_normal(len(t))
+    deep, body, hiss = band(noise, 32, 130), band(noise, 130, 620), band(noise, 900, 5200)
+    crackle = band((rng.random(len(t)) < 0.0035) * rng.standard_normal(len(t)) * 14, 300, 3200)
+    fall = np.cumsum(62 * (1 - 0.32 / (1 + np.exp(-(t - passes) * 9)))) / RATE
+    hum = np.sin(2 * np.pi * fall) + 0.5 * np.sin(4 * np.pi * fall + 0.7)
+    x = (deep * 3.4 + body * 1.5 + hiss * (0.25 + 0.8 * near) + crackle * 0.8 + hum * 0.22) * swell * gone
+    return fade(stereo(np.tanh(x * 1.4), 0.013), 0.05, 0.2)
+
+
+def muffled(x: np.ndarray, start: float, full: float) -> np.ndarray:
+    """As if heard from inside a cloud."""
+    t = np.arange(len(x)) / RATE
+    k = np.clip((t - start) / (full - start), 0, 1)[:, None]
+    dull = signal.sosfilt(signal.butter(3, 420, fs=RATE, output="sos"), x, axis=0)
+    return x * (1 - k) + dull * k * 0.95
+
+
 def pluck(note: float, long: float = 1.1) -> np.ndarray:
     """A marimba bar with a little bell on top."""
     f = 440 * 2 ** ((note - 69) / 12)
@@ -152,10 +181,14 @@ def score() -> np.ndarray:
         bed.put(fade(source[int(start * RATE) : int(end * RATE)], soft_in, soft_out), at, gain)
 
     cut(one, 1.9, 8.65, 0.4, -5.0, 0.2, 0.5)  # The music box, alone.
-    cut(two, 9.99, 38.0, 7.99, -1.0, 0.002)  # The band.
-    cut(two, 46.0, 60.0, 36.0, -1.0, 0.006, 1.2)  # Finger snaps, then everybody.
-    cut(one, 5.95, 14.6, 47.95, -3.0, 0.3, 1.4)  # The music box again, sleepy now.
-    cut(one, 15.9, 20.0, 57.9, -1.0, 0.01, 1.0)  # Its last note.
+    cut(two, 9.99, 26.0, 7.99, -1.0, 0.002)  # The band.
+    # The same bar once more, disappearing into the smoke.
+    again = two[int(24.0 * RATE) : int(26.0 * RATE)]
+    bed.put(fade(muffled(again, 0.35, 1.0), 0.006, 0.02), 24.0, -1.0)
+    cut(two, 26.0, 38.0, on(24.0), -1.0, 0.003)
+    cut(two, 46.0, 60.0, on(36.0), -1.0, 0.006, 1.2)  # Finger snaps, then everybody.
+    cut(one, 5.95, 14.6, on(47.95), -3.0, 0.3, 1.4)  # The music box again, sleepy now.
+    cut(one, 15.9, 20.0, on(57.9), -1.0, 0.01, 1.0)  # Its last note.
     return bed.x
 
 
@@ -180,7 +213,7 @@ def voice() -> np.ndarray:
         # The whispers come up to meet the shouts, though not all the way.
         piece = take[int(start * RATE) : int(end * RATE)]
         quiet = at < 8 or 48 < at
-        talk.put(fade(level(piece, -17 if quiet else -13), 0.01, 0.06), at)
+        talk.put(fade(level(piece, -17 if quiet else -13), 0.01, 0.06), on(at))
     return room(talk.x, 0.9, 0.07)
 
 
@@ -191,10 +224,10 @@ def effects() -> np.ndarray:
         x = load(SOUNDS / f"{name}.mp3")
         if long:
             x = x[: int(long * RATE)]
-        fx.put(fade(level(x, to), 0.002, 0.08), at, 0, pan)
+        fx.put(fade(level(x, to), 0.002, 0.08), on(at), 0, pan)
 
     def make(x: np.ndarray, at: float, to: float, pan: float = 0) -> None:
-        fx.put(level(x, to), at, 0, pan)
+        fx.put(level(x, to), on(at), 0, pan)
 
     # The drawing, and whatever is underneath it.
     make(scribble(2.2), 2.05 if TALL else 0.15, -36)
@@ -231,8 +264,18 @@ def effects() -> np.ndarray:
     play("whale", 16.5, -20, 0, 1.4)
     play("trex", 18.5, -17, 0.1, 1.4)
     play("bus", 20.5, -18)
-    play("launch", 22.45, -17, 0, 1.7)
-    make(riser(0.8), 23.2, -23)
+    # Five, four, three, two, one. These times are on the film's own clock.
+    for i in range(5):
+        fx.put(fade(level(load(SOUNDS / f"chime-{i + 1}.mp3")[: int(0.7 * RATE)], -21), 0.002, 0.2), 22.42 + i * 0.115, 0, -0.5 + i * 0.25)
+    fx.put(level(roar(2.9, 1.92), -11.5), 22.68)
+    fx.put(level(boom(1.4, 140, 34), -12), 23.0)
+    fx.put(fade(level(load(SOUNDS / "launch.mp3")[: int(1.8 * RATE)], -18), 0.01, 0.5), 22.98)
+    fx.put(level(swish(0.95, 180, 6500), -15), 24.2, 0, 0.1)
+    # Inside the smoke. Then a gust takes it all away.
+    fx.put(fade(level(load(SOUNDS / "breeze.mp3")[: int(1.3 * RATE)], -25), 0.3, 0.4), 24.75)
+    fx.put(level(riser(0.72), -21), 25.28)
+    fx.put(level(swish(1.05, 220, 7500), -12.5), 25.3)
+    fx.put(level(swish(0.8, 500, 9000)[:, ::-1], -18), 25.52)
     # The tablet.
     make(boom(0.9, 120, 46), 24.02, -15)
     play("bump", 24.02, -22)
@@ -324,7 +367,7 @@ def main() -> None:
     heard = float([line for line in ffmpeg("-af", "ebur128", "-f", "null", "-").splitlines() if "I:" in line][-1].split()[1])
     ffmpeg("-af", f"volume={-14 - heard:.2f}dB,alimiter=limit=0.82:attack=2:release=60:level=false", "-ar", str(RATE), str(out))
     for name, x in (("music", bed), ("voice", talk), ("effects", fx), ("mix", mix)):
-        print(f"{name:8}", " ".join(f"{20 * np.log10(np.sqrt(np.mean(x[i * RATE:(i + 1) * RATE] ** 2)) + 1e-5):4.0f}" for i in range(int(61 - SKIP))))
+        print(f"{name:8}", " ".join(f"{20 * np.log10(np.sqrt(np.mean(x[i * RATE:(i + 1) * RATE] ** 2)) + 1e-5):4.0f}" for i in range(int(63 - SKIP))))
 
 
 if __name__ == "__main__":

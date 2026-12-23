@@ -1,10 +1,11 @@
 """Sculpts the few things the film needs that are not in the books: python3 film/props.py
 
-A clay alphabet, a hand to tap with, a tablet, and two unwelcome guests: a billboard and a price tag.
+A clay alphabet, a hand to tap with, a tablet, rocket smoke, and two unwelcome guests: a billboard and a price tag.
 """
 from __future__ import annotations
 
 import json
+import math
 import string
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -69,6 +70,40 @@ def tablet() -> Model:
     return m
 
 
+def puff(n: int) -> Model:
+    """A lump of rocket smoke, about one unit across, that looks right from every side."""
+    m = Model(f"puff-{n}", yaw=0)
+    dice = np.random.default_rng(40 + n)
+    c = m.clay(k=0.085, detail=96, tris=3600, joint=0.02)
+    soft = Mat("#f7f2f8", rough=0.95, fuzz=1)
+    c.ball(R, (0, 0, 0), 0.3, soft)
+    for i in range(11):
+        # Evenly round a ball, then nudged, so that no two lumps match.
+        y = 1 - (i + 0.5) * 2 / 11
+        a = i * 2.39996 + n
+        out = np.array([math.cos(a) * math.sqrt(1 - y * y), y, math.sin(a) * math.sqrt(1 - y * y)]) + dice.normal(0, 0.12, 3)
+        size = 0.15 + 0.12 * dice.random()
+        c.ball(R, tuple(out / np.linalg.norm(out) * (0.47 - size * 0.62)), size, soft)
+    return m
+
+
+def jet() -> Model:
+    """What comes out of a rocket, one unit long: nearly white at the top, then yellow, then orange."""
+    m = Model("jet", yaw=0)
+    orange, yellow, white = (Mat(c, rough=0.5, glow=0.95, fuzz=0) for c in ("#ff6a1f", "#ffc52e", "#fff3b0"))
+    c = m.clay(k=0.05, detail=120, tris=5000, joint=0.02)
+    c.ball(R, (0, -0.12, 0), (0.24, 0.2, 0.24), orange)
+    c.limb(R, (0, -0.15, 0), (0, -1.0, 0), 0.2, 0.012, orange)
+    for i in range(6):
+        a = i * math.pi / 3
+        x, z = math.cos(a), math.sin(a)
+        c.limb(R, (x * 0.1, -0.2, z * 0.1), (x * 0.2, -0.56 - 0.1 * (i % 2), z * 0.2), 0.1, 0.012, orange)
+    edge = lambda p, at: at - p[:, 1] + 0.05 * np.sin(np.arctan2(p[:, 2], p[:, 0]) * 6)  # noqa: E731
+    c.patch(lambda p: edge(p, -0.42), yellow)
+    c.patch(lambda p: edge(p, -0.17), white)
+    return m
+
+
 def billboard() -> Model:
     m = Model("billboard", yaw=0)
     grey, pale, post = Mat("#6d7280", rough=0.7, fuzz=0.2), Mat("#d5d8df", rough=0.6, fuzz=0.1), Mat("#50545f", rough=0.7)
@@ -94,6 +129,8 @@ if __name__ == "__main__":
     with ProcessPoolExecutor(4) as pool:
         widths = dict(pool.map(glyph, [(ch, rim) for ch in GLYPHS for rim in (False, True)]))
     (OUT / "widths.json").write_text(json.dumps(widths))
-    for make in (hand, tablet, billboard, pricetag):
+    for make in (hand, tablet, billboard, pricetag, jet):
         save(make())
-    print(len(widths), "letters and four props")
+    for n in range(3):
+        save(puff(n))
+    print(len(widths), "letters and eight props")
