@@ -34,7 +34,7 @@ const LAMP_OFFSET = new Vector3(-3.9, 7.4, 5.2);
 /** How far the camera swings round to look at the book from another side, in radians. */
 const SWING = { side: 0.15, up: 0.055 };
 /** Sharpest the picture is drawn, in screen pixels for each CSS pixel, and the most pixels in all, in millions, for each level of finery. */
-const SHARPNESS: Readonly<Record<Finery, readonly [most: number, pixels: number]>> = { 0: [2.5, 3.2], 1: [2.5, 2.2], 2: [2, 1.9], 3: [2, 1.2] };
+const SHARPNESS: Readonly<Record<Finery, readonly [most: number, pixels: number]>> = { 0: [3, 3.4], 1: [2.5, 2.4], 2: [2, 1.9], 3: [2, 1.2] };
 /** The same, for a computer without a graphics chip. */
 const BY_HAND = 0.6;
 

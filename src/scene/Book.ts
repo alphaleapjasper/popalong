@@ -16,7 +16,7 @@ const BOARD_THICKNESS = 0.13;
 const BOARD_OVERHANG = 0.1;
 /** Width over height of the cover pictures. */
 export const COVER_ASPECT = 0.84;
-const TALL_COVER_ASPECT = 700 / 1180;
+const TALL_COVER_ASPECT = 840 / 1416;
 
 interface Leaf {
   readonly pivot: Group;
@@ -90,7 +90,7 @@ export class Book {
     paint.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${UNGRADE}`)
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += ungraded(texture2D(map, vMapUv).rgb);');
+        .replace('#include <emissivemap_fragment>', '// A cover is all fine detail, so it leans towards the sharper copy.\ntotalEmissiveRadiance += ungraded(texture2D(map, vMapUv, -0.7).rgb);');
     };
     paint.customProgramCacheKey = () => 'cover';
     this.materials.push(paint);

@@ -53,7 +53,7 @@ sites are public to everyone, and always on `https`, so offline reading works.
 - `src/scene` draws it all with Three.js. `Toy.ts` brings a model to life, `World.ts` grows a scene out of a page,
   `clay.ts` is the material everything is made of, and `Lens.ts` adds the glow and the soft focus.
 - `src/app` runs the bookcase, page turning and taps.
-- `studio` is where the models are sculpted and the covers are photographed.
+- `studio` is where the models are sculpted and the covers are put together.
 - `tools` turns recordings into web files. `tools/dev` has screenshots and contact sheets.
 
 ## Change the models
@@ -82,15 +82,14 @@ A GLB made in Blender or any other program works too, if it uses the same bone n
 ## Change the covers
 
 ```bash
-npm run covers                    # all of them, a few minutes each
-npm run covers -- lion --draft    # a quick look at one
-npm run covers -- --icon          # the picture for phones and tabs
+npm run covers            # all of them, a few seconds in all
+npm run covers -- lion    # only the lion
+npm run icon              # the picture for phones and tabs, rendered in Blender by studio/covers.py
 ```
 
-`studio/covers.py` sets up the same models in Blender and renders them with Cycles, once wide and once tall. Upright phones
-show the tall one. Add `--only=tall` or `--only=wide` to make just one.
-
-The flat paper artwork this edition replaced is kept in `art/paper-edition`. The app does not use it.
+`studio/covers.mjs` takes the paintings in `art/paper-edition/pictures` and sticks the titles on in cut-paper letters. The
+titles and their colours come from `src/data/books`. Upright phones show narrow books, so they get a tall cover, with the
+painted sky carried on upwards to make room for the title.
 
 ## Change the sound
 

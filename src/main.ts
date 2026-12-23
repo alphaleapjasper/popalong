@@ -1,6 +1,6 @@
 import '@fontsource/andika/latin-400.css';
 import '@fontsource/andika/latin-700.css';
-import '@fontsource/lilita-one/latin-400.css';
+import '@fontsource/londrina-solid/latin-900.css';
 import './styles.css';
 import { App } from './app/App';
 import { startOffline } from './app/offline';

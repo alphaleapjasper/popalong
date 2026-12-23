@@ -1,4 +1,6 @@
-"""Photographs the covers: python3 studio/covers.py [book...] [--draft] [--only=tall|wide] or --icon. Needs the models from studio/build.py first.
+"""Renders the app icon in Blender: python3 studio/covers.py --icon. Needs the models from studio/build.py first.
+
+It can also photograph the models as covers, which is how the 3D edition's first covers were made. The app now uses paintings instead (see covers.mjs).
 
 The same toys that are in the books are set up in a little studio in Blender and rendered with real light. Upright phones
 have narrower books, so every cover is photographed twice: once wide, and once tall.
@@ -554,11 +556,11 @@ def make(book: str, draft: bool, letters: Alphabet, shape: str) -> None:
     shot = Path(tempfile.gettempdir()) / f"popalong-cover-{book}-{shape}.png"
     studio.shoot(shot)
     picture = Image.open(shot).convert("RGB")
-    out = ROOT / "public/covers"
+    out = ROOT / "studio/.raw/covers"  # Not where the app looks, so that they cannot replace the painted ones by mistake.
+    (out / "small").mkdir(parents=True, exist_ok=True)
     if shape == "tall":
         picture.save(out / f"cover-{book}-tall.webp", quality=88, method=6)
     else:
-        (out / "small").mkdir(parents=True, exist_ok=True)
         picture.resize(frame.size, Image.LANCZOS).save(out / f"cover-{book}.webp", quality=88, method=6)
         picture.resize((588, 700), Image.LANCZOS).save(out / "small" / f"cover-{book}.webp", quality=86, method=6)
     print(book, shape, flush=True)

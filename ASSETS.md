@@ -12,10 +12,10 @@ them out and share or sell them by themselves, for example as a sound pack, a mu
 
 ## Where they came from
 
-- **Models, covers and icons** are made by the Python scripts in `studio`, which were written with Claude, an AI
-  assistant. The covers are rendered in Blender.
-- **The first edition's pictures**, kept in `art/paper-edition`, were made with Muse, an AI image generator, from the
-  prompts in `art/paper-edition/prompts`, then cut out by `art/paper-edition/tools/build_art.py`.
+- **Models and icons** are made by the Python scripts in `studio`, which were written with Claude, an AI assistant. The
+  icons are rendered in Blender.
+- **The paintings on the covers**, and the rest of the first edition's pictures in `art/paper-edition`, were made with
+  Muse, an AI image generator, from the prompts in `art/paper-edition/prompts`. `studio/covers.mjs` adds the titles.
 - **Narration, music and most sound effects** were made with [ElevenLabs](https://elevenlabs.io)
   (elevenlabs.io), the music with Eleven Music. Its
   [sound effects terms](https://elevenlabs.io/sound-effects-terms) and [music terms](https://elevenlabs.io/music-terms)
@@ -24,4 +24,4 @@ them out and share or sell them by themselves, for example as a sound pack, a mu
 
 ## Lettering
 
-Andika and Lilita One are installed from npm and are under the SIL Open Font License 1.1.
+Andika, Londrina Solid and Lilita One (in the launch film) are installed from npm and are under the SIL Open Font License 1.1.

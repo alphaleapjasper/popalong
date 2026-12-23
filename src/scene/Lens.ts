@@ -22,12 +22,28 @@ import {
 const FULL_SCREEN = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const GLOW_LEVELS = 5;
 
+/**
+ * Now and then a phone works out a colour that is not a number at all, at the very edge of a blade of grass. The glow
+ * would spread that one speck into a black square with a halo. Comparing it with something does not find it, because the
+ * chip is allowed to assume that every number is a number, so this looks at the bits.
+ */
+const SOUND = /* glsl */ `
+bool isSound(vec3 c) {
+  uvec3 bits = floatBitsToUint(c) & 0x7f800000u;
+  return bits.x != 0x7f800000u && bits.y != 0x7f800000u && bits.z != 0x7f800000u;
+}
+`;
+
 const SHRINK = /* glsl */ `
 uniform sampler2D uFrom;
 uniform vec2 uStep;
 uniform float uOnlyBright;
 varying vec2 vUv;
-vec3 at(vec2 o) { return min(texture2D(uFrom, vUv + o * uStep).rgb, vec3(24.0)); }
+${SOUND}
+vec3 at(vec2 o) {
+  vec3 c = texture2D(uFrom, vUv + o * uStep).rgb;
+  return isSound(c) ? clamp(c, 0.0, 24.0) : vec3(0.0);
+}
 void main() {
   vec3 c = at(vec2(0.0)) * 4.0 + at(vec2(-1.0, -1.0)) + at(vec2(1.0, -1.0)) + at(vec2(-1.0, 1.0)) + at(vec2(1.0, 1.0));
   c *= 0.125;
@@ -123,8 +139,10 @@ uniform float uTilt;
 uniform float uFocus;
 uniform vec3 uCorner;
 varying vec2 vUv;
+${SOUND}
 void main() {
   vec3 c = texture2D(uSharp, vUv).rgb;
+  if (!isSound(c)) c = texture2D(uSoft, vUv).rgb;
   // Shade in a crease is the colour of whatever is making it, not grey.
   float open = texture2D(uCreases, vUv).r;
   vec3 own = clamp(c, 0.0, 1.0);
