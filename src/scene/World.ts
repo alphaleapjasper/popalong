@@ -83,6 +83,11 @@ interface Bent {
 export class World {
   readonly root = new Group();
   readonly puppets: readonly Actor[];
+  readonly format: BookFormat;
+  readonly terrain: Terrain;
+  /** Things that wait behind the scenery until a scene needs them. */
+  readonly extras: ReadonlyMap<string, Model>;
+  readonly paint: MeshStandardMaterial;
   private readonly frames: Readonly<Record<Side, Group>> = { left: new Group(), right: new Group(), middle: new Group() };
   private readonly folder: ArtFolder;
   private readonly rise: IUniform<number>;
@@ -106,8 +111,16 @@ export class World {
     readonly rise: IUniform<number>;
     readonly rubbish: { dispose(): void }[];
     readonly folder: ArtFolder;
+    readonly format: BookFormat;
+    readonly terrain: Terrain;
+    readonly extras: World['extras'];
+    readonly paint: MeshStandardMaterial;
   }) {
     this.puppets = parts.puppets;
+    this.format = parts.format;
+    this.terrain = parts.terrain;
+    this.extras = parts.extras;
+    this.paint = parts.paint;
     this.land = parts.land;
     this.hills = parts.hills;
     this.motes = parts.motes;
@@ -162,9 +175,10 @@ export class World {
     const names = [...new Set(spots.map((s) => s.prop))];
     const toyPaint = keep(toyMaterial());
     const parts: ActorParts = { terrain, format, material: toyPaint, blob: blob() };
-    const [models, puppets] = await Promise.all([
+    const [models, puppets, extras] = await Promise.all([
       Promise.all(names.map((name) => art.model(name))),
       Promise.all(def.puppets.map((p, i) => Actor.create(p, homes[i] ?? new Vector3(), 0.3 + i * 0.07, art, parts))),
+      Promise.all((def.extras ?? []).map(async (name) => [name, await art.model(name)] as const)),
     ]);
 
     // Ground first: painted, then pressed into shape.
@@ -220,7 +234,7 @@ export class World {
     }
     const size = { width: format.pageWidth, height: format.sceneryHeight, depth: format.pageDepth / 2 };
     const motes = (set.air ?? []).map((air) => keep(new Motes(air, size, seed, rise)));
-    return new World({ puppets, scenery, land, hills, motes, curls, rise, rubbish, folder: art });
+    return new World({ puppets, scenery, land, hills, motes, curls, rise, rubbish, folder: art, format, terrain, extras: new Map(extras), paint: toyPaint });
   }
 
   /** Hands everything to the graphics chip a little at a time, so that turning to this page never stutters. */
@@ -261,6 +275,29 @@ export class World {
     this.curls.right.bend.value = right.bend;
     this.curls.right.twist.value = right.twist;
     this.pose(leftAngle, rightAngle, hingeY);
+  }
+
+  /** Where somebody stands who is this far across the pages, and this far towards the reader. */
+  spot(x: number, z: number, up = 0): Vector3 {
+    const at = standAt({ x, z }, this.format, this.terrain);
+    at.y += up * (this.format.sceneryHeight / 2.55);
+    return at;
+  }
+
+  /** From a place on the page to a place in the room, and back. */
+  toRoom(at: Vector3): Vector3 {
+    this.frames.middle.updateWorldMatrix(true, false);
+    return at.clone().applyMatrix4(this.frames.middle.matrixWorld);
+  }
+
+  toPage(at: Vector3): Vector3 {
+    this.frames.middle.updateWorldMatrix(true, false);
+    return at.clone().applyMatrix4(this.frames.middle.matrixWorld.clone().invert());
+  }
+
+  /** Puts something on the page, just for a scene. */
+  bringOn(thing: Object3D): void {
+    this.frames.middle.add(thing);
   }
 
   /** Whether everybody is up and about. */

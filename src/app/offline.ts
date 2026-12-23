@@ -22,7 +22,7 @@ export function bookFiles(book: BookDef, size: FileSize = fileSize()): string[] 
     coverFile(book.cover, size),
     coverFile(`${book.cover}-tall`, size),
     ...book.spreads.flatMap(spreadModels).map((name) => modelFile(name, size)),
-    ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound)].map(sound),
+    ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound), ...book.spreads.flatMap((s) => s.noises ?? [])].map(sound),
     ...sharedFiles(size),
   ]);
 }

@@ -25,6 +25,25 @@ export interface Doing {
 
 export const IDLE: Doing = { rolling: 0, walking: 0, gaze: [0, 0], liveliness: 1 };
 
+/** What a scene is doing with one part of a toy, on top of its pose. */
+export interface Limb {
+  /** Radians, about each axis. */
+  readonly turn: Vector3;
+  /** In model units. */
+  readonly shift: Vector3;
+  /** 0 hides it. */
+  readonly size: Vector3;
+}
+
+/** A part that points at something, such as a ladder at a kitten. */
+export interface Aim {
+  /** The way it points when it is at rest, in its own space. */
+  readonly axis: Vector3;
+  /** What it points at, in the room. */
+  readonly at: Vector3;
+  weight: number;
+}
+
 interface Joint {
   readonly bone: Bone;
   readonly name: string;
@@ -38,6 +57,7 @@ interface Joint {
 
 const euler = new Euler();
 const extra = new Quaternion();
+const spare = new Vector3();
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 const Z = new Vector3(0, 0, 1);
@@ -56,6 +76,9 @@ export class Toy {
   readonly root = new Group();
   readonly mesh: SkinnedMesh;
   readonly model: Model;
+  /** Parts a scene has hold of. */
+  readonly limbs = new Map<string, Limb>();
+  readonly aims = new Map<string, Aim>();
   private readonly joints: readonly Joint[];
   private readonly named = new Map<string, Joint>();
   private readonly phase = Math.random() * 10;
@@ -136,6 +159,49 @@ export class Toy {
     const k = clamp(this.blend.at, -0.25, 1.25);
     for (const joint of this.joints) this.place(joint, k);
     this.animate(t, doing, clamp(this.blend.at));
+    for (const [name, limb] of this.limbs) this.pull(name, limb);
+    for (const [name, aim] of this.aims) this.point(name, aim);
+  }
+
+  /** The part to move with a scene. It starts out doing nothing. */
+  limb(name: string): Limb {
+    const known = this.limbs.get(name);
+    if (known) return known;
+    const limb: Limb = { turn: new Vector3(), shift: new Vector3(), size: new Vector3(1, 1, 1) };
+    this.limbs.set(name, limb);
+    return limb;
+  }
+
+  hasPart(name: string): boolean {
+    return this.named.has(name);
+  }
+
+  /** Where a part is in the room. `on` is a point on that part, measured on the model as it was sculpted. */
+  whereIs(name: string, on?: Vector3): Vector3 | null {
+    const bone = this.named.get(name)?.bone;
+    if (!bone) return null;
+    bone.updateWorldMatrix(true, false);
+    const { skeleton } = this.mesh;
+    const inverse = skeleton.boneInverses[skeleton.bones.indexOf(bone)];
+    const at = on && inverse ? on.clone().applyMatrix4(inverse) : new Vector3();
+    return at.applyMatrix4(bone.matrixWorld);
+  }
+
+  private pull(name: string, { turn, shift, size }: Limb): void {
+    const bone = this.named.get(name)?.bone;
+    if (!bone) return;
+    bone.position.add(shift);
+    bone.quaternion.multiply(extra.setFromEuler(euler.set(turn.x, turn.y, turn.z)));
+    bone.scale.multiply(spare.set(Math.max(GONE, size.x), Math.max(GONE, size.y), Math.max(GONE, size.z)));
+  }
+
+  private point(name: string, { axis, at, weight }: Aim): void {
+    const bone = this.named.get(name)?.bone;
+    if (!bone?.parent || weight <= 0) return;
+    bone.updateMatrix();
+    bone.parent.updateWorldMatrix(true, false);
+    const towards = bone.parent.worldToLocal(at.clone()).sub(bone.position).normalize();
+    bone.quaternion.slerp(extra.setFromUnitVectors(axis, towards), Math.min(1, weight));
   }
 
   private lookAbout(dt: number, { gaze, liveliness }: Doing): void {

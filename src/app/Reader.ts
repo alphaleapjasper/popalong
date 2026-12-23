@@ -1,3 +1,4 @@
+import { ACTS } from '../acts';
 import type { AudioEngine } from '../audio/AudioEngine';
 import { readableInks } from '../core/inks';
 import { pickTarget, type Bounds, type Point } from '../core/pick';
@@ -6,6 +7,7 @@ import { sentenceStart } from '../core/sentences';
 import { COLOUR_INKS, type BookId, type ColourName, type Lesson, type SpreadDef } from '../data/types';
 import type { Actor } from '../scene/Actor';
 import type { Book } from '../scene/Book';
+import { Show } from '../scene/Show';
 import type { Sparkle, Sparkles } from '../scene/Sparkles';
 import type { Stage } from '../scene/Stage';
 import type { Hud } from '../ui/Hud';
@@ -59,6 +61,8 @@ export class Reader {
   private pickUpAt: number | null = null;
   private hasPickedUp = false;
   private tidyIn = 0;
+  /** The scenes being played on this page. */
+  private show: Show | null = null;
 
   constructor(book: Book, parts: Parts) {
     this.book = book;
@@ -74,6 +78,7 @@ export class Reader {
     if (page === this.page) return;
     // The title is still being said when the first page opens. Let it finish.
     if (this.page !== 0) this.parts.audio.hush();
+    this.stopShow();
     this.page = page;
     this.hasRisen = false;
     this.quietFor = 0;
@@ -85,7 +90,31 @@ export class Reader {
     this.play = startSpread(def);
     this.parts.hud.setPage(this.book.def, def, page);
     this.parts.stage.setMood(def.mood);
-    this.parts.audio.preload([...(def.voice ? [def.voice] : []), ...def.puppets.map((p) => p.sound), 'page-turn', 'pop', 'found-all']);
+    this.parts.audio.preload([...(def.voice ? [def.voice] : []), ...def.puppets.map((p) => p.sound), ...(def.noises ?? []), 'page-turn', 'pop', 'found-all']);
+  }
+
+  /** Everybody goes back to their places. Call it before the page moves. */
+  stopShow(): void {
+    this.show?.stop();
+    this.show = null;
+  }
+
+  /** Acts out what somebody does in the story. Says no if they have no scene of their own, or cannot do it just now. */
+  private act(id: string): boolean {
+    const { calm, stage, audio, sparkles } = this.parts;
+    const world = this.book.spread(this.page);
+    if (calm || !world) return false;
+    if (this.show?.world !== world) {
+      this.stopShow();
+      this.show = new Show(world, ACTS[this.book.def.id][this.page - 1] ?? {}, { stage, audio, sparkles, shout: (text, actor) => this.shout(text, actor) });
+    }
+    return this.show.play(id);
+  }
+
+  private shout(text: string, actor: Actor): void {
+    const { stage, hud } = this.parts;
+    const { bounds } = actor.target(stage.camera, stage.width, stage.height);
+    hud.burst(text, (bounds.left + bounds.right) / 2, bounds.top - 6, readableInks(this.book.def));
   }
 
   readAloud(): void {
@@ -119,6 +148,8 @@ export class Reader {
   update(dt: number): void {
     const def = this.spreadDef;
     if (!def) return;
+    if (this.show && this.book.openAmount < OPEN_ENOUGH) this.stopShow();
+    this.show?.update(dt);
     if (!this.hasRisen && this.book.openAmount > OPEN_ENOUGH && this.book.spread(this.page)?.isUp) this.rise();
     this.parts.hud.setSpokenWord(def.voice && this.spokenPage === this.page ? this.parts.audio.wordAt(def.voice) : -1);
     this.quietFor += dt;
@@ -163,7 +194,7 @@ export class Reader {
     this.play = result.state;
     const { stage } = this.parts;
     const { bounds } = puppet.target(stage.camera, stage.width, stage.height);
-    puppet.tap();
+    if (!this.act(id)) puppet.tap();
     // Everybody turns to see what happened.
     const at = puppet.heart();
     for (const other of this.book.spread(this.page)?.puppets ?? []) other.lookAt(other === puppet ? null : at);

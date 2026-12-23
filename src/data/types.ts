@@ -68,6 +68,8 @@ export interface PuppetDef {
   readonly lift?: number;
   /** Fixed to the scenery, so it does not bob about in the air. */
   readonly glued?: boolean;
+  /** A model they sit on, which stays behind when they leave. */
+  readonly perch?: string;
   readonly flip?: boolean;
   readonly move: Move;
   readonly sound: string;
@@ -105,6 +107,10 @@ export interface SpreadDef {
   /** Light the spread moves towards as the child finds everything. */
   readonly moodAfter?: LightMood;
   readonly puppets: readonly PuppetDef[];
+  /** Models that only turn up in the middle of a scene (see `src/acts`). */
+  readonly extras?: readonly string[];
+  /** Sounds those scenes make, besides everybody's own. */
+  readonly noises?: readonly string[];
 }
 
 export interface BookDef {

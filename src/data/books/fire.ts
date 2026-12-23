@@ -18,7 +18,7 @@ export const fireBook: BookDef = {
       scenery: 'fire-1',
       mood: MOODS.townHurry,
       puppets: [
-        { id: 'pole', art: 'firefighter-pole', name: 'Firefighter on the pole', x: -0.3, z: 0.42, h: 1.95, move: 'slide', sound: 'slide', word: 'Whee!', say: 'name-pole' },
+        { id: 'pole', art: 'firefighter-slide', perch: 'fire-pole', name: 'Firefighter on the pole', x: -0.3, z: 0.42, h: 1.6, lift: 0.4, glued: true, move: 'slide', sound: 'slide', word: 'Whee!', say: 'name-pole' },
         { id: 'bell', art: 'alarm-bell', name: 'Alarm bell', x: 0.36, z: 0.06, h: 0.95, lift: 1.35, glued: true, move: 'wiggle', sound: 'alarm', word: 'Ring, ring!', say: 'name-bell' },
         { id: 'boots', art: 'helmet-boots', name: 'Helmet and boots', x: 0.36, z: 0.68, h: 1.05, move: 'hop', sound: 'boots', word: 'Quick, quick!', say: 'name-boots' },
       ],
@@ -53,7 +53,7 @@ export const fireBook: BookDef = {
       puppets: [
         { id: 'ladder', art: 'ladder-truck', name: 'Ladder truck', x: 0.2, z: 0.46, h: 1.35, move: 'wiggle', sound: 'ladder', word: 'Up, up, up!', say: 'name-ladder' },
         { id: 'climber', art: 'firefighter-climb', name: 'Firefighter climbing', x: 0.7, z: 0.62, h: 1.45, move: 'hop', sound: 'boots', word: 'Nearly there!', say: 'name-firefighter' },
-        { id: 'kitten', art: 'cat-tree', name: 'Kitten in a tree', x: -0.52, z: 0.1, h: 0.95, lift: 1.3, glued: true, move: 'hop', sound: 'cat', word: 'Meow!' },
+        { id: 'kitten', art: 'kitten', perch: 'cat-branch', name: 'Kitten in a tree', x: -0.52, z: 0.1, h: 0.95, lift: 1.3, glued: true, move: 'hop', sound: 'cat', word: 'Meow!' },
       ],
     },
     {

@@ -493,7 +493,7 @@ COVERS: dict[str, Cover] = {
         [("volcano", -0.95, -2.8, 1.7, 0, "b"), ("tree-fern", -1.75, -1.0, 2.1, 0), ("tree-palm", 1.75, -1.4, 2.2, 0), ("tree-fern", 1.2, -2.6, 2.0, 0), ("fern", 1.3, 0.6, 0.55, 0), ("fern", -1.4, 1.5, 0.45, 30)],
         [("grass", 80, (0.12, 0.22)), ("fern", 5, (0.2, 0.32))]),
     "fire": Cover(["How a Fire", "Engine Works"], ["#ffd23f", "#fff6df", "#ff8a5c", "#ffd23f"], "#a8281a", "#8fd4f6", "#e9c98e",
-        [("fire-engine", -0.05, 0.3, 1.3, 42, "b"), ("dalmatian", 0.92, 1.35, 0.7, -16, "b"), ("firefighter-pole", -1.02, 1.1, 0.95, 22, "b")],
+        [("fire-engine", -0.05, 0.3, 1.3, 42, "b"), ("dalmatian", 0.92, 1.35, 0.7, -16, "b"), ("firefighter-slide", -1.02, 1.1, 0.95, 22, "b")],
         [("fire-station", 0.0, -2.0, 1.9, 0), ("tree-round", -1.75, -1.6, 1.7, 0), ("tree-round", 1.95, -1.7, 1.7, 0), ("cone", 1.35, 0.7, 0.3, 0), ("cone", -1.5, 1.6, 0.28, 0)], []),
     "space": Cover(["Zoom to", "the Moon!"], ["#ffd23f", "#fff6df", "#ff8a5c", "#8fe0ff"], "#2c2370", "#4a3fa4", "#a9abbe",
         [("rocket", 0.15, -0.3, 1.8, 0, "b", 0.0, -8), ("astronaut-bounce", -0.78, 1.0, 1.05, 24, "b", 0.16), ("alien", 0.85, 1.35, 0.6, -8, "b")],

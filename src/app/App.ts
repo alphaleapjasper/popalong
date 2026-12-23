@@ -486,6 +486,7 @@ export class App {
     void this.audio.playMusic('music-shelf');
     if (this.rebuilding) return; // The new shelf will notice that nobody is reading any more.
     if (this.open) {
+      this.open.reader.stopShow();
       this.scene = 'closing';
       this.open.book.turnTo(0);
       void this.audio.effect('page-turn');
