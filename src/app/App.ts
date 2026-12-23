@@ -399,7 +399,7 @@ export class App {
     this.hud.hideShelf();
     this.hud.showTravelling();
     void this.audio.playMusic(book.def.music);
-    void this.audio.speak(book.def.titleVoice, 0.1);
+    if (book.def.titleVoice) void this.audio.speak(book.def.titleVoice, 0.1);
     if (this.bookInAddress() !== id) history.pushState({ book: id }, '', `#${id}`);
 
     this.stage.scene.attach(book.root);

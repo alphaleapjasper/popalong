@@ -43,6 +43,15 @@ Each book is one file in `src/data/books`: its words, characters, positions and 
 every setting. The words on a page are also spoken by a recording and lit up in time with it, so a change to a page's
 `text` needs new narration. Say so in your pull request and leave the recording to the maintainer.
 
+## Sound is optional
+
+Popalong runs, builds and passes its tests without an ElevenLabs account or any key. You never need one to contribute.
+
+- A page or book without narration is fine. Leave out `voice` and `titleVoice`, and the words simply show in silence.
+- For taps, reuse a sound that is already in `public/audio`, or send one you recorded or have the right to share.
+- `tools/build_audio.py` leaves existing clips alone when a recording is missing.
+- `tools/fetch_audio.py` is only for people who choose to make new sounds with ElevenLabs.
+
 ## Adding a book
 
 1. Open an issue with the idea and the words for all five pages.

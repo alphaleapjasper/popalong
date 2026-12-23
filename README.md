@@ -73,6 +73,11 @@ Bug reports, story ideas, code and pictures are all welcome. [CONTRIBUTING.md](C
 
 If your family enjoys Popalong, you can [buy me a coffee](https://buymeacoffee.com/doufulai). It is never expected.
 
+## Credits
+
+Narration, music and most sound effects were made with [ElevenLabs](https://elevenlabs.io) (elevenlabs.io) and Eleven
+Music. Pictures were made with Muse.
+
 ## License
 
 The code and the words of the stories are under the [MIT License](LICENSE). The pictures and recordings have their own

@@ -22,6 +22,14 @@ describe('saving the books for offline reading', () => {
     }
   });
 
+  it('manages without narration, for a book nobody has recorded yet', () => {
+    const { titleVoice: _title, ...book } = findBook('seed')!;
+    const silent = { ...book, spreads: book.spreads.map(({ voice: _voice, ...spread }) => spread) };
+    const files = bookFiles(silent);
+    expect(files.some((file) => /undefined|title-seed|seed-1\.mp3/.test(file))).toBe(false);
+    expect(files).toContain('./art/scene-seed-1-back.webp');
+  });
+
   it('includes every colour Coco can turn', () => {
     const files = bookFiles(findBook('coco')!);
     for (const colour of ['red', 'blue', 'green']) expect(files).toContain(`./art/coco-${colour}-a.webp`);
