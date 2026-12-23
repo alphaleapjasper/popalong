@@ -27,8 +27,8 @@ npm run build      # also checks the types
 ```
 
 If you changed what happens on screen, run `npm run test:e2e` too. Install its browsers once with
-`npx playwright install`. Those tests are set up for the graphics on a Mac, so if you cannot run them, say so in the pull
-request.
+`npx playwright install`. Every pull request runs the build, the logic tests and the laptop browser tests automatically, so
+if you cannot run the rest, say so in the pull request.
 
 The picture and sound tools in `tools` are only needed if you change artwork or recordings. They use Python 3 with
 `numpy`, `scipy` and `Pillow`, and the sound tool also needs `ffmpeg`.

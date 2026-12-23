@@ -41,6 +41,8 @@ export interface Snapshot {
   readonly settled: boolean;
   /** Whether the current page has its paper. */
   readonly ready: boolean;
+  /** Whether pictures for the bookcase are still being fetched. */
+  readonly arriving: boolean;
   readonly spreadsInBook: number;
   readonly textures: number;
   /** The clip being spoken. */
@@ -164,6 +166,7 @@ export class App {
       open: book?.openAmount ?? 0,
       settled: book?.settled ?? true,
       ready: book?.spread(book.current) !== undefined,
+      arriving: this.errands.busy,
       spreadsInBook: book?.loadedSpreads ?? 0,
       textures: this.stage.renderer.info.memory.textures,
       saying: this.audio.saying,

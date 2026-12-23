@@ -12,6 +12,11 @@ export class Errands {
 
   constructor(private readonly atOnce: number) {}
 
+  /** Whether anything wanted right now is still on its way. */
+  get busy(): boolean {
+    return this.running > 0 || this.mostWanted() !== undefined;
+  }
+
   add(errands: readonly Errand[]): void {
     this.waiting = [...this.waiting, ...errands];
     this.nudge();

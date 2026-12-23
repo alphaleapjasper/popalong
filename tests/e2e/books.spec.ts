@@ -1,5 +1,5 @@
 import { type Page } from '@playwright/test';
-import { expect, isNotStuck, openBook, pageIsOpen, shelfIsReady, snapshot, test, visit } from './helpers';
+import { expect, isNotStuck, openBook, pageIsOpen, picturesHaveArrived, shelfIsReady, snapshot, test, visit } from './helpers';
 
 /** Presses the picture itself, the way a finger would. */
 const touch = async (page: Page, puppet: string): Promise<void> => {
@@ -57,6 +57,7 @@ test('shows the right part of the bookcase after a visit from a link', async ({ 
 
 test('has friends around the bookcase who answer a tap', async ({ page }) => {
   await visit(page);
+  await picturesHaveArrived(page);
   const { width } = page.viewportSize()!;
   const { height } = (await page.locator('.masthead').boundingBox())!;
   // The sun hangs beside the title or just below it, depending on the screen.

@@ -5,6 +5,7 @@ export interface Snapshot {
   page: number;
   open: number;
   settled: boolean;
+  arriving: boolean;
   saying: string | null;
 }
 
@@ -23,6 +24,11 @@ export const pageIsOpen = async (page: Page, number: number): Promise<void> => {
 export const shelfIsReady = async (page: Page): Promise<void> => {
   await expect.poll(async () => (await snapshot(page)).scene, { timeout: 12_000 }).toBe('shelf');
   await expect(page.locator('.book:visible').first()).toBeVisible();
+};
+
+/** The bookcase opens before its last pictures arrive, and without a graphics chip they can take half a minute. */
+export const picturesHaveArrived = async (page: Page): Promise<void> => {
+  await expect.poll(async () => (await snapshot(page)).arriving, { timeout: 60_000 }).toBe(false);
 };
 
 export const visit = async (page: Page): Promise<void> => {
