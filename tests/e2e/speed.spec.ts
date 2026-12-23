@@ -64,7 +64,8 @@ test('phones get simple models and bigger screens get detailed ones', async ({ p
   await openBook(page, SUN);
   const small = asked.filter((name) => name.startsWith('small/'));
   const phone = await page.evaluate(() => Math.min(screen.width, screen.height) <= 500);
-  if (phone) expect(asked.filter((name) => !name.startsWith('small/'))).toEqual([]);
+  // Tall covers are made for phones, so they only come in one size.
+  if (phone) expect(asked.filter((name) => !name.startsWith('small/') && !name.endsWith('-tall.webp'))).toEqual([]);
   else expect(small).toEqual([]);
   expect(asked.length).toBeGreaterThan(10);
 });
