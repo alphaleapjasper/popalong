@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bookFiles, libraryFiles } from '../../src/app/offline';
-import { setModels } from '../../src/data/files';
+import { coverFile, setModels } from '../../src/data/files';
 import { findBook, LIBRARY } from '../../src/data/library';
 
 describe('saving the books for offline reading', () => {
   it('lists only files that exist, so nothing in the books is missing', () => {
-    expect(libraryFiles().filter((file) => !existsSync(`public/${file}`))).toEqual([]);
+    expect(libraryFiles().filter((file) => !existsSync(`public/${file.split('?')[0]}`))).toEqual([]);
   });
 
   it.each(LIBRARY.map((book) => [book.title, book] as const))('keeps every voice, sound and model of %s', (_, book) => {
@@ -32,7 +32,7 @@ describe('saving the books for offline reading', () => {
   });
 
   it('includes the cover', () => {
-    expect(bookFiles(findBook('coco')!)).toContain('./covers/cover-coco.webp');
+    expect(bookFiles(findBook('coco')!)).toContain(coverFile('cover-coco'));
   });
 
   it('does not drag the whole library along with one book', () => {
