@@ -164,7 +164,7 @@ export class App {
     this.gestures = watchGestures(canvas, {
       tap: (point) => this.open?.reader.tapAt(point),
       canDrag: () => this.scene === 'reading',
-      drag: (direction, progress) => this.dragPage(direction, progress),
+      drag: (direction, progress, from) => this.dragPage(direction, progress, from),
       release: (speed) => this.open?.book.release(speed),
     });
     this.listen();
@@ -556,11 +556,13 @@ export class App {
     else book.turnTo(page);
   }
 
-  private dragPage(direction: TurnDirection, progress: number): void {
+  private dragPage(direction: TurnDirection, progress: number, from: Point): void {
     const book = this.open?.book;
     if (!book || this.scene !== 'reading') return;
     if (direction === 'forward' && book.current >= book.pageCount) return;
     book.prepareSpread(book.current + (direction === 'forward' ? 1 : -1)).catch(ignore);
+    const held = this.stage.pointOnPage(from.x, from.y);
+    if (held) book.grab = Math.max(-1, Math.min(1, held.z / (book.format.pageDepth / 2)));
     book.drag(direction, progress);
   }
 
@@ -605,6 +607,8 @@ export class App {
     const passed = Math.min(took, Math.max(MAX_STEP, this.usualFrame * 1.3));
     const steps = Math.max(1, Math.ceil(passed / MAX_STEP));
     for (let i = 0; i < steps; i += 1) this.step(passed / steps);
+    // Unpacking is hard work, and says nothing about how well the device can draw.
+    if (this.errands.busy || this.scene === 'opening') this.stage.excuseSlowness();
     if (this.stage.render(took)) this.open?.book.setScale(this.stage.pixelsPerUnit);
   }
 

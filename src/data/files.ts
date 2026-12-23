@@ -14,7 +14,8 @@ export function fileSizeFor({ width, height }: { readonly width: number; readonl
 /** The size for this device. It goes by the screen, not the window, so it never changes during a visit. */
 export const fileSize = (): FileSize => (typeof screen === 'undefined' ? 'full' : fileSizeFor(screen));
 
-export const coverFile = (name: string, size: FileSize = fileSize()): string => `./covers/${size === 'small' ? 'small/' : ''}${name}.webp`;
+/** Tall covers, for upright phones and tablets, come in one size. */
+export const coverFile = (name: string, size: FileSize = fileSize()): string => `./covers/${size === 'small' && !name.endsWith('-tall') ? 'small/' : ''}${name}.webp`;
 
 /** Phones get simpler models. Nobody can tell at that size, and they are quicker to fetch and draw. */
 export const modelFile = (name: string, size: FileSize = fileSize()): string => `./models/${size === 'small' ? 'small/' : ''}${name}.glb`;

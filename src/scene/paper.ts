@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, ExtrudeGeometry, MeshDepthMaterial, MeshStandardMaterial, Shape, type Texture } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, ExtrudeGeometry, MeshDepthMaterial, MeshStandardMaterial, Shape, type Texture } from 'three';
 import { CURL, curlUniforms, type Curl } from './clay';
 
 export const PAPER = '#fdf6e6';
@@ -109,7 +109,7 @@ export function showWholePicture(picture: BufferGeometry, width: number, depth: 
 
 /** Paper that curls as it is turned. */
 export function pageMaterial(curl: Curl, map?: Texture): MeshStandardMaterial {
-  const material = new MeshStandardMaterial({ color: PAPER, roughness: 0.92, ...(map ? { map } : {}) });
+  const material = new MeshStandardMaterial({ color: PAPER, roughness: 0.92, shadowSide: DoubleSide, ...(map ? { map } : {}) });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, curlUniforms(curl));
     shader.vertexShader = shader.vertexShader

@@ -1,7 +1,8 @@
 import type { Bounds, Point } from '../core/pick';
 import { sentencesOf } from '../core/sentences';
 import type { BookDef, BookId, SpreadDef } from '../data/types';
-import { ICONS } from './icons';
+import { ICONS, type Icon } from './icons';
+import { paintButton, paintLabel, paintLetter, type Tones, type Word } from './paint';
 
 export interface HudEvents {
   readonly openBook: (id: BookId) => void;
@@ -19,6 +20,15 @@ export interface HudEvents {
 const TITLE = 'Popalong';
 const TITLE_COLOURS = ['#d8402f', '#f2a92b', '#1f9fb5', '#7b4fb0', '#4f9d4a', '#f2a92b', '#d8402f', '#34407f'];
 const TILTS = [-6, 4, -3, 7, -5, 3, 6, -4];
+const TONES = {
+  next: { face: '#ffd447', side: '#dc9a1c' },
+  ready: { face: '#7fdc6a', side: '#45a83c' },
+  back: { face: '#9fdcf6', side: '#5aa6cc' },
+  home: { face: '#ffb3a4', side: '#dc7a68' },
+  sound: { face: '#c9eaa4', side: '#8abb5c' },
+} as const satisfies Record<string, Tones>;
+/** How long a word takes to light up. */
+const LIGHT_UP_MS = 130;
 
 function make<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -37,8 +47,6 @@ function cutLetters(text: string, colours: readonly string[]): DocumentFragment 
   for (const letter of text) {
     const span = make('span', letter === ' ' ? 'gap' : 'letter');
     span.textContent = letter === ' ' ? '\u00a0' : letter;
-    // Repeated on top, as a highlight.
-    span.dataset.letter = letter;
     if (letter !== ' ') {
       span.style.setProperty('--ink', colours[count % colours.length] ?? '#d8402f');
       span.style.setProperty('--tilt', `${TILTS[count % TILTS.length]}deg`);
@@ -48,6 +56,30 @@ function cutLetters(text: string, colours: readonly string[]): DocumentFragment 
     fragment.append(span);
   }
   return fragment;
+}
+
+/** Like `cutLetters`, but every letter is a little painting. */
+function paintLetters(text: string, colours: readonly string[], size: number): DocumentFragment {
+  const fragment = document.createDocumentFragment();
+  [...text].forEach((letter, i) => {
+    const span = make('span', letter === ' ' ? 'gap' : 'painted');
+    if (letter !== ' ') {
+      const canvas = document.createElement('canvas');
+      paintLetter(canvas, letter, colours[i % colours.length] ?? '#d8402f', size);
+      span.style.setProperty('--tilt', `${TILTS[i % TILTS.length]}deg`);
+      span.style.setProperty('--order', String(i));
+      span.append(canvas);
+    }
+    fragment.append(span);
+  });
+  return fragment;
+}
+
+interface Disc {
+  readonly button: HTMLButtonElement;
+  readonly canvas: HTMLCanvasElement;
+  icon: Icon;
+  tones: Tones;
 }
 
 function place(element: HTMLElement, { left, top, right, bottom }: Bounds): void {
@@ -77,6 +109,12 @@ export class Hud {
   private readonly events: HudEvents;
   private words: HTMLElement[] = [];
   private spokenWord = -1;
+  private readonly label = document.createElement('canvas');
+  private readonly script = make('span', 'script');
+  private readonly discs = new Map<string, Disc>();
+  private labelColour = '#d8402f';
+  private litSince = 0;
+  private repaint = 0;
   private readonly longestText: string;
 
   constructor(host: HTMLElement, books: readonly BookDef[], events: HudEvents) {
@@ -104,17 +142,54 @@ export class Hud {
     this.back = this.disc('back', 'Turn back', ICONS.back, events.back);
     this.next = this.disc('next', 'Next page', ICONS.next, events.next);
     this.caption.addEventListener('click', events.readAgain);
+    this.label.className = 'label';
+    this.caption.append(this.label, this.script);
     this.bar.append(this.back, this.caption, this.next);
     this.reader.append(this.disc('home', 'Back to the books', ICONS.home, events.home), this.touchables, this.bar);
     this.sound = this.disc('sound', 'Sound', ICONS.soundOn, events.toggleSound);
     host.append(this.masthead, this.shelf, this.reader, this.sound, this.bursts, this.notice, this.status);
+    const watch = new ResizeObserver(() => this.paintAll());
+    for (const { button } of this.discs.values()) watch.observe(button);
+    watch.observe(this.caption);
+    void document.fonts.ready.then(() => this.paintAll());
   }
 
-  private disc(name: string, label: string, icon: string, action: () => void): HTMLButtonElement {
+  private disc(name: keyof typeof TONES, label: string, icon: Icon, action: () => void): HTMLButtonElement {
     const button = make('button', `disc ${name}`, { type: 'button', 'aria-label': label });
-    button.innerHTML = icon;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'face';
+    button.append(canvas);
     button.addEventListener('click', action);
+    this.discs.set(name, { button, canvas, icon, tones: TONES[name] });
     return button;
+  }
+
+  private redraw(name: string, change: Partial<Pick<Disc, 'icon' | 'tones'>> = {}): void {
+    const disc = this.discs.get(name);
+    if (!disc) return;
+    Object.assign(disc, change);
+    if (disc.button.offsetWidth) paintButton(disc.canvas, disc.button.offsetWidth, disc.tones, disc.icon);
+  }
+
+  private paintAll(): void {
+    for (const name of this.discs.keys()) this.redraw(name);
+    this.paintCaption();
+  }
+
+  /** Paints the label, and keeps painting for the moment it takes a word to light up. */
+  private paintCaption(): void {
+    window.cancelAnimationFrame(this.repaint);
+    const { offsetWidth: width, offsetHeight: height } = this.caption;
+    if (!width) return;
+    const corner = this.caption.getBoundingClientRect();
+    const words: Word[] = this.words.map((element) => {
+      const box = element.getBoundingClientRect();
+      return { text: element.textContent ?? '', x: box.left - corner.left, y: box.top - corner.top, width: box.width, height: box.height };
+    });
+    const { fontWeight, fontSize, fontFamily } = getComputedStyle(this.caption);
+    const glow = Math.min(1, (performance.now() - this.litSince) / LIGHT_UP_MS);
+    paintLabel(this.label, width, height, `${fontWeight} ${fontSize} ${fontFamily}`, words, this.spokenWord, glow, this.labelColour);
+    if (glow < 1 && this.spokenWord >= 0) this.repaint = window.requestAnimationFrame(() => this.paintCaption());
   }
 
   /** `from` is the book that was just put back, so keyboard users carry on where they were. */
@@ -188,13 +263,13 @@ export class Hud {
     });
     this.words = sentences.flatMap((line) => [...line.querySelectorAll<HTMLElement>('.word')]);
     this.spokenWord = -1;
-    this.caption.replaceChildren(...sentences.flatMap((line) => [line, ' ']));
+    this.script.replaceChildren(...sentences.flatMap((line) => [line, ' ']));
+    this.labelColour = book.theme.board;
     this.fitCaption();
-    this.caption.style.setProperty('--ink', book.theme.board);
     this.caption.setAttribute('aria-label', `${spread.text} Read it again.`);
     const last = number === book.spreads.length;
     this.next.setAttribute('aria-label', last ? 'The end. Back to the books' : 'Next page');
-    this.next.innerHTML = last ? ICONS.home : ICONS.next;
+    this.redraw('next', { icon: last ? ICONS.home : ICONS.next });
     this.setNextReady(false);
     // The button being focused is about to go, so move on to the one that always stays.
     if (this.touchables.contains(document.activeElement)) this.next.focus({ preventScroll: true });
@@ -210,18 +285,19 @@ export class Hud {
   /** Trims the paper to the width of its widest line. */
   fitCaption(): void {
     this.caption.style.width = '';
-    if (!this.caption.childElementCount || this.reader.hidden) return;
-    const lines = [...this.caption.children].map((line) => line.getBoundingClientRect());
+    if (!this.script.childElementCount || this.reader.hidden) return;
+    const lines = [...this.script.children].map((line) => line.getBoundingClientRect());
     const rows = new Map<number, { left: number; right: number }>();
     for (const { left, right, bottom } of lines) {
       const row = Math.round(bottom / 8);
       const seen = rows.get(row);
       rows.set(row, { left: Math.min(left, seen?.left ?? left), right: Math.max(right, seen?.right ?? right) });
     }
-    if (rows.size < 2) return;
+    if (rows.size < 2) return this.paintAll();
     const widest = Math.max(...[...rows.values()].map((r) => r.right - r.left));
     const { paddingLeft, paddingRight } = getComputedStyle(this.caption);
     this.caption.style.width = `${Math.ceil(widest + parseFloat(paddingLeft) + parseFloat(paddingRight) + 2)}px`;
+    this.paintAll();
   }
 
   placePuppet(id: string, bounds: Bounds): void {
@@ -232,26 +308,30 @@ export class Hud {
   /** Lights up the word being read. */
   setSpokenWord(index: number): void {
     if (index === this.spokenWord) return;
-    this.words[this.spokenWord]?.classList.remove('spoken');
-    this.words[index]?.classList.add('spoken');
     this.spokenWord = index;
+    this.litSince = performance.now();
+    this.paintCaption();
   }
 
   /** Makes the next-page button bounce once the page has been explored. */
   setNextReady(ready: boolean): void {
     this.next.classList.toggle('ready', ready);
+    this.redraw('next', { tones: ready ? TONES.ready : TONES.next });
   }
 
   setMuted(muted: boolean): void {
-    this.sound.innerHTML = muted ? ICONS.soundOff : ICONS.soundOn;
+    this.redraw('sound', { icon: muted ? ICONS.soundOff : ICONS.soundOn });
     this.sound.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
   }
 
   burst(text: string, x: number, y: number, colours: readonly string[]): void {
     const burst = make('div', text.length <= 1 ? 'burst number' : 'burst');
     burst.style.setProperty('--length', String(text.length));
-    burst.append(cutLetters(text, colours));
+    // Read aloud by the browser's own voice if anybody asks, and looked for by the tests.
+    const plain = make('span', 'plain');
+    plain.textContent = text;
     this.bursts.append(burst);
+    burst.append(plain, paintLetters(text, colours, parseFloat(getComputedStyle(burst).fontSize)));
     const half = burst.offsetWidth / 2 + 12;
     const left = Math.min(Math.max(x, half), window.innerWidth - half);
     burst.style.left = `${left}px`;
@@ -297,11 +377,11 @@ export class Hud {
     const wasHidden = [this.reader.hidden, this.bar.hidden] as const;
     this.reader.hidden = false;
     this.bar.hidden = false;
-    const shown = [...this.caption.childNodes];
+    const shown = [...this.script.childNodes];
     this.caption.style.width = '';
-    this.caption.textContent = this.longestText;
+    this.script.textContent = this.longestText;
     const bar = this.bar.getBoundingClientRect();
-    this.caption.replaceChildren(...shown);
+    this.script.replaceChildren(...shown);
     [this.reader.hidden, this.bar.hidden] = wasHidden;
     return { top: 0.035, bottom: Math.min(0.42, (height - bar.top) / height + 0.012), side: 0.012 };
   }

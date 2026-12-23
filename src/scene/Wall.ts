@@ -1,8 +1,28 @@
-import { BufferAttribute, BufferGeometry, Color, ExtrudeGeometry, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, Shape, type Material } from 'three';
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  ExtrudeGeometry,
+  Group,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Quaternion,
+  Shape,
+  Vector3,
+  type Material,
+} from 'three';
 import type { Bookcase, Screen } from '../core/bookcase';
 import type { Dressing, View } from '../data/bookcase';
 import { factsOf } from '../data/toys';
 import type { ArtFolder } from './art';
+import { drawing, toyMaterial } from './clay';
+import { sowLedge } from './grass';
+import { dice } from './ground';
+import { SharedShape } from './models';
 import type { Ruler } from './ruler';
 
 /** The wall is a little further away than the books, so it has to be a little wider than the screen. */
@@ -35,13 +55,18 @@ export class Wall {
   readonly chores: Chore[] = [];
   private readonly rubbish: { dispose(): void }[] = [];
   private gone = false;
+  /** For the grass and flowers, which grow in crowds. */
+  private readonly meadow: MeshStandardMaterial;
 
   constructor(
     private readonly art: ArtFolder,
     private readonly ruler: Ruler,
     private readonly screen: Screen,
     private readonly paint: MeshStandardMaterial,
-  ) {}
+  ) {
+    this.meadow = toyMaterial({ instanced: true });
+    this.rubbish.push(this.meadow);
+  }
 
   /** Puts up the shelves. The trees and clouds are left as chores. */
   build(plan: Bookcase, dressing: Dressing): void {
@@ -160,7 +185,7 @@ export class Wall {
     };
     const bevel = { bevelEnabled: true, bevelThickness: soft, bevelSize: soft, bevelSegments: 5 };
     const board = this.keep(new ExtrudeGeometry(rounded(width, thick - soft * 2), { depth: deep + back - soft * 2, ...bevel }));
-    const plank = new Mesh(board, this.matt('#e8b98a'));
+    const plank = new Mesh(board, this.matt('#c98d5a'));
     plank.position.set(0, y(at) - thick * 0.86, soft - back);
 
     // The turf hangs over in uneven scallops.
@@ -176,9 +201,9 @@ export class Wall {
     }
     lip.lineTo(width / 2 + step, thick * 0.3);
     lip.closePath();
-    const puff = thick * 0.2;
+    const puff = thick * 0.3;
     const turf = this.matt(view.turf);
-    const drape = new Mesh(this.keep(new ExtrudeGeometry(lip, { depth: thick * 0.12, bevelEnabled: true, bevelThickness: puff, bevelSize: puff * 0.7, bevelSegments: 4, curveSegments: 7 })), turf);
+    const drape = new Mesh(this.keep(new ExtrudeGeometry(lip, { depth: thick * 0.12, bevelEnabled: true, bevelThickness: puff, bevelSize: puff * 0.7, bevelSegments: 6, curveSegments: 16 })), turf);
     drape.position.set(0, y(at) - thick * 0.3, deep - puff);
     const top = new Mesh(this.keep(new ExtrudeGeometry(rounded(width, thick * 0.1), { depth: deep + back - soft, bevelEnabled: true, bevelThickness: puff * 0.6, bevelSize: puff * 0.4, bevelSegments: 3 })), turf);
     top.position.set(0, y(at) - thick * 0.1, puff - back);
@@ -186,6 +211,45 @@ export class Wall {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       into.add(mesh);
+    }
+    const grass = sowLedge(view.turf, width, deep, -back * 0.6, size, seed * 7 + 3, this.meadow, drawing.byHand ? 0.25 : 1);
+    grass.position.y = y(at) - thick * 0.02;
+    this.keep(grass.geometry);
+    this.keep(grass);
+    into.add(grass);
+    this.plantFlowers(into, view, at, bookHeight, seed, width, deep);
+  }
+
+  /** A few flowers along the front of a shelf. */
+  private plantFlowers(into: Group, view: View, at: number, bookHeight: number, seed: number, width: number, front: number): void {
+    const { unit, y } = this.ruler;
+    const size = bookHeight * unit;
+    const random = dice(seed * 13 + 5);
+    for (const name of view.flowers) {
+      const run = async (): Promise<void> => {
+        const model = await this.art.model(name).catch(() => null);
+        if (!model || this.gone) return;
+        const { low, high } = factsOf(name).a;
+        const count = Math.max(3, Math.round((width / size) * 2.6));
+        const geometry = this.keep(new SharedShape(model.mesh.geometry));
+        const flowers = this.keep(new InstancedMesh(geometry, this.meadow, count));
+        const life = new Float32Array(count * 4);
+        const tints = new Float32Array(count * 4).fill(1);
+        for (let i = 0; i < count; i += 1) {
+          const scale = ((0.1 + random() * 0.07) * size) / (high[1] - low[1]);
+          const spot = new Vector3(((i + 0.2 + random() * 0.6) / count - 0.5) * width, -low[1] * scale, front * (0.72 + random() * 0.24));
+          flowers.setMatrixAt(i, new Matrix4().compose(spot, new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), random() * 6.3), new Vector3().setScalar(scale)));
+          life.set([0, 0.05, random() * 6.3, 0], i * 4);
+          tints[i * 4 + 3] = 0;
+        }
+        geometry.setAttribute('aLife', new InstancedBufferAttribute(life, 4));
+        geometry.setAttribute('aTint', new InstancedBufferAttribute(tints, 4));
+        flowers.position.y = y(at);
+        flowers.receiveShadow = true;
+        flowers.frustumCulled = false;
+        into.add(flowers);
+      };
+      this.chores.push({ top: at - bookHeight * 0.2, bottom: at, essential: false, run });
     }
   }
 

@@ -20,6 +20,7 @@ export function bookFiles(book: BookDef, size: FileSize = fileSize()): string[] 
   const voicesUsed = [book.titleVoice ?? [], ...book.spreads.map((s) => s.voice ?? []), ...puppets.map((p) => p.say ?? [])].flat();
   return unique([
     coverFile(book.cover, size),
+    coverFile(`${book.cover}-tall`, size),
     ...book.spreads.flatMap(spreadModels).map((name) => modelFile(name, size)),
     ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound)].map(sound),
     ...sharedFiles(size),
@@ -66,7 +67,7 @@ async function keep(files: readonly string[]): Promise<void> {
 export async function startOffline(): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   await navigator.serviceWorker.register('./sw.js');
-  await keep([...appFiles(), ...sharedFiles(fileSize()), ...LIBRARY.map((book) => coverFile(book.cover))]);
+  await keep([...appFiles(), ...sharedFiles(fileSize()), ...LIBRARY.flatMap((book) => [coverFile(book.cover), coverFile(`${book.cover}-tall`)])]);
   if (hasDataToSpare()) await keep(libraryFiles());
 }
 

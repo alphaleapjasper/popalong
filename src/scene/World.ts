@@ -17,8 +17,8 @@ import {
 } from 'three';
 import { pageDirection, pageNormal, room, type Vec3 } from '../core/fold';
 import type { BookFormat } from '../core/layout';
-import { clamp, ease, pull, still, type Spring } from '../core/spring';
-import { makeTerrain, WATER_LEVEL, type Terrain } from '../core/terrain';
+import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
+import { curveThrough, distanceToLine, makeTerrain, WATER_LEVEL, type Terrain } from '../core/terrain';
 import type { PropSpot, Ridge, SetDef } from '../data/scenery';
 import { SETS } from '../data/sets';
 import { factsOf } from '../data/toys';
@@ -26,6 +26,7 @@ import type { SpreadDef } from '../data/types';
 import { Actor, type ActorParts } from './Actor';
 import type { ArtFolder, ArtLoader } from './art';
 import { drawing, flatPage, propShadow, retire, toyMaterial, type Curl } from './clay';
+import { sowGrass } from './grass';
 import { dice, groundMaterial, isWater, landGeometry, paintGround, pondGeometry, seedOf, waterMaterial, type Shade } from './ground';
 import { SharedShape, type Model } from './models';
 import { Motes } from './Motes';
@@ -71,6 +72,11 @@ interface Placed extends PropSpot {
   readonly scale: number;
   readonly side: Side;
   readonly delay: number;
+}
+
+interface Bent {
+  readonly bend: number;
+  readonly twist: number;
 }
 
 /** The little world that grows out of two facing pages. */
@@ -197,6 +203,21 @@ export class World {
         if (mine.length) scenery.push([side, plant(model, mine, propPaint, shadow, terrain, seed + i, keep)]);
       }
     });
+    const road = set.path ? curveThrough(set.path.points, 24).map(([x, z]) => [x * format.pageWidth, (z * format.pageDepth) / 2] as const) : [];
+    const half = (set.path?.width ?? 0) / 2;
+    const room = (x: number, z: number): number => {
+      const clear = road.length ? smoothstep(half * 1.02, half * 1.02 + 0.16, distanceToLine(x, z, road)) : 1;
+      // Shorter round everybody's feet, so that nobody wades.
+      return homes.reduce((least, home, i) => ((def.puppets[i]?.lift ?? 0) > 0.3 ? least : Math.min(least, 0.38 + 0.62 * smoothstep(0.2, 0.55, Math.hypot(x - home.x, z - home.z)))), clear);
+    };
+    const density = drawing.byHand ? 0.1 : detail > 0.8 ? 1 : 0.6;
+    for (const side of ['left', 'right'] as const) {
+      const lawn = sowGrass({ kind: set.ground, terrain, side, seed: seed + (side === 'left' ? 31 : 67), density, paint: propPaint, room });
+      if (!lawn) continue;
+      keep(lawn.geometry);
+      keep(lawn);
+      scenery.push([side, lawn]);
+    }
     const size = { width: format.pageWidth, height: format.sceneryHeight, depth: format.pageDepth / 2 };
     const motes = (set.air ?? []).map((air) => keep(new Motes(air, size, seed, rise)));
     return new World({ puppets, scenery, land, hills, motes, curls, rise, rubbish, folder: art });
@@ -229,14 +250,16 @@ export class World {
   }
 
   /** Follows the two pages it is growing from. A bend is how much a page is curling, seen from its right-hand face. */
-  foldTo(leftAngle: number, rightAngle: number, hingeY: number, leftBend: number, rightBend: number): void {
+  foldTo(leftAngle: number, rightAngle: number, hingeY: number, left: Bent, right: Bent): void {
     if (this.warming) return;
     const opening = leftAngle - rightAngle;
     this.root.visible = opening > 0.05;
     this.space = room(opening);
     if (!this.root.visible) return;
-    this.curls.left.bend.value = -leftBend;
-    this.curls.right.bend.value = rightBend;
+    this.curls.left.bend.value = -left.bend;
+    this.curls.left.twist.value = -left.twist;
+    this.curls.right.bend.value = right.bend;
+    this.curls.right.twist.value = right.twist;
     this.pose(leftAngle, rightAngle, hingeY);
   }
 
