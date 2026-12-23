@@ -6,12 +6,12 @@ import {
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
+  Material,
   Matrix4,
   Mesh,
   Quaternion,
   Vector3,
   type IUniform,
-  type Material,
   type MeshStandardMaterial,
   type Object3D,
 } from 'three';
@@ -25,9 +25,9 @@ import { factsOf } from '../data/toys';
 import type { SpreadDef } from '../data/types';
 import { Actor, type ActorParts } from './Actor';
 import type { ArtFolder, ArtLoader } from './art';
-import { flatPage, propShadow, toyMaterial, type Curl } from './clay';
+import { drawing, flatPage, propShadow, retire, toyMaterial, type Curl } from './clay';
 import { dice, groundMaterial, isWater, landGeometry, paintGround, pondGeometry, seedOf, waterMaterial, type Shade } from './ground';
-import type { Model } from './models';
+import { SharedShape, type Model } from './models';
 import { Motes } from './Motes';
 
 /** Seconds for a scene to climb all the way out of the page. */
@@ -120,13 +120,17 @@ export class World {
     this.root.name = 'spread';
   }
 
-  /** `join` puts it into the book, out of sight, so that the graphics chip can get ready for it. */
-  static async create(def: SpreadDef, format: BookFormat, loader: ArtLoader, detail: number, join: (root: Group) => void): Promise<World> {
+  /**
+   * `join` puts it into the book, out of sight, so that the graphics chip can get ready for it.
+   * If the book is put away before then, nobody is `wanted` any more, and it is not worth finishing.
+   */
+  static async create(def: SpreadDef, format: BookFormat, loader: ArtLoader, detail: number, join: (root: Group) => void, wanted: () => boolean): Promise<World> {
     const art = loader.folder();
     try {
       const world = await World.assemble(def, format, art, detail);
+      if (!wanted()) return world;
       join(world.root);
-      await world.warmUp(art);
+      await world.warmUp(art, wanted);
       return world;
     } catch (error) {
       art.close();
@@ -165,7 +169,7 @@ export class World {
     const land: Mesh[] = [];
     const open = isWater(set.ground);
     for (const side of ['left', 'right'] as const) {
-      const material = keep<Material>(open ? waterMaterial(set.ground, curls[side], true) : groundMaterial(picture, set.ground, curls[side]));
+      const material = keep<Material>(open ? waterMaterial(set.ground, curls[side], true) : groundMaterial(picture, set.ground, curls[side], rise));
       const mesh = new Mesh(keep(landGeometry(side, terrain, detail)), material);
       mesh.receiveShadow = true;
       // Its outline changes as the page curls.
@@ -199,13 +203,18 @@ export class World {
   }
 
   /** Hands everything to the graphics chip a little at a time, so that turning to this page never stutters. */
-  private async warmUp(art: ArtFolder): Promise<void> {
+  private async warmUp(art: ArtFolder, wanted: () => boolean): Promise<void> {
     const things = [...SIDES.flatMap((side) => this.frames[side].children)];
     for (const thing of things) thing.visible = false;
     this.warming = true;
     this.root.visible = true;
     this.pose(Math.PI, 0, -40);
-    await Promise.all(things.map((thing) => art.print(() => void (thing.visible = true))));
+    // Without a chip there is nothing to get ready but time to lose, so they go in handfuls.
+    const handful = drawing.byHand ? 6 : 1;
+    for (let i = 0; i < things.length && wanted(); i += handful) {
+      const next = things.slice(i, i + handful);
+      await art.print(() => next.forEach((thing) => (thing.visible = true)));
+    }
     await art.print(() => undefined);
     this.warming = false;
     this.root.visible = false;
@@ -259,7 +268,10 @@ export class World {
 
   dispose(): void {
     for (const puppet of this.puppets) puppet.dispose();
-    for (const thing of this.rubbish.splice(0)) thing.dispose();
+    for (const thing of this.rubbish.splice(0)) {
+      if (thing instanceof Material) retire(thing);
+      else thing.dispose();
+    }
     this.root.removeFromParent();
     this.folder.close();
   }
@@ -335,10 +347,7 @@ function plant(model: Model, spots: readonly Placed[], paint: MeshStandardMateri
   const random = dice(seed);
   const { mesh, notes } = model;
   // Shares its points with every other copy, but has its own list of places.
-  const geometry = new BufferGeometry();
-  geometry.setIndex(mesh.geometry.index);
-  for (const [name, attribute] of Object.entries(mesh.geometry.attributes)) geometry.setAttribute(name, attribute);
-  geometry.boundingSphere = mesh.geometry.boundingSphere;
+  const geometry = keep(new SharedShape(mesh.geometry));
   const sways = Number((notes as unknown as Record<string, unknown>).sways ?? 0);
   const turns = (notes as unknown as Record<string, unknown>).turns ? 0.5 : 0;
   const life = new Float32Array(spots.length * 4);

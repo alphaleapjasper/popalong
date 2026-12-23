@@ -27,7 +27,7 @@ for (const shot of shots) {
       const shelf = document.querySelector('.shelf');
       shelf.scrollTop = share * (shelf.scrollHeight - shelf.clientHeight);
     }, Number(page) <= 1 && shot.includes(':') ? Number(page) : 0);
-    await tab.waitForTimeout(2500);
+    await tab.waitForTimeout(Number(flag('settle', '2500')));
   } else {
     await tab.waitForFunction(() => window.popalong.scene === 'reading' && window.popalong.ready, null, { timeout: 40000 });
     if (Number(page) > 1) {

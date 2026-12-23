@@ -6,6 +6,10 @@ export interface Snapshot {
   open: number;
   settled: boolean;
   saying: string | null;
+  ready: boolean;
+  spreadsInBook: number;
+  textures: number;
+  shapes: number;
 }
 
 export const snapshot = (page: Page): Promise<Snapshot> =>
@@ -18,6 +22,11 @@ export const pageIsOpen = async (page: Page, number: number): Promise<void> => {
       return s.scene === 'reading' && s.page === number && s.open > 0.99;
     }, { timeout: 12_000 })
     .toBe(true);
+};
+
+/** Everybody on the page is up, so there is somebody to tap. */
+export const everybodyIsHere = async (page: Page): Promise<void> => {
+  await expect.poll(async () => (await snapshot(page)).ready, { timeout: 12_000 }).toBe(true);
 };
 
 export const shelfIsReady = async (page: Page): Promise<void> => {

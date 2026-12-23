@@ -9,6 +9,8 @@ import type { Ruler } from './ruler';
 const SPARE = 1.35;
 /** These shine or float, so a shadow under them would look odd. */
 const ALOFT_SPIN = 0.2;
+/** How far behind the front of the shelf the scenery stands, in book heights. Far enough that no tree pokes through a cover. */
+const RECESS = 0.32;
 
 /** A slice of the page that can be hidden while it is off the screen. */
 export interface Band {
@@ -51,19 +53,21 @@ export class Wall {
       const from = i ? top - bookHeight * 0.16 : -this.screen.height * 1.5;
       const band = this.addBand(from, ledge + bookHeight * 0.16);
       const start = i ? top - bookHeight * 0.16 : Math.min(0, top - bookHeight);
-      this.addSky(band.group, from, ledge + bookHeight * 0.16, view.sky, next.sky, i === 0);
-      this.addHills(band.group, view, ledge, bookHeight, i);
+      const behind = this.recess(band.group, bookHeight);
+      this.addSky(behind, from, ledge + bookHeight * 0.16, view.sky, next.sky, i === 0);
+      this.addHills(behind, view, ledge, bookHeight, i);
       this.addLedge(band.group, view, ledge, bookHeight, i);
-      this.furnish(band, view, start, ledge, bookHeight, 0.1);
+      this.furnish(behind, view, start, ledge, bookHeight, 0.1);
     });
     const { floor } = dressing;
     const from = plan.floor - bookHeight * 0.16;
     const ground = this.addBand(from, plan.height + this.screen.height);
     const foot = plan.height - (plan.height - plan.floor) * 0.05;
-    this.addSky(ground.group, from, plan.height + this.screen.height, floor.sky, '#1d2152', false);
-    this.addHills(ground.group, floor, foot, bookHeight * 1.05, 11);
+    const behind = this.recess(ground.group, bookHeight);
+    this.addSky(behind, from, plan.height + this.screen.height, floor.sky, '#1d2152', false);
+    this.addHills(behind, floor, foot, bookHeight * 1.05, 11);
     this.addLedge(ground.group, floor, foot, bookHeight * 1.6, 12);
-    this.furnish(ground, floor, from, foot, bookHeight, 0.18);
+    this.furnish(behind, floor, from, foot, bookHeight, 0.18);
   }
 
   private keep<T extends { dispose(): void }>(thing: T): T {
@@ -75,6 +79,14 @@ export class Wall {
     const band = { group: new Group(), top, bottom };
     this.bands.push(band);
     return band;
+  }
+
+  /** Somewhere for the scenery, set back from the books. */
+  private recess(into: Group, bookHeight: number): Group {
+    const behind = new Group();
+    behind.position.z = -RECESS * bookHeight * this.ruler.unit;
+    into.add(behind);
+    return behind;
   }
 
   /** One stretch of sky, fading into the next. */
@@ -135,7 +147,7 @@ export class Wall {
     const { unit, y } = this.ruler;
     const size = bookHeight * unit;
     const width = this.screen.width * unit * SPARE;
-    const [thick, deep] = [size * 0.075, size * 0.34];
+    const [thick, deep, back] = [size * 0.075, size * 0.34, size * RECESS];
     const soft = thick * 0.42;
     const rounded = (w: number, h: number): Shape => {
       const shape = new Shape();
@@ -147,9 +159,9 @@ export class Wall {
       return shape;
     };
     const bevel = { bevelEnabled: true, bevelThickness: soft, bevelSize: soft, bevelSegments: 5 };
-    const board = this.keep(new ExtrudeGeometry(rounded(width, thick - soft * 2), { depth: deep - soft * 2, ...bevel }));
+    const board = this.keep(new ExtrudeGeometry(rounded(width, thick - soft * 2), { depth: deep + back - soft * 2, ...bevel }));
     const plank = new Mesh(board, this.matt('#e8b98a'));
-    plank.position.set(0, y(at) - thick * 0.86, soft);
+    plank.position.set(0, y(at) - thick * 0.86, soft - back);
 
     // The turf hangs over in uneven scallops.
     const lip = new Shape();
@@ -168,8 +180,8 @@ export class Wall {
     const turf = this.matt(view.turf);
     const drape = new Mesh(this.keep(new ExtrudeGeometry(lip, { depth: thick * 0.12, bevelEnabled: true, bevelThickness: puff, bevelSize: puff * 0.7, bevelSegments: 4, curveSegments: 7 })), turf);
     drape.position.set(0, y(at) - thick * 0.3, deep - puff);
-    const top = new Mesh(this.keep(new ExtrudeGeometry(rounded(width, thick * 0.1), { depth: deep - soft, bevelEnabled: true, bevelThickness: puff * 0.6, bevelSize: puff * 0.4, bevelSegments: 3 })), turf);
-    top.position.set(0, y(at) - thick * 0.1, puff);
+    const top = new Mesh(this.keep(new ExtrudeGeometry(rounded(width, thick * 0.1), { depth: deep + back - soft, bevelEnabled: true, bevelThickness: puff * 0.6, bevelSize: puff * 0.4, bevelSegments: 3 })), turf);
+    top.position.set(0, y(at) - thick * 0.1, puff - back);
     for (const mesh of [plank, drape, top]) {
       mesh.castShadow = true;
       mesh.receiveShadow = true;
@@ -178,7 +190,7 @@ export class Wall {
   }
 
   /** Trees, houses, clouds and stars, which arrive when they are ready. */
-  private furnish(band: Band, view: View, top: number, ledge: number, bookHeight: number, forward: number): void {
+  private furnish(into: Group, view: View, top: number, ledge: number, bookHeight: number, forward: number): void {
     const { unit, x, y } = this.ruler;
     const size = bookHeight * unit;
     const add = (prop: string, across: number, foot: number, tall: number, depth: number, stands: boolean): void => {
@@ -193,7 +205,7 @@ export class Wall {
         thing.rotation.y = (across - 0.5) * -ALOFT_SPIN;
         thing.castShadow = stands;
         thing.receiveShadow = stands;
-        band.group.add(thing);
+        into.add(thing);
       };
       this.chores.push({ top: foot - bookHeight, bottom: foot, essential: false, run });
     };

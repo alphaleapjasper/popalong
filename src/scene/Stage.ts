@@ -19,7 +19,7 @@ import { fitView, spreadPoints, type BookFormat, type ClearMargins } from '../co
 import { Pace, PLAINEST, type Finery } from '../core/pace';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import type { LightMood } from '../data/types';
-import { toyUniforms } from './clay';
+import { drawing, toyUniforms } from './clay';
 import { Lens } from './Lens';
 import { studioReflections } from './studio';
 
@@ -30,6 +30,8 @@ const LAMP_OFFSET = new Vector3(-3.9, 7.4, 5.2);
 const SWING = { side: 0.1, up: 0.045 };
 /** Sharpest the picture is drawn, in screen pixels for each CSS pixel, for each level of finery. */
 const SHARPNESS: Readonly<Record<Finery, number>> = { 0: 2, 1: 1.5, 2: 1.25, 3: 1 };
+/** The same, for a computer without a graphics chip. */
+const BY_HAND = 0.6;
 
 interface MoodColours {
   readonly room: Color;
@@ -106,7 +108,9 @@ export class Stage {
   private frames = 0;
 
   constructor(canvas: HTMLCanvasElement, mood: LightMood) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    drawing.byHand = !hasChip();
+    this.renderer = new WebGLRenderer({ canvas, antialias: !drawing.byHand, powerPreference: 'high-performance' });
+    drawing.knows = (material) => Boolean((this.renderer.properties.get(material) as { programs?: Map<string, unknown> }).programs?.size);
     this.renderer.toneMapping = NeutralToneMapping;
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.enabled = true;
@@ -120,7 +124,7 @@ export class Stage {
     this.aimLamp(new Vector3());
     this.lamp.castShadow = true;
     const { shadow } = this.lamp;
-    shadow.mapSize.setScalar(this.finery < 2 ? 2048 : 1024);
+    shadow.mapSize.setScalar(this.shadowSize);
     shadow.radius = 4.5;
     shadow.bias = -0.0005;
     shadow.normalBias = 0.022;
@@ -145,6 +149,10 @@ export class Stage {
     return this.pace.finery;
   }
 
+  private get shadowSize(): number {
+    return drawing.byHand ? 512 : this.finery < 2 ? 2048 : 1024;
+  }
+
   /** Detail for ground and other shapes made on the spot, as a share of the best. */
   get detail(): number {
     return this.finery < 2 ? 1 : 0.7;
@@ -153,7 +161,7 @@ export class Stage {
   /** Hangs the lamps that show up in every shiny thing. Needed again if the graphics chip is taken away. */
   dressSet(): void {
     this.scene.environment?.dispose();
-    this.scene.environment = studioReflections(this.renderer);
+    this.scene.environment = drawing.byHand ? null : studioReflections(this.renderer);
   }
 
   /** Moves the lamp so its shadows are sharpest around a point. The light always falls the same way. */
@@ -200,7 +208,7 @@ export class Stage {
   }
 
   private setSharpness(): void {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, SHARPNESS[this.finery]));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, drawing.byHand ? BY_HAND : SHARPNESS[this.finery]));
     this.renderer.setSize(this.width, this.height, false);
     this.lens.resize();
   }
@@ -259,16 +267,16 @@ export class Stage {
   /** `took` is how long the last frame lasted, in seconds. Returns true if the picture has just been made simpler or finer. */
   render(took: number): boolean {
     this.frames += 1;
-    // Shadows are the dearest part, so simpler devices redraw them every other frame.
+    // Shadows are the dearest part, so simpler devices do not redraw them for every frame.
     this.renderer.shadowMap.autoUpdate = this.finery < PLAINEST;
-    if (this.finery === PLAINEST && this.frames % 2) this.renderer.shadowMap.needsUpdate = true;
+    if (this.finery === PLAINEST && this.frames % (drawing.byHand ? 4 : 2) === 1) this.renderer.shadowMap.needsUpdate = true;
     if (this.finery < 2) this.lens.render(this.scene, this.camera);
     else {
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.scene, this.camera);
     }
     if (!this.pace.note(took)) return false;
-    this.lamp.shadow.mapSize.setScalar(this.finery < 2 ? 2048 : 1024);
+    this.lamp.shadow.mapSize.setScalar(this.shadowSize);
     this.lamp.shadow.map?.dispose();
     this.lamp.shadow.map = null;
     this.setSharpness();
@@ -287,7 +295,8 @@ export class Stage {
     this.backcloth.material.uniforms.uRoom!.value.copy(room);
     this.hemisphere.color.copy(sky);
     this.hemisphere.groundColor.copy(ground).lerp(room, 0.25);
-    this.hemisphere.intensity = ambient * (0.36 - night * 0.05);
+    // Without reflections, the sky has to do all the filling in.
+    this.hemisphere.intensity = ambient * (0.36 - night * 0.05) * (this.scene.environment ? 1 : 1.55);
     this.lamp.color.copy(key);
     this.lamp.intensity = keyPower * (1.2 - night * 0.22);
     this.scene.environmentIntensity = ambient * (0.21 - night * 0.05);
@@ -296,14 +305,22 @@ export class Stage {
   }
 }
 
+/** Asks, on a canvas of its own, whether there is a real graphics chip. It has to be known before the first real picture is set up. */
+function hasChip(): boolean {
+  if (new URLSearchParams(location.search).has('look')) return true;
+  const gl = document.createElement('canvas').getContext('webgl2');
+  const info = gl?.getExtension('WEBGL_debug_renderer_info');
+  const chip = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return !/swiftshader|llvmpipe|software|basic render/i.test(chip);
+}
+
 /** A computer that draws without a graphics chip should not be asked for the works. `?look=0` to `?look=3` overrides the guess. */
 function startingFinery(renderer: WebGLRenderer): Finery {
   const asked = new URLSearchParams(location.search).get('look');
   if (asked && /^[0-3]$/.test(asked)) return Number(asked) as Finery;
+  if (drawing.byHand) return PLAINEST;
   const gl = renderer.getContext();
-  const info = gl.getExtension('WEBGL_debug_renderer_info');
-  const chip = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-  if (/swiftshader|llvmpipe|software|basic render/i.test(chip)) return PLAINEST;
   // Without these there is nothing to hold colours brighter than white, so there can be no glow.
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return 2;
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;

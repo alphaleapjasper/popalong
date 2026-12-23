@@ -111,26 +111,46 @@ test.describe('with a poor connection', () => {
     await pageIsOpen(page, 1);
     release();
     await page.waitForTimeout(1200);
-    const spreads = await page.evaluate(() => (window as never as { popalong: { spreadsInBook: number } }).popalong.spreadsInBook);
-    expect(spreads).toBeLessThanOrEqual(2);
+    await expect.poll(async () => (await snapshot(page)).spreadsInBook, { timeout: 8000 }).toBeLessThanOrEqual(2);
     await isNotStuck(page);
   });
 });
 
 test('putting books back gives their memory back to the device', async ({ page }) => {
+  // Now and then somebody peeks over a book, and needs a little memory of their own. Not when things are kept calm.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await visit(page);
-  const inUse = (): Promise<number> => page.evaluate(() => (window as never as { popalong: { textures: number } }).popalong.textures);
-  const readOnce = async (): Promise<number> => {
+  interface Held {
+    readonly textures: number;
+    readonly shapes: number;
+  }
+  /** What the device is holding, once nothing more is arriving on the bookcase. */
+  const inUse = async (): Promise<Held> => {
+    let before = '';
+    let held: Held = { textures: 0, shapes: 0 };
+    await expect(async () => {
+      const { textures, shapes } = await snapshot(page);
+      held = { textures, shapes };
+      const now = JSON.stringify(held);
+      const isSteady = now === before;
+      before = now;
+      expect(isSteady).toBe(true);
+    }).toPass({ intervals: [1500], timeout: 20_000 });
+    return held;
+  };
+  const readOnce = async (): Promise<Held> => {
     await page.getByRole('button', { name: SUN }).click();
     await pageIsOpen(page, 1);
     await page.keyboard.press('ArrowRight');
     await pageIsOpen(page, 2);
     await page.getByRole('button', { name: 'Back to the books' }).click();
     await shelfIsReady(page);
-    await page.waitForTimeout(400);
     return inUse();
   };
+  await inUse();
   const first = await readOnce();
-  expect(await readOnce()).toBeLessThanOrEqual(first);
+  const second = await readOnce();
+  expect(second.textures).toBeLessThanOrEqual(first.textures);
+  expect(second.shapes).toBeLessThanOrEqual(first.shapes);
   expect(await snapshot(page)).toMatchObject({ scene: 'shelf' });
 });

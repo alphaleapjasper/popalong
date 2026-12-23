@@ -10,6 +10,7 @@ import {
   UnsignedByteType,
   Vector4,
   type IUniform,
+  type Material,
   type MeshStandardMaterialParameters,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
@@ -29,6 +30,14 @@ export interface ToyUniforms {
   readonly uTouch: IUniform<Vector4>;
   readonly uGrain: IUniform<DataTexture>;
 }
+
+/** Set once, before anything is made. */
+export const drawing = {
+  /** This computer has to draw without a graphics chip. Everything is then smooth clay, without reflections. */
+  byHand: false,
+  /** Whether the graphics chip has already learned how to draw a material. */
+  knows: (_: Material): boolean => false,
+};
 
 const GRAIN_SIZE = 128;
 
@@ -134,7 +143,7 @@ const PAINT = /* glsl */ `
 }
 `;
 
-export const GRAIN = /* glsl */ `
+const GRAIN = /* glsl */ `
 #include <normal_fragment_maps>
 {
   vec3 lean = abs(normalize(vClayFacing));
@@ -151,6 +160,9 @@ export const GRAIN = /* glsl */ `
   normal = normalize(normal - normalMatrix * slope * mix(0.34, 0.85, fuzz) * rough * near);
 }
 `;
+
+/** Fingerprints and felt, if there is a chip to draw them. */
+export const grain = (): string => (drawing.byHand ? '#include <normal_fragment_maps>' : GRAIN);
 
 export const FINISH = /* glsl */ `
 #include <aomap_fragment>
@@ -269,10 +281,10 @@ function applyLife(shader: WebGLProgramParametersWithUniforms, rise: IUniform<nu
 }
 
 /** The one material everything is made of: soft clay, felt, varnish or metal, as painted by the sculptor. */
-export function toyMaterial({ grain = 7, instanced = false, rise = { value: 1 }, ...options }: ToyOptions = {}): MeshStandardMaterial {
+export function toyMaterial({ grain: size = 7, instanced = false, rise = { value: 1 }, ...options }: ToyOptions = {}): MeshStandardMaterial {
   const material = new MeshStandardMaterial(options);
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, toyUniforms, { uGrainScale: { value: grain } });
+    Object.assign(shader.uniforms, toyUniforms, { uGrainScale: { value: size } });
     if (instanced) applyLife(shader, rise);
     const [head, body] = instanced
       ? [VERTEX_HEAD.replace('#include <common>', ''), `${VERTEX_BODY}\nvTint = aTint.rgb;\ntransformed = alive(transformed);`]
@@ -282,13 +294,26 @@ export function toyMaterial({ grain = 7, instanced = false, rise = { value: 1 },
       .replace('#include <common>', instanced ? `${FRAGMENT_HEAD}\nvarying vec3 vTint;` : FRAGMENT_HEAD)
       .replace('#include <color_fragment>', instanced ? `${PAINT}\nclayColour *= vTint;\ndiffuseColor.rgb *= vTint;` : PAINT)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.r;')
-      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurf.g;')
-      .replace('#include <normal_fragment_maps>', GRAIN)
+      .replace('#include <metalnessmap_fragment>', `float metalnessFactor = vSurf.g * ${drawing.byHand ? '0.2' : '1.0'};`)
+      .replace('#include <normal_fragment_maps>', grain())
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += clayColour * vSurf.b * uGlow * (vSurf.b < 0.5 ? 3.2 * uNight * vSurf.b : 1.25);')
       .replace('#include <aomap_fragment>', FINISH);
   };
   material.customProgramCacheKey = () => `toy-${instanced ? 'many' : 'one'}`;
   return material;
+}
+
+const keepsakes = new Map<string, Material>();
+
+/** Throws a material away, but holds on to the last one of its kind. Otherwise the graphics chip forgets how to draw it, and the next book has to teach it again. */
+export function retire(material: Material): void {
+  const kind = `${material.type} ${material.customProgramCacheKey()}`;
+  const before = keepsakes.get(kind);
+  if (before === material) return;
+  if (!drawing.knows(material)) return material.dispose();
+  if ('map' in material) material.map = null;
+  keepsakes.set(kind, material);
+  before?.dispose();
 }
 
 /** Casts the shadow of an instanced prop, moving exactly as the prop does. */

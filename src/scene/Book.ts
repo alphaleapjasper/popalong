@@ -74,8 +74,8 @@ export class Book {
     edge.dispose();
     showWholePicture(front, width, depth, COVER_ASPECT);
     this.geometries.push(front);
-    // Shiny, like the laminated cover of a board book.
-    const paint = new MeshPhysicalMaterial({ map: picture, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.22, envMapIntensity: 0.7 });
+    // The picture has its own light in it already, so the room must not add much: only the shine of a laminated board book.
+    const paint = new MeshPhysicalMaterial({ map: picture, color: '#e2dfdb', roughness: 0.9, specularIntensity: 0.3, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.5 });
     this.materials.push(paint);
     const face = new Mesh(front, paint);
     face.position.set(0.012, BOARD_THICKNESS / 2, 0);
@@ -91,7 +91,7 @@ export class Book {
     if (started) return started;
     const { outing } = this;
     // It joins the book while it is still being made, so that the graphics chip can get used to it.
-    const work = World.create(def, this.format, this.art, this.detail, (root) => this.root.add(root)).then((spread) => {
+    const work = World.create(def, this.format, this.art, this.detail, (root) => this.root.add(root), () => outing === this.outing).then((spread) => {
       if (outing !== this.outing || this.loading.get(number) !== work) {
         spread.dispose();
         return;

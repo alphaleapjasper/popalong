@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, CanvasTexture, MeshStandardMaterial, S
 import type { BookFormat } from '../core/layout';
 import { curveThrough, PAGE_MARGIN, pondEdge, type Terrain } from '../core/terrain';
 import type { GroundKind, SetDef } from '../data/scenery';
-import { CURL, curlUniforms, FINISH, FRAGMENT_COMMON, GRAIN, toyUniforms, type Curl } from './clay';
+import { CURL, curlUniforms, FINISH, FRAGMENT_COMMON, grain, toyUniforms, type Curl } from './clay';
 
 interface Paint {
   readonly base: string;
@@ -95,11 +95,13 @@ export function paintGround(set: SetDef, format: BookFormat, seed: number, shade
   if (set.ground === 'space' || set.ground === 'nebula') heavens(pen, w, d, random, set.ground === 'nebula');
   if (set.ground === 'carpet') rug(pen, path, pathEdge, dabs);
   if (set.path) road(pen, set, format, path, pathEdge, random);
+  // Shade is cut out of the alpha channel, so that it can fade away with the scenery when the page is turned.
+  pen.globalCompositeOperation = 'destination-out';
   for (const { x, z, r } of shades) {
     const shade = pen.createRadialGradient(x, z, r * 0.2, x, z, r * 1.5);
-    shade.addColorStop(0, 'rgba(38, 24, 58, 0.42)');
-    shade.addColorStop(0.55, 'rgba(38, 24, 58, 0.17)');
-    shade.addColorStop(1, 'rgba(38, 24, 58, 0)');
+    shade.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
+    shade.addColorStop(0.55, 'rgba(0, 0, 0, 0.17)');
+    shade.addColorStop(1, 'rgba(0, 0, 0, 0)');
     pen.fillStyle = shade;
     pen.fillRect(x - r * 1.5, z - r * 1.5, r * 3, r * 3);
   }
@@ -314,22 +316,27 @@ export function pondGeometry(set: SetDef, format: BookFormat, level: number): Bu
   return geometry;
 }
 
+/** Paints on the shade under the scenery, mixed the way a brush would. */
+const SHADED = /* glsl */ `
+float shaded = (1.0 - sampledDiffuseColor.a) * smoothstep(0.1, 0.9, uRise);
+diffuseColor.rgb = pow(mix(pow(diffuseColor.rgb, vec3(1.0 / 2.2)), vec3(0.149, 0.094, 0.227), shaded), vec3(2.2));`;
+
 export const isWater = (kind: GroundKind): boolean => kind === 'sea' || kind === 'sunset-sea';
 
-/** Felt, sand or floorboards, painted by `paintGround`. It curls with the page it is stuck to. */
-export function groundMaterial(map: CanvasTexture, kind: GroundKind, curl: Curl): MeshStandardMaterial {
+/** Felt, sand or floorboards, painted by `paintGround`. It curls with the page it is stuck to. `rise` is how far the scenery is up. */
+export function groundMaterial(map: CanvasTexture, kind: GroundKind, curl: Curl, rise: IUniform<number>): MeshStandardMaterial {
   const { fuzz } = PAINTS[kind];
   const material = new MeshStandardMaterial({ map, roughness: kind === 'boards' ? 0.45 : 0.9 });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, toyUniforms, curlUniforms(curl), { uGrainScale: { value: 2.2 } });
+    Object.assign(shader.uniforms, toyUniforms, curlUniforms(curl), { uGrainScale: { value: 2.2 }, uRise: rise });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${CURL}\nvarying vec3 vClay;\nvarying vec3 vClayFacing;`)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = curledNormal(objectNormal, position);')
       .replace('#include <begin_vertex>', 'vec3 transformed = curled(position);\nvClay = position;\nvClayFacing = normal;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAGMENT_COMMON}\nvec4 vBase;\nvec4 vSurf;`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\nclayColour = diffuseColor.rgb;\nvBase = vec4(1.0);\nvSurf = vec4(roughness, 0.0, 0.0, ${fuzz.toFixed(2)});`)
-      .replace('#include <normal_fragment_maps>', GRAIN)
+      .replace('#include <common>', `#include <common>\n${FRAGMENT_COMMON}\nuniform float uRise;\nvec4 vBase;\nvec4 vSurf;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${SHADED}\nclayColour = diffuseColor.rgb;\nvBase = vec4(1.0);\nvSurf = vec4(roughness, 0.0, 0.0, ${fuzz.toFixed(2)});`)
+      .replace('#include <normal_fragment_maps>', grain())
       .replace('#include <aomap_fragment>', FINISH);
   };
   material.customProgramCacheKey = () => `ground-${fuzz}`;

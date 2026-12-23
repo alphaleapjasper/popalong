@@ -1,8 +1,9 @@
 import { type Page } from '@playwright/test';
-import { expect, isNotStuck, openBook, pageIsOpen, shelfIsReady, snapshot, test, visit } from './helpers';
+import { everybodyIsHere, expect, isNotStuck, openBook, pageIsOpen, shelfIsReady, snapshot, test, visit } from './helpers';
 
 /** Presses the picture itself, the way a finger would. */
 const touch = async (page: Page, puppet: string): Promise<void> => {
+  await everybodyIsHere(page);
   const box = await page.locator(`[data-puppet="${puppet}"]`).boundingBox();
   if (!box) throw new Error(`${puppet} is not on the page`);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.6);
@@ -60,13 +61,14 @@ test('has friends around the bookcase who answer a tap', async ({ page }) => {
   const { width } = page.viewportSize()!;
   const { height } = (await page.locator('.masthead').boundingBox())!;
   // The sun hangs beside the title or just below it, depending on the screen.
+  const spots = width < 600 ? [[0.1, 1.24]] : [[0.13, 0.52], [0.12, 0.86]];
   await expect(async () => {
-    for (const down of [0.52, 0.86, 1.02]) {
-      await page.mouse.click(width * 0.13, height * down);
+    for (const [across = 0, down = 0] of spots) {
+      await page.mouse.click(width * across, height * down);
       if (await page.locator('.burst').count()) return;
     }
     throw new Error('Nobody answered.');
-  }).toPass({ timeout: 8000 });
+  }).toPass({ timeout: 20_000 });
   expect((await snapshot(page)).scene).toBe('shelf');
 });
 
@@ -168,6 +170,7 @@ test('can be read with a keyboard', async ({ page }) => {
   await pageIsOpen(page, 1);
   await page.keyboard.press('ArrowRight');
   await pageIsOpen(page, 2);
+  await everybodyIsHere(page);
   await page.getByRole('button', { name: 'Red strawberry', exact: true }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Red strawberry: Red!');

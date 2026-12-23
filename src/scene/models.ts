@@ -1,4 +1,4 @@
-import { BufferAttribute, Matrix4, SkinnedMesh, type BufferGeometry, type Bone, type Mesh, type Object3D } from 'three';
+import { BufferAttribute, BufferGeometry, Matrix4, SkinnedMesh, type Bone, type Mesh, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -37,6 +37,34 @@ function unpackPoints(geometry: BufferGeometry, by: Matrix4): void {
   for (let i = 0; i < packed.count; i += 1) points.setXYZ(i, packed.getX(i), packed.getY(i), packed.getZ(i));
   geometry.setAttribute('position', points.applyMatrix4(by));
   geometry.computeBoundingSphere();
+}
+
+const copies = new WeakMap<BufferGeometry, number>();
+
+/** A copy of a shape, to which a few things can be added. The graphics chip holds one set of points for all of them, until the last copy goes. */
+export class SharedShape extends BufferGeometry {
+  private isGone = false;
+
+  constructor(private readonly original: BufferGeometry) {
+    super();
+    this.setIndex(original.index);
+    for (const [name, attribute] of Object.entries(original.attributes)) this.setAttribute(name, attribute);
+    this.boundingSphere = original.boundingSphere;
+    copies.set(original, (copies.get(original) ?? 0) + 1);
+  }
+
+  override dispose(): void {
+    if (this.isGone) return;
+    this.isGone = true;
+    const left = (copies.get(this.original) ?? 1) - 1;
+    copies.set(this.original, left);
+    if (left > 0) {
+      // Throwing away a shape throws away all its points, and somebody is still using these.
+      this.setIndex(null);
+      for (const name of Object.keys(this.original.attributes)) this.deleteAttribute(name);
+    }
+    super.dispose();
+  }
 }
 
 export async function openModel(file: ArrayBuffer): Promise<Model> {

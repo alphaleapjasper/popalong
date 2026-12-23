@@ -39,10 +39,12 @@ export interface Snapshot {
   readonly page: number;
   readonly open: number;
   readonly settled: boolean;
-  /** Whether the current page has everybody on it. */
+  /** Whether everybody on the current page is up and about. */
   readonly ready: boolean;
   readonly spreadsInBook: number;
+  /** What the graphics chip is holding. */
   readonly textures: number;
+  readonly shapes: number;
   /** How much finery the device is managing, from 0 (everything) to 3. */
   readonly finery: number;
   /** The clip being spoken. */
@@ -74,7 +76,10 @@ const SWOOP = 0.27;
 const WALL_RETURNS_AT = 0.46;
 /** A page must be at least this far open before it can be turned again. */
 const TURNABLE = 0.35;
-const MAX_FRAME = 0.05;
+/** Springs stay steady as long as time moves in steps no bigger than this. */
+const MAX_STEP = 0.05;
+/** However slow the computer is, no more than this much time passes between two pictures. */
+const MAX_FRAME = 0.3;
 const RESIZE_PAUSE_MS = 160;
 /** Pictures fetched at once for parts of the bookcase nobody is looking at yet. */
 const ERRANDS_AT_ONCE = 3;
@@ -119,6 +124,8 @@ export class App {
   /** 0 shows the shelf, 1 has it fully lifted away. */
   private curtain = 0;
   private lastFrame = 0;
+  /** Seconds between pictures, lately. */
+  private usualFrame = 0.016;
   private time = 0;
   private lastScroll = -1;
   private stillFor = 0;
@@ -169,9 +176,10 @@ export class App {
       page: book?.current ?? 0,
       open: book?.openAmount ?? 0,
       settled: book?.settled ?? true,
-      ready: book?.spread(book.current) !== undefined,
+      ready: book?.spread(book.current)?.isUp ?? false,
       spreadsInBook: book?.loadedSpreads ?? 0,
       textures: this.stage.renderer.info.memory.textures,
+      shapes: this.stage.renderer.info.memory.geometries,
       finery: this.stage.finery,
       saying: this.audio.saying,
     };
@@ -588,8 +596,16 @@ export class App {
 
   private frame(now: number): void {
     const took = Math.max(0, (now - this.lastFrame) / 1000);
-    const dt = Math.min(MAX_FRAME, took);
     this.lastFrame = now;
+    this.usualFrame += (Math.min(MAX_FRAME, took) - this.usualFrame) * 0.12;
+    // After a single hiccup everything carries on from where it was. On a computer that is always slow, the story keeps its speed instead.
+    const passed = Math.min(took, Math.max(MAX_STEP, this.usualFrame * 1.3));
+    const steps = Math.max(1, Math.ceil(passed / MAX_STEP));
+    for (let i = 0; i < steps; i += 1) this.step(passed / steps);
+    if (this.stage.render(took)) this.open?.book.setScale(this.stage.pixelsPerUnit);
+  }
+
+  private step(dt: number): void {
     this.time += dt;
     if (this.flight?.path.update(dt)) {
       const { land } = this.flight;
@@ -604,7 +620,6 @@ export class App {
     this.sparkles.update(dt);
     this.stage.freedom = this.scene === 'reading' ? 1 : 0;
     this.stage.update(dt, this.time);
-    if (this.stage.render(took)) this.open?.book.setScale(this.stage.pixelsPerUnit);
   }
 
   private drawCurtain(dt: number): void {

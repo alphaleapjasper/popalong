@@ -141,8 +141,8 @@ const DRESSINGS: Readonly<Record<number, Dressing>> = {
     views: [MORNING, NOON, HARVEST, HARVEST, BLOSSOM, SUNSET, DUSK, NIGHT],
     floor: BEDTIME,
     friends: [
-      { art: 'sun-awake', on: 'sky', x: 0.13, y: 1.02, size: 0.34 },
-      { art: 'wind-friend', on: 'sky', x: 0.86, y: 1.06, size: 0.24 },
+      { art: 'sun-awake', on: 'sky', x: 0.1, y: 1.24, size: 0.25 },
+      { art: 'wind-friend', on: 'sky', x: 0.88, y: 1.32, size: 0.2 },
       { art: 'lion-sleep', on: 7, x: 0.735, size: 0.52 },
       { art: 'moon', on: 'floor', x: 0.7, y: 0.62, size: 0.34 },
       { art: 'bear', on: 'floor', x: 0.17, y: 0.06, size: 0.52 },

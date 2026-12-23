@@ -8,7 +8,7 @@ import { fitToy, factsOf, type Fit } from '../data/toys';
 import type { PuppetDef } from '../data/types';
 import type { ArtFolder } from './art';
 import { Toy } from './Toy';
-import { toyMaterial } from './clay';
+import { retire, toyMaterial } from './clay';
 
 /** Portion of a move spent in the second pose. */
 const TAPPED_FROM = 0.05;
@@ -243,8 +243,8 @@ export class Actor {
   dispose(): void {
     this.toy.dispose();
     this.shade.geometry.dispose();
-    this.shade.material.dispose();
-    this.dye?.dispose();
+    retire(this.shade.material);
+    if (this.dye) retire(this.dye);
     this.root.removeFromParent();
   }
 }

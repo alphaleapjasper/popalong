@@ -1,6 +1,6 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, NormalBlending, Points, ShaderMaterial, type IUniform } from 'three';
 import type { Air } from '../data/scenery';
-import { toyUniforms } from './clay';
+import { retire, toyUniforms } from './clay';
 import { dice } from './ground';
 
 /** 0 soft dot, 1 bubble, 2 streak of rain, 3 petal or leaf, 4 twinkling star. */
@@ -155,7 +155,7 @@ export class Motes {
 
   dispose(): void {
     this.points.geometry.dispose();
-    this.points.material.dispose();
+    retire(this.points.material);
     this.points.removeFromParent();
   }
 }

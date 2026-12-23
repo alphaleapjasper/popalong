@@ -393,8 +393,8 @@ CREAM = "#fff6df"
 FLOWERS = [("daisy", 14, (0.2, 0.32)), ("poppy", 8, (0.2, 0.3)), ("grass", 90, (0.1, 0.2))]
 
 COVERS: dict[str, Cover] = {
-    "sun": Cover(["Wake Up,", "Sun!"], ["#e2402f", "#fff4d6", "#3a9a5f", "#ff7a2e"], "#fffaf0", "#ffc64a", "#86cc58",
-        [("sun-sleepy", 0.62, -1.2, 1.35, 0, "a", 0.95), ("rooster", -0.52, 0.75, 1.42, 30, "b"), ("chick", 0.55, 1.35, 0.62, -14)],
+    "sun": Cover(["Wake Up,", "Sun!"], ["#e2402f", "#ffa51f", "#3a9a5f", "#2f9fdc"], "#fffaf0", "#ffc64a", "#86cc58",
+        [("sun-sleepy", 0.66, -1.2, 1.3, 0, "a", 0.86), ("rooster", -0.52, 0.75, 1.42, 30, "b"), ("chick", 0.55, 1.35, 0.62, -14)],
         [("barn", 0.35, -2.2, 1.4, -14), ("tree-round", -1.35, -1.9, 1.9, 0), ("tree-round", 1.9, -2.4, 1.8, 0), ("fence", 1.05, 0.1, 0.42, 10), ("fence", 1.85, 0.0, 0.42, 4)], FLOWERS),
     "sea": Cover(["One, Two,", "Splash!"], ["#fff6df", "#ffd23f", "#ff7a59", "#fff6df"], "#1a7fa8", "#6fd2f0", "#3ab4de",
         [("whale", -0.12, 0.2, 1.55, 34, "b"), ("fish", 0.95, 1.2, 0.5, -52, "b", 0.24), ("fish", -1.0, 1.4, 0.46, 50, "a", 0.16), ("starfish", 0.42, 1.75, 0.5, -6)],
