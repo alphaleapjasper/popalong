@@ -3,13 +3,22 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 5199;
 /** Set WEBKIT_PATH to test with a Safari engine that is already on this machine. */
 const safari = process.env.WEBKIT_PATH ? { launchOptions: { executablePath: process.env.WEBKIT_PATH } } : {};
-const gpu = { launchOptions: { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } };
+/** Set CHROMIUM_PATH to test with a Chromium that is already on this machine. */
+const chromium = process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {};
+/** Linux test machines have no graphics chip, so the processor draws instead: the same pictures, only slower. */
+const drawnByProcessor = process.platform === 'linux';
+const graphics: Partial<Record<NodeJS.Platform, string[]>> = {
+  darwin: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'],
+  linux: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+};
+const gpu = { launchOptions: { ...chromium, args: graphics[process.platform] ?? [] } };
 
 export default defineConfig({
   testDir: 'tests/e2e',
   fullyParallel: true,
-  workers: 4,
-  timeout: 40_000,
+  workers: process.env.CI ? 2 : 4,
+  forbidOnly: !!process.env.CI,
+  timeout: drawnByProcessor ? 150_000 : 40_000,
   expect: { timeout: 8_000 },
   reporter: [['list']],
   use: { baseURL: `http://localhost:${PORT}/` },

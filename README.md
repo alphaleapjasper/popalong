@@ -27,7 +27,10 @@ npm run test:coverage
 npm run test:e2e         # laptop, Android phone, iPad and iPhone
 ```
 
-Set `WEBKIT_PATH` to use a Safari engine that is already installed instead of the one Playwright asks for.
+`npx playwright install` fetches the browsers once. Set `WEBKIT_PATH` or `CHROMIUM_PATH` to use an engine that is already
+installed instead. On Linux the processor draws the pictures, so the browser tests take a few minutes.
+
+Every pull request runs the build, the logic tests and the laptop browser tests (`.github/workflows/tests.yml`).
 
 ## Where things are
 

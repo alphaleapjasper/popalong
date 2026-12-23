@@ -1,4 +1,4 @@
-import { expect, isNotStuck, openBook, pageIsOpen, shelfIsReady, snapshot, test, visit } from './helpers';
+import { expect, isNotStuck, openBook, pageIsOpen, picturesHaveArrived, shelfIsReady, snapshot, test, visit } from './helpers';
 
 const SUN = 'Wake Up, Sun!';
 
@@ -119,6 +119,8 @@ test.describe('with a poor connection', () => {
 
 test('putting books back gives their pictures back to the device', async ({ page }) => {
   await visit(page);
+  // Otherwise pictures still arriving for the bookcase would be counted against the book.
+  await picturesHaveArrived(page);
   const inUse = (): Promise<number> => page.evaluate(() => (window as never as { popalong: { textures: number } }).popalong.textures);
   const readOnce = async (): Promise<number> => {
     await page.getByRole('button', { name: SUN }).click();
@@ -127,6 +129,7 @@ test('putting books back gives their pictures back to the device', async ({ page
     await pageIsOpen(page, 2);
     await page.getByRole('button', { name: 'Back to the books' }).click();
     await shelfIsReady(page);
+    await picturesHaveArrived(page);
     await page.waitForTimeout(400);
     return inUse();
   };
