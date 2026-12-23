@@ -14,11 +14,18 @@ export function fileSizeFor({ width, height }: { readonly width: number; readonl
 /** The size for this device. It goes by the screen, not the window, so it never changes during a visit. */
 export const fileSize = (): FileSize => (typeof screen === 'undefined' ? 'full' : fileSizeFor(screen));
 
+/**
+ * Saved copies are shown before new ones are fetched, so a picture that has changed needs a new address, or readers would
+ * see the old one again. Raise this when the covers or the letters of the title change.
+ */
+const EDITION = 2;
+const edition = (name: string): string => (/^(cover|title)-/.test(name) ? `?v=${EDITION}` : '');
+
 /** Tall covers, for upright phones and tablets, come in one size. */
-export const coverFile = (name: string, size: FileSize = fileSize()): string => `./covers/${size === 'small' && !name.endsWith('-tall') ? 'small/' : ''}${name}.webp`;
+export const coverFile = (name: string, size: FileSize = fileSize()): string => `./covers/${size === 'small' && !name.endsWith('-tall') ? 'small/' : ''}${name}.webp${edition(name)}`;
 
 /** Phones get simpler models. Nobody can tell at that size, and they are quicker to fetch and draw. */
-export const modelFile = (name: string, size: FileSize = fileSize()): string => `./models/${size === 'small' ? 'small/' : ''}${name}.glb`;
+export const modelFile = (name: string, size: FileSize = fileSize()): string => `./models/${size === 'small' ? 'small/' : ''}${name}.glb${edition(name)}`;
 
 /** Every model on the scenery of a page. */
 export function setModels(scenery: string): string[] {

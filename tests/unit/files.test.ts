@@ -4,7 +4,9 @@ import { libraryFiles } from '../../src/app/offline';
 import { coverFile, fileSizeFor, modelFile, setModels, spreadModels } from '../../src/data/files';
 import { LIBRARY } from '../../src/data/library';
 
-const weigh = (files: readonly string[]): number => files.filter((f) => /\.(glb|webp)$/.test(f)).reduce((sum, file) => sum + statSync(`public/${file}`).size, 0);
+/** Where a file is on the disk, whatever edition it is. */
+const onDisk = (file: string): string => `public/${file.split('?')[0]}`;
+const weigh = (files: readonly string[]): number => files.map(onDisk).filter((f) => /\.(glb|webp)$/.test(f)).reduce((sum, file) => sum + statSync(file).size, 0);
 
 describe('choosing files for the screen', () => {
   it.each([
@@ -18,7 +20,7 @@ describe('choosing files for the screen', () => {
   });
 
   it('has a small copy of every model and cover a phone needs', () => {
-    expect(libraryFiles('small').filter((file) => !existsSync(`public/${file}`))).toEqual([]);
+    expect(libraryFiles('small').filter((file) => !existsSync(onDisk(file)))).toEqual([]);
   });
 
   it('nearly halves the download for phones', () => {
@@ -28,7 +30,12 @@ describe('choosing files for the screen', () => {
   it('keeps small copies in a folder of their own', () => {
     expect(modelFile('cow', 'small')).toBe('./models/small/cow.glb');
     expect(modelFile('cow', 'full')).toBe('./models/cow.glb');
-    expect(coverFile('cover-sun', 'small')).toBe('./covers/small/cover-sun.webp');
+    expect(coverFile('cover-sun', 'small')).toMatch(/^\.\/covers\/small\/cover-sun\.webp\?/);
+  });
+
+  it('gives repainted covers and letters a new address, so that nobody is shown an old saved copy', () => {
+    expect(coverFile('cover-sun-tall', 'small')).toMatch(/cover-sun-tall\.webp\?v=\d+$/);
+    expect(modelFile('title-0', 'small')).toMatch(/title-0\.glb\?v=\d+$/);
   });
 });
 
