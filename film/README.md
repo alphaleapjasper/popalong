@@ -26,8 +26,27 @@ python3 film/mix.py /tmp/film.wav
 ffmpeg -framerate 60 -i /tmp/film/f%05d.jpg -i /tmp/film.wav -c:v libx264 -crf 17 -preset slow -pix_fmt yuv420p -c:a aac -b:a 256k -movflags +faststart popalong.mp4
 ```
 
-Shots can be filmed at the same time: give each its own `--from` and `--to`. Do not edit the project while the cameras roll,
-because the page reloads.
+Shots can be filmed at the same time: give each its own `--from` and `--to`. Never split a shot in two, because everybody
+sways out of step with the other half. Do not edit the project while the cameras roll, because the page reloads.
+
+## The vertical film
+
+`--tall` makes a second film for phones, 1080 by 1920 and 59 seconds long. It is not a crop. It opens the books the way a
+phone does, with narrower pages and taller scenery, and every shot is staged again: the name is stacked, the tablet is a
+phone showing the app's real words and buttons, and the wall of 75 is seven columns of bricks. In the code, `pick(wide, tall)`
+holds the two versions of anything that differs.
+
+The story starts two seconds in, and the last half second melts into the first frame, so that it can play round and round.
+Words stay out of the way of the buttons that video apps draw at the top, at the bottom and down the right.
+
+```bash
+node film/stills.mjs --tall shelf screen-coco-2 screen-lion-3 sun sea coco bus night hare grapes wolf lion wind dino fire space seed feel
+node film/shoot.mjs /tmp/tall --tall
+python3 film/mix.py /tmp/tall.wav --tall
+ffmpeg -framerate 60 -start_number 120 -i /tmp/tall/f%05d.jpg -loop 1 -framerate 60 -t 0.5 -i /tmp/tall/f00120.jpg -i /tmp/tall.wav \
+  -filter_complex "[0]settb=1/60[film];[1]settb=1/60[first];[film][first]xfade=fade:duration=0.5:offset=58.5,format=yuv420p[v]" \
+  -map "[v]" -map 2:a -t 59 -c:v libx264 -crf 18 -preset slow -c:a aac -b:a 256k -movflags +faststart popalong-vertical.mp4
+```
 
 ## Sound
 

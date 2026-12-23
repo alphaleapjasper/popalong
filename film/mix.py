@@ -1,4 +1,4 @@
-"""Mixes the sound for the film: python3 film/mix.py <out.wav>
+"""Mixes the sound for the film: python3 film/mix.py <out.wav> [--tall]
 
 The score is two takes spliced on the beat, both at 120 beats a minute. The voice is ducked under, and every pop, stomp and
 page has a sound of its own. What the books do not have (rips, booms, risers) is made here from scratch.
@@ -16,6 +16,9 @@ HERE = Path(__file__).resolve().parent
 SOUNDS = HERE.parent / "public/audio"
 RATE = 48000
 LONG = 61.5
+# The vertical film leaves out the first two seconds, and the story starts straight away.
+TALL = "--tall" in sys.argv
+SKIP = 2.0 if TALL else 0.0
 rng = np.random.default_rng(7)
 
 
@@ -157,9 +160,13 @@ def score() -> np.ndarray:
 
 
 LINES = [  # From, to (in the take), and when it is said in the film.
-    (0.20, 3.95, 0.96), (4.76, 7.60, 4.94), (7.97, 11.45, 8.52), (11.81, 14.10, 24.57), (14.49, 17.50, 28.27), (17.81, 20.48, 32.47),
+    (0.20, 3.95, 0.96), (4.70, 6.42, 4.88), (6.45, 7.40, 6.93), (7.97, 11.45, 8.52), (11.81, 14.10, 24.57), (14.49, 17.50, 28.27), (17.81, 20.48, 32.47),
     (28.53, 32.60, 36.12), (21.09, 22.68, 40.17), (22.69, 25.02, 42.17), (25.03, 28.12, 44.99), (33.01, 36.15, 49.17), (36.64, 38.68, 56.36),
 ]
+
+
+if TALL:
+    LINES[:3] = [(0.20, 1.92, 2.15), (1.98, 3.90, 3.68), (4.70, 6.42, 5.42), (6.45, 7.40, 6.93)]
 
 
 def voice() -> np.ndarray:
@@ -190,8 +197,8 @@ def effects() -> np.ndarray:
         fx.put(level(x, to), at, 0, pan)
 
     # The drawing, and whatever is underneath it.
-    make(scribble(2.2), 0.15, -36)
-    make(swish(1.5, 150, 1400), 2.5, -36)
+    make(scribble(2.2), 2.05 if TALL else 0.15, -36)
+    make(swish(1.5, 150, 1400), 3.9 if TALL else 2.5, -36)
     make(boom(0.5, 90, 55), 5.24, -27)
     make(boom(0.5, 90, 55), 6.14, -25)
     make(boom(0.5, 90, 55), 6.32, -28)
@@ -239,6 +246,8 @@ def effects() -> np.ndarray:
     play("blueberries", 27.04, -22, 0.4, 0.9)
     play("pop", 27.02, -19, 0.4)
     play("chime-3", 27.05, -23, 0.2)
+    if TALL:
+        play("tap", 28.55, -17, 0.5)
     make(swish(0.75, 280, 5600)[:, ::-1], 28.55, -18)
     play("page-turn", 28.6, -21)
     play("pop", 28.98, -15)
@@ -284,7 +293,7 @@ def effects() -> np.ndarray:
     make(boom(1.0, 140, 44), 58.0, -18)
     play("sparkle", 58.05, -26)
     play("rooster", 58.22, -27, -0.4, 1.6)
-    make(pluck(84, 1.6), 58.45, -27, 0.3)
+    make(pluck(84, 1.6), 57.0 if TALL else 58.45, -27, 0.3)
     return room(fx.x, 1.3, 0.09)
 
 
@@ -296,7 +305,9 @@ def main() -> None:
     smooth = signal.sosfiltfilt(signal.butter(1, 3.2, fs=RATE, output="sos"), speaking).clip(0, 1)
     bed = bed * (1 - 0.6 * smooth)[:, None]
     fx = fx * (1 - 0.22 * smooth)[:, None]
+    bed, talk, fx = (x[int(SKIP * RATE) :] for x in (bed, talk, fx))
     mix = bed * db(-3.5) + talk + fx * db(-1)
+    mix[: RATE // 50] *= np.linspace(0, 1, RATE // 50)[:, None]
     end = int(0.9 * RATE)
     mix[-end:] *= np.linspace(1, 0, end)[:, None]
     # Rounds off the very loudest moments, rather than clipping them.
@@ -313,7 +324,7 @@ def main() -> None:
     heard = float([line for line in ffmpeg("-af", "ebur128", "-f", "null", "-").splitlines() if "I:" in line][-1].split()[1])
     ffmpeg("-af", f"volume={-14 - heard:.2f}dB,alimiter=limit=0.82:attack=2:release=60:level=false", "-ar", str(RATE), str(out))
     for name, x in (("music", bed), ("voice", talk), ("effects", fx), ("mix", mix)):
-        print(f"{name:8}", " ".join(f"{20 * np.log10(np.sqrt(np.mean(x[i * RATE:(i + 1) * RATE] ** 2)) + 1e-5):4.0f}" for i in range(61)))
+        print(f"{name:8}", " ".join(f"{20 * np.log10(np.sqrt(np.mean(x[i * RATE:(i + 1) * RATE] ** 2)) + 1e-5):4.0f}" for i in range(int(61 - SKIP))))
 
 
 if __name__ == "__main__":

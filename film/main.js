@@ -1,4 +1,4 @@
-import { FPS, expose, pass_time, pen, resetClock, sheet, W, H, SCALE } from './core.js';
+import { FPS, expose, pass_time, pen, resetClock, sheet, W, H, SCALE, TALL } from './core.js';
 import { SHOTS } from './shots.js';
 
 let current = null;
@@ -29,7 +29,8 @@ async function frame(n, quality = 0.95) {
   const t = n / FPS;
   current.look(t);
   expose(t, () => current.over?.(t));
-  const dark = Math.max((t - 60.2) / 0.75, 0);
+  // The vertical film plays round and round, so it melts into its own first frame instead (see README.md).
+  const dark = TALL ? 0 : Math.max((t - 60.2) / 0.75, 0);
   if (dark > 0) {
     pen.globalAlpha = Math.min(1, dark);
     pen.fillStyle = '#0d0f2c';

@@ -3,7 +3,7 @@ import { SETS } from '../../src/data/sets/index.ts';
 import { sunBook } from '../../src/data/books/sun.ts';
 import { SKY } from '../looks.js';
 import { Book } from '../../src/scene/Book.ts';
-import { art, clamp, clayWord, cutTo, ease, focus, H, lerp, ramp, renderer, SCALE, say, scene, smooth, sparkles, spring, stage, THREE, track, view, W, placeCamera, camera, pass_time } from '../core.js';
+import { art, clamp, clayWord, cutTo, ease, focus, H, lerp, pick, ramp, renderer, SCALE, say, scene, SHAPE, smooth, sparkles, spring, stage, TALL, THREE, track, view, W, placeCamera, camera, pass_time } from '../core.js';
 
 void SETS;
 const POP = 8;
@@ -13,7 +13,8 @@ let world;
 let page;
 let marks;
 let pop;
-const hero = { yaw: -6, pitch: 58, far: 10.4, at: new THREE.Vector3(0, 0.25, 0.1), fov: 28 };
+const hero = pick({ yaw: -6, pitch: 58, far: 10.4, at: new THREE.Vector3(0, 0.25, 0.1), fov: 28 }, { yaw: -6, pitch: 60, far: 11.4, at: new THREE.Vector3(0, 0.25, 0.1), fov: 44 });
+const LETTER = pick(2.7, 2.3);
 
 /** Turns a finished picture into a pencil drawing of itself. */
 const PENCIL = `
@@ -134,18 +135,30 @@ function makePage(picture, matrix, format) {
   return { mesh, own };
 }
 
-const pitch = track([[0, 60], [1.2, 58], [3.1, 24], [4.6, 15], [6.4, 36], [7.9, 21], [8.12, 20], [8.7, 12], [9.6, 19], [10.8, 19], [11.5, 17], [12, 2]]);
-const yaw = track([[0, -14], [1.2, -6], [3.1, 26], [4.6, 40], [6.4, 6], [7.9, -4], [8.12, -8], [9.2, -30], [10.8, 4], [11.5, 8], [12, 9]]);
-const far = track([[0, 3.6], [1.2, 9.4], [2.2, 9.6], [4.6, 7.2], [6.4, 7.8], [7.9, 7.6], [8.12, 5.4], [8.8, 8.4], [9.8, 10.2], [10.9, 9.2], [11.5, 8.8], [12, 9.4]]);
-const fov = track([[0, 28], [7.9, 28], [8.12, 52], [9.2, 38], [10.4, 30], [12, 30]]);
-const aim = track([[0, 1.15, 0.2, 0.2], [1.2, 0.1, 0.2, 0.1], [4.6, 0, 0.1, 0.3], [6.4, 0, 0.1, 0.1], [7.9, 0, 0.35, 0], [8.12, 0, 0.8, 0], [8.8, 0, 1.45, 0], [9.6, 0, 1.4, 0], [10.9, 0, 1.1, 0], [11.52, 0, 1.25, 0], [12, 0, 8.6, -1]]);
+const pitch = track(pick(
+  [[0, 60], [1.2, 58], [3.1, 24], [4.6, 15], [6.4, 36], [7.9, 21], [8.12, 20], [8.7, 12], [9.6, 19], [10.8, 19], [11.5, 17], [12, 2]],
+  [[2, 66], [2.9, 60], [4.2, 34], [5.0, 8], [5.5, 9], [6.5, 38], [7.9, 23], [8.12, 22], [8.7, 13], [9.6, 19], [10.8, 19], [11.5, 17], [12, 2]],
+));
+const yaw = track(pick(
+  [[0, -14], [1.2, -6], [3.1, 26], [4.6, 40], [6.4, 6], [7.9, -4], [8.12, -8], [9.2, -30], [10.8, 4], [11.5, 8], [12, 9]],
+  [[2, -20], [2.9, -8], [4.2, 12], [5.0, 20], [5.5, 18], [6.5, 5], [7.9, -4], [8.12, -8], [9.2, -26], [10.8, 4], [11.5, 8], [12, 9]],
+));
+const far = track(pick(
+  [[0, 3.6], [1.2, 9.4], [2.2, 9.6], [4.6, 7.2], [6.4, 7.8], [7.9, 7.6], [8.12, 5.4], [8.8, 8.4], [9.8, 10.2], [10.9, 9.2], [11.5, 8.8], [12, 9.4]],
+  [[2, 5.0], [2.9, 10.6], [4.2, 10.4], [5.0, 9.8], [5.5, 9.8], [6.5, 10.4], [7.9, 9.8], [8.12, 6.8], [8.8, 10.6], [9.8, 11.8], [10.9, 11.0], [11.5, 10.8], [12, 11.2]],
+));
+const fov = track(pick([[0, 28], [7.9, 28], [8.12, 52], [9.2, 38], [10.4, 30], [12, 30]], [[2, 44], [7.9, 44], [8.12, 68], [9.2, 52], [10.4, 45], [12, 44]]));
+const aim = track(pick(
+  [[0, 1.15, 0.2, 0.2], [1.2, 0.1, 0.2, 0.1], [4.6, 0, 0.1, 0.3], [6.4, 0, 0.1, 0.1], [7.9, 0, 0.35, 0], [8.12, 0, 0.8, 0], [8.8, 0, 1.45, 0], [9.6, 0, 1.4, 0], [10.9, 0, 1.1, 0], [11.52, 0, 1.25, 0], [12, 0, 8.6, -1]],
+  [[2, 0.5, 0.2, -0.5], [2.9, 0, 0.2, -1.0], [4.2, 0, 0.5, -0.9], [5.0, 0, 1.0, 0], [5.5, 0, 1.0, 0], [6.5, 0, 0.6, -0.6], [7.9, 0, 0.9, 0], [8.12, 0, 1.3, 0], [8.8, 0, 1.75, 0], [9.6, 0, 1.1, 0], [10.9, 0, 0.7, 0], [11.52, 0, 0.9, 0], [12, 0, 11.5, -1]],
+));
 
 export const flat = {
   name: 'flat',
-  from: 0,
+  from: pick(0, 2),
   to: 12,
   async build() {
-    book = new Book({ ...sunBook, spreads: [sunBook.spreads[4]] }, 1.7, art, 1);
+    book = new Book({ ...sunBook, spreads: [sunBook.spreads[4]] }, SHAPE, art, 1);
     scene.add(book.root);
     await book.prepareCover();
     await book.prepareSpread(1);
@@ -162,15 +175,15 @@ export const flat = {
       p.root.visible = false;
     }
     cutTo(PAPER);
-    pop = await clayWord('POP!', { size: 2.7, colours: ['#e2402f', '#ffb520', '#1fa9c2', '#8a55c8'] });
-    pop.root.position.set(0.1, 2.75, -2.5);
+    pop = await clayWord('POP!', { size: LETTER, colours: ['#e2402f', '#ffb520', '#1fa9c2', '#8a55c8'] });
+    pop.root.position.set(...pick([0.1, 2.75, -2.5], [0.35, 4.5, -2.2]));
     pop.root.visible = false;
     scene.add(pop.root);
   },
   tick(t, dt, clock) {
     if (t < POP) {
       world.root.visible = false;
-      page.own.uDrawn.value = 0.24 + 0.76 * smooth(ramp(t, -0.2, 2.2));
+      page.own.uDrawn.value = 0.24 + 0.76 * smooth(ramp(t, ...pick([-0.2, 2.2], [1.2, 3.5])));
       page.own.uSwell.value = 0.05 * smooth(ramp(t, 5.2, 5.5)) * Math.exp(-(t - 5.5) * 3) + 0.09 * smooth(ramp(t, 6.1, 6.35)) * Math.exp(-Math.max(0, t - 6.35) * 2.4) + 1.25 * ramp(t, 6.75, 8) ** 2;
       page.own.uBeat.value = t > 6.9 ? t : 0;
       return;
@@ -188,7 +201,7 @@ export const flat = {
       const up = spring(t - POP - 0.05 - i * 0.055, 11, 0.5);
       const down = ease.in(ramp(t, 9.45 + i * 0.05, 9.75 + i * 0.05));
       letter.root.position.set(letter.home.x * (0.9 + 0.1 * up), lerp(-3.4, 0, up) - down * 5, 0);
-      letter.root.scale.setScalar(2.7 * Math.max(0.001, up));
+      letter.root.scale.setScalar(LETTER * Math.max(0.001, up));
       letter.root.rotation.z = [0.14, -0.1, 0.08, -0.12][i] + (1 - up) * 0.9;
     });
     page.own.uSwell.value = 0;
@@ -215,14 +228,23 @@ export const flat = {
     view.shake = t > POP ? 0.13 * Math.exp(-(t - POP) * 6) : 0.012 * smooth(ramp(t, 6.9, 8));
     view.breath = 1;
     focus.at = view.far;
-    focus.open = t < POP ? lerp(95, 34, smooth(ramp(t, 0.4, 1.6))) + 40 * smooth(ramp(t, 2.6, 4.4)) * (1 - smooth(ramp(t, 5.4, 6.4))) : lerp(30, 14, smooth(ramp(t, 8, 9)));
+    focus.open = t < POP ? lerp(95, 34, smooth(ramp(t, ...pick([0.4, 1.6], [2.1, 2.8])))) + 40 * smooth(ramp(t, 2.6, 4.4)) * (1 - smooth(ramp(t, 5.4, 6.4))) : lerp(30, 14, smooth(ramp(t, 8, 9)));
   },
   over(t) {
+    const ink = { colour: '#3a2636', shade: null };
+    if (TALL) {
+      say(t, [['Once', 2.19], ['upon', 2.51], ['/'], ['a', 2.83], ['time,', 2.99]], { ...ink, y: 330, size: 148, out: 5.36 });
+      say(t, [['stories', 3.86], ['lay', 4.5], ['/'], ['flat.', 4.82]], { ...ink, y: 662, size: 148, out: 5.4 });
+      say(t, [['Until', 5.52], ['one', 5.98], ['/'], ['of', 6.24], ['them', 6.38]], { ...ink, y: 400, size: 140, out: 6.86 });
+      say(t, [['went…', 6.98]], { ...ink, y: 470, size: 170, out: 7.78 });
+      say(t, [['Whole', 8.55], ['worlds,', 9.03], ['/'], ['that', 9.83], ['grow', 9.99], ['right', 10.39], ['/'], ['out', 10.63], ['of', 10.75], ['the', 10.87], ['page!', 11.03, '#ffe04a']], { y: 1385, size: 112, leading: 1.06, edge: '#1f78c8', out: 11.62 });
+      return;
+    }
     say(t, [['Whole', 8.55], ['worlds,', 9.03], ['that', 9.83], ['grow', 9.99], ['right', 10.39], ['out', 10.63], ['of', 10.75], ['the', 10.87], ['page!', 11.03, '#ffe04a']], { y: 1010, size: 78, out: 11.62 });
-    say(t, [['Once', 1.0], ['upon', 1.32], ['a', 1.64], ['time,', 1.8]], { x: 150, y: 190, size: 92, colour: '#3a2636', shade: null, align: 'left', out: 4.5 });
-    say(t, [['stories', 2.92], ['lay', 3.56], ['flat.', 3.88]], { x: 150, y: 300, size: 92, colour: '#3a2636', shade: null, align: 'left', out: 4.53 });
-    say(t, [['Until', 4.98], ['one', 5.44], ['of', 5.7], ['them', 5.84]], { y: 170, size: 80, colour: '#3a2636', shade: null, out: 6.62 });
-    say(t, [['went…', 7.02]], { y: 170, size: 80, colour: '#3a2636', shade: null, out: 7.72 });
+    say(t, [['Once', 1.0], ['upon', 1.32], ['a', 1.64], ['time,', 1.8]], { ...ink, x: 150, y: 190, size: 92, align: 'left', out: 4.5 });
+    say(t, [['stories', 2.92], ['lay', 3.56], ['flat.', 3.88]], { ...ink, x: 150, y: 300, size: 92, align: 'left', out: 4.53 });
+    say(t, [['Until', 4.98], ['one', 5.44], ['of', 5.7], ['them', 5.84]], { ...ink, y: 170, size: 80, out: 6.62 });
+    say(t, [['went…', 7.02]], { ...ink, y: 170, size: 80, out: 7.72 });
   },
 };
 void [clamp, SCALE, spring];
