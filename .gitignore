@@ -16,3 +16,7 @@ art/duet-task.txt
 __pycache__/
 studio/.raw
 __pycache__
+
+# The film: made by film/props.py and film/stills.mjs
+film/models/*.glb
+film/stills/
