@@ -2,10 +2,10 @@
 export type Finery = 0 | 1 | 2 | 3;
 
 export const PLAINEST: Finery = 3;
-/** Frames slower than this, in seconds, look jerky. */
-const TOO_SLOW = 1 / 34;
+/** Frames slower than this, in seconds, look jerky. Phones that are saving their battery draw 30 a second on purpose, which must not count. */
+const TOO_SLOW = 1 / 25;
 /** Frames this quick leave room to spare. */
-const EASY = 1 / 56;
+const EASY = 1 / 50;
 const FRAMES_TO_JUDGE = 40;
 /** After stepping down this many times, stop trying to go back up. */
 const LEARNS_AFTER = 2;

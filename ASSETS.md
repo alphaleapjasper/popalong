@@ -24,4 +24,4 @@ them out and share or sell them by themselves, for example as a sound pack, a mu
 
 ## Lettering
 
-Andika and Londrina Solid are installed from npm and are under the SIL Open Font License 1.1.
+Andika and Lilita One are installed from npm and are under the SIL Open Font License 1.1.

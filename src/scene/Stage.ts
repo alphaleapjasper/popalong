@@ -1,9 +1,12 @@
 import {
+  AdditiveBlending,
   Color,
+  CustomToneMapping,
   DirectionalLight,
   HemisphereLight,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
   Mesh,
-  NeutralToneMapping,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
@@ -20,16 +23,18 @@ import { Pace, PLAINEST, type Finery } from '../core/pace';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import type { LightMood } from '../data/types';
 import { drawing, toyUniforms } from './clay';
+import { applyGrade } from './grade';
 import { Lens } from './Lens';
 import { studioReflections } from './studio';
 
 const FOV = 28;
+const WHITE = new Color('#ffffff');
 const MOOD_SPEED = 2.4;
 const LAMP_OFFSET = new Vector3(-3.9, 7.4, 5.2);
 /** How far the camera swings round to look at the book from another side, in radians. */
-const SWING = { side: 0.1, up: 0.045 };
-/** Sharpest the picture is drawn, in screen pixels for each CSS pixel, for each level of finery. */
-const SHARPNESS: Readonly<Record<Finery, number>> = { 0: 2, 1: 1.5, 2: 1.25, 3: 1 };
+const SWING = { side: 0.15, up: 0.055 };
+/** Sharpest the picture is drawn, in screen pixels for each CSS pixel, and the most pixels in all, in millions, for each level of finery. */
+const SHARPNESS: Readonly<Record<Finery, readonly [most: number, pixels: number]>> = { 0: [2.5, 3.2], 1: [2.5, 2.2], 2: [2, 1.9], 3: [2, 1.2] };
 /** The same, for a computer without a graphics chip. */
 const BY_HAND = 0.6;
 
@@ -79,6 +84,57 @@ function makeBackcloth(): Mesh<PlaneGeometry, ShaderMaterial> {
   return cloth;
 }
 
+/** Soft round lights, far out of focus, drifting behind the book. */
+function makeLights(): Mesh<InstancedBufferGeometry, ShaderMaterial> {
+  const count = 22;
+  const geometry = new InstancedBufferGeometry();
+  const quad = new PlaneGeometry(2, 2);
+  geometry.setAttribute('position', quad.getAttribute('position'));
+  geometry.setIndex(quad.index);
+  geometry.instanceCount = count;
+  const spots = Float32Array.from({ length: count * 4 }, (_, i) => {
+    const n = Math.floor(i / 4) + 1;
+    const spread = (step: number): number => (n * step) % 1;
+    return [spread(0.6180339) * 2 - 1, spread(0.7548776) * 2 - 0.9, 0.06 + spread(0.5698402) ** 2 * 0.2, n * 1.7][i % 4] ?? 0;
+  });
+  geometry.setAttribute('aSpot', new InstancedBufferAttribute(spots, 4));
+  const material = new ShaderMaterial({
+    // Not marked as see-through, or it would be drawn after the book instead of behind it.
+    depthTest: false,
+    depthWrite: false,
+    blending: AdditiveBlending,
+    uniforms: { uRoom: { value: new Color() }, uNight: toyUniforms.uNight, uTime: toyUniforms.uTime, uSeen: { value: 0 }, uAspect: { value: 1 } },
+    vertexShader: /* glsl */ `
+      attribute vec4 aSpot;
+      uniform float uTime;
+      uniform float uAspect;
+      varying vec2 vAt;
+      varying float vBright;
+      void main() {
+        vAt = position.xy;
+        vec2 at = aSpot.xy + vec2(sin(uTime * 0.11 + aSpot.w), cos(uTime * 0.09 + aSpot.w * 1.3)) * 0.05;
+        vBright = 0.55 + 0.45 * sin(uTime * 0.5 + aSpot.w * 2.0);
+        gl_Position = vec4(at + position.xy * aSpot.z * (uAspect < 1.0 ? vec2(1.0, uAspect) : vec2(1.0 / uAspect, 1.0)), 1.0, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uRoom;
+      uniform float uNight;
+      uniform float uSeen;
+      varying vec2 vAt;
+      varying float vBright;
+      void main() {
+        float r = length(vAt);
+        float disc = smoothstep(1.0, 0.86, r) * (0.55 + 0.45 * smoothstep(0.4, 0.95, r));
+        vec3 light = mix(uRoom + 0.25, uRoom * 1.6 + vec3(0.09, 0.08, 0.05), uNight);
+        gl_FragColor = vec4(light * disc * vBright * uSeen * mix(0.13, 0.4, uNight), 1.0);
+      }`,
+  });
+  const lights = new Mesh(geometry, material);
+  lights.frustumCulled = false;
+  lights.renderOrder = -9;
+  return lights;
+}
+
 /** The studio: a table, lamps, a camera and its lens. */
 export class Stage {
   readonly scene = new Scene();
@@ -95,6 +151,7 @@ export class Stage {
   private readonly hemisphere = new HemisphereLight();
   private readonly lamp = new DirectionalLight();
   private readonly backcloth = makeBackcloth();
+  private readonly lights = makeLights();
   private readonly shade: Mesh<PlaneGeometry, ShadowMaterial>;
   private readonly lens: Lens;
   private readonly pace: Pace;
@@ -111,7 +168,8 @@ export class Stage {
     drawing.byHand = !hasChip();
     this.renderer = new WebGLRenderer({ canvas, antialias: !drawing.byHand, powerPreference: 'high-performance' });
     drawing.knows = (material) => Boolean((this.renderer.properties.get(material) as { programs?: Map<string, unknown> }).programs?.size);
-    this.renderer.toneMapping = NeutralToneMapping;
+    applyGrade();
+    this.renderer.toneMapping = CustomToneMapping;
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
@@ -132,11 +190,11 @@ export class Stage {
     const reach = 5;
     Object.assign(shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 22 });
 
-    this.shade = new Mesh(new PlaneGeometry(60, 60), new ShadowMaterial({ color: '#1f1430', opacity: 0.36 }));
+    this.shade = new Mesh(new PlaneGeometry(60, 60), new ShadowMaterial({ color: '#1f1430', opacity: 0.46 }));
     this.shade.rotation.x = -Math.PI / 2;
     this.shade.position.y = -0.006;
     this.shade.receiveShadow = true;
-    this.scene.add(this.hemisphere, this.lamp, this.backcloth, this.shade);
+    this.scene.add(this.hemisphere, this.lamp, this.backcloth, this.lights, this.shade);
     this.dressSet();
     this.applyMood();
     window.addEventListener('pointermove', (event) => {
@@ -197,6 +255,7 @@ export class Stage {
     this.lensShift = view.shiftY;
     this.seat = { distance: view.distance, pitch: format.pitch };
     this.camera.aspect = aspect;
+    this.lights.material.uniforms.uAspect!.value = aspect;
     this.camera.setViewOffset(width, height, 0, (view.shiftY * height) / 2, width, height);
     this.camera.updateProjectionMatrix();
     this.roaming = 0;
@@ -208,7 +267,9 @@ export class Stage {
   }
 
   private setSharpness(): void {
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, drawing.byHand ? BY_HAND : SHARPNESS[this.finery]));
+    const [most, pixels] = SHARPNESS[this.finery];
+    const affordable = Math.max(1, Math.sqrt((pixels * 1e6) / (this.width * this.height)));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, drawing.byHand ? BY_HAND : Math.min(most, affordable)));
     this.renderer.setSize(this.width, this.height, false);
     this.lens.resize();
   }
@@ -293,12 +354,15 @@ export class Stage {
     const night = smoothstep(0.24, 0.07, room.r * 0.2126 + room.g * 0.7152 + room.b * 0.0722);
     toyUniforms.uNight.value = night;
     this.backcloth.material.uniforms.uRoom!.value.copy(room);
+    this.lights.material.uniforms.uRoom!.value.copy(room);
+    this.lights.material.uniforms.uSeen!.value = this.roaming * (drawing.byHand ? 0 : 1);
     this.hemisphere.color.copy(sky);
     this.hemisphere.groundColor.copy(ground).lerp(room, 0.25);
     // Without reflections, the sky has to do all the filling in.
-    this.hemisphere.intensity = ambient * (0.36 - night * 0.05) * (this.scene.environment ? 1 : 1.55);
-    this.lamp.color.copy(key);
-    this.lamp.intensity = keyPower * (1.2 - night * 0.22);
+    this.hemisphere.intensity = ambient * (0.3 - night * 0.03) * (this.scene.environment ? 1 : 1.55);
+    // Coloured light turns white wool yellow, so only some of its colour is let through.
+    this.lamp.color.copy(key).lerp(WHITE, 0.4);
+    this.lamp.intensity = keyPower * (1.42 - night * 0.2);
     this.scene.environmentIntensity = ambient * (0.21 - night * 0.05);
     toyUniforms.uRim.value.copy(sky).lerp(room, 0.35).multiplyScalar(0.62 + night * 0.35);
     this.lens.corner.copy(room).lerp(new Color('#ffffff'), 0.35).multiplyScalar(0.8);

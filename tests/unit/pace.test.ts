@@ -12,6 +12,12 @@ describe('keeping up', () => {
     expect(pace.finery).toBe(0);
   });
 
+  it('is not fooled by a phone that saves its battery by drawing half as often', () => {
+    const pace = new Pace(0);
+    run(pace, 1 / 29, 4000);
+    expect(pace.finery).toBe(0);
+  });
+
   it('takes one thing away at a time until a slow device can cope', () => {
     const pace = new Pace(0);
     run(pace, 1 / 20, 40);

@@ -27,10 +27,10 @@ export interface LandDef {
 
 /** Cream page left showing around the scenery. */
 export const PAGE_MARGIN = 0.1;
-const TURF = 0.055;
-const WATER_DEPTH = 0.05;
+const TURF = 0.1;
+const WATER_DEPTH = 0.06;
 /** Surface of any water, just below the grass. */
-export const WATER_LEVEL = 0.034;
+export const WATER_LEVEL = 0.074;
 /** Ground nearer the reader than this stays level, so that everybody stands up straight. */
 const LEVEL_FROM = -0.36;
 
@@ -46,7 +46,7 @@ export interface Terrain {
 /** A pond's edge wavers. This is how far out it is in a given direction, as a share of its size. */
 export const pondEdge = (angle: number, seed: number): number => 1 + 0.07 * Math.sin(angle * 3 + seed) + 0.04 * Math.sin(angle * 5 + seed * 2.3);
 
-function distanceToLine(x: number, z: number, points: readonly (readonly [number, number])[]): number {
+export function distanceToLine(x: number, z: number, points: readonly (readonly [number, number])[]): number {
   let best = Infinity;
   for (let i = 1; i < points.length; i += 1) {
     const [ax, az] = points[i - 1] as [number, number];

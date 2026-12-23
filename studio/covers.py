@@ -1,7 +1,7 @@
-"""Photographs the covers: python3 studio/covers.py [book...] [--draft] or --icon. Needs the models from studio/build.py first.
+"""Photographs the covers: python3 studio/covers.py [book...] [--draft] [--only=tall|wide] or --icon. Needs the models from studio/build.py first.
 
-The same toys that are in the books are set up in a little studio in Blender and rendered with real light. Each cover
-keeps everything important in the middle 70%, because upright phones have narrower books and trim the sides.
+The same toys that are in the books are set up in a little studio in Blender and rendered with real light. Upright phones
+have narrower books, so every cover is photographed twice: once wide, and once tall.
 """
 from __future__ import annotations
 
@@ -24,10 +24,26 @@ sys.path.insert(0, str(HERE))
 from clay import Clay, clay, turn  # noqa: E402
 from lettering import Letters  # noqa: E402
 
-SIZE = (840, 1000)
-SMALL = (504, 600)
-#: How much the camera sees, from top to bottom, in degrees.
-VIEW = 23.4
+@dataclass(frozen=True)
+class Frame:
+    """The shape of a cover, and where the camera stands for it."""
+
+    size: tuple[int, int]
+    #: How much the camera sees, from top to bottom, in degrees.
+    view: float
+    #: What it looks at, in metres off the ground.
+    aim: float
+    #: Share of the width the title may use, and its largest size as a share of half the height.
+    room: float
+    largest: float
+
+
+FRAMES = {
+    "wide": Frame((840, 1000), 23.4, 1.24, 0.8, 0.44),
+    "tall": Frame((700, 1180), 28.6, 1.4, 0.9, 0.4),
+}
+#: Lawns, from root to tip.
+LAWNS = {"grass": ("#3c9040", ("#b4f86c", "#98ea58", "#c8fb86", "#84dc50")), "grass-night": ("#1f4a63", ("#5a9cb4", "#4688a2", "#74b6c6", "#3a7690")), "grass-tall": ("#a06c1c", ("#f6cc62", "#e4b244", "#fbdc88", "#d29a36"))}
 TILTS = (-5, 4, -3, 6, -4, 2, 5, -4)
 
 
@@ -173,7 +189,8 @@ def flat_material(name: str, hexed: str, rough: float = 0.6, coat: float = 0.0) 
 
 
 class Studio:
-    def __init__(self, sky: str, floor: str, night: bool, draft: bool) -> None:
+    def __init__(self, sky: str, floor: str, night: bool, draft: bool, frame: Frame) -> None:
+        self.frame = frame
         bpy.ops.wm.read_factory_settings(use_empty=True)
         self.scene = bpy.context.scene
         self.paint = clay_material()
@@ -182,16 +199,16 @@ class Studio:
         scene = self.scene
         scene.render.engine = "CYCLES"
         scene.cycles.device = "CPU"
-        scene.cycles.samples = 20 if draft else 56
+        scene.cycles.samples = 12 if draft else 24
         scene.cycles.use_adaptive_sampling = True
         scene.cycles.adaptive_threshold = 0.03
         scene.cycles.use_denoising = True
         scene.cycles.max_bounces = 5
         scene.cycles.caustics_reflective = scene.cycles.caustics_refractive = False
-        scene.render.resolution_x, scene.render.resolution_y = SIZE
-        scene.render.resolution_percentage = 45 if draft else 100
-        scene.view_settings.view_transform = "Khronos PBR Neutral"
-        scene.view_settings.exposure = 0.12
+        scene.render.resolution_x, scene.render.resolution_y = frame.size
+        scene.render.resolution_percentage = 36 if draft else 100
+        scene.view_settings.view_transform = "Standard"
+        scene.view_settings.exposure = 0.1
         scene.render.dither_intensity = 1.0
         self._world(sky)
         self._camera()
@@ -207,7 +224,7 @@ class Studio:
         r, g, b, _ = rgb(sky)
         ramp.color_ramp.elements[0].position = 0.44
         ramp.color_ramp.elements[1].position = 0.7
-        ramp.color_ramp.elements[0].color = (*(c + (1 - c) * (0.06 if self.night else 0.2) for c in (r, g, b)), 1)
+        ramp.color_ramp.elements[0].color = (*(c + (1 - c) * (0.06 if self.night else 0.14) for c in (r, g, b)), 1)
         ramp.color_ramp.elements[1].color = (r, g, b, 1)
         where, split = nodes.new("ShaderNodeTexCoord"), nodes.new("ShaderNodeSeparateXYZ")
         shift = nodes.new("ShaderNodeMath")
@@ -219,8 +236,8 @@ class Studio:
         link(ramp.outputs[0], back.inputs[0])
         # What the camera sees may be brighter than what lights the toys.
         ray, power = nodes.new("ShaderNodeLightPath"), nodes.new("ShaderNodeMix")
-        power.inputs[2].default_value = 0.42 if self.night else 0.5
-        power.inputs[3].default_value = 0.9 if self.night else 0.92
+        power.inputs[2].default_value = 0.42 if self.night else 0.46
+        power.inputs[3].default_value = 1.0 if self.night else 1.08
         link(ray.outputs["Is Camera Ray"], power.inputs[0])
         link(power.outputs[0], back.inputs[1])
         self.scene.world = world
@@ -228,15 +245,15 @@ class Studio:
     def _camera(self) -> None:
         lens = bpy.data.cameras.new("camera")
         lens.sensor_fit = "VERTICAL"
-        lens.angle_y = math.radians(VIEW)
+        lens.angle_y = math.radians(self.frame.view)
         self.camera = bpy.data.objects.new("camera", lens)
         self.scene.collection.objects.link(self.camera)
         self.camera.location = (0, -8.2, 2.55)
-        aim = Vector((0, 0, 1.24)) - self.camera.location
+        aim = Vector((0, 0, self.frame.aim)) - self.camera.location
         self.camera.rotation_euler = aim.to_track_quat("-Z", "Y").to_euler()
         lens.dof.use_dof = True
         lens.dof.focus_distance = 7.9
-        lens.dof.aperture_fstop = 1.1
+        lens.dof.aperture_fstop = 0.9
         self.scene.camera = self.camera
 
     def _lamps(self) -> None:
@@ -249,9 +266,9 @@ class Studio:
             self.scene.collection.objects.link(thing)
 
         k = 0.62 if self.night else 1
-        lamp("key", (-4.4, -4.4, 6.2), 820 * k, 1.7, "#fff0d6" if not self.night else "#dfe6ff")
-        lamp("fill", (5.2, -5.0, 2.6), 90 * k, 4, "#dfe9ff")
-        lamp("rim", (2.6, 4.6, 5.0), 560 * k, 2.4, "#ffffff" if not self.night else "#a8b8ff")
+        lamp("key", (-4.4, -4.4, 6.2), 900 * k, 1.5, "#fff6e6" if not self.night else "#dfe6ff")
+        lamp("fill", (5.2, -5.0, 2.6), 130 * k, 5, "#dfeaff")
+        lamp("rim", (2.6, 4.6, 5.0), 760 * k, 2.2, "#ffffff" if not self.night else "#a8b8ff")
 
     def _floor(self, floor: str, sky: str) -> None:
         """Rolling ground that runs back to the sky."""
@@ -335,22 +352,63 @@ class Studio:
             self.put(name, *at, dice.uniform(*tall), dice.uniform(0, 360))
             placed += 1
 
+    def lawn(self, kind: str, clear: list[tuple[float, float, float]], dice: random.Random) -> None:
+        """Thousands of blades of grass, thickest near the camera."""
+        root, tips = LAWNS[kind]
+        chance = np.random.default_rng(dice.randrange(10**6))
+        count = 30000
+        x, y = chance.uniform(-2.9, 2.9, count), chance.uniform(-3.4, 4.2, count)
+        keep = np.ones(count, bool)
+        for cx, near, r in clear:
+            keep &= np.hypot(x - cx, y + near) > r * 0.45
+        x, y = x[keep], y[keep]
+        n = len(x)
+        far = np.maximum(0, y - 1.2)
+        z = 0.1 * np.sin(x * 0.9 + 1) * np.minimum(1, far) + 0.42 * np.sin(x * 0.55 + y * 0.3) * np.minimum(1, far * 0.4) - 0.015 * far * far
+        tall = chance.uniform(0.07, 0.15, n) * (1 + 0.35 * np.sin(x * 2.3) * np.cos(y * 2.9))
+        turn, face = chance.uniform(0, 2 * math.pi, n), chance.uniform(0, math.pi, n)
+        lean = chance.uniform(0.2, 0.7, n) * tall
+        wide = chance.uniform(0.006, 0.012, n)
+        rows = []
+        for up, w in ((0, 1), (0.55, 0.8), (1, 0)):
+            for s in ((-1, 1) if w else (0,)):
+                rows.append(np.stack([x + np.cos(turn) * lean * up * up + np.cos(face) * wide * w * s, y + np.sin(turn) * lean * up * up + np.sin(face) * wide * w * s, z - 0.01 + tall * up], axis=1))
+        v = np.stack(rows, axis=1).reshape(-1, 3)
+        first = np.arange(n)[:, None] * 5
+        f = np.concatenate([first + np.array(t) for t in ((0, 1, 2), (1, 3, 2), (2, 3, 4))])
+        dark, light = np.array(rgb(root)[:3]), np.array([rgb(t)[:3] for t in tips])[chance.integers(0, len(tips), n)]
+        up = np.array([0, 0, 0.55, 0.55, 1])[None, :, None]
+        paint = np.ones((n * 5, 4), np.float32)
+        paint[:, :3] = (dark[None, None] * (1 - up) + light[:, None] * up).reshape(-1, 3)
+        mesh = bpy.data.meshes.new("lawn")
+        mesh.from_pydata(v.tolist(), [], f.tolist())
+        still = {"base": paint, "over": np.zeros_like(paint), "surf": np.tile(np.array([0.7, 0, 0, 0.6], np.float32), (n * 5, 1))}
+        for label, data in still.items():
+            mesh.attributes.new(label, "FLOAT_COLOR", "POINT").data.foreach_set("color", data.ravel())
+        # Lit as one soft carpet, not as thousands of little mirrors.
+        lit = np.stack([np.cos(turn) * 0.35, np.sin(turn) * 0.35, np.ones(n)], axis=1)
+        lit /= np.linalg.norm(lit, axis=1, keepdims=True)
+        mesh.shade_smooth()
+        mesh.normals_split_custom_set_from_vertices(np.repeat(lit, 5, axis=0).tolist())
+        mesh.materials.append(self.paint)
+        self.scene.collection.objects.link(bpy.data.objects.new("lawn", mesh))
+
     def title(self, lines: list[str], colours: list[str], edge: str, letters: "Alphabet") -> None:
         """Plump clay letters, hung in front of the camera so that they cast a shadow on the scene."""
         away = 6.6
-        half_high = away * math.tan(math.radians(VIEW / 2))
-        room = half_high * 2 * SIZE[0] / SIZE[1] * 0.655
-        paints = {c: flat_material(f"letter{c}", c, 0.3, 0.6) for c in colours}
+        half_high = away * math.tan(math.radians(self.frame.view / 2))
+        room = half_high * 2 * self.frame.size[0] / self.frame.size[1] * self.frame.room
+        paints = {c: flat_material(f"letter{c}", c, 0.22, 0.5) for c in colours}
         rim = flat_material("rim", edge, 0.45, 0.2)
-        y = half_high * 0.955
+        y = half_high * (0.95 if self.frame.room < 0.85 else 0.93)
         count = 0
         for line in lines:
-            natural = sum(letters.width(c) * 1.05 for c in line)
-            size = min(half_high * 0.4, room / natural)
+            natural = sum(letters.width(c) * 1.04 for c in line)
+            size = min(half_high * self.frame.largest, room / natural)
             y -= size * 0.84
             x = -natural * size / 2
             for ch in line:
-                wide = letters.width(ch) * size * 1.05
+                wide = letters.width(ch) * size * 1.04
                 if ch != " ":
                     tilt = math.radians(TILTS[count % len(TILTS)])
                     for part, back, material in (("rim", -0.11, rim), ("face", 0.0, paints[colours[count % len(colours)]])):
@@ -363,7 +421,7 @@ class Studio:
                         self.scene.collection.objects.link(thing)
                     count += 1
                 x += wide
-            y -= size * 0.12
+            y -= size * 0.1
 
     def shoot(self, to: Path) -> None:
         self.scene.render.filepath = str(to)
@@ -393,7 +451,7 @@ CREAM = "#fff6df"
 FLOWERS = [("daisy", 14, (0.2, 0.32)), ("poppy", 8, (0.2, 0.3)), ("grass", 90, (0.1, 0.2))]
 
 COVERS: dict[str, Cover] = {
-    "sun": Cover(["Wake Up,", "Sun!"], ["#e2402f", "#ffa51f", "#3a9a5f", "#2f9fdc"], "#fffaf0", "#ffc64a", "#86cc58",
+    "sun": Cover(["Wake Up,", "Sun!"], ["#e2402f", "#ffa51f", "#3a9a5f", "#2f9fdc"], "#fffaf0", "#6cc4f4", "#7cc250",
         [("sun-sleepy", 0.66, -1.2, 1.3, 0, "a", 0.86), ("rooster", -0.52, 0.75, 1.42, 30, "b"), ("chick", 0.55, 1.35, 0.62, -14)],
         [("barn", 0.35, -2.2, 1.4, -14), ("tree-round", -1.35, -1.9, 1.9, 0), ("tree-round", 1.9, -2.4, 1.8, 0), ("fence", 1.05, 0.1, 0.42, 10), ("fence", 1.85, 0.0, 0.42, 4)], FLOWERS),
     "sea": Cover(["One, Two,", "Splash!"], ["#fff6df", "#ffd23f", "#ff7a59", "#fff6df"], "#1a7fa8", "#6fd2f0", "#3ab4de",
@@ -421,7 +479,7 @@ COVERS: dict[str, Cover] = {
     "wolf": Cover(["The Boy Who", "Cried Wolf"], ["#fff6df", "#ffd23f", "#ff8a5c", "#c4f08a"], "#235a86", "#8fd4f4", "#8fcf66",
         [("shepherd-shout", -0.35, 0.6, 1.5, 16, "b"), ("sheep", 0.75, 0.5, 0.95, -26, "b"), ("lamb", 0.35, 1.5, 0.52, -14)],
         [("mountain", -0.9, -5, 2.1, 0), ("mountain", 1.3, -5.4, 2.2, 0), ("tree-pine", -1.7, -1.6, 1.9, 0), ("tree-pine", 1.8, -1.6, 2.0, 0), ("fence", 1.3, -0.5, 0.42, 0), ("fence", 2.2, -0.5, 0.42, 0)], [("bluebell", 12, (0.2, 0.3)), *FLOWERS]),
-    "lion": Cover(["The Lion", "and the Mouse"], ["#fff6df", "#ffd23f", "#ff5a4a", "#fff6df"], "#a8481c", "#ffc766", "#efc25c",
+    "lion": Cover(["The Lion", "and the Mouse"], ["#fff6df", "#ffd23f", "#ff5a4a", "#fff6df"], "#a8481c", "#ffb03c", "#efc25c",
         [("lion-laugh", -0.2, 0.3, 1.62, 16, "a"), ("mouse-plead", 0.72, 1.35, 0.72, -24, "b")],
         [("tree-acacia", -1.7, -1.6, 2.0, 0), ("tree-acacia", 1.6, -2.4, 1.8, 90), ("rocks-red", 1.35, -0.5, 0.6, 0), ("rocks-red", -1.4, 0.3, 0.45, 40)],
         [("grass-tall", 46, (0.24, 0.42)), ("rock", 8, (0.08, 0.14))]),
@@ -458,7 +516,7 @@ class Alphabet:
 
     def mesh(self, ch: str, part: str) -> bpy.types.Mesh:
         if (ch, part) not in self.made:
-            lump = self.letters.lump(Clay(0.01, 110, 9000, 0.01), ch, clay("#ffffff"), part == "rim")
+            lump = self.letters.lump(Clay(0.004, 130, 12000, 0.01), ch, clay("#ffffff"), part == "rim")
             v, f = lump.sculpt()
             self.made[ch, part] = (v, f, lump.slope(v))
         v, f, n = self.made[ch, part]
@@ -469,28 +527,41 @@ class Alphabet:
         return mesh
 
 
-def make(book: str, draft: bool, letters: Alphabet) -> None:
+def make(book: str, draft: bool, letters: Alphabet, shape: str) -> None:
     from PIL import Image
 
     cover = COVERS[book]
-    studio = Studio(cover.sky, cover.floor, cover.night, draft)
+    frame = FRAMES[shape]
+    studio = Studio(cover.sky, cover.floor, cover.night, draft, frame)
     dice = random.Random(book)
-    for spot in cover.props + cover.cast:
+    # The tall picture is narrower, so everybody huddles together.
+    huddle = 0.8 if shape == "tall" else 1
+    cast = [(name, x * huddle, *rest) for name, x, *rest in cover.cast]
+    for spot in cover.props + cast:
         name, x, near, tall, yaw, *more = spot
         near = min(near, 1.1 + max(0, near - 1.1) * 0.35)  # Nobody's feet may be cut off.
         studio.put(name, x, near, tall, yaw, *more)
-    clear = [(x, near, tall * 0.34) for _, x, near, tall, _, *more in cover.cast if len(more) < 2 or more[1] < 0.5]
+    clear = [(x, near, tall * 0.34) for _, x, near, tall, _, *more in cast if len(more) < 2 or more[1] < 0.5]
     for name, count, tall in cover.meadow:
+        if name in LAWNS:
+            studio.lawn(name, clear, dice)
+            if name == "grass":
+                continue
+        if name in ("daisy", "poppy", "tulip", "bluebell", "lavender"):
+            tall = (tall[0] * 1.35, tall[1] * 1.35)  # Over the top of the grass.
         studio.sprinkle(name, count, tall, (-2.1, 2.1), (-1.6, 2.9), dice, clear)
     studio.title(cover.lines, cover.letters, cover.edge, letters)
-    shot = Path(tempfile.gettempdir()) / f"popalong-cover-{book}.png"
+    shot = Path(tempfile.gettempdir()) / f"popalong-cover-{book}-{shape}.png"
     studio.shoot(shot)
     picture = Image.open(shot).convert("RGB")
     out = ROOT / "public/covers"
-    (out / "small").mkdir(parents=True, exist_ok=True)
-    picture.resize(SIZE, Image.LANCZOS).save(out / f"cover-{book}.webp", quality=88, method=6)
-    picture.resize(SMALL, Image.LANCZOS).save(out / "small" / f"cover-{book}.webp", quality=86, method=6)
-    print(book, flush=True)
+    if shape == "tall":
+        picture.save(out / f"cover-{book}-tall.webp", quality=88, method=6)
+    else:
+        (out / "small").mkdir(parents=True, exist_ok=True)
+        picture.resize(frame.size, Image.LANCZOS).save(out / f"cover-{book}.webp", quality=88, method=6)
+        picture.resize((588, 700), Image.LANCZOS).save(out / "small" / f"cover-{book}.webp", quality=86, method=6)
+    print(book, shape, flush=True)
 
 
 def book_shape(studio: Studio) -> None:
@@ -515,7 +586,7 @@ def make_icon() -> None:
     """The picture for phones and tabs: the sun, popping out of a book."""
     from PIL import Image
 
-    studio = Studio("#7fd2f8", "#7fd2f8", False, False)
+    studio = Studio("#7fd2f8", "#7fd2f8", False, False, FRAMES["wide"])
     studio.scene.render.resolution_x = studio.scene.render.resolution_y = 512
     studio.camera.data.angle_y = math.radians(20.5)
     studio.camera.location = (0, -8.2, 2.6)
@@ -537,5 +608,7 @@ if __name__ == "__main__":
         sys.exit(make_icon())
     asked = [a for a in sys.argv[1:] if not a.startswith("--")] or list(COVERS)
     alphabet = Alphabet()
+    shapes = [a.split("=")[1] for a in sys.argv if a.startswith("--only=")] or list(FRAMES)
     for each in asked:
-        make(each, "--draft" in sys.argv, alphabet)
+        for shape in shapes:
+            make(each, "--draft" in sys.argv, alphabet, shape)

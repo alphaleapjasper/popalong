@@ -31,6 +31,8 @@ export interface View {
   readonly hills: readonly string[];
   /** Turf along the front of the ledge. */
   readonly turf: string;
+  /** What grows along the front of the shelf. */
+  readonly flowers: readonly string[];
   /** Scenery standing among the hills: what, how far across the screen, and how tall beside a book. */
   readonly props: readonly (readonly [prop: string, x: number, size: number])[];
   /** Things in the sky: what, how far across, how far down the shelf, and how big. */
@@ -58,42 +60,50 @@ export interface Dressing {
 }
 
 const MORNING: View = {
-  sky: '#9adcf7', hills: ['#a8dfc0', '#86d08a'], turf: '#7cc650',
+  sky: '#5fbdf2', hills: ['#8ad8a0', '#62c06c'], turf: '#7cc650',
+  flowers: ['daisy', 'tulip'],
   props: [['tree-round', 0.02, 0.62], ['tree-round', 0.985, 0.7], ['cottage', 0.93, 0.3], ['windmill', 0.075, 0.42]],
   aloft: [['cloud', 0.2, 0.16, 0.2], ['cloud', 0.52, 0.06, 0.16], ['cloud', 0.94, 0.2, 0.22]],
 };
 const NOON: View = {
-  sky: '#8fd8f4', hills: ['#b2e3a6', '#92d66a'], turf: '#86cc50',
+  sky: '#62c4f2', hills: ['#96d88a', '#70c454'], turf: '#86cc50',
+  flowers: ['poppy', 'daisy'],
   props: [['tree-apple', 0.01, 0.62], ['barn', 0.95, 0.36], ['tree-round', 0.99, 0.6]],
   aloft: [['cloud', 0.32, 0.12, 0.2], ['cloud', 0.74, 0.08, 0.18]],
 };
 const HARVEST: View = {
-  sky: '#ffdf9c', hills: ['#f4c678', '#c9c45c'], turf: '#b8c04c',
+  sky: '#ffdf9c', hills: ['#f4c678', '#c9c45c'], turf: '#8cc04a',
+  flowers: ['lavender', 'daisy'],
   props: [['villa', 0.05, 0.36], ['tree-cypress', 0.01, 0.62], ['tree-cypress', 0.97, 0.66], ['tree-cypress', 0.935, 0.5]],
   aloft: [['cloud', 0.24, 0.14, 0.18], ['cloud', 0.66, 0.08, 0.2]],
 };
 const BLOSSOM: View = {
-  sky: '#ffc9b8', hills: ['#f3a5a8', '#d9a07c'], turf: '#c8ae62',
+  sky: '#ffc9b8', hills: ['#f3a5a8', '#d9a07c'], turf: '#86c254',
+  flowers: ['tulip', 'daisy'],
   props: [['tree-blossom', 0.015, 0.66], ['castle', 0.945, 0.4], ['tree-blossom', 0.995, 0.6]],
   aloft: [['cloud', 0.3, 0.12, 0.2], ['cloud', 0.82, 0.1, 0.18]],
 };
 const SUNSET: View = {
-  sky: '#ff9f8a', hills: ['#c9789c', '#9a7a9c'], turf: '#93a068',
+  sky: '#ff9f8a', hills: ['#c9789c', '#9a7a9c'], turf: '#8fae58',
+  flowers: ['poppy'],
   props: [['tree-acacia', 0.02, 0.62], ['tree-acacia', 0.975, 0.72]],
   aloft: [['sundown', 0.5, 0.2, 0.34], ['cloud', 0.26, 0.14, 0.18], ['cloud', 0.8, 0.12, 0.2]],
 };
 const DUSK: View = {
   sky: '#8c6fc0', hills: ['#6d5aa8', '#54649c'], turf: '#5c8a86',
+  flowers: ['bluebell'],
   props: [['tree-dusk', 0.015, 0.64], ['tree-dusk', 0.985, 0.7]],
   aloft: [['star', 0.18, 0.12, 0.05], ['star', 0.44, 0.06, 0.07], ['star', 0.7, 0.14, 0.05], ['crescent', 0.87, 0.14, 0.16]],
 };
 const NIGHT: View = {
   sky: '#42408a', hills: ['#3f4a92', '#37608c'], turf: '#4a7f86',
+  flowers: ['bluebell', 'mushroom-glow'],
   props: [['tree-pine', 0.02, 0.66], ['tree-pine', 0.98, 0.72], ['tree-pine', 0.94, 0.5]],
   aloft: [['star', 0.1, 0.1, 0.06], ['star', 0.3, 0.06, 0.05], ['star', 0.56, 0.12, 0.07], ['star', 0.8, 0.07, 0.05]],
 };
 const BEDTIME: View = {
   sky: '#2c2f6e', hills: ['#333c84', '#305a80'], turf: '#3f7480',
+  flowers: ['bluebell'],
   props: [['tree-pine', 0.03, 0.9], ['tree-pine', 0.96, 1.0], ['tree-pine', 0.9, 0.7], ['tree-dusk', 0.1, 0.6], ['mushroom-glow', 0.5, 0.14], ['mushroom-glow', 0.93, 0.12]],
   aloft: [['star', 0.14, 0.2, 0.07], ['star', 0.36, 0.1, 0.05], ['star', 0.48, 0.3, 0.06], ['star', 0.84, 0.16, 0.07]],
 };
@@ -161,7 +171,7 @@ export function dressingFor(columns: number): Dressing {
 /** Every model the bookcase needs, whatever the size of the screen. */
 export function bookcaseModels(): string[] {
   const names = Object.values(DRESSINGS).flatMap(({ views, floor, friends }) => [
-    ...[...views, floor].flatMap(({ props, aloft }) => [...props, ...aloft].map(([prop]) => prop)),
+    ...[...views, floor].flatMap(({ props, aloft, flowers }) => [...flowers, ...[...props, ...aloft].map(([prop]) => prop)]),
     ...friends.map(({ art }) => art),
   ]);
   return [...new Set([...names, ...Object.values(PEEKERS), ...TITLE_LETTERS])];

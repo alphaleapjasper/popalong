@@ -1,5 +1,5 @@
 import { CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type BufferGeometry, type Material, type Texture } from 'three';
-import { pageBend } from '../core/fold';
+import { pageBend, pageTwist } from '../core/fold';
 import { bookFormat, type BookFormat } from '../core/layout';
 import { createLeaves, dragLeaf, goTo, isSettled, openness, releaseLeaf, stepLeaves, type LeavesState, type TurnDirection } from '../core/leaves';
 import { ease } from '../core/spring';
@@ -7,20 +7,24 @@ import type { BookDef } from '../data/types';
 import type { ArtFolder, ArtLoader } from './art';
 import { flatPage, type Curl } from './clay';
 import { plainCover } from './cover';
+import { UNGRADE } from './grade';
 import { boardGeometry, pageGeometry, pageMaterial, pageShadow, showWholePicture } from './paper';
 import { World } from './World';
 
-const PAGE_THICKNESS = 0.016;
-const BOARD_THICKNESS = 0.1;
-const BOARD_OVERHANG = 0.07;
+const PAGE_THICKNESS = 0.042;
+const BOARD_THICKNESS = 0.13;
+const BOARD_OVERHANG = 0.1;
 /** Width over height of the cover pictures. */
 export const COVER_ASPECT = 0.84;
+const TALL_COVER_ASPECT = 700 / 1180;
 
 interface Leaf {
   readonly pivot: Group;
   readonly curl: Curl;
   /** Angle at the last frame, to see how fast it is moving. */
   was: number;
+  /** Which way it is going: 1 towards the left, -1 back again. */
+  way: number;
 }
 
 /** A complete pop-up book. Its origin is the gutter, at table height. */
@@ -45,6 +49,8 @@ export class Book {
   private pixels = 800;
   /** Goes up each time the book is put away, so late downloads know they are too late. */
   private outing = 0;
+  /** Where along its edge the page was last taken hold of: 1 at the reader's corner, -1 at the far one. */
+  grab = 0.85;
   private gone = false;
 
   constructor(def: BookDef, aspect: number, art: ArtLoader, detail = 1) {
@@ -58,11 +64,16 @@ export class Book {
     this.pose();
   }
 
+  /** Narrow books have a cover of their own, with nobody cut off at the sides. */
+  get coverName(): string {
+    return this.format.name === 'tall' ? `${this.def.cover}-tall` : this.def.cover;
+  }
+
   /** Puts the picture on the cover. The rest of the book loads when it is opened. */
   async prepareCover(): Promise<void> {
     let picture: Texture;
     try {
-      picture = await this.folder.cover(this.def.cover);
+      picture = await this.folder.cover(this.coverName);
     } catch {
       // A plain cover with a title is still a book.
       picture = this.plain = await plainCover(this.def);
@@ -72,10 +83,16 @@ export class Book {
     const { front, back, edge } = pageGeometry(width, depth, 0.006, 0.17);
     back.dispose();
     edge.dispose();
-    showWholePicture(front, width, depth, COVER_ASPECT);
+    showWholePicture(front, width, depth, this.format.name === 'tall' && !this.plain ? TALL_COVER_ASPECT : COVER_ASPECT);
     this.geometries.push(front);
-    // The picture has its own light in it already, so the room must not add much: only the shine of a laminated board book.
-    const paint = new MeshPhysicalMaterial({ map: picture, color: '#e2dfdb', roughness: 0.9, specularIntensity: 0.3, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.5 });
+    // The picture has its own light in it already, so it shines by itself. The room only adds the gloss of a laminated board book.
+    const paint = new MeshPhysicalMaterial({ map: picture, color: '#0c0c0c', roughness: 1, specularIntensity: 0, clearcoat: 0.2, clearcoatRoughness: 0.2, envMapIntensity: 0.12 });
+    paint.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>\n${UNGRADE}`)
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += ungraded(texture2D(map, vMapUv).rgb);');
+    };
+    paint.customProgramCacheKey = () => 'cover';
     this.materials.push(paint);
     const face = new Mesh(front, paint);
     face.position.set(0.012, BOARD_THICKNESS / 2, 0);
@@ -144,6 +161,7 @@ export class Book {
   }
 
   turnTo(spread: number): void {
+    this.grab = 0.85;
     this.leaves = goTo(this.leaves, spread);
   }
 
@@ -162,7 +180,7 @@ export class Book {
   }
 
   update(dt: number, time: number, stillness: number): void {
-    const moving = !this.settled || this.pivots.some(({ curl }) => Math.abs(curl.bend.value) > 0.001);
+    const moving = !this.settled || this.pivots.some(({ curl }) => Math.abs(curl.bend.value) + Math.abs(curl.twist.value) > 0.001);
     if (moving) {
       this.leaves = stepLeaves(this.leaves, dt);
       this.curl(dt);
@@ -180,6 +198,9 @@ export class Book {
       leaf.was = angle;
       const bend = ease(leaf.curl.bend.value, pageBend(angle, speed), 14, dt);
       leaf.curl.bend.value = Math.abs(bend) < 0.0005 ? 0 : bend;
+      if (Math.abs(speed) > 0.15) leaf.way = Math.sign(speed);
+      const twist = ease(leaf.curl.twist.value, pageTwist(angle, leaf.way * 1.5, this.grab), 7, dt);
+      leaf.curl.twist.value = Math.abs(twist) < 0.0005 ? 0 : twist;
     });
   }
 
@@ -192,6 +213,7 @@ export class Book {
     this.leaves = createLeaves(this.pageCount);
     for (const leaf of this.pivots) {
       leaf.curl.bend.value = 0;
+      leaf.curl.twist.value = 0;
       leaf.was = 0;
     }
     this.pose();
@@ -253,7 +275,7 @@ export class Book {
         this.inside.push(add(pivot, sheet.front, paper, shadow), add(pivot, sheet.back, paper, null));
         add(pivot, sheet.edge, paper, shadow);
       }
-      this.pivots.push({ pivot, curl, was: 0 });
+      this.pivots.push({ pivot, curl, was: 0, way: 1 });
       this.root.add(pivot);
     }
 
@@ -306,8 +328,9 @@ export class Book {
       const rightAngle = leaves[number]?.angle ?? 0;
       const leftTop = number === 1 ? BOARD_THICKNESS + 0.006 : (this.pivots[number - 1]?.pivot.position.y ?? 0) + PAGE_THICKNESS / 2;
       const rightTop = number < leaves.length ? (this.pivots[number]?.pivot.position.y ?? 0) + PAGE_THICKNESS / 2 : BOARD_THICKNESS + 0.006;
-      const bend = (leaf: number): number => this.pivots[leaf]?.curl.bend.value ?? 0;
-      spread.foldTo(leftAngle, rightAngle, Math.max(leftTop, rightTop) + 0.004, number > 1 ? bend(number - 1) : 0, number < leaves.length ? bend(number) : 0);
+      const flat = { bend: 0, twist: 0 };
+      const shape = (leaf: number): typeof flat => ({ bend: this.pivots[leaf]?.curl.bend.value ?? 0, twist: this.pivots[leaf]?.curl.twist.value ?? 0 });
+      spread.foldTo(leftAngle, rightAngle, Math.max(leftTop, rightTop) + 0.004, number > 1 ? shape(number - 1) : flat, number < leaves.length ? shape(number) : flat);
     }
   }
 }

@@ -3,7 +3,8 @@ import type { Point } from '../core/pick';
 
 export interface GestureHandlers {
   readonly tap: (point: Point) => void;
-  readonly drag: (direction: TurnDirection, progress: number) => void;
+  /** `from` is where the finger first came down. */
+  readonly drag: (direction: TurnDirection, progress: number, from: Point) => void;
   /** `speed` is in page-turns per second, positive in the direction of the turn. */
   readonly release: (speed: number) => void;
   readonly canDrag: () => boolean;
@@ -59,7 +60,7 @@ export function watchGestures(surface: HTMLElement, handlers: GestureHandlers): 
     track.speed = track.speed * 0.6 + instant * 0.4;
     track.lastX = event.clientX;
     track.lastTime = event.timeStamp;
-    handlers.drag(track.dragging, Math.max(0, (dx * sign - SWIPE_START) / turnWidth()));
+    handlers.drag(track.dragging, Math.max(0, (dx * sign - SWIPE_START) / turnWidth()), { x: track.startX, y: track.startY });
   };
 
   const up = (event: PointerEvent): void => {

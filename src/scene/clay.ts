@@ -211,22 +211,25 @@ vec3 swayed(vec3 p, vec3 at, float bend, float phase) {
 /** How a page is curling, shared by the paper and whatever is printed on it. */
 export interface Curl {
   readonly bend: IUniform<number>;
+  /** How much more it curls towards the reader than away from them. This is what makes one corner lead. */
+  readonly twist: IUniform<number>;
   /** Width of the page. */
   readonly width: IUniform<number>;
 }
 
-export const flatPage = (width: number): Curl => ({ bend: { value: 0 }, width: { value: width } });
+export const flatPage = (width: number): Curl => ({ bend: { value: 0 }, twist: { value: 0 }, width: { value: width } });
 
-export const curlUniforms = ({ bend, width }: Curl): Record<string, IUniform> => ({ uBend: bend, uPageWidth: width });
+export const curlUniforms = ({ bend, twist, width }: Curl): Record<string, IUniform> => ({ uBend: bend, uTwist: twist, uPageWidth: width });
 
 /** Curls a page without stretching it: how far it leans grows with the square of the distance from the spine. */
 export const CURL = /* glsl */ `
 uniform float uBend;
+uniform float uTwist;
 uniform float uPageWidth;
 vec3 curled(vec3 p) {
   float s = p.x / uPageWidth;
   float a = abs(s);
-  float b = uBend;
+  float b = uBend + uTwist * p.z;
   float along = a - b * b * a * a * a * a * a * 0.1;
   float down = -b * a * a * a / 3.0 + b * b * b * pow(a, 7.0) / 42.0;
   float lean = b * a * a;
@@ -235,8 +238,9 @@ vec3 curled(vec3 p) {
 }
 vec3 curledNormal(vec3 n, vec3 p) {
   float s = p.x / uPageWidth;
-  float lean = uBend * s * s * sign(s);
-  return vec3(n.x * cos(lean) + n.y * sin(lean), -n.x * sin(lean) + n.y * cos(lean), n.z);
+  float lean = (uBend + uTwist * p.z) * s * s * sign(s);
+  float slope = uTwist * abs(s * s * s) / 3.0 * uPageWidth;
+  return normalize(vec3(n.x * cos(lean) + n.y * sin(lean), -n.x * sin(lean) + n.y * cos(lean), n.z + n.y * slope));
 }
 `;
 

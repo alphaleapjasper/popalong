@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, MeshStandardMaterial, SRGBColorSpace, type IUniform } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, MeshStandardMaterial, SRGBColorSpace, Vector4, type IUniform } from 'three';
 import type { BookFormat } from '../core/layout';
 import { curveThrough, PAGE_MARGIN, pondEdge, type Terrain } from '../core/terrain';
 import type { GroundKind, SetDef } from '../data/scenery';
@@ -17,14 +17,14 @@ interface Paint {
 const paint = (base: string, dabs: readonly string[], path: string, pathEdge: string, rim: string, fuzz = 0.9): Paint => ({ base, dabs, path, pathEdge, rim, fuzz });
 
 const PAINTS: Readonly<Record<GroundKind, Paint>> = {
-  grass: paint('#86cc58', ['#97d865', '#78bf4c', '#a5e074'], '#f2dcae', '#d9b982', '#6bb046'),
-  meadow: paint('#93d45f', ['#a5df70', '#84c852', '#b8e884'], '#f5e2b8', '#dcc08c', '#74ba4a'),
+  grass: paint('#6fb84a', ['#7dc556', '#62ab41', '#88cf60'], '#f2dcae', '#d9b982', '#6bb046'),
+  meadow: paint('#7cc250', ['#8acd5e', '#6eb346', '#98d86c'], '#f5e2b8', '#dcc08c', '#74ba4a'),
   jungle: paint('#5dbb5a', ['#6cc866', '#4eac4e', '#7ed474'], '#d9b888', '#b8935f', '#419a48'),
   dusk: paint('#6a9a8c', ['#78a89a', '#5b8a80', '#86b4a2'], '#c9b0c4', '#a48aa8', '#4f7d78'),
   night: paint('#467c90', ['#54899c', '#3a6c82', '#6699aa'], '#a9a6d0', '#837fb4', '#315c74'),
   autumn: paint('#c9b04e', ['#d8bf5c', '#b89f40', '#e6cd6e'], '#f2dcae', '#d9b57c', '#a58c38'),
   savannah: paint('#ebc05c', ['#f4cf72', '#deb04c', '#f9da8a'], '#fbe6b8', '#e0b878', '#cc9c3e'),
-  dino: paint('#8cc760', ['#9cd56e', '#7bb852', '#b2dd80'], '#e8c896', '#c79f68', '#66a548'),
+  dino: paint('#74b450', ['#82c05c', '#65a445', '#92cb6a'], '#e8c896', '#c79f68', '#66a548'),
   sand: paint('#f7dca4', ['#fde6b6', '#eccf92', '#fff0cc'], '#fff0cc', '#e8c98c', '#e2be7e', 0.6),
   soil: paint('#a56e48', ['#b57c54', '#94603e', '#c18a60'], '#c99a6c', '#8a5a38', '#7f5032', 0.7),
   moon: paint('#bfc0ce', ['#cccddb', '#b0b1c1', '#d8d9e4'], '#d8d9e4', '#a3a5b6', '#9294a6', 0.6),
@@ -34,12 +34,18 @@ const PAINTS: Readonly<Record<GroundKind, Paint>> = {
   'sunset-sea': paint('#3fb0c4', ['#ffc08a', '#38a2ba', '#ffd2a0'], '#ffd9a8', '#ffb67a', '#2c8aa4', 0),
   seabed: paint('#f6dcae', ['#fde8c2', '#eacb98', '#fff1d4'], '#fff1d4', '#e4c48e', '#dcb882', 0.6),
   deep: paint('#3c55a4', ['#4862b4', '#324990', '#5872c4'], '#6a84d4', '#40589c', '#28386f', 0.6),
-  street: paint('#8fcf66', ['#9cd974', '#82c45a', '#aae282'], '#7d8296', '#e6e2d6', '#6fb04c'),
+  street: paint('#74bb52', ['#80c65d', '#68ad48', '#8dd06a'], '#7d8296', '#e6e2d6', '#6fb04c'),
   cobbles: paint('#d9c3ae', ['#e4d0bd', '#cbb49e', '#efdecd'], '#e9d6c4', '#bfa68e', '#b39a82', 0.4),
   yard: paint('#e9c98e', ['#f2d59e', '#dcba7c', '#f8e0b0'], '#d9ae6e', '#c49858', '#cda566', 0.6),
   boards: paint('#d39a62', ['#dba670', '#c98e56'], '#c58850', '#a86f3e', '#a96f40', 0.2),
   carpet: paint('#5a6fb8', ['#6379c2', '#5064aa'], '#fff3dc', '#8fa4e6', '#43559a', 1),
   rainy: paint('#77b57c', ['#84c088', '#69a870', '#94cc98'], '#cbb99a', '#a8946f', '#57935e'),
+};
+
+/** What you see at the edge of the land, where it has been cut like a slice of cake. */
+const EARTH: Readonly<Partial<Record<GroundKind, string>>> = {
+  grass: '#9a6238', meadow: '#a56b3c', jungle: '#7a4c30', dusk: '#5a4660', night: '#3a3560', autumn: '#8a5630', savannah: '#b87838',
+  dino: '#94582f', street: '#9a6238', rainy: '#6c5444', sand: '#d9b06c', soil: '#6e4428', seabed: '#cfa766', moon: '#8486a0',
 };
 
 const PIXELS_PER_UNIT = 210;
@@ -319,22 +325,26 @@ export function pondGeometry(set: SetDef, format: BookFormat, level: number): Bu
 /** Paints on the shade under the scenery, mixed the way a brush would. */
 const SHADED = /* glsl */ `
 float shaded = (1.0 - sampledDiffuseColor.a) * smoothstep(0.1, 0.9, uRise);
-diffuseColor.rgb = pow(mix(pow(diffuseColor.rgb, vec3(1.0 / 2.2)), vec3(0.149, 0.094, 0.227), shaded), vec3(2.2));`;
+diffuseColor.rgb = pow(mix(pow(diffuseColor.rgb, vec3(1.0 / 2.2)), vec3(0.149, 0.094, 0.227), shaded), vec3(2.2));
+float cut = smoothstep(0.8, 0.45, normalize(vClayFacing).y + 0.09 * sin(vClay.x * 31.0 + vClay.z * 27.0)) * uEarth.a;
+diffuseColor.rgb = mix(diffuseColor.rgb, uEarth.rgb * (0.82 + 0.3 * step(0.5, fract(vClay.y * 17.0 + 0.12 * sin(vClay.x * 5.0 + vClay.z * 5.0)))), cut);`;
 
 export const isWater = (kind: GroundKind): boolean => kind === 'sea' || kind === 'sunset-sea';
 
 /** Felt, sand or floorboards, painted by `paintGround`. It curls with the page it is stuck to. `rise` is how far the scenery is up. */
 export function groundMaterial(map: CanvasTexture, kind: GroundKind, curl: Curl, rise: IUniform<number>): MeshStandardMaterial {
   const { fuzz } = PAINTS[kind];
+  const earth = new Color(EARTH[kind] ?? '#000000');
+  const slice = new Vector4(earth.r, earth.g, earth.b, EARTH[kind] ? 1 : 0);
   const material = new MeshStandardMaterial({ map, roughness: kind === 'boards' ? 0.45 : 0.9 });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, toyUniforms, curlUniforms(curl), { uGrainScale: { value: 2.2 }, uRise: rise });
+    Object.assign(shader.uniforms, toyUniforms, curlUniforms(curl), { uGrainScale: { value: 2.2 }, uRise: rise, uEarth: { value: slice } });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${CURL}\nvarying vec3 vClay;\nvarying vec3 vClayFacing;`)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = curledNormal(objectNormal, position);')
       .replace('#include <begin_vertex>', 'vec3 transformed = curled(position);\nvClay = position;\nvClayFacing = normal;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAGMENT_COMMON}\nuniform float uRise;\nvec4 vBase;\nvec4 vSurf;`)
+      .replace('#include <common>', `#include <common>\n${FRAGMENT_COMMON}\nuniform float uRise;\nuniform vec4 uEarth;\nvec4 vBase;\nvec4 vSurf;`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${SHADED}\nclayColour = diffuseColor.rgb;\nvBase = vec4(1.0);\nvSurf = vec4(roughness, 0.0, 0.0, ${fuzz.toFixed(2)});`)
       .replace('#include <normal_fragment_maps>', grain())
       .replace('#include <aomap_fragment>', FINISH);

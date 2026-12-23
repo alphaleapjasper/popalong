@@ -24,7 +24,7 @@ export const pageNormal = (angle: number, side: PageSide): Vec3 =>
     : { x: Math.sin(angle), y: -Math.cos(angle), z: 0 };
 
 /** How much a page can sag, in radians between its spine and its outer edge. */
-const MOST_BEND = 0.85;
+const MOST_BEND = 1.05;
 
 /** How far a page curls while it is being turned. It lies flat at both ends of the turn, and trails behind in the middle. */
 export function pageBend(angle: number, speed: number): number {
@@ -32,6 +32,12 @@ export function pageBend(angle: number, speed: number): number {
   const trail = Math.max(-1, Math.min(1, speed / 6));
   const sag = Math.cos(angle) * 0.35;
   return MOST_BEND * lifted * (trail * 0.75 + sag);
+}
+
+/** How much one corner leads the rest of the page, for each unit of depth. `grab` is where it is held: 1 at the reader's corner, -1 at the far one. */
+export function pageTwist(angle: number, speed: number, grab: number): number {
+  const lifted = Math.sin(Math.min(Math.PI, Math.max(0, angle)));
+  return -0.34 * grab * lifted * Math.max(-1, Math.min(1, speed / 1.5));
 }
 
 /** How far a scene has risen out of the book, from 0 (put away) to 1, when its pages are `opening` radians apart. */

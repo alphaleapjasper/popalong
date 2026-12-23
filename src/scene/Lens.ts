@@ -2,6 +2,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  DepthTexture,
   HalfFloatType,
   LinearFilter,
   Mesh,
@@ -9,7 +10,9 @@ import {
   ShaderMaterial,
   Vector2,
   WebGLRenderTarget,
-  type Camera,
+  UnsignedByteType,
+  UnsignedIntType,
+  type PerspectiveCamera,
   type IUniform,
   type Scene,
   type Texture,
@@ -57,7 +60,60 @@ void main() {
 }
 `;
 
+/** How much of the sky each point can see, worked out from the depth of the picture. This is what makes things look as if they are really standing there. */
+const CREASES = /* glsl */ `
+uniform sampler2D uDepth;
+uniform mat4 uUnproject;
+uniform vec2 uSize;
+uniform float uReach;
+uniform float uLens;
+varying vec2 vUv;
+vec3 place(vec2 uv) {
+  vec4 p = uUnproject * vec4(vec3(uv, texture2D(uDepth, uv).r) * 2.0 - 1.0, 1.0);
+  return p.xyz / p.w;
+}
+void main() {
+  float depth = texture2D(uDepth, vUv).r;
+  if (depth > 0.9999) { gl_FragColor = vec4(1.0, 0.0, 0.0, 1.0); return; }
+  vec3 at = place(vUv);
+  vec2 px = 1.0 / uSize;
+  vec3 r = place(vUv + vec2(px.x, 0.0)) - at, l = at - place(vUv - vec2(px.x, 0.0));
+  vec3 u = place(vUv + vec2(0.0, px.y)) - at, d = at - place(vUv - vec2(0.0, px.y));
+  vec3 facing = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
+  float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+  float hidden = 0.0;
+  for (int i = 0; i < 14; i++) {
+    float k = (float(i) + 0.5) / 14.0;
+    float a = spin + float(i) * 2.3999632;
+    vec2 off = vec2(cos(a), sin(a)) * k * uReach * uLens / -at.z;
+    vec3 to = place(vUv + off * vec2(uSize.y / uSize.x, 1.0)) - at;
+    float far = dot(to, to);
+    float up = dot(to, facing) - 0.012 - 0.002 * -at.z;
+    hidden += max(0.0, up / (sqrt(far) + 0.02)) * max(0.0, 1.0 - far / (uReach * uReach * 1.6));
+  }
+  gl_FragColor = vec4(clamp(1.0 - hidden / 14.0 * 2.7, 0.0, 1.0), clamp(-at.z / 40.0, 0.0, 1.0), 0.0, 1.0);
+}
+`;
+
+/** Smooths the speckles out of the creases, without smudging them over edges. */
+const SMOOTH = /* glsl */ `
+uniform sampler2D uFrom;
+uniform vec2 uStep;
+varying vec2 vUv;
+void main() {
+  vec2 middle = texture2D(uFrom, vUv).rg;
+  float sum = 0.0, weight = 0.0;
+  for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) {
+    vec2 c = texture2D(uFrom, vUv + vec2(float(x), float(y)) * uStep).rg;
+    float w = exp(-abs(c.g - middle.g) * 900.0);
+    sum += c.r * w; weight += w;
+  }
+  gl_FragColor = vec4(sum / weight, middle.g, 0.0, 1.0);
+}
+`;
+
 const DEVELOP = /* glsl */ `
+uniform sampler2D uCreases;
 uniform sampler2D uSharp;
 uniform sampler2D uSoft;
 uniform sampler2D uSofter;
@@ -69,6 +125,10 @@ uniform vec3 uCorner;
 varying vec2 vUv;
 void main() {
   vec3 c = texture2D(uSharp, vUv).rgb;
+  // Shade in a crease is the colour of whatever is making it, not grey.
+  float open = texture2D(uCreases, vUv).r;
+  vec3 own = clamp(c, 0.0, 1.0);
+  c *= mix(vec3(open) * (0.75 + 0.25 * own), vec3(1.0), open);
   // Out of focus at the top and bottom, the way a real camera sees something tiny up close.
   float off = abs(vUv.y - uFocus);
   float blur = smoothstep(0.24, 0.62, off) * uTilt;
@@ -99,6 +159,8 @@ const pass = (fragmentShader: string, names: readonly string[]): ShaderMaterial 
 export class Lens {
   /** 0 keeps everything sharp, 1 makes the scene look like a tiny model. */
   tilt = 0;
+  /** How far from a crease its shade spreads, in world units. */
+  reach = 0.42;
   /** Height on the screen, from 0 at the bottom, that is always in focus. */
   focus = 0.5;
   readonly corner = new Color('#8a86a8');
@@ -106,8 +168,11 @@ export class Lens {
   private readonly eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly shrink = pass(SHRINK, ['uFrom', 'uStep', 'uOnlyBright']);
   private readonly spread = pass(SPREAD, ['uFrom', 'uOver', 'uStep']);
-  private readonly develop = pass(DEVELOP, ['uSharp', 'uSoft', 'uSofter', 'uGlowing', 'uGlowPower', 'uTilt', 'uFocus', 'uCorner']);
+  private readonly creases = pass(CREASES, ['uDepth', 'uUnproject', 'uSize', 'uReach', 'uLens']);
+  private readonly smooth = pass(SMOOTH, ['uFrom', 'uStep']);
+  private readonly develop = pass(DEVELOP, ['uCreases', 'uSharp', 'uSoft', 'uSofter', 'uGlowing', 'uGlowPower', 'uTilt', 'uFocus', 'uCorner']);
   private film: WebGLRenderTarget | null = null;
+  private shade: WebGLRenderTarget[] = [];
   private soft: WebGLRenderTarget[] = [];
   private glow: WebGLRenderTarget[] = [];
   private bloom: WebGLRenderTarget[] = [];
@@ -136,7 +201,9 @@ export class Lens {
         depthBuffer: false,
         ...extra,
       });
-    this.film = target(1, { depthBuffer: true, samples: 4 });
+    const depth = new DepthTexture(Math.max(2, width), Math.max(2, height), UnsignedIntType);
+    this.film = target(1, { depthBuffer: true, samples: 4, depthTexture: depth });
+    this.shade = [target(2, { type: UnsignedByteType }), target(2, { type: UnsignedByteType })];
     this.soft = [target(2), target(4), target(8)];
     this.glow = Array.from({ length: GLOW_LEVELS }, (_, i) => target(4 * 2 ** i));
     this.bloom = Array.from({ length: GLOW_LEVELS - 1 }, (_, i) => target(4 * 2 ** i));
@@ -157,10 +224,14 @@ export class Lens {
     this.run(this.shrink, { uFrom: from, uStep: new Vector2(1 / size.width, 1 / size.height), uOnlyBright: onlyBright ? 1 : 0 }, to);
   }
 
-  render(scene: Scene, camera: Camera): void {
+  render(scene: Scene, camera: PerspectiveCamera): void {
     const film = this.load();
     this.renderer.setRenderTarget(film);
     this.renderer.render(scene, camera);
+    const [rough, smooth] = this.shade as [WebGLRenderTarget, WebGLRenderTarget];
+    const size = new Vector2(rough.width, rough.height);
+    this.run(this.creases, { uDepth: film.depthTexture, uUnproject: camera.projectionMatrixInverse, uSize: size, uReach: this.reach, uLens: camera.projectionMatrix.elements[5] * 0.5 }, rough);
+    this.run(this.smooth, { uFrom: rough.texture, uStep: new Vector2(1 / size.x, 1 / size.y) }, smooth);
     const [half, quarter, eighth] = this.soft as [WebGLRenderTarget, WebGLRenderTarget, WebGLRenderTarget];
     this.smaller(film.texture, film, half, false);
     this.smaller(half.texture, half, quarter, false);
@@ -178,15 +249,17 @@ export class Lens {
     }
     this.run(
       this.develop,
-      { uSharp: film.texture, uSoft: quarter.texture, uSofter: eighth.texture, uGlowing: above.texture, uGlowPower: 0.34, uTilt: this.tilt, uFocus: this.focus, uCorner: this.corner },
+      { uCreases: smooth.texture, uSharp: film.texture, uSoft: quarter.texture, uSofter: eighth.texture, uGlowing: above.texture, uGlowPower: 0.34, uTilt: this.tilt, uFocus: this.focus, uCorner: this.corner },
       null,
     );
   }
 
   dispose(): void {
+    this.film?.depthTexture?.dispose();
     this.film?.dispose();
     this.film = null;
-    for (const target of [...this.soft, ...this.glow, ...this.bloom]) target.dispose();
+    for (const target of [...this.shade, ...this.soft, ...this.glow, ...this.bloom]) target.dispose();
+    this.shade = [];
     this.soft = [];
     this.glow = [];
     this.bloom = [];
