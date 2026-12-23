@@ -6,7 +6,7 @@ import { spaceBook } from '../../src/data/books/space.ts';
 import { sunBook } from '../../src/data/books/sun.ts';
 import { MOODS } from '../../src/data/moods.ts';
 import { Book } from '../../src/scene/Book.ts';
-import { art, clayWord, cutTo, ease, focus, lerp, pick, ramp, scene, SHAPE, sparkles, spring, stage, THREE, track, view } from '../core.js';
+import { art, clayWord, cutTo, ease, focus, lerp, pick, ramp, scene, SHAPE, sparkles, spring, stage, TALL, THREE, track, view } from '../core.js';
 
 const START = 16;
 let book;
@@ -61,12 +61,22 @@ export const worlds = {
         sparkles.burst(lead.heart(), act.dust, act.dustColours, 60, 1.35);
       }
       if (is(act.at + 1)) cast.filter((p) => p !== lead).forEach((p) => p.tap());
+      if (TALL) {
+        // There is no room to spare at the sides, so the words swing round with the camera.
+        const yaw = (path(t)[0] * Math.PI) / 180;
+        act.root.position.x = act.root.position.z * Math.tan(yaw);
+        act.root.rotation.y = yaw * 0.7;
+      }
       act.root.visible = t > act.at + 0.34 && t < act.at + 1.95;
       act.letters.forEach((letter, k) => {
-        const up = spring(t - act.at - 0.36 - k * 0.035, 12, 0.46);
+        // Two lines leave no room to bounce about, so there the letters glide into place and only swell.
+        const two = letter.y !== 0;
+        const since = t - act.at - 0.36 - k * 0.035;
+        const up = spring(since, 12, two ? 0.3 : 0.46);
+        const rise = two ? ease.out(ramp(since, 0, 0.32)) : up;
         const away = ease.in(ramp(t, act.at + 1.42 + k * 0.02, act.at + 1.72 + k * 0.02));
         const n = letter.home.x / pick(3.4, 2.7);
-        letter.root.position.set(letter.home.x, letter.y + lerp(-3, 0, up) - n * n * 0.22 + away * 5, -Math.abs(n) * 0.1);
+        letter.root.position.set(letter.home.x, letter.y + lerp(letter.y < 0 ? -1.2 : -3, 0, rise) - n * n * 0.22 + away * 5, -Math.abs(n) * 0.1);
         letter.root.rotation.set(-0.1, 0, -n * 0.13 + Math.sin(clock * 9 + k) * 0.035 + (1 - up) * 0.8);
         letter.root.scale.setScalar(act.size * Math.max(0.001, up));
       });
