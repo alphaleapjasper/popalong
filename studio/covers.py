@@ -408,12 +408,12 @@ COVERS: dict[str, Cover] = {
         [("house-yellow", -1.25, -1.6, 1.5, 0), ("house-pink", -0.45, -1.9, 1.6, 0), ("house-blue", 0.4, -1.8, 1.75, 0), ("house-green", 1.2, -1.7, 1.6, 0), ("tree-round", 1.95, -1.2, 1.4, 0), ("tree-round", -2.0, -1.2, 1.4, 0), ("lamppost", 1.15, 0.1, 0.95, 0)],
         [("daisy", 14, (0.18, 0.28)), ("tulip", 12, (0.2, 0.28)), ("grass", 70, (0.1, 0.18))]),
     "night": Cover(["Sleepy", "Little Forest"], ["#ffe08a", "#fff6df", "#d4c4ff", "#ffe08a"], "#2c3a80", "#3c4a9c", "#3f7088",
-        [("moon", 0.5, -1.4, 1.35, 0, "b", 0.92), ("owl", -0.62, 0.7, 1.15, 14, "b"), ("fox", 0.52, 1.25, 0.72, 20, "b"), ("mouse", -0.3, 1.75, 0.36, 24, "b")],
+        [("moon", 0.52, -1.4, 1.25, 0, "b", 0.84), ("owl", -0.62, 0.55, 1.15, 14, "b"), ("fox", 0.5, 0.75, 0.72, 20, "b"), ("mouse", -0.16, 1.1, 0.34, 24, "b")],
         [("tree-pine", -1.6, -1.4, 2.0, 0), ("tree-pine", 1.7, -1.3, 2.1, 0), ("tree-pine", -0.8, -2.6, 1.7, 0), ("tree-pine", 1.1, -2.8, 1.5, 0), ("mushroom-glow", 1.15, 1.1, 0.3, 0), ("mushroom-glow", -1.2, 1.4, 0.26, 40), ("star", -1.1, -2.0, 0.2, 0, "a", 1.95), ("star", 1.35, -2.0, 0.16, 0, "a", 2.0), ("star", -0.35, -2.4, 0.13, 0, "a", 1.85)],
         [("grass-night", 90, (0.12, 0.22)), ("bluebell", 16, (0.2, 0.3))], True),
     "hare": Cover(["The Tortoise", "and the Hare"], ["#ffd23f", "#ff7a59", "#fff6df", "#8fe0ff"], "#2c7348", "#8fdcf2", "#93d45f",
         [("tortoise-ready", 0.32, 1.1, 0.95, 32), ("hare-run", -0.6, 0.0, 1.35, 52, "a")],
-        [("tree-round", -1.7, -1.3, 1.9, 0), ("tree-round", 1.7, -1.6, 1.9, 0), ("tree-cypress", 1.05, -2.6, 1.5, 0), ("cottage", 0.3, -2.8, 0.95, -8), ("signpost", 1.2, 0.2, 0.75, -8), ("cloud", -0.5, -4.4, 0.5, 0, "a", 1.9)], FLOWERS),
+        [("tree-round", -1.7, -1.3, 1.9, 0), ("tree-round", 1.7, -1.6, 1.9, 0), ("tree-cypress", 1.05, -2.6, 1.5, 0), ("cottage", 0.3, -2.8, 0.95, -8), ("signpost", 1.2, 0.2, 0.75, -8), ("cloud", -0.75, -4.4, 0.42, 0, "a", 1.42)], FLOWERS),
     "grapes": Cover(["The Fox", "and the Grapes"], ["#ffd23f", "#ff9a4d", "#fff6df", "#c4f08a"], "#5f3a8c", "#d6b8f4", "#93d45f",
         [("fox-jump", -0.42, 0.7, 1.45, 24, "b", 0.1), ("grape-bunch", 0.62, 0.5, 0.92, 0, "a", 1.06)],
         [("pergola", 0.75, -0.1, 2.2, 0), ("tree-cypress", -1.6, -1.8, 1.8, 0), ("villa", -0.9, -2.8, 1.2, 10), ("vine-row", 0.6, -1.7, 0.75, 0), ("vine-row", 1.9, -1.7, 0.75, 0)],
@@ -517,7 +517,7 @@ def make_icon() -> None:
 
     studio = Studio("#7fd2f8", "#7fd2f8", False, False)
     studio.scene.render.resolution_x = studio.scene.render.resolution_y = 512
-    studio.camera.data.angle_y = math.radians(17)
+    studio.camera.data.angle_y = math.radians(20.5)
     studio.camera.location = (0, -8.2, 2.6)
     studio.camera.rotation_euler = (Vector((0, 0, 0.86)) - studio.camera.location).to_track_quat("-Z", "Y").to_euler()
     book_shape(studio)
