@@ -3,21 +3,23 @@ import { SHOTS } from './shots.js';
 
 let current = null;
 let done = 0;
+const starts = (shot) => shot.from + (shot.late ?? 0);
+const ends = (shot) => shot.to + (shot.late ?? 0);
 
 /** Sets up whichever shot covers this moment, and rolls forward to it. */
 async function goTo(n) {
   const t = n / FPS;
-  const shot = SHOTS.find((s) => t >= s.from - 1e-6 && t < s.to - 1e-6) ?? SHOTS[SHOTS.length - 1];
+  const shot = SHOTS.find((s) => t >= starts(s) - 1e-6 && t < ends(s) - 1e-6) ?? SHOTS[SHOTS.length - 1];
   if (current !== shot) {
     if (current) throw new Error('One shot to a page.');
     current = shot;
     window.reseed(Math.round(shot.from * 1000) + 7);
     resetClock();
     await shot.build();
-    done = Math.round((shot.from - (shot.early ?? 0.05)) * FPS);
+    done = Math.round((starts(shot) - (shot.early ?? 0.05)) * FPS);
   }
   while (done < n) {
-    const at = done / FPS;
+    const at = done / FPS - (shot.late ?? 0);
     pass_time(1 / FPS, (dt, clock) => shot.tick(at, dt, clock));
     done += 1;
   }
@@ -26,7 +28,8 @@ async function goTo(n) {
 /** One finished frame, as a picture. */
 async function frame(n, quality = 0.95) {
   await goTo(n);
-  const t = n / FPS;
+  // Every shot has its own clock.
+  const t = n / FPS - (current.late ?? 0);
   current.look(t);
   expose(t, () => current.over?.(t));
   // The vertical film plays round and round, so it melts into its own first frame instead (see README.md).
@@ -44,4 +47,4 @@ async function frame(n, quality = 0.95) {
   return btoa(text);
 }
 
-window.film = { frame, SHOTS, FPS };
+window.film = { frame, ends: SHOTS.map(ends), FPS };

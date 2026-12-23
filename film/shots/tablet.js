@@ -1,4 +1,7 @@
-/** 24 to 36 seconds. The books live in a tablet (or, on a phone, in a phone), and will not stay in there. Tap, turn, and read along. */
+/**
+ * 23.4 to 36 seconds, on its own clock. The books live in a tablet (or, on a phone, in a phone), and will not stay in there.
+ * It comes out of the rocket's smoke. Then tap, turn, and read along.
+ */
 import { cocoBook } from '../../src/data/books/coco.ts';
 import { lionBook } from '../../src/data/books/lion.ts';
 import { bookFormat } from '../../src/core/layout.ts';
@@ -6,8 +9,9 @@ import { World } from '../../src/scene/World.ts';
 import { UNGRADE } from '../../src/scene/grade.ts';
 import { MOODS } from '../../src/data/moods.ts';
 import { INK, paintLabel, paintLetter, SPILL } from '../../src/ui/paint.ts';
-import { art, bounceDown, clamp, cutTo, ease, filmProp, focus, H, lerp, onScreen, pen, pick, ramp, renderer, say, SCALE, scene, SHAPE, smooth, sparkles, spring, stage, TALL, THREE, track, view, W } from '../core.js';
+import { art, camera, clamp, cutTo, ease, filmProp, focus, H, lerp, onScreen, pen, pick, placeCamera, ramp, renderer, say, SCALE, scene, SHAPE, smooth, sparkles, spring, stage, TALL, THREE, track, view, W } from '../core.js';
 import { STUDIO } from '../looks.js';
+import { FULL, hangCurtain, LATE, moveCurtain, NEAR } from '../smoke.js';
 
 const SIZE = pick(3.95, 5.1);
 /** The glass, across and down. The phone is the same toy, turned upright. */
@@ -22,6 +26,9 @@ const NEXT = { at: [0.897, 0.064], half: [0.055, 0.052] };
 const GLASS = 0.052 * SIZE;
 const FLAT = { bend: 0, twist: 0 };
 let rig;
+let curtain;
+let away = 0;
+const line = new THREE.Vector3();
 let glass;
 let hand;
 let first;
@@ -72,7 +79,7 @@ let layout;
 
 export const tablet = {
   name: 'tablet',
-  from: 24,
+  from: FULL - LATE,
   to: 36,
   async build() {
     cutTo(STUDIO);
@@ -124,6 +131,7 @@ export const tablet = {
     glass.receiveShadow = true;
     rig.add(glass);
 
+    curtain = await hangCurtain();
     hand = new THREE.Group();
     const glove = await filmProp('hand');
     glove.scale.setScalar(1.32);
@@ -184,10 +192,11 @@ export const tablet = {
   },
   tick(t, dt, clock) {
     const is = (when) => t + 1e-6 >= when && t - dt + 1e-6 < when;
-    // The tablet drops in, and the hand follows.
-    const fall = bounceDown(t - 23.72, 7.5, 0.3);
-    rig.position.y = 0.26 + fall;
-    rig.rotation.x = 0.05 * Math.exp(-Math.max(0, t - 24) * 4) * Math.sin(t * 26);
+    // It flies at us from a long way behind the smoke, and stops with a bump, on the beat.
+    const u = ramp(t, FULL - LATE, 24);
+    const bump = Math.exp(-Math.max(0, t - 24) * 5.5) * Math.sin(Math.max(0, t - 24) * 19) * -1.1;
+    away = 34 * (1 - u) ** 1.75 + bump;
+    rig.rotation.set(0.05 * Math.exp(-Math.max(0, t - 24) * 4) * Math.sin(t * 26) * (t > 24 ? 1 : 0), (1 - u) ** 1.4 * -1.3, (1 - u) ** 1.4 * 0.55);
     own.uTap.value.z = t >= taps[0] ? clamp((t - taps[0]) / 0.7) : 0;
     own.uPress.value = t >= taps[0] ? Math.sin(clamp((t - taps[0]) / 0.35) * Math.PI) : 0;
     own.uGone.value = smooth(ramp(t, 25.18, 25.42));
@@ -238,8 +247,19 @@ export const tablet = {
     const [yaw, pitch, far, x, y, z, fov] = path(t);
     Object.assign(view, { yaw, pitch, far, fov, roll: 0, breath: 0.9, shake: t > 24 ? 0.09 * Math.exp(-(t - 24.02) * 9) * (t > 24.02 ? 1 : 0) : 0 });
     view.at.set(x, y, z);
-    focus.at = far - 0.5;
-    focus.open = pick(13, 11) + 26 * smooth(ramp(t, 32, 32.6)) * (1 - smooth(ramp(t, 35.3, 36)));
+    // From the smoke to what is behind it.
+    const clear = smooth(ramp(t, FULL - LATE + 0.05, 23.95));
+    focus.at = lerp(NEAR, far - 0.5, clear);
+    focus.open = lerp(11, pick(13, 11), clear) + 26 * smooth(ramp(t, 32, 32.6)) * (1 - smooth(ramp(t, 35.3, 36)));
+    placeCamera(t);
+    // Straight away from the lens, so that it does nothing but grow.
+    camera.getWorldDirection(line);
+    rig.position.set(0, 0.26, 0).addScaledVector(line, away);
+    // There is no floor to throw a shadow on until it has landed.
+    stage.shade.visible = t >= 24;
+    stage.shade.material.opacity = 0.46 * smooth(ramp(t, 24, 24.25));
+    if (t < 25.4) moveCurtain(curtain, t + LATE);
+    else for (const { mesh } of curtain) mesh.visible = false;
   },
   over(t) {
     pen.save();
