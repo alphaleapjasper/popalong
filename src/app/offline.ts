@@ -17,7 +17,7 @@ function sharedFiles(size: FileSize): string[] {
 /** Everything one book needs to be read without a connection. */
 export function bookFiles(book: BookDef, size: FileSize = fileSize()): string[] {
   const puppets = book.spreads.flatMap((spread) => spread.puppets);
-  const voicesUsed = [book.titleVoice, ...book.spreads.map((s) => s.voice), ...puppets.flatMap((p) => p.say ?? [])];
+  const voicesUsed = [book.titleVoice ?? [], ...book.spreads.map((s) => s.voice ?? []), ...puppets.map((p) => p.say ?? [])].flat();
   return unique([
     coverFile(book.cover, size),
     ...book.spreads.flatMap(spreadModels).map((name) => modelFile(name, size)),

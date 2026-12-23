@@ -68,6 +68,27 @@ describe('errands', () => {
     expect(log).toEqual(['running', 'next']);
   });
 
+  it('is busy until everything wanted has been done', async () => {
+    const log: string[] = [];
+    const running = job(log, 'running');
+    const next = job(log, 'next');
+    const errands = new Errands(1);
+    expect(errands.busy).toBe(false);
+    errands.add([
+      { run: running.run, rank: () => 0 },
+      { run: next.run, rank: () => 1 },
+      { run: job(log, 'unwanted').run, rank: () => Infinity },
+    ]);
+    errands.pause();
+    running.finish();
+    await tick();
+    expect(errands.busy).toBe(true);
+    errands.resume();
+    next.finish();
+    await tick();
+    expect(errands.busy).toBe(false);
+  });
+
   it('carries on after one fails', async () => {
     const log: string[] = [];
     const errands = new Errands(1);

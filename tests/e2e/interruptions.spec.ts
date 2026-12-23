@@ -1,4 +1,4 @@
-import { expect, isNotStuck, openBook, pageIsOpen, shelfIsReady, snapshot, test, visit } from './helpers';
+import { expect, isNotStuck, openBook, pageIsOpen, picturesHaveArrived, shelfIsReady, snapshot, test, visit } from './helpers';
 
 const SUN = 'Wake Up, Sun!';
 
@@ -120,6 +120,8 @@ test('putting books back gives their memory back to the device', async ({ page }
   // Now and then somebody peeks over a book, and needs a little memory of their own. Not when things are kept calm.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await visit(page);
+  // Otherwise pictures still arriving for the bookcase would be counted against the book.
+  await picturesHaveArrived(page);
   interface Held {
     readonly textures: number;
     readonly shapes: number;
@@ -145,6 +147,7 @@ test('putting books back gives their memory back to the device', async ({ page }
     await pageIsOpen(page, 2);
     await page.getByRole('button', { name: 'Back to the books' }).click();
     await shelfIsReady(page);
+    await picturesHaveArrived(page);
     return inUse();
   };
   await inUse();

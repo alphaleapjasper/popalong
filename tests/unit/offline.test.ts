@@ -23,6 +23,14 @@ describe('saving the books for offline reading', () => {
     }
   });
 
+  it('manages without narration, for a book nobody has recorded yet', () => {
+    const { titleVoice: _title, ...book } = findBook('seed')!;
+    const silent = { ...book, spreads: book.spreads.map(({ voice: _voice, ...spread }) => spread) };
+    const files = bookFiles(silent);
+    expect(files.some((file) => /undefined|title-seed|seed-1\.mp3/.test(file))).toBe(false);
+    expect(files).toContain('./models/sunflower.glb');
+  });
+
   it('includes the cover', () => {
     expect(bookFiles(findBook('coco')!)).toContain('./covers/cover-coco.webp');
   });

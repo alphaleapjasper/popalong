@@ -28,7 +28,22 @@ npm run test:coverage
 npm run test:e2e         # laptop, Android phone, iPad and iPhone
 ```
 
-Set `WEBKIT_PATH` or `CHROMIUM_PATH` to use a browser that is already installed instead of the one Playwright asks for.
+`npx playwright install` fetches the browsers once. Set `WEBKIT_PATH` or `CHROMIUM_PATH` to use an engine that is already
+installed instead. On Linux the processor draws the pictures, so the browser tests take a few minutes.
+
+Every pull request runs the build, the logic tests and the laptop browser tests (`.github/workflows/tests.yml`).
+
+## Put it online
+
+`.github/workflows/pages.yml` builds the site and publishes it to GitHub Pages on every push to `main`. It publishes
+nothing until Pages is switched on:
+
+1. Make the repository public. On GitHub Free, Pages does not work from a private one.
+2. In Settings > Pages, set Source to **GitHub Actions**.
+3. In Actions > Publish site, choose **Run workflow**. Later pushes to `main` publish by themselves.
+
+The address is `https://<account>.github.io/<repository>/`. The site does not depend on the repository's name. Pages
+sites are public to everyone, and always on `https`, so offline reading works.
 
 ## Where things are
 
@@ -103,3 +118,19 @@ For exact word timings, join the finished clips, transcribe the recording, and r
 
 A book is saved on the device when it is opened. On Wi-Fi, or on a computer, the whole library is saved. This needs the
 site to be on `https` or `localhost`.
+
+## Join in
+
+Bug reports, story ideas, code and pictures are all welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to start.
+
+If your family enjoys Popalong, you can [buy me a coffee](https://buymeacoffee.com/doufulai). It is never expected.
+
+## Credits
+
+Narration, music and most sound effects were made with [ElevenLabs](https://elevenlabs.io) (elevenlabs.io) and Eleven
+Music. Pictures were made with Muse.
+
+## License
+
+The code and the words of the stories are under the [MIT License](LICENSE). The pictures and recordings have their own
+terms, in [ASSETS.md](ASSETS.md).

@@ -97,7 +97,8 @@ export interface LightMood {
 
 export interface SpreadDef {
   readonly text: string;
-  readonly voice: string;
+  /** The page read aloud. Leave it out until there is a recording, and the page is silent. */
+  readonly voice?: string;
   /** Which design in `src/data/sets` stands behind the characters. */
   readonly scenery: string;
   readonly mood: LightMood;
@@ -114,7 +115,8 @@ export interface BookDef {
   readonly lesson: Lesson;
   readonly cover: string;
   readonly music: string;
-  readonly titleVoice: string;
+  /** The title read aloud, once there is a recording. */
+  readonly titleVoice?: string;
   readonly theme: {
     readonly board: string;
     readonly letters: readonly string[];

@@ -19,6 +19,7 @@ from numpy.typing import NDArray
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "art" / "raw-audio"
 OUT = ROOT / "public" / "audio"
+VOICES = ROOT / "src" / "data" / "voice.json"
 RATE = 44100
 Audio = NDArray[np.float32]
 # The narrator says "One!" twice in the word list. Only the second is wanted.
@@ -281,8 +282,17 @@ def measured(name: str, seconds: float, count: int) -> list[list[float]] | None:
     return entry["words"]
 
 
+def recording(name: str) -> tuple[Audio, list[list[dict]]] | None:
+    """A narration take and its words, or nothing if it is not here. The clips made from it earlier are then left alone."""
+    take, words = RAW / f"{name}.mp3", RAW / f"{name}.words.json"
+    if not (take.exists() and words.exists()):
+        log.info("no recording for %s, so its clips stay as they are", name)
+        return None
+    return load(take), spoken_groups(json.loads(words.read_text()))
+
+
 def narration() -> dict[str, list[list[float]]]:
-    timings: dict[str, list[list[float]]] = {}
+    timings: dict[str, list[list[float]]] = json.loads(VOICES.read_text()) if VOICES.exists() else {}
 
     def keep(take: Audio, groups: list[list[dict]], names: list[str]) -> None:
         for name, group, (start, stop) in zip(names, groups, slices(take, groups), strict=True):
@@ -290,23 +300,25 @@ def narration() -> dict[str, list[list[float]]]:
             timings[name] = measured(name, stop - start, len(group)) or script_times(group, start)
 
     for book in BOOKS:
-        take = load(RAW / f"voice-{book}.mp3")
-        groups = spoken_groups(json.loads((RAW / f"voice-{book}.words.json").read_text()))
+        if not (found := recording(f"voice-{book}")):
+            continue
+        take, groups = found
         if len(groups) != 6:
             raise ValueError(f"voice-{book}: expected a title and 5 pages, found {len(groups)} parts")
         keep(take, groups, [f"title-{book}", *(f"{book}-{n}" for n in range(1, 6))])
 
-    take = load(RAW / "voice-words.mp3")
-    take[: int(FIRST_ONE_ENDS * RATE)] = 0
-    parts = spoken_groups(json.loads((RAW / "voice-words.words.json").read_text()))
-    singles = [[w] for g in parts[:2] for w in g]
-    if len(singles) != len(WORDS) or len(parts) != 5:
-        raise ValueError(f"voice-words: found {len(singles)} words and {len(parts)} parts")
-    keep(take, singles + parts[2:], [*(f"word-{w}" for w in WORDS), "say-found", "say-hooray", "say-pick"])
+    if found := recording("voice-words"):
+        take, parts = found
+        take[: int(FIRST_ONE_ENDS * RATE)] = 0
+        singles = [[w] for g in parts[:2] for w in g]
+        if len(singles) != len(WORDS) or len(parts) != 5:
+            raise ValueError(f"voice-words: found {len(singles)} words and {len(parts)} parts")
+        keep(take, singles + parts[2:], [*(f"word-{w}" for w in WORDS), "say-found", "say-hooray", "say-pick"])
 
     for number, names in enumerate(NAMES, start=1):
-        take = load(RAW / f"voice-names-{number}.mp3")
-        groups = spoken_groups(json.loads((RAW / f"voice-names-{number}.words.json").read_text()))
+        if not (found := recording(f"voice-names-{number}")):
+            continue
+        take, groups = found
         if len(groups) != len(names):
             raise ValueError(f"voice-names-{number}: expected {len(names)} names, found {len(groups)}")
         keep(take, groups, [f"name-{name}" for name in names])
@@ -323,9 +335,9 @@ def loop(audio: Audio, seam: float = 2.0) -> Audio:
 
 
 def main() -> None:
-    (ROOT / "src" / "data" / "voice.json").write_text(json.dumps(narration(), separators=(",", ":")))
+    VOICES.write_text(json.dumps(narration(), separators=(",", ":")))
     effects = {p.stem: trim(load(p)) for p in RAW.glob("*.mp3") if not p.stem.startswith(("music-", "voice-"))}
-    effects |= {name: resample(effects[source], rate) for name, (source, rate) in VARIATIONS.items()}
+    effects |= {name: resample(effects[source], rate) for name, (source, rate) in VARIATIONS.items() if source in effects}
     for name, audio in effects.items():
         soft = name in SOFT or VARIATIONS.get(name, ("",))[0] in SOFT
         save(fade(level(audio, -24 if soft else -18)), name)

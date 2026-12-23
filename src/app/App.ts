@@ -41,6 +41,8 @@ export interface Snapshot {
   readonly settled: boolean;
   /** Whether everybody on the current page is up and about. */
   readonly ready: boolean;
+  /** Whether pictures for the bookcase are still being fetched. */
+  readonly arriving: boolean;
   readonly spreadsInBook: number;
   /** What the graphics chip is holding. */
   readonly textures: number;
@@ -177,6 +179,7 @@ export class App {
       open: book?.openAmount ?? 0,
       settled: book?.settled ?? true,
       ready: book?.spread(book.current)?.isUp ?? false,
+      arriving: this.errands.busy,
       spreadsInBook: book?.loadedSpreads ?? 0,
       textures: this.stage.renderer.info.memory.textures,
       shapes: this.stage.renderer.info.memory.geometries,
@@ -426,7 +429,7 @@ export class App {
     this.hud.hideShelf();
     this.hud.showTravelling();
     void this.audio.playMusic(book.def.music);
-    void this.audio.speak(book.def.titleVoice, 0.1);
+    if (book.def.titleVoice) void this.audio.speak(book.def.titleVoice, 0.1);
     if (this.bookInAddress() !== id) history.pushState({ book: id }, '', `#${id}`);
 
     this.stage.scene.attach(book.root);

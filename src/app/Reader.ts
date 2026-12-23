@@ -85,7 +85,7 @@ export class Reader {
     this.play = startSpread(def);
     this.parts.hud.setPage(this.book.def, def, page);
     this.parts.stage.setMood(def.mood);
-    this.parts.audio.preload([def.voice, ...def.puppets.map((p) => p.sound), 'page-turn', 'pop', 'found-all']);
+    this.parts.audio.preload([...(def.voice ? [def.voice] : []), ...def.puppets.map((p) => p.sound), 'page-turn', 'pop', 'found-all']);
   }
 
   readAloud(): void {
@@ -93,7 +93,7 @@ export class Reader {
     if (!def) return;
     this.spokenPage = this.page;
     this.pickUpAt = null;
-    void this.parts.audio.speak(def.voice, 0.15);
+    if (def.voice) void this.parts.audio.speak(def.voice, 0.15);
   }
 
   private async readWhenQuiet(): Promise<void> {
@@ -105,21 +105,22 @@ export class Reader {
   /** Says a word the child tapped, then goes back to the start of the sentence it cut off. */
   private async interject(def: SpreadDef, name: string): Promise<void> {
     const { audio } = this.parts;
-    if (audio.saying === def.voice && !this.hasPickedUp && !COUNTING.includes(this.book.def.lesson))
-      this.pickUpAt = sentenceStart(def.text, audio.wordAt(def.voice));
+    const { voice } = def;
+    if (voice && audio.saying === voice && !this.hasPickedUp && !COUNTING.includes(this.book.def.lesson))
+      this.pickUpAt = sentenceStart(def.text, audio.wordAt(voice));
     const heard = await audio.speak(name, 0.35);
-    if (!heard || this.pickUpAt === null || this.spreadDef !== def) return;
-    const from = audio.timeOfWord(def.voice, this.pickUpAt);
+    if (!heard || !voice || this.pickUpAt === null || this.spreadDef !== def) return;
+    const from = audio.timeOfWord(voice, this.pickUpAt);
     this.pickUpAt = null;
     this.hasPickedUp = true;
-    void audio.speak(def.voice, 0.25, from);
+    void audio.speak(voice, 0.25, from);
   }
 
   update(dt: number): void {
     const def = this.spreadDef;
     if (!def) return;
     if (!this.hasRisen && this.book.openAmount > OPEN_ENOUGH && this.book.spread(this.page)?.isUp) this.rise();
-    this.parts.hud.setSpokenWord(this.spokenPage === this.page ? this.parts.audio.wordAt(def.voice) : -1);
+    this.parts.hud.setSpokenWord(def.voice && this.spokenPage === this.page ? this.parts.audio.wordAt(def.voice) : -1);
     this.quietFor += dt;
     if (this.hasRisen && this.quietFor > HINT_AFTER) this.hint();
     this.tidyIn -= dt;
