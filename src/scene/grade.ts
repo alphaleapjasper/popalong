@@ -27,7 +27,7 @@ export const UNGRADE = /* glsl */ `
 vec3 ungraded(vec3 c) {
   float peak = max(c.r, max(c.g, c.b));
   if (peak > 0.72) {
-    float r = min(peak, 0.955);
+    float r = min(peak, 0.9); // Any brighter and white paper would start to glow.
     c *= (0.0784 / (1.0 - r) + 0.44) / peak;
   }
   c = 0.32 * pow(c / 0.32, vec3(1.0 / 1.13));

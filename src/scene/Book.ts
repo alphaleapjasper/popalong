@@ -86,11 +86,11 @@ export class Book {
     showWholePicture(front, width, depth, this.format.name === 'tall' && !this.plain ? TALL_COVER_ASPECT : COVER_ASPECT);
     this.geometries.push(front);
     // The picture has its own light in it already, so it shines by itself. The room only adds the gloss of a laminated board book.
-    const paint = new MeshPhysicalMaterial({ map: picture, color: '#262626', roughness: 0.9, specularIntensity: 0.2, clearcoat: 0.3, clearcoatRoughness: 0.25, envMapIntensity: 0.45 });
+    const paint = new MeshPhysicalMaterial({ map: picture, color: '#0c0c0c', roughness: 1, specularIntensity: 0, clearcoat: 0.2, clearcoatRoughness: 0.2, envMapIntensity: 0.12 });
     paint.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${UNGRADE}`)
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += ungraded(texture2D(map, vMapUv).rgb) * 0.92;');
+        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += ungraded(texture2D(map, vMapUv).rgb);');
     };
     paint.customProgramCacheKey = () => 'cover';
     this.materials.push(paint);

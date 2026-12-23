@@ -72,19 +72,19 @@ const NOON: View = {
   aloft: [['cloud', 0.32, 0.12, 0.2], ['cloud', 0.74, 0.08, 0.18]],
 };
 const HARVEST: View = {
-  sky: '#ffdf9c', hills: ['#f4c678', '#c9c45c'], turf: '#b8c04c',
+  sky: '#ffdf9c', hills: ['#f4c678', '#c9c45c'], turf: '#8cc04a',
   flowers: ['lavender', 'daisy'],
   props: [['villa', 0.05, 0.36], ['tree-cypress', 0.01, 0.62], ['tree-cypress', 0.97, 0.66], ['tree-cypress', 0.935, 0.5]],
   aloft: [['cloud', 0.24, 0.14, 0.18], ['cloud', 0.66, 0.08, 0.2]],
 };
 const BLOSSOM: View = {
-  sky: '#ffc9b8', hills: ['#f3a5a8', '#d9a07c'], turf: '#c8ae62',
+  sky: '#ffc9b8', hills: ['#f3a5a8', '#d9a07c'], turf: '#86c254',
   flowers: ['tulip', 'daisy'],
   props: [['tree-blossom', 0.015, 0.66], ['castle', 0.945, 0.4], ['tree-blossom', 0.995, 0.6]],
   aloft: [['cloud', 0.3, 0.12, 0.2], ['cloud', 0.82, 0.1, 0.18]],
 };
 const SUNSET: View = {
-  sky: '#ff9f8a', hills: ['#c9789c', '#9a7a9c'], turf: '#93a068',
+  sky: '#ff9f8a', hills: ['#c9789c', '#9a7a9c'], turf: '#8fae58',
   flowers: ['poppy'],
   props: [['tree-acacia', 0.02, 0.62], ['tree-acacia', 0.975, 0.72]],
   aloft: [['sundown', 0.5, 0.2, 0.34], ['cloud', 0.26, 0.14, 0.18], ['cloud', 0.8, 0.12, 0.2]],
