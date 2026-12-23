@@ -8,7 +8,6 @@ export const sunBook: BookDef = {
   titleLines: ['Wake Up,', 'Sun!'],
   lesson: 'sounds',
   cover: 'cover-sun',
-  ground: 'ground-sun',
   music: 'music-sun',
   titleVoice: 'title-sun',
   theme: {

@@ -22,7 +22,6 @@ export const seaBook: BookDef = {
   titleLines: ['One, Two,', 'Splash!'],
   lesson: 'counting',
   cover: 'cover-sea',
-  ground: 'ground-sea',
   music: 'music-sea',
   titleVoice: 'title-sea',
   theme: {

@@ -1,0 +1,50 @@
+import models from './models.json';
+
+type Triple = readonly [number, number, number];
+
+/** What the sculptor measured when a model was made. */
+export interface ToyFacts {
+  readonly kind: 'toy' | 'prop';
+  /** Which way it likes to stand, in degrees. */
+  readonly yaw: number;
+  readonly triangles: number;
+  readonly a: { readonly low: Triple; readonly high: Triple };
+  readonly b: { readonly low: Triple; readonly high: Triple };
+}
+
+const FACTS = models as unknown as Readonly<Record<string, ToyFacts>>;
+
+export function factsOf(name: string): ToyFacts {
+  const facts = FACTS[name];
+  if (!facts) throw new Error(`No model named "${name}". Run "npm run models".`);
+  return facts;
+}
+
+export const hasModel = (name: string): boolean => name in FACTS;
+
+/** Nobody may be much wider than they are tall, or they would not fit beside each other. */
+const WIDEST = 1.5;
+
+export interface Fit {
+  readonly scale: number;
+  /** Distance from the bottom of the model up to its origin, once scaled. */
+  readonly foot: number;
+  /** Size on the page, once scaled and turned. */
+  readonly width: number;
+  readonly height: number;
+  /** How much taller it is when tapped. */
+  readonly stretch: number;
+}
+
+/** Works out how big to make a model so that it stands `height` tall. */
+export function fitToy(name: string, height: number): Fit {
+  const { a, b, yaw } = factsOf(name);
+  // Moles and worms go below ground, which is where they should stay.
+  const bottom = Math.max(0, a.low[1]);
+  const [w, h, d] = [a.high[0] - a.low[0], a.high[1] - bottom, a.high[2] - a.low[2]];
+  const turn = (yaw * Math.PI) / 180;
+  const across = Math.abs(w * Math.cos(turn)) + Math.abs(d * Math.sin(turn));
+  const scale = Math.min(height / h, (height * WIDEST) / across);
+  const tapped = (b.high[1] - bottom) / h;
+  return { scale, foot: -bottom * scale, width: across * scale, height: h * scale, stretch: Math.max(1, tapped) };
+}

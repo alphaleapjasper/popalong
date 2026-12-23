@@ -35,7 +35,7 @@ export function bookFormat(aspect: number): BookFormat {
 
 /** Corners that must stay on screen while the book is open. */
 export function spreadPoints({ pageWidth: w, pageDepth: d, sceneryHeight: h }: BookFormat): Vec3[] {
-  const back = -d * 0.3;
+  const back = -d * 0.4;
   return [
     { x: -w - 0.08, y: 0, z: d / 2 + 0.08 },
     { x: w + 0.08, y: 0, z: d / 2 + 0.08 },

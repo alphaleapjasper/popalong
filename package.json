@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "art": "python3 tools/build_art.py && python3 tools/small_art.py"
+    "models": "python3 studio/build.py",
+    "covers": "python3 studio/covers.py"
   },
   "dependencies": {
     "@fontsource/andika": "^5.3.1",
@@ -19,10 +20,14 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.188.0",
     "@vitest/coverage-v8": "^5.1.2",
+    "meshoptimizer": "^1.3.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.5",
     "vitest": "^5.1.2"

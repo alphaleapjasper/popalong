@@ -8,7 +8,6 @@ export const seedBook: BookDef = {
   titleLines: ['The Little', 'Seed'],
   lesson: 'finding-out',
   cover: 'cover-seed',
-  ground: 'ground-seed',
   music: 'music-coco',
   titleVoice: 'title-seed',
   theme: { board: '#8a5a2e', letters: ['#ffd23f', '#a8e08a', '#fff6df', '#ff9a4d'], table: '#e8c95a' },

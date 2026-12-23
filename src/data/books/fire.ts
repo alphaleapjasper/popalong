@@ -8,7 +8,6 @@ export const fireBook: BookDef = {
   titleLines: ['How a Fire', 'Engine Works'],
   lesson: 'finding-out',
   cover: 'cover-fire',
-  ground: 'ground-fire',
   music: 'music-bus',
   titleVoice: 'title-fire',
   theme: { board: '#c93424', letters: ['#ffd23f', '#fff6df', '#8fd8f2', '#ffd23f'], table: '#f5c13d' },

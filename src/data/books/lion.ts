@@ -8,7 +8,6 @@ export const lionBook: BookDef = {
   titleLines: ['The Lion', 'and the Mouse'],
   lesson: 'story',
   cover: 'cover-lion',
-  ground: 'ground-lion',
   music: 'music-coco',
   titleVoice: 'title-lion',
   theme: { board: '#d9742b', letters: ['#fff6df', '#ffd23f', '#d93a2b', '#fff6df'], table: '#f0a94a' },

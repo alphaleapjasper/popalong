@@ -8,7 +8,6 @@ export const feelBook: BookDef = {
   titleLines: ['How Do', 'You Feel?'],
   lesson: 'finding-out',
   cover: 'cover-feel',
-  ground: 'ground-feel',
   music: 'music-shelf',
   titleVoice: 'title-feel',
   theme: { board: '#c9567f', letters: ['#ffd23f', '#fff6df', '#8fd8f2', '#a8e08a'], table: '#f29a9a' },

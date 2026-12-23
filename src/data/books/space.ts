@@ -8,7 +8,6 @@ export const spaceBook: BookDef = {
   titleLines: ['Zoom to', 'the Moon!'],
   lesson: 'countdown',
   cover: 'cover-space',
-  ground: 'ground-space',
   music: 'music-space',
   titleVoice: 'title-space',
   theme: { board: '#3a2f86', letters: ['#ffd23f', '#fff6df', '#ff8a5c', '#8fd8f2'], table: '#5a4fb5' },

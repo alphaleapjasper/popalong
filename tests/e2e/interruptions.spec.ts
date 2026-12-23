@@ -72,8 +72,8 @@ test('double-tapping next on page four does not skip the ending', async ({ page 
 test.describe('with a poor connection', () => {
   test.use({ expectNetworkErrors: true });
 
-  test('a book whose pictures never arrive can still be put back', async ({ page }) => {
-    await page.route('**/ground-sun.webp', () => undefined);
+  test('a book whose scenery never arrives can still be put back', async ({ page }) => {
+    await page.route('**/silo.glb', () => undefined);
     await visit(page);
     await page.getByRole('button', { name: SUN }).click();
     await page.waitForTimeout(1500);
@@ -83,7 +83,7 @@ test.describe('with a poor connection', () => {
 
   test('a lost page can be tried again', async ({ page }) => {
     await openBook(page, SUN);
-    await page.route('**/scene-sun-4-back.webp', (route) => route.abort());
+    await page.route('**/pig.glb', (route) => route.abort());
     for (const number of [2, 3]) {
       await page.keyboard.press('ArrowRight');
       await pageIsOpen(page, number);
@@ -91,7 +91,7 @@ test.describe('with a poor connection', () => {
     await page.keyboard.press('ArrowRight');
     const again = page.getByRole('button', { name: 'Try again' });
     await again.waitFor({ timeout: 15_000 });
-    await page.unroute('**/scene-sun-4-back.webp');
+    await page.unroute('**/pig.glb');
     await again.click();
     await expect(again).toBeHidden({ timeout: 12_000 });
     await expect.poll(() => page.evaluate(() => (window as never as { popalong: { ready: boolean } }).popalong.ready)).toBe(true);
@@ -100,7 +100,7 @@ test.describe('with a poor connection', () => {
   test('a page that arrives after the book was put back leaves nothing behind', async ({ page }) => {
     let release = (): void => undefined;
     const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/scene-sun-2-back.webp', async (route) => {
+    await page.route('**/coop.glb', async (route) => {
       await held;
       await route.continue();
     });
@@ -117,7 +117,7 @@ test.describe('with a poor connection', () => {
   });
 });
 
-test('putting books back gives their pictures back to the device', async ({ page }) => {
+test('putting books back gives their memory back to the device', async ({ page }) => {
   await visit(page);
   const inUse = (): Promise<number> => page.evaluate(() => (window as never as { popalong: { textures: number } }).popalong.textures);
   const readOnce = async (): Promise<number> => {

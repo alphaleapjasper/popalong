@@ -8,7 +8,6 @@ export const windBook: BookDef = {
   titleLines: ['The North Wind', 'and the Sun'],
   lesson: 'story',
   cover: 'cover-wind',
-  ground: 'ground-wind',
   music: 'music-sea',
   titleVoice: 'title-wind',
   theme: { board: '#3f78b5', letters: ['#ffd23f', '#fff6df', '#ff9a4d', '#fff6df'], table: '#8fc4e8' },

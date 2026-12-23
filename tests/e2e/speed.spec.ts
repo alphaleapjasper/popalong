@@ -35,11 +35,12 @@ const watchUploads = async (page: Page): Promise<void> => {
 
 const uploads = (page: Page): Promise<Uploads> => page.evaluate(() => (window as never as { uploads: Uploads }).uploads);
 
-const watchPictures = (page: Page): string[] => {
+/** Every model and cover the page asks for. */
+const watchFiles = (page: Page): string[] => {
   const asked: string[] = [];
   page.on('request', (request) => {
-    const path = new URL(request.url()).pathname;
-    if (path.includes('/art/')) asked.push(path.split('/art/')[1] ?? '');
+    const file = new URL(request.url()).pathname.match(/\/(?:models|covers)\/(.+)$/)?.[1];
+    if (file) asked.push(file);
   });
   return asked;
 };
@@ -58,12 +59,12 @@ test('pictures are unpacked beforehand and handed over one at a time', async ({ 
   expect(Math.max(...perFrame.slice(before.length))).toBe(1);
 });
 
-test('phones get small pictures and bigger screens get large ones', async ({ page }) => {
-  const asked = watchPictures(page);
+test('phones get simple models and bigger screens get detailed ones', async ({ page }) => {
+  const asked = watchFiles(page);
   await openBook(page, SUN);
   const small = asked.filter((name) => name.startsWith('small/'));
   const phone = await page.evaluate(() => Math.min(screen.width, screen.height) <= 500);
-  if (phone) expect(asked.filter((name) => !name.startsWith('small/') && !/^(view-|grain)/.test(name))).toEqual([]);
+  if (phone) expect(asked.filter((name) => !name.startsWith('small/'))).toEqual([]);
   else expect(small).toEqual([]);
   expect(asked.length).toBeGreaterThan(10);
 });
@@ -72,7 +73,7 @@ test('the bookcase opens before everything further down has arrived', async ({ p
   let release = (): void => undefined;
   const held = new Promise<void>((resolve) => (release = resolve));
   // The scenery at the very bottom.
-  await page.route('**/*night-2*', async (route) => {
+  await page.route('**/tree-pine.glb', async (route) => {
     await held;
     await route.continue();
   });
@@ -86,10 +87,10 @@ test.describe('without a connection', () => {
   test.use({ expectNetworkErrors: true });
 
   test('a book in view has its first page ready before it is tapped', async ({ page, context }) => {
-    const asked = watchPictures(page);
+    const asked = watchFiles(page);
     await visit(page);
-    await expect.poll(() => asked.some((name) => name.endsWith('scene-sun-1-back.webp')), { timeout: 15_000 }).toBe(true);
-    await expect.poll(() => asked.some((name) => name.endsWith('ground-sun.webp')), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => asked.some((name) => name.endsWith('silo.glb')), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => asked.some((name) => name.endsWith('sun-sleepy.glb')), { timeout: 15_000 }).toBe(true);
     await page.waitForLoadState('networkidle');
     await context.setOffline(true);
     await page.getByRole('button', { name: SUN }).click();
@@ -98,7 +99,7 @@ test.describe('without a connection', () => {
   });
 });
 
-test('the pictures come back if the device takes the graphics chip away', async ({ page }) => {
+test('the scene comes back if the device takes the graphics chip away', async ({ page }) => {
   await openBook(page, SUN);
   await page.waitForTimeout(2500); // Until the light has settled.
   const before = await page.locator('#stage').screenshot();

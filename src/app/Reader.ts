@@ -1,13 +1,12 @@
-import { Vector3 } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
 import { readableInks } from '../core/inks';
 import { pickTarget, type Bounds, type Point } from '../core/pick';
 import { startSpread, tapPuppet, type PlayState, type TapResult } from '../core/play';
 import { sentenceStart } from '../core/sentences';
-import { COLOUR_INKS, type Lesson, type SpreadDef } from '../data/types';
+import { COLOUR_INKS, type BookId, type ColourName, type Lesson, type SpreadDef } from '../data/types';
+import type { Actor } from '../scene/Actor';
 import type { Book } from '../scene/Book';
-import type { Confetti } from '../scene/Confetti';
-import type { Puppet } from '../scene/Puppet';
+import type { Sparkle, Sparkles } from '../scene/Sparkles';
 import type { Stage } from '../scene/Stage';
 import type { Hud } from '../ui/Hud';
 
@@ -15,6 +14,27 @@ import type { Hud } from '../ui/Hud';
 const TAP_SLOP = 34;
 const HINT_AFTER = 7;
 const OPEN_ENOUGH = 0.93;
+/** What flies out of things in each book. */
+const SPARKLES: Readonly<Record<BookId, readonly Sparkle[]>> = {
+  sun: ['star', 'heart'],
+  sea: ['drop', 'bead'],
+  coco: ['leaf', 'heart'],
+  bus: ['star', 'bead'],
+  night: ['star'],
+  hare: ['leaf', 'star'],
+  grapes: ['leaf', 'bead'],
+  wolf: ['leaf', 'star'],
+  lion: ['heart', 'star'],
+  wind: ['leaf'],
+  dino: ['leaf', 'bead'],
+  fire: ['drop', 'star'],
+  space: ['star', 'bead'],
+  seed: ['leaf', 'star'],
+  feel: ['heart'],
+};
+const WATER_COLOURS = ['#8fe0ff', '#d8f6ff', '#5cc0f0'];
+/** The words over a page are lined up again this often, because the camera wanders. */
+const TIDY_EVERY = 0.8;
 /** Here the child does the talking, so an interrupted story stays interrupted. */
 const COUNTING: readonly Lesson[] = ['counting', 'countdown'];
 
@@ -22,7 +42,7 @@ interface Parts {
   readonly stage: Stage;
   readonly audio: AudioEngine;
   readonly hud: Hud;
-  readonly confetti: Confetti;
+  readonly sparkles: Sparkles;
   readonly calm: boolean;
 }
 
@@ -38,6 +58,7 @@ export class Reader {
   /** The word to carry on from, when a tap has interrupted the story. */
   private pickUpAt: number | null = null;
   private hasPickedUp = false;
+  private tidyIn = 0;
 
   constructor(book: Book, parts: Parts) {
     this.book = book;
@@ -97,10 +118,12 @@ export class Reader {
   update(dt: number): void {
     const def = this.spreadDef;
     if (!def) return;
-    if (!this.hasRisen && this.book.openAmount > OPEN_ENOUGH && this.book.spread(this.page)) this.rise();
+    if (!this.hasRisen && this.book.openAmount > OPEN_ENOUGH && this.book.spread(this.page)?.isUp) this.rise();
     this.parts.hud.setSpokenWord(this.spokenPage === this.page ? this.parts.audio.wordAt(def.voice) : -1);
     this.quietFor += dt;
     if (this.hasRisen && this.quietFor > HINT_AFTER) this.hint();
+    this.tidyIn -= dt;
+    if (this.hasRisen && this.tidyIn < 0) this.placeButtons();
   }
 
   private rise(): void {
@@ -113,6 +136,7 @@ export class Reader {
 
   /** Lines the keyboard buttons up with the puppets. */
   placeButtons(): void {
+    this.tidyIn = TIDY_EVERY;
     const { stage, hud } = this.parts;
     for (const puppet of this.book.spread(this.page)?.puppets ?? [])
       hud.placePuppet(puppet.def.id, puppet.target(stage.camera, stage.width, stage.height).bounds);
@@ -139,10 +163,14 @@ export class Reader {
     const { stage } = this.parts;
     const { bounds } = puppet.target(stage.camera, stage.width, stage.height);
     puppet.tap();
+    // Everybody turns to see what happened.
+    const at = puppet.heart();
+    for (const other of this.book.spread(this.page)?.puppets ?? []) other.lookAt(other === puppet ? null : at);
+    stage.pat(at, 0.7);
     this.respond(def, puppet, result, bounds);
   }
 
-  private respond(def: SpreadDef, puppet: Puppet, result: TapResult, bounds: Bounds): void {
+  private respond(def: SpreadDef, puppet: Actor, result: TapResult, bounds: Bounds): void {
     const { audio, hud, stage } = this.parts;
     if (result.sound) void audio.effect(result.sound, { rate: 0.97 + Math.random() * 0.06 });
     if (result.say) void this.interject(def, result.say);
@@ -160,17 +188,19 @@ export class Reader {
     if (result.foundAll) this.celebrate();
   }
 
-  private dressCoco(colour: string): void {
+  private dressCoco(colour: ColourName): void {
     const coco = this.book.spread(this.page)?.puppets.find((p) => p.def.art === 'coco');
-    if (coco) coco.wear(`coco-${colour}`);
+    if (coco && colour !== 'rainbow') coco.wear(COLOUR_INKS[colour][0] ?? '#ffffff');
   }
 
-  private sprinkle(puppet: Puppet, big: boolean): void {
-    if (this.parts.calm) return;
-    const at = puppet.root.getWorldPosition(new Vector3());
-    at.y += puppet.def.h * 0.5 + (puppet.def.lift ?? 0);
-    at.z -= 0.2;
-    this.parts.confetti.burst(at, this.book.def.theme.letters, big ? 60 : 12, big ? 1.25 : 0.7);
+  private sprinkle(puppet: Actor, big: boolean): void {
+    const { calm, sparkles, stage } = this.parts;
+    if (calm) return;
+    const { id, theme } = this.book.def;
+    const kinds = SPARKLES[id];
+    const colours = kinds.includes('drop') ? [...WATER_COLOURS, ...theme.letters] : theme.letters;
+    sparkles.burst(puppet.heart(), kinds, colours, big ? 90 : 16, big ? 1.25 : 0.75);
+    stage.leanIn(big ? 0.5 : 0.12);
   }
 
   private celebrate(): void {
@@ -182,15 +212,16 @@ export class Reader {
     hud.setNextReady(true);
   }
 
-  /** A tap on bare paper still gets an answer. */
+  /** A tap on the grass still gets an answer: the flowers jump, and everybody looks. */
   private tapPaper(point: Point): void {
-    const { stage, audio, confetti, calm } = this.parts;
+    const { stage, audio, sparkles, calm } = this.parts;
     void audio.effect('tap', { rate: 0.8 + Math.random() * 0.5, volume: 0.5 });
+    const at = stage.pointOnPage(point.x, point.y);
+    if (!at) return;
+    for (const puppet of this.book.spread(this.page)?.puppets ?? []) puppet.lookAt(at);
     if (calm) return;
-    const ray = new Vector3((point.x / stage.width) * 2 - 1, 1 - (point.y / stage.height) * 2, 0.5).unproject(stage.camera);
-    const direction = ray.sub(stage.camera.position).normalize();
-    const reach = (0.2 - stage.camera.position.y) / direction.y;
-    if (reach > 0) confetti.burst(stage.camera.position.clone().addScaledVector(direction, reach), this.book.def.theme.letters, 6, 0.5);
+    stage.pat(at, 1);
+    sparkles.burst(at, SPARKLES[this.book.def.id], this.book.def.theme.letters, 8, 0.55);
   }
 
   /** After a quiet moment, something nobody has tapped yet gives a little wave. */
@@ -199,5 +230,6 @@ export class Reader {
     const spread = this.book.spread(this.page);
     const waiting = spread?.puppets.filter((p) => !this.play.found.includes(p.def.id) && !p.isBusy) ?? [];
     waiting[Math.floor(Math.random() * waiting.length)]?.beckon();
+    for (const puppet of spread?.puppets ?? []) puppet.lookAt(null);
   }
 }

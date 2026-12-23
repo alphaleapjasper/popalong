@@ -23,6 +23,7 @@ if (canvas && host) {
   try {
     const app = new App(canvas, host);
     Object.defineProperty(window, 'popalong', { get: () => app.snapshot });
+    if (import.meta.env.DEV) Object.defineProperty(window, 'studio', { value: app }); // For tools/dev.
     app.start().then(
       () => {
         document.documentElement.classList.add('ready');

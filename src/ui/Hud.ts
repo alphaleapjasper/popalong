@@ -37,6 +37,8 @@ function cutLetters(text: string, colours: readonly string[]): DocumentFragment 
   for (const letter of text) {
     const span = make('span', letter === ' ' ? 'gap' : 'letter');
     span.textContent = letter === ' ' ? '\u00a0' : letter;
+    // Repeated on top, as a highlight.
+    span.dataset.letter = letter;
     if (letter !== ' ') {
       span.style.setProperty('--ink', colours[count % colours.length] ?? '#d8402f');
       span.style.setProperty('--tilt', `${TILTS[count % TILTS.length]}deg`);
@@ -302,6 +304,17 @@ export class Hud {
     this.caption.replaceChildren(...shown);
     [this.reader.hidden, this.bar.hidden] = wasHidden;
     return { top: 0.035, bottom: Math.min(0.42, (height - bar.top) / height + 0.012), side: 0.012 };
+  }
+
+  /** Where the title goes, in pixels down the page, and how much of the screen's width it may use. */
+  get titleRoom(): { readonly middle: number; readonly height: number; readonly share: number } {
+    const heading = this.masthead.querySelector('.title') as HTMLElement;
+    return { middle: heading.offsetTop + heading.offsetHeight * 0.54, height: heading.offsetHeight * 1.02, share: heading.offsetWidth / window.innerWidth * 1.04 };
+  }
+
+  /** Hides the printed title once the clay one is up. It still holds the space, and screen readers still read it. */
+  setTitleSculpted(sculpted: boolean): void {
+    this.masthead.classList.toggle('sculpted', sculpted);
   }
 
   /** Height of the title and the space around it, in pixels. */

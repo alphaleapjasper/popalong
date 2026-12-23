@@ -7,10 +7,12 @@ playwright-report
 .DS_Store
 *.log
 
-# Original artwork, about 1.9 GB. The finished pictures are in public/art.
+# The first edition's original artwork, about 1.9 GB. Its finished pictures are in art/paper-edition.
 art/raw
 art/inbox
 art/*.zip
 art/.cut-cache.json
 art/duet-task.txt
 __pycache__/
+studio/.raw
+__pycache__

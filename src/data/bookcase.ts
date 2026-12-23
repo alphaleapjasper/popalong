@@ -1,12 +1,40 @@
 import { LIBRARY } from './library';
-import type { BookDef, PuppetDef } from './types';
+import type { BookDef, BookId, PuppetDef } from './types';
 
-/** Painted scenery behind one shelf, veiled so that the books in front stand out. */
-export interface Backdrop {
-  readonly scene: string;
-  readonly veil: string;
-  /** 0 shows the painting as it is, 1 hides it. */
-  readonly strength: number;
+/** Who peeks over the top of each book. */
+export const PEEKERS: Readonly<Record<BookId, string>> = {
+  sun: 'rooster',
+  sea: 'whale',
+  coco: 'coco-rainbow',
+  bus: 'bear-scooter',
+  night: 'owl',
+  hare: 'tortoise-win',
+  grapes: 'fox-happy',
+  wolf: 'lamb',
+  lion: 'mouse-plead',
+  wind: 'sun-awake',
+  dino: 'trex',
+  fire: 'dalmatian',
+  space: 'robot',
+  seed: 'bee',
+  feel: 'elephant-happy',
+};
+
+/** The letters of the title, in order. */
+export const TITLE_LETTERS: readonly string[] = Array.from({ length: 8 }, (_, i) => `title-${i}`);
+
+/** The view behind one shelf, at one time of day. */
+export interface View {
+  /** Colour of the sky at the top of the shelf. */
+  readonly sky: string;
+  /** Hills, from the furthest to the nearest. */
+  readonly hills: readonly string[];
+  /** Turf along the front of the ledge. */
+  readonly turf: string;
+  /** Scenery standing among the hills: what, how far across the screen, and how tall beside a book. */
+  readonly props: readonly (readonly [prop: string, x: number, size: number])[];
+  /** Things in the sky: what, how far across, how far down the shelf, and how big. */
+  readonly aloft: readonly (readonly [prop: string, x: number, y: number, size: number])[];
 }
 
 /** A character that lives on the bookcase. */
@@ -24,26 +52,55 @@ export interface FriendDef {
 
 export interface Dressing {
   /** One for each shelf, top to bottom. The day goes by on the way down. */
-  readonly backdrops: readonly Backdrop[];
-  readonly floor: Backdrop;
+  readonly views: readonly View[];
+  readonly floor: View;
   readonly friends: readonly FriendDef[];
 }
 
-const veiled = (scene: string, veil: string, strength: number): Backdrop => ({ scene, veil, strength });
-
-const HILLS = veiled('wind-1', '#e4f3ea', 0.34);
-const VILLAGE = veiled('wolf-2', '#e2f2ee', 0.4);
-const ORCHARD = veiled('wind-4', '#fff0c4', 0.4);
-const SUNFLOWERS = veiled('seed-5', '#ffe9b8', 0.42);
-const VINES = veiled('grapes-3', '#ffe2b4', 0.4);
-const SUNSET = veiled('hare-4', '#ffd6cc', 0.36);
-const DUSK = veiled('wolf-4', '#8a6fb8', 0.34);
-const NIGHT = veiled('dino-5', '#3f3a78', 0.3);
-const BEDTIME = veiled('night-2', '#2c2a5c', 0.12);
+const MORNING: View = {
+  sky: '#9adcf7', hills: ['#a8dfc0', '#86d08a'], turf: '#7cc650',
+  props: [['tree-round', 0.02, 0.62], ['tree-round', 0.985, 0.7], ['cottage', 0.93, 0.3], ['windmill', 0.075, 0.42]],
+  aloft: [['cloud', 0.2, 0.16, 0.2], ['cloud', 0.52, 0.06, 0.16], ['cloud', 0.94, 0.2, 0.22]],
+};
+const NOON: View = {
+  sky: '#8fd8f4', hills: ['#b2e3a6', '#92d66a'], turf: '#86cc50',
+  props: [['tree-apple', 0.01, 0.62], ['barn', 0.95, 0.36], ['tree-round', 0.99, 0.6]],
+  aloft: [['cloud', 0.32, 0.12, 0.2], ['cloud', 0.74, 0.08, 0.18]],
+};
+const HARVEST: View = {
+  sky: '#ffdf9c', hills: ['#f4c678', '#c9c45c'], turf: '#b8c04c',
+  props: [['villa', 0.05, 0.36], ['tree-cypress', 0.01, 0.62], ['tree-cypress', 0.97, 0.66], ['tree-cypress', 0.935, 0.5]],
+  aloft: [['cloud', 0.24, 0.14, 0.18], ['cloud', 0.66, 0.08, 0.2]],
+};
+const BLOSSOM: View = {
+  sky: '#ffc9b8', hills: ['#f3a5a8', '#d9a07c'], turf: '#c8ae62',
+  props: [['tree-blossom', 0.015, 0.66], ['castle', 0.945, 0.4], ['tree-blossom', 0.995, 0.6]],
+  aloft: [['cloud', 0.3, 0.12, 0.2], ['cloud', 0.82, 0.1, 0.18]],
+};
+const SUNSET: View = {
+  sky: '#ff9f8a', hills: ['#c9789c', '#9a7a9c'], turf: '#93a068',
+  props: [['tree-acacia', 0.02, 0.62], ['tree-acacia', 0.975, 0.72]],
+  aloft: [['sundown', 0.5, 0.2, 0.34], ['cloud', 0.26, 0.14, 0.18], ['cloud', 0.8, 0.12, 0.2]],
+};
+const DUSK: View = {
+  sky: '#8c6fc0', hills: ['#6d5aa8', '#54649c'], turf: '#5c8a86',
+  props: [['tree-dusk', 0.015, 0.64], ['tree-dusk', 0.985, 0.7]],
+  aloft: [['star', 0.18, 0.12, 0.05], ['star', 0.44, 0.06, 0.07], ['star', 0.7, 0.14, 0.05], ['crescent', 0.87, 0.14, 0.16]],
+};
+const NIGHT: View = {
+  sky: '#42408a', hills: ['#3f4a92', '#37608c'], turf: '#4a7f86',
+  props: [['tree-pine', 0.02, 0.66], ['tree-pine', 0.98, 0.72], ['tree-pine', 0.94, 0.5]],
+  aloft: [['star', 0.1, 0.1, 0.06], ['star', 0.3, 0.06, 0.05], ['star', 0.56, 0.12, 0.07], ['star', 0.8, 0.07, 0.05]],
+};
+const BEDTIME: View = {
+  sky: '#2c2f6e', hills: ['#333c84', '#305a80'], turf: '#3f7480',
+  props: [['tree-pine', 0.03, 0.9], ['tree-pine', 0.96, 1.0], ['tree-pine', 0.9, 0.7], ['tree-dusk', 0.1, 0.6], ['mushroom-glow', 0.5, 0.14], ['mushroom-glow', 0.93, 0.12]],
+  aloft: [['star', 0.14, 0.2, 0.07], ['star', 0.36, 0.1, 0.05], ['star', 0.48, 0.3, 0.06], ['star', 0.84, 0.16, 0.07]],
+};
 
 const DRESSINGS: Readonly<Record<number, Dressing>> = {
   5: {
-    backdrops: [HILLS, SUNSET, NIGHT],
+    views: [MORNING, SUNSET, NIGHT],
     floor: BEDTIME,
     friends: [
       { art: 'sun-awake', on: 'sky', x: 0.13, y: 0.52, size: 0.66 },
@@ -64,7 +121,7 @@ const DRESSINGS: Readonly<Record<number, Dressing>> = {
     ],
   },
   3: {
-    backdrops: [HILLS, ORCHARD, SUNSET, DUSK, NIGHT],
+    views: [MORNING, HARVEST, SUNSET, DUSK, NIGHT],
     floor: BEDTIME,
     friends: [
       { art: 'sun-awake', on: 'sky', x: 0.12, y: 0.86, size: 0.5 },
@@ -81,7 +138,7 @@ const DRESSINGS: Readonly<Record<number, Dressing>> = {
     ],
   },
   2: {
-    backdrops: [HILLS, VILLAGE, ORCHARD, SUNFLOWERS, VINES, SUNSET, DUSK, NIGHT],
+    views: [MORNING, NOON, HARVEST, HARVEST, BLOSSOM, SUNSET, DUSK, NIGHT],
     floor: BEDTIME,
     friends: [
       { art: 'sun-awake', on: 'sky', x: 0.13, y: 1.02, size: 0.34 },
@@ -101,17 +158,14 @@ export function dressingFor(columns: number): Dressing {
   return dressing;
 }
 
-/** Every picture the bookcase needs, whatever the size of the screen. */
-export function bookcaseArt(): string[] {
-  return Object.entries(DRESSINGS).flatMap(([columns, { backdrops, floor, friends }]) => [
-    ...[...backdrops, floor].map(({ scene }) => backdropArt(scene, Number(columns))),
-    ...friends.flatMap(({ art }) => [`${art}-a`, `${art}-b`]),
+/** Every model the bookcase needs, whatever the size of the screen. */
+export function bookcaseModels(): string[] {
+  const names = Object.values(DRESSINGS).flatMap(({ views, floor, friends }) => [
+    ...[...views, floor].flatMap(({ props, aloft }) => [...props, ...aloft].map(([prop]) => prop)),
+    ...friends.map(({ art }) => art),
   ]);
+  return [...new Set([...names, ...Object.values(PEEKERS), ...TITLE_LETTERS])];
 }
-
-/** Wide screens show a whole painting at once, so they need the large one. */
-export const backdropArt = (scene: string, columns: number): string =>
-  columns >= 5 ? `scene-${scene}-back` : `view-${scene}`;
 
 /** The part a character plays in its own book: what it says and how it sounds. */
 export function roleOf(art: string): { readonly book: BookDef; readonly puppet: PuppetDef } | undefined {
