@@ -29,6 +29,18 @@ npm run test:e2e         # laptop, Android phone, iPad and iPhone
 
 Set `WEBKIT_PATH` to use a Safari engine that is already installed instead of the one Playwright asks for.
 
+## Put it online
+
+`.github/workflows/pages.yml` builds the site and publishes it to GitHub Pages on every push to `main`. It publishes
+nothing until Pages is switched on:
+
+1. Make the repository public. On GitHub Free, Pages does not work from a private one.
+2. In Settings > Pages, set Source to **GitHub Actions**.
+3. In Actions > Publish site, choose **Run workflow**. Later pushes to `main` publish by themselves.
+
+The address is `https://<account>.github.io/<repository>/`. The site does not depend on the repository's name. Pages
+sites are public to everyone, and always on `https`, so offline reading works.
+
 ## Where things are
 
 - `src/core` holds the logic with no graphics in it. `fold.ts` is the pop-up geometry: scenery is a true V-fold, so the
