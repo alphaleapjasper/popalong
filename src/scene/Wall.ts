@@ -5,7 +5,6 @@ import {
   Group,
   Mesh,
   MeshLambertMaterial,
-  MirroredRepeatWrapping,
   PlaneGeometry,
   Shape,
   type BufferGeometry,
@@ -14,7 +13,7 @@ import {
 } from 'three';
 import type { Bookcase, Screen } from '../core/bookcase';
 import { backdropArt, type Backdrop, type Dressing } from '../data/bookcase';
-import { spriteInfo, type ArtFolder } from './art';
+import { spriteInfo, WALLPAPER, type ArtFolder } from './art';
 import { cutoutFront } from './paper';
 import type { Ruler } from './ruler';
 
@@ -33,17 +32,29 @@ export interface Band {
   readonly bottom: number;
 }
 
+/** A picture still to be put up, and the part of the page it belongs to. */
+export interface Chore {
+  readonly top: number;
+  readonly bottom: number;
+  /** The bookcase looks unfinished without it. */
+  readonly essential: boolean;
+  readonly run: () => Promise<void>;
+}
+
 /** Everything on the bookcase that is not a book: sky, scenery, ledges and floor. */
 export class Wall {
   /** Stays in front of the reader, however far the bookcase has moved. */
   readonly sky: Mesh<PlaneGeometry, MeshLambertMaterial>;
   readonly bands: Band[] = [];
+  /** The paintings, in case only some of them are needed straight away. */
+  readonly chores: Chore[] = [];
   private readonly art: ArtFolder;
   private readonly ruler: Ruler;
   private readonly screen: Screen;
   private readonly geometries: BufferGeometry[] = [];
   private readonly materials: Material[] = [];
   private grain: Texture | null = null;
+  private gone = false;
 
   constructor(art: ArtFolder, ruler: Ruler, screen: Screen) {
     this.art = art;
@@ -57,21 +68,22 @@ export class Wall {
     this.materials.push(this.sky.material);
   }
 
-  async build(plan: Bookcase, dressing: Dressing): Promise<void> {
+  /** Puts up the shelves. The paintings are left as chores. */
+  build(plan: Bookcase, dressing: Dressing): void {
     const { bookHeight, shelves } = plan;
     const trim = bookHeight * 0.16;
-    const jobs = shelves.map(async ({ top, ledge }, i) => {
+    this.chores.push({ top: -Infinity, bottom: Infinity, essential: true, run: () => this.paintSky() });
+    shelves.forEach(({ top, ledge }, i) => {
       const band = this.addBand(i ? top - trim : -this.screen.height, ledge + trim);
       this.addLedge(band.group, ledge, bookHeight);
       const painting = dressing.backdrops[i];
       if (!painting) return;
       // Neighbouring paintings overlap behind the ledge between them, so no sky shows through.
       const [from, to] = [i ? top - trim : top * 0.42, ledge + trim * 0.25];
-      await this.hang(band.group, painting, plan.columns, from, to, i === 0, i);
+      this.hang(band.group, painting, plan.columns, from, to, i === 0, i);
     });
     const ground = this.addBand(plan.floor - trim, plan.height + this.screen.height);
-    jobs.push(this.hang(ground.group, dressing.floor, plan.columns, plan.floor - trim, plan.height + this.screen.height * 0.04, false, shelves.length));
-    await Promise.all([this.paintSky(), ...jobs]);
+    this.hang(ground.group, dressing.floor, plan.columns, plan.floor - trim, plan.height + this.screen.height * 0.04, false, shelves.length);
   }
 
   private addBand(top: number, bottom: number): Band {
@@ -82,9 +94,9 @@ export class Wall {
 
   private async paintSky(): Promise<void> {
     try {
-      const paper = (await this.art.load('grain')).clone();
+      const paper = (await this.art.load(WALLPAPER)).clone();
+      if (this.gone) return;
       const tiles = this.sky.geometry.parameters.height / SKY_TILE;
-      paper.wrapS = paper.wrapT = MirroredRepeatWrapping;
       paper.repeat.set(tiles, tiles);
       this.grain = paper;
       this.sky.material.map = paper;
@@ -95,7 +107,7 @@ export class Wall {
   }
 
   /** Fills the space between two heights with a painting, standing on the lower one. */
-  private async hang(into: Group, backdrop: Backdrop, columns: number, from: number, to: number, wavy: boolean, order: number): Promise<void> {
+  private hang(into: Group, backdrop: Backdrop, columns: number, from: number, to: number, wavy: boolean, order: number): void {
     const name = backdropArt(backdrop.scene, columns);
     const { w, h } = spriteInfo(name);
     const { unit, y } = this.ruler;
@@ -113,8 +125,11 @@ export class Wall {
     const share = width / full;
     for (let i = 0; i < uv.count; i += 1)
       uv.setXY(i, 0.5 + (uv.getX(i) - 0.5) * share, lowest + (uv.getY(i) * height) / natural);
-    try {
-      const material = cutoutFront(await this.art.load(name));
+    this.geometries.push(geometry);
+    const run = async (): Promise<void> => {
+      const map = await this.art.load(name).catch(() => null);
+      if (!map || this.gone) return; // The sky shows through instead.
+      const material = cutoutFront(map);
       material.color.setScalar(1 - backdrop.strength);
       material.emissive.set(backdrop.veil).multiplyScalar(backdrop.strength);
       const painting = new Mesh(geometry, material);
@@ -122,11 +137,8 @@ export class Wall {
       painting.receiveShadow = true;
       this.materials.push(material);
       into.add(painting);
-    } catch {
-      // The sky shows through instead.
-    } finally {
-      this.geometries.push(geometry);
-    }
+    };
+    this.chores.push({ top: from, bottom: to, essential: true, run });
   }
 
   /** A ledge with a scalloped paper trim. */
@@ -178,6 +190,7 @@ export class Wall {
   }
 
   dispose(): void {
+    this.gone = true;
     this.grain?.dispose();
     for (const geometry of this.geometries.splice(0)) geometry.dispose();
     for (const material of this.materials.splice(0)) material.dispose();

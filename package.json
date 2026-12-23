@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "art": "python3 tools/build_art.py"
+    "art": "python3 tools/build_art.py && python3 tools/small_art.py"
   },
   "dependencies": {
     "@fontsource/andika": "^5.3.1",

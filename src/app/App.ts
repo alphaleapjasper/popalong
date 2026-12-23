@@ -1,20 +1,24 @@
-import { Quaternion, Vector3 } from 'three';
+import { Quaternion, Vector3, type Texture } from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
+import { Errands, type Errand } from '../core/errands';
 import { readableInks } from '../core/inks';
 import type { TurnDirection } from '../core/leaves';
 import type { Bounds, Point } from '../core/pick';
+import { PrintQueue } from '../core/print-queue';
 import { roleOf } from '../data/bookcase';
 import { findBook, LIBRARY } from '../data/library';
-import type { BookId, LightMood } from '../data/types';
-import { ArtLoader } from '../scene/art';
+import { spreadArt } from '../data/pictures';
+import type { BookDef, BookId, LightMood } from '../data/types';
+import { ArtLoader, WALLPAPER } from '../scene/art';
 import { Book } from '../scene/Book';
 import { Confetti } from '../scene/Confetti';
 import { Shelf } from '../scene/Shelf';
 import { Stage } from '../scene/Stage';
+import type { Chore } from '../scene/Wall';
 import { Hud } from '../ui/Hud';
 import { Flight, type Landing } from './flight';
 import { watchGestures, type Gestures } from './gestures';
-import { keepBook } from './offline';
+import { isSavingData, keepBook } from './offline';
 import { Reader } from './Reader';
 
 type Scene = 'shelf' | 'opening' | 'reading' | 'closing' | 'returning';
@@ -70,6 +74,10 @@ const WALL_RETURNS_AT = 0.46;
 const TURNABLE = 0.35;
 const MAX_FRAME = 0.05;
 const RESIZE_PAUSE_MS = 160;
+/** Pictures fetched at once for parts of the bookcase nobody is looking at yet. */
+const ERRANDS_AT_ONCE = 3;
+/** Once the bookcase has been still this long, the reader is probably choosing a book. */
+const CHOOSING_AFTER = 0.5;
 const TABLE = new Vector3();
 const NO_CONNECTION = 'The pictures could not be loaded. Check the connection.';
 
@@ -77,7 +85,9 @@ const ignore = (): void => undefined;
 
 /** The whole experience: a shelf of books, and one book open on the table. */
 export class App {
-  private readonly art = new ArtLoader();
+  private readonly errands = new Errands(ERRANDS_AT_ONCE);
+  private readonly press: PrintQueue<Texture>;
+  private readonly art: ArtLoader;
   private readonly audio = new AudioEngine();
   private readonly confetti = new Confetti();
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -108,14 +118,25 @@ export class App {
   private curtain = 0;
   private lastFrame = 0;
   private time = 0;
+  private lastScroll = -1;
+  private stillFor = 0;
 
   constructor(canvas: HTMLCanvasElement, host: HTMLElement) {
     this.stage = new Stage(canvas, SHELF_MOOD);
-    this.art.setAnisotropy(Math.min(8, this.stage.renderer.capabilities.getMaxAnisotropy()));
+    const { renderer } = this.stage;
+    this.press = new PrintQueue({
+      print: (texture) => renderer.initTexture(texture),
+      nextFrame: (run) => window.requestAnimationFrame(run),
+      working: () => !renderer.getContext().isContextLost(),
+    });
+    this.art = new ArtLoader(this.press);
+    this.art.setAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+    canvas.addEventListener('webglcontextlost', () => this.art.lose());
+    canvas.addEventListener('webglcontextrestored', () => this.art.reprint());
     this.stage.scene.add(this.confetti.mesh);
     this.hud = new Hud(host, LIBRARY, {
       openBook: (id) => void this.openBook(id),
-      previewBook: (id) => this.shelf?.excite(id),
+      previewBook: (id) => this.previewBook(id),
       tapWall: (point) => this.tapWall(point),
       home: () => this.leave(),
       next: () => this.turn(1),
@@ -152,10 +173,11 @@ export class App {
   /** Resolves when the shelf is ready to be used. */
   async start(): Promise<void> {
     void this.audio.playMusic('music-shelf');
-    this.art.borrow('grain').then((grain) => this.stage.dressTable(grain), ignore); // Plain colour is fine too.
+    this.art.borrow(WALLPAPER).then((grain) => this.stage.dressTable(grain), ignore); // Plain colour is fine too.
     const wanted = this.bookInAddress();
     await this.layOut(wanted);
     this.lastFrame = performance.now();
+    this.press.takeTurns();
     this.stage.renderer.setAnimationLoop((now) => this.frame(now));
     if (wanted) void this.openBook(wanted);
   }
@@ -219,12 +241,12 @@ export class App {
     if (!format) return;
     this.stage.resize(width, height, format, this.hud.clearMargins(height));
     const shelf = new Shelf(this.art.folder(), { width, height }, this.calm.matches);
-    await shelf.build(books, this.stage.camera, this.stage.lensShift, this.hud.heroHeight);
-    // The books in view have to look right straight away. The others can dry while nobody is looking.
+    shelf.build(books, this.stage.camera, this.stage.lensShift, this.hud.heroHeight);
+    // What is in view has to look right straight away. The rest can wait its turn.
     const scroll = showing ? shelf.scrollFor(showing) : 0;
-    const inView = (book: Book): boolean => Math.abs(shelf.scrollFor(book.def.id) - scroll) < height * 0.75;
-    await Promise.all(books.filter(inView).map((book) => book.prepareCover()));
-    for (const book of books) if (!inView(book)) book.prepareCover().catch(ignore);
+    const { chores } = shelf;
+    const isUrgent = ({ essential, top, bottom }: Chore): boolean => essential && bottom > scroll && top < scroll + height;
+    await Promise.all(chores.filter(isUrgent).map((chore) => chore.run()));
 
     // Only now swap the new things in, so the screen is never empty.
     for (const book of this.books) book.dispose();
@@ -236,6 +258,31 @@ export class App {
     this.hud.placeBooks(shelf.measureBooks((book, at) => this.outlineOf(book, at)), shelf.height);
     this.hud.scrollTo(scroll);
     this.followScroll();
+    this.errands.clear();
+    this.errands.add([
+      ...chores.filter((chore) => !isUrgent(chore)).map((chore) => ({ run: chore.run, rank: () => this.awayFrom(chore) })),
+      ...books.map(({ def }) => this.firstPageErrand(def, shelf)),
+    ]);
+  }
+
+  /** How far a part of the bookcase is from where the reader is looking, in pixels. */
+  private awayFrom({ top, bottom, essential }: Chore): number {
+    const looking = this.hud.scrolled + this.stage.height / 2;
+    return Math.max(0, top - looking, looking - bottom) + (essential ? 0 : this.stage.height / 2);
+  }
+
+  /** Has the first page of a book waiting by the time it is tapped. Only for books the reader has stopped to look at. */
+  private firstPageErrand(def: BookDef, shelf: Shelf): Errand {
+    const rank = (): number => {
+      const away = Math.abs(shelf.scrollFor(def.id) - this.hud.scrolled);
+      const isChoosing = this.scene === 'shelf' && this.stillFor > CHOOSING_AFTER && !isSavingData();
+      return isChoosing && away < this.stage.height / 2 ? away + this.stage.height : Infinity;
+    };
+    return { run: () => this.fetchFirstPage(def), rank };
+  }
+
+  private fetchFirstPage({ ground, spreads: [first] }: BookDef): Promise<void> {
+    return this.art.fetchAhead([ground, ...(first ? spreadArt(first) : [])]);
   }
 
   /** Rebuilds for a new screen shape, then carries on from the same page. */
@@ -288,6 +335,21 @@ export class App {
     this.hud.scrollTo(this.hud.scrolled + step * window.innerHeight, !this.calm.matches);
   }
 
+  /** Notices when the reader stops scrolling, which is when they start choosing. */
+  private watchForChoosing(dt: number): void {
+    const { scrolled } = this.hud;
+    const before = this.stillFor;
+    this.stillFor = scrolled === this.lastScroll ? before + dt : 0;
+    this.lastScroll = scrolled;
+    if (before <= CHOOSING_AFTER && this.stillFor > CHOOSING_AFTER) this.errands.nudge();
+  }
+
+  private previewBook(id: BookId): void {
+    this.shelf?.excite(id);
+    const def = findBook(id);
+    if (def && !isSavingData()) this.fetchFirstPage(def).catch(ignore);
+  }
+
   /** The characters around the bookcase like to be tapped too. */
   private tapWall(point: Point): void {
     if (this.scene !== 'shelf') return;
@@ -330,6 +392,7 @@ export class App {
     const book = this.books.find((b) => b.def.id === id);
     if (this.scene !== 'shelf' || this.visit || !book) return;
     const journey = this.changePlans();
+    this.errands.pause(); // The book gets the whole connection to itself.
     this.scene = 'opening';
     this.visit = { id, page: 1 };
     this.travelling = book;
@@ -443,6 +506,7 @@ export class App {
 
   private arriveHome(from?: BookId): void {
     this.scene = 'shelf';
+    this.errands.resume();
     this.travelling = null;
     this.hud.hideReader();
     this.hud.showShelf(from);
@@ -513,6 +577,7 @@ export class App {
       land();
     }
     if (!this.rebuilding) this.followScroll();
+    if (this.scene === 'shelf') this.watchForChoosing(dt);
     this.drawCurtain(dt);
     if (this.open) this.updateOpenBook(this.open, dt);
     this.shelf?.update(dt, this.time);

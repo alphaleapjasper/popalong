@@ -56,7 +56,7 @@ export class Book {
   /** Paints the cover. The rest of the book loads when it is opened. */
   async prepareCover(): Promise<void> {
     const shown = Math.min(1, this.format.pageWidth / this.format.pageDepth / COVER_PICTURE_ASPECT);
-    const cover = await paintCover(this.def, shown);
+    const cover = await paintCover(this.def, shown, this.art);
     if (this.gone) {
       cover.dispose();
       return;

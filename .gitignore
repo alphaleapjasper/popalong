@@ -13,3 +13,4 @@ art/inbox
 art/*.zip
 art/.cut-cache.json
 art/duet-task.txt
+__pycache__/

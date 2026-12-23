@@ -106,4 +106,5 @@ export function showWholePicture(face: BufferGeometry, width: number, depth: num
   for (let i = 0; i < position.count; i += 1) {
     uv.setXY(i, 0.5 + (position.getX(i) / width - 0.5) * crop, 0.5 - position.getZ(i) / depth);
   }
+  uv.needsUpdate = true; // The book may have been on show for a while before its cover arrived.
 }

@@ -7,7 +7,7 @@ import type { Book } from './Book';
 import { Friend } from './Friend';
 import { cutoutFront } from './paper';
 import { makeRuler, type Ruler } from './ruler';
-import { Wall } from './Wall';
+import { Wall, type Chore } from './Wall';
 
 /** Who peeks over the top of each book. */
 const PEEKERS: Record<BookId, string> = {
@@ -68,6 +68,7 @@ export class Shelf {
   private ruler: Ruler | null = null;
   private wall: Wall | null = null;
   private slots: Slot[] = [];
+  private pictures: Chore[] = [];
   private friends: Friend[] = [];
   private scroll = 0;
   private nextPeek = PEEK_EVERY;
@@ -82,8 +83,13 @@ export class Shelf {
     this.root.add(this.rail);
   }
 
-  /** `hero` is the height of the sky above the first shelf, in pixels. */
-  async build(books: readonly Book[], camera: PerspectiveCamera, shiftY: number, hero: number): Promise<void> {
+  /** Every picture still to be put up. */
+  get chores(): readonly Chore[] {
+    return [...(this.wall?.chores ?? []), ...this.pictures];
+  }
+
+  /** Builds the shelves and stands the books on them. `hero` is the height of the sky above the first one, in pixels. */
+  build(books: readonly Book[], camera: PerspectiveCamera, shiftY: number, hero: number): void {
     const format = books[0]?.format;
     if (!format) return;
     const distance = camera.position.length() * NEARNESS;
@@ -103,7 +109,7 @@ export class Shelf {
     this.root.add(wall.sky);
 
     const dressing = dressingFor(plan.columns);
-    await wall.build(plan, dressing);
+    wall.build(plan, dressing);
     this.rail.add(...wall.bands.map((band) => band.group));
     books.forEach((book, i) => {
       const spot = plan.books[i];
@@ -111,12 +117,14 @@ export class Shelf {
       if (!band) return;
       const at = new Vector3(ruler.x(spot.x), ruler.y(spot.foot), plan.bookHeight * ruler.unit * STANDOFF);
       this.slots.push(this.stand(book, at, (plan.bookHeight * ruler.unit) / down, spot.foot - plan.bookHeight / 2, band.group));
+      const [top, bottom] = [spot.foot - plan.bookHeight, spot.foot];
+      this.pictures.push({ top, bottom, essential: true, run: () => book.prepareCover() });
     });
-    // Nobody waits for the friends. They turn up when their pictures arrive.
-    for (const def of dressing.friends) this.invite(def, plan, ruler, wall, hero).catch(() => undefined);
+    for (const def of dressing.friends) this.pictures.push(this.invite(def, plan, ruler, wall, hero));
   }
 
-  private async invite(def: FriendDef, plan: Bookcase, ruler: Ruler, wall: Wall, hero: number): Promise<void> {
+  /** Nobody waits for the friends. They turn up when their pictures arrive. */
+  private invite(def: FriendDef, plan: Bookcase, ruler: Ruler, wall: Wall, hero: number): Chore {
     const height = plan.bookHeight * def.size;
     const along = def.y ?? 0;
     const hangs = def.on === 'sky' || along > 0.5;
@@ -124,16 +132,19 @@ export class Shelf {
     const middle = hero * along;
     const foot = shelf ? shelf.ledge : def.on === 'sky' ? middle + height / 2 : plan.height - (plan.height - plan.floor) * along;
     const band = wall.bands[def.on === 'sky' ? 0 : def.on === 'floor' ? plan.shelves.length : def.on];
-    const friend = await Friend.make(def, { x: def.x * this.screen.width, foot, height, hangs }, ruler.unit, this.art);
-    if (!band || this.wall !== wall) {
-      friend.dispose();
-      return;
-    }
     const depth = plan.bookHeight * ruler.unit;
-    friend.root.position.set(ruler.x(def.x * this.screen.width), ruler.y(foot), depth * (shelf ? 0.25 : hangs ? 0.04 : 0.12));
-    if (hangs) wall.addThread(friend.root, height * 0.94 * ruler.unit, (def.on === 'sky' ? this.screen.height * 1.5 : foot - height - plan.floor + plan.bookHeight * 0.1) * ruler.unit);
-    band.group.add(friend.root);
-    this.friends.push(friend);
+    const run = async (): Promise<void> => {
+      const friend = await Friend.make(def, { x: def.x * this.screen.width, foot, height, hangs }, ruler.unit, this.art);
+      if (!band || this.wall !== wall) {
+        friend.dispose();
+        return;
+      }
+      friend.root.position.set(ruler.x(def.x * this.screen.width), ruler.y(foot), depth * (shelf ? 0.25 : hangs ? 0.04 : 0.12));
+      if (hangs) wall.addThread(friend.root, height * 0.94 * ruler.unit, (def.on === 'sky' ? this.screen.height * 1.5 : foot - height - plan.floor + plan.bookHeight * 0.1) * ruler.unit);
+      band.group.add(friend.root);
+      this.friends.push(friend);
+    };
+    return { top: foot - height, bottom: foot, essential: false, run };
   }
 
   private stand(book: Book, at: Vector3, scale: number, middle: number, into: Group): Slot {
@@ -155,15 +166,16 @@ export class Shelf {
     const peekFrom = height - tall * 0.62;
     peeker.position.set(0, peekFrom, -height * 0.075);
     // Nobody peeks until their picture has arrived. The shelf does not wait for them.
-    this.art.load(name).then(
-      (map) => {
-        const material = cutoutFront(map);
-        this.materials.push(material);
-        peeker.material = material;
-        peeker.visible = true;
-      },
-      () => undefined,
-    );
+    const { wall } = this;
+    const run = async (): Promise<void> => {
+      const map = await this.art.load(name);
+      if (this.wall !== wall) return;
+      const material = cutoutFront(map);
+      this.materials.push(material);
+      peeker.material = material;
+      peeker.visible = true;
+    };
+    this.pictures.push({ top: middle, bottom: middle, essential: false, run });
     holder.add(peeker);
     into.add(holder);
     return { book, holder, peeker, peekFrom, peekTo: height + tall * 0.06, middle, peek: 0, excited: 0 };
@@ -296,6 +308,7 @@ export class Shelf {
     for (const geometry of this.geometries.splice(0)) geometry.dispose();
     for (const material of this.materials.splice(0)) material.dispose();
     this.slots = [];
+    this.pictures = [];
     this.art.close();
   }
 }

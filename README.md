@@ -42,7 +42,8 @@ Set `WEBKIT_PATH` to use a Safari engine that is already installed instead of th
 
 1. `python3 tools/make_brief.py` writes an image prompt for each book that still needs pictures to `art/prompts`.
 2. Put the finished pictures, or a zip of them, in `art/inbox`.
-3. `python3 tools/sort_inbox.py` files them, then `npm run art` cuts them out and puts them in the app.
+3. `python3 tools/sort_inbox.py` files them, then `npm run art` cuts them out, puts them in the app and makes the
+   smaller copies that phones use (`public/art/small`).
 
 Character sheets are six puppets on a flat pink backing: three across, resting poses on top and tapped poses below.
 Pictures that have not been made yet show as plain paper stand-ins.
@@ -53,6 +54,13 @@ Recordings live in `art/raw-audio`. `python3 tools/build_audio.py` trims and lev
 pages, and saves the timing that lights up each word as it is read. It stops with an error if any speech would be cut off.
 
 For exact word timings, join the finished clips, transcribe the recording, and run `tools/align_words.py`.
+
+## How it stays quick
+
+- Pictures are unpacked away from the main thread, and go to the graphics chip one per frame (`src/core/print-queue.ts`).
+- Only what is in view has to arrive before the bookcase opens. The rest follows, nearest first (`src/core/errands.ts`).
+- When the reader stops scrolling, the first page of each book in view is fetched, unless their browser is saving data.
+- Phones get smaller pictures (`src/data/pictures.ts`).
 
 ## Reading without a connection
 

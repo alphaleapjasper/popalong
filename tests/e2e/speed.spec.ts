@@ -1,0 +1,118 @@
+import type { Page } from '@playwright/test';
+import { expect, openBook, pageIsOpen, shelfIsReady, snapshot, test, visit } from './helpers';
+
+const SUN = 'Wake Up, Sun!';
+
+interface Uploads {
+  /** How many pictures went to the graphics chip in each frame that had any. */
+  readonly perFrame: number[];
+  /** Pictures the browser still had to unpack while drawing. */
+  readonly packed: number;
+}
+
+/** Notes every picture handed to the graphics chip. */
+const watchUploads = async (page: Page): Promise<void> => {
+  await page.addInitScript(() => {
+    const seen = { perFrame: [] as number[], packed: 0 };
+    let inFrame = 0;
+    const request = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (run) =>
+      request((now) => {
+        inFrame = 0;
+        run(now);
+        if (inFrame) seen.perFrame.push(inFrame);
+      });
+    const upload = WebGL2RenderingContext.prototype.texSubImage2D as (...parts: unknown[]) => void;
+    WebGL2RenderingContext.prototype.texSubImage2D = function (this: WebGL2RenderingContext, ...parts: unknown[]) {
+      const source = parts.at(-1);
+      if (source instanceof HTMLImageElement) seen.packed += 1;
+      if (source instanceof ImageBitmap || source instanceof HTMLCanvasElement || source instanceof HTMLImageElement) inFrame += 1;
+      upload.apply(this, parts);
+    } as typeof WebGL2RenderingContext.prototype.texSubImage2D;
+    Object.defineProperty(window, 'uploads', { get: () => seen });
+  });
+};
+
+const uploads = (page: Page): Promise<Uploads> => page.evaluate(() => (window as never as { uploads: Uploads }).uploads);
+
+const watchPictures = (page: Page): string[] => {
+  const asked: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path.includes('/art/')) asked.push(path.split('/art/')[1] ?? '');
+  });
+  return asked;
+};
+
+test('pictures are unpacked beforehand and handed over one at a time', async ({ page }) => {
+  await watchUploads(page);
+  await visit(page);
+  const { perFrame: before } = await uploads(page);
+  await page.getByRole('button', { name: SUN }).click();
+  await pageIsOpen(page, 1);
+  await page.keyboard.press('ArrowRight');
+  await pageIsOpen(page, 2);
+  const { perFrame, packed } = await uploads(page);
+  expect(packed).toBe(0);
+  expect(perFrame.length).toBeGreaterThan(before.length);
+  expect(Math.max(...perFrame.slice(before.length))).toBe(1);
+});
+
+test('phones get small pictures and bigger screens get large ones', async ({ page }) => {
+  const asked = watchPictures(page);
+  await openBook(page, SUN);
+  const small = asked.filter((name) => name.startsWith('small/'));
+  const phone = await page.evaluate(() => Math.min(screen.width, screen.height) <= 500);
+  if (phone) expect(asked.filter((name) => !name.startsWith('small/') && !/^(view-|grain)/.test(name))).toEqual([]);
+  else expect(small).toEqual([]);
+  expect(asked.length).toBeGreaterThan(10);
+});
+
+test('the bookcase opens before everything further down has arrived', async ({ page }) => {
+  let release = (): void => undefined;
+  const held = new Promise<void>((resolve) => (release = resolve));
+  // The scenery at the very bottom.
+  await page.route('**/*night-2*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('./');
+  await page.locator('html.ready').waitFor({ timeout: 8000 });
+  await shelfIsReady(page);
+  release();
+});
+
+test.describe('without a connection', () => {
+  test.use({ expectNetworkErrors: true });
+
+  test('a book in view has its first page ready before it is tapped', async ({ page, context }) => {
+    const asked = watchPictures(page);
+    await visit(page);
+    await expect.poll(() => asked.some((name) => name.endsWith('scene-sun-1-back.webp')), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => asked.some((name) => name.endsWith('ground-sun.webp')), { timeout: 15_000 }).toBe(true);
+    await page.waitForLoadState('networkidle');
+    await context.setOffline(true);
+    await page.getByRole('button', { name: SUN }).click();
+    await pageIsOpen(page, 1);
+    expect(await snapshot(page)).toMatchObject({ scene: 'reading', ready: true });
+  });
+});
+
+test('the pictures come back if the device takes the graphics chip away', async ({ page }) => {
+  await openBook(page, SUN);
+  await page.waitForTimeout(2500); // Until the light has settled.
+  const before = await page.locator('#stage').screenshot();
+  await page.evaluate(async () => {
+    const gl = document.querySelector<HTMLCanvasElement>('#stage')?.getContext('webgl2');
+    const switcher = gl?.getExtension('WEBGL_lose_context');
+    switcher?.loseContext();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    switcher?.restoreContext();
+  });
+  await expect
+    .poll(async () => {
+      const after = await page.locator('#stage').screenshot();
+      return Math.abs(after.length - before.length) / before.length;
+    }, { timeout: 12_000 })
+    .toBeLessThan(0.08);
+});

@@ -2,7 +2,6 @@ import {
   Color,
   DirectionalLight,
   HemisphereLight,
-  MirroredRepeatWrapping,
   Mesh,
   MeshBasicMaterial,
   NoToneMapping,
@@ -97,7 +96,6 @@ export class Stage {
 
   /** Covers the table in painted paper. */
   dressTable(grain: Texture): void {
-    grain.wrapS = grain.wrapT = MirroredRepeatWrapping;
     grain.repeat.set(9, 9);
     this.table.material.map = grain;
     this.table.material.needsUpdate = true;

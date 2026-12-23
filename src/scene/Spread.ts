@@ -1,7 +1,8 @@
 import { Group, Matrix4, Mesh, PlaneGeometry, Vector3, type BufferAttribute, type Material, type Texture } from 'three';
 import { pageDirection, pageNormal, solveVFold, type Vec3 } from '../core/fold';
 import type { BookFormat } from '../core/layout';
-import { COLOUR_NAMES, type SpreadDef } from '../data/types';
+import { dyesOn } from '../data/pictures';
+import type { SpreadDef } from '../data/types';
 import { spriteInfo, type ArtFolder, type ArtLoader } from './art';
 import { Puppet } from './Puppet';
 import { cutoutBack, cutoutFront } from './paper';
@@ -57,7 +58,7 @@ export class Spread {
   }
 
   private static async assemble(def: SpreadDef, format: BookFormat, art: ArtFolder): Promise<Spread> {
-    const scene = def.scenery.startsWith('scene-') ? def.scenery : `scene-${def.scenery}`;
+    const scene = `scene-${def.scenery}`;
     const backZ = -format.pageDepth * 0.2;
     const midZ = -format.pageDepth * 0.085;
     const [backArt, midArt] = await Promise.all([art.load(`${scene}-back`), art.load(`${scene}-mid`)]);
@@ -75,10 +76,7 @@ export class Spread {
       }),
     );
     const coco = puppets.find((p) => p.def.art === 'coco');
-    if (coco) {
-      const dyes = COLOUR_NAMES.filter((c) => c !== 'rainbow' && def.puppets.some((p) => p.colour === c));
-      await Promise.all(dyes.map((c) => coco.prepare(`coco-${c}`, art)));
-    }
+    if (coco) await Promise.all(dyesOn(def).map((c) => coco.prepare(`coco-${c}`, art)));
     return new Spread(layers, puppets, art);
   }
 

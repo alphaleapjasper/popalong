@@ -1,35 +1,32 @@
-import artwork from '../data/art.json';
 import { bookcaseArt } from '../data/bookcase';
 import { LIBRARY } from '../data/library';
+import { pictureFile, pictureSize, spreadArt, type PictureSize } from '../data/pictures';
 import type { BookDef } from '../data/types';
 import voices from '../data/voice.json';
 
-const picture = (name: string): string => `./art/${name}.webp`;
 const sound = (name: string): string => `./audio/${name}.mp3`;
 const unique = (files: readonly string[]): string[] => [...new Set(files)];
 
 /** Sounds and pictures that belong to the shelf rather than to one book. */
-function sharedFiles(): string[] {
+function sharedFiles(size: PictureSize): string[] {
   const words = Object.keys(voices).filter((name) => /^(word|say)-/.test(name));
   const effects = ['music-shelf', 'page-turn', 'pop', 'tap', 'whoosh', 'found-all', 'cheer'];
-  return [...['grain', ...bookcaseArt()].map(picture), ...[...words, ...effects].map(sound)];
+  return [...['grain', ...bookcaseArt()].map((name) => pictureFile(name, size)), ...[...words, ...effects].map(sound)];
 }
 
 /** Everything one book needs to be read without a connection. */
-export function bookFiles(book: BookDef): string[] {
+export function bookFiles(book: BookDef, size: PictureSize = pictureSize()): string[] {
   const puppets = book.spreads.flatMap((spread) => spread.puppets);
-  const looks = puppets.flatMap((p) => (p.art === 'coco' ? Object.keys(artwork).filter((n) => /^coco-(?!rainbow)/.test(n)) : [`${p.art}-a`, `${p.art}-b`]));
-  const scenes = book.spreads.flatMap((spread) => [`scene-${spread.scenery}-back`, `scene-${spread.scenery}-mid`]);
   const voicesUsed = [book.titleVoice, ...book.spreads.map((s) => s.voice), ...puppets.flatMap((p) => p.say ?? [])];
   return unique([
-    ...[book.cover, book.ground, ...scenes, ...looks].map(picture),
+    ...[book.cover, book.ground, ...book.spreads.flatMap(spreadArt)].map((name) => pictureFile(name, size)),
     ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound)].map(sound),
-    ...sharedFiles(),
+    ...sharedFiles(size),
   ]);
 }
 
-export function libraryFiles(): string[] {
-  return unique(LIBRARY.flatMap(bookFiles));
+export function libraryFiles(size: PictureSize = pictureSize()): string[] {
+  return unique(LIBRARY.flatMap((book) => bookFiles(book, size)));
 }
 
 /** The page itself, with its code and lettering, which loaded before there was anything to save them. */
@@ -44,10 +41,15 @@ interface Connection {
   readonly type?: string;
 }
 
+const connectionNow = (): Connection | undefined => (navigator as Navigator & { connection?: Connection }).connection;
+
+/** Whether the reader has asked their browser to download as little as possible. */
+export const isSavingData = (): boolean => connectionNow()?.saveData === true;
+
 /** Fifteen books are a big download, so only take them all at once where that is clearly fine. */
 function hasDataToSpare(): boolean {
-  const { connection } = navigator as Navigator & { connection?: Connection };
-  if (connection?.saveData) return false;
+  const connection = connectionNow();
+  if (isSavingData()) return false;
   if (connection?.type) return connection.type === 'wifi' || connection.type === 'ethernet';
   // Browsers that do not say are treated as a computer if they have a mouse, and as a phone if not.
   return window.matchMedia('(pointer: fine)').matches;
@@ -63,7 +65,7 @@ async function keep(files: readonly string[]): Promise<void> {
 export async function startOffline(): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   await navigator.serviceWorker.register('./sw.js');
-  await keep([...appFiles(), ...sharedFiles(), ...LIBRARY.map((book) => picture(book.cover))]);
+  await keep([...appFiles(), ...sharedFiles(pictureSize()), ...LIBRARY.map((book) => pictureFile(book.cover))]);
   if (hasDataToSpare()) await keep(libraryFiles());
 }
 
