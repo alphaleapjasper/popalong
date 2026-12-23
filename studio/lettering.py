@@ -1,4 +1,4 @@
-"""The app's display font, as outlines that can be sculpted in clay."""
+"""Display fonts, as outlines that can be sculpted in clay or cut out of thick paper."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -7,19 +7,22 @@ import numpy as np
 
 from clay import Clay, Mat, d_outline
 
-FONT = Path(__file__).resolve().parent.parent / "node_modules/@fontsource/lilita-one/files/lilita-one-latin-400-normal.woff2"
+FONTS = Path(__file__).resolve().parent.parent / "node_modules/@fontsource"
+#: The app's own, and the rounder one that the film uses.
+LONDRINA = "londrina-solid/files/londrina-solid-latin-900-normal.woff2"
+LILITA = "lilita-one/files/lilita-one-latin-400-normal.woff2"
 
 
 class Letters:
-    """The app's own display font, sculpted in clay."""
+    """A display font, made solid."""
 
-    def __init__(self) -> None:
+    def __init__(self, font: str = LONDRINA) -> None:
         from fontTools.ttLib import TTFont
 
-        font = TTFont(FONT)
-        self.glyphs, self.names = font.getGlyphSet(), font.getBestCmap()
-        self.em = font["head"].unitsPerEm
-        self.advances = font["hmtx"]
+        face = TTFont(FONTS / font)
+        self.glyphs, self.names = face.getGlyphSet(), face.getBestCmap()
+        self.em = face["head"].unitsPerEm
+        self.advances = face["hmtx"]
         self.blown: dict[str, tuple] = {}
 
     def width(self, ch: str) -> float:
@@ -90,6 +93,22 @@ class Letters:
             swell = ndimage.gaussian_filter(swell, 1.6)
             self.blown[ch] = (swell, away, float(low[0]), float(low[1]), np.array([step]))
         return self.blown[ch]
+
+    def cut(self, clay: Clay, ch: str, mat: Mat, wider: float, half: float, back: float = 0.0, bone: str = "root") -> Clay:
+        """Adds a letter cut out of thick paper: flat, with an edge just soft enough to catch the light. `wider` is how far it reaches past the outline."""
+        from scipy import ndimage
+
+        _, away, x0, y0, step = self._air(ch)
+
+        def slab(p: np.ndarray) -> np.ndarray:
+            f = ndimage.map_coordinates(away, [(p[:, 0] - x0) / step[0], (p[:, 1] - y0) / step[0]], order=3, mode="nearest") - wider
+            soft = 0.014
+            e = np.stack([f + soft, np.abs(p[:, 2] - back) - (half - soft)], axis=1)
+            return np.linalg.norm(np.maximum(e, 0), axis=1) + np.minimum(e.max(axis=1), 0) - soft
+
+        every = np.vstack(self.outlines(ch))
+        low, high = every.min(axis=0) - wider - 0.05, every.max(axis=0) + wider + 0.05
+        return clay._add([(bone, mat, slab)], None, (*low, back - half - 0.05), (*high, back + half + 0.05))
 
     def lump(self, clay: Clay, ch: str, mat: Mat, rim: bool, back: float = 0.0, bone: str = "root") -> Clay:
         """Adds a letter to some clay: a letter blown up like a balloon, or the soft, slightly bigger mount behind it."""

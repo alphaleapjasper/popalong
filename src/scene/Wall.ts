@@ -16,7 +16,7 @@ import {
   type Material,
 } from 'three';
 import type { Bookcase, Screen } from '../core/bookcase';
-import type { Dressing, View } from '../data/bookcase';
+import type { Dressing, Ground, View } from '../data/bookcase';
 import { factsOf } from '../data/toys';
 import type { ArtFolder } from './art';
 import { drawing, toyMaterial } from './clay';
@@ -48,7 +48,10 @@ export interface Chore {
   readonly run: () => Promise<void>;
 }
 
-/** Everything on the bookcase that is not a book: sky, hills, trees and ledges. */
+/** The shelves are painted wood, with a paper frill. */
+const CREAM = '#fff0d3';
+
+/** Everything on the bookcase that is not a book: sky, hills, trees and shelves. */
 export class Wall {
   readonly bands: Band[] = [];
   /** The scenery, in case only some of it is needed straight away. */
@@ -81,8 +84,9 @@ export class Wall {
       const behind = this.recess(band.group, bookHeight);
       this.addSky(behind, from, ledge + bookHeight * 0.16, view.sky, next.sky, i === 0);
       this.addHills(behind, view, ledge, bookHeight, i);
-      this.addLedge(band.group, view, ledge, bookHeight, i);
-      this.furnish(behind, view, start, ledge, bookHeight, 0.1);
+      this.addShelf(band.group, ledge, bookHeight);
+      // Lower down, the shelf above is in the way of the top of the sky.
+      this.furnish(behind, view, i ? start + (ledge - start) * 0.14 : start, ledge, bookHeight, 0.1);
     });
     const { floor } = dressing;
     const from = plan.floor - bookHeight * 0.16;
@@ -91,7 +95,7 @@ export class Wall {
     const behind = this.recess(ground.group, bookHeight);
     this.addSky(behind, from, plan.height + this.screen.height, floor.sky, '#1d2152', false);
     this.addHills(behind, floor, foot, bookHeight * 1.05, 11);
-    this.addLedge(ground.group, floor, foot, bookHeight * 1.6, 12);
+    this.addTurf(ground.group, floor, foot, bookHeight * 1.6, 12);
     this.furnish(behind, floor, from, foot, bookHeight, 0.18);
   }
 
@@ -146,17 +150,18 @@ export class Wall {
       const shape = new Shape();
       const steps = 60;
       const top = (x: number): number => tall * (0.66 + 0.24 * Math.sin((x / size) * 1.7 + seed * 2.1 + row * 2) + 0.12 * Math.sin((x / size) * 4.3 + seed + row));
-      shape.moveTo(-width / 2, -size * 0.05);
+      shape.moveTo(-width / 2, 0);
       for (let i = 0; i <= steps; i += 1) {
         const x = (i / steps - 0.5) * width;
         shape.lineTo(x, top(x));
       }
-      shape.lineTo(width / 2, -size * 0.05);
+      shape.lineTo(width / 2, 0);
       shape.closePath();
       const soft = size * 0.035;
       const geometry = this.keep(new ExtrudeGeometry(shape, { depth: size * 0.03, bevelEnabled: true, bevelThickness: soft, bevelSize: soft, bevelSegments: 5, curveSegments: 2 }));
       const hill = new Mesh(geometry, this.matt(colour));
-      hill.position.set(0, y(ledge) - soft, -size * 0.06 + row * size * 0.045);
+      // Its foot is hidden inside the shelf, and must not show underneath.
+      hill.position.set(0, y(ledge) + soft * 0.7 - size * 0.02, -size * 0.06 + row * size * 0.045);
       hill.receiveShadow = true;
       hill.castShadow = row > 0;
       into.add(hill);
@@ -167,8 +172,47 @@ export class Wall {
     return this.keep(new MeshStandardMaterial({ color: colour, roughness: 0.92 }));
   }
 
-  /** A thick wooden shelf with turf spilling over its edge. */
-  private addLedge(into: Group, view: View, at: number, bookHeight: number, seed: number): void {
+  /** A thick shelf with a scalloped frill along its edge. It stays quiet, because the covers are what matters. */
+  private addShelf(into: Group, at: number, bookHeight: number): void {
+    const { unit, y } = this.ruler;
+    const size = bookHeight * unit;
+    const width = this.screen.width * unit * SPARE;
+    const [thick, deep, back] = [size * 0.05, size * 0.3, size * RECESS];
+    const cream = this.matt(CREAM);
+    const soft = thick * 0.3;
+    const side = new Shape();
+    side.moveTo(-width / 2, 0);
+    side.lineTo(width / 2, 0);
+    side.lineTo(width / 2, thick - soft * 2);
+    side.lineTo(-width / 2, thick - soft * 2);
+    side.closePath();
+    const board = new Mesh(this.keep(new ExtrudeGeometry(side, { depth: deep + back - soft * 2, bevelEnabled: true, bevelThickness: soft, bevelSize: soft, bevelSegments: 6 })), cream);
+    board.position.set(0, y(at) - thick + soft, soft - back);
+
+    const count = Math.max(6, Math.round((this.screen.width * unit) / (size * 0.16)));
+    const step = (this.screen.width * unit * 1.02) / count;
+    const spare = Math.ceil((width / step - count) / 2);
+    const left = -(count / 2 + spare) * step;
+    const frill = new Shape();
+    frill.moveTo(left, 0);
+    for (let i = 0; i < count + spare * 2; i += 1) {
+      const x = left + i * step;
+      frill.absarc(x + step / 2, -thick * 0.3, step / 2, Math.PI, Math.PI * 2, false);
+    }
+    frill.lineTo(-left, 0);
+    frill.closePath();
+    const puff = thick * 0.1;
+    const trim = new Mesh(this.keep(new ExtrudeGeometry(frill, { depth: thick * 0.08, bevelEnabled: true, bevelThickness: puff, bevelSize: puff, bevelSegments: 4, curveSegments: 20 })), cream);
+    trim.position.set(0, y(at) - thick * 0.72, deep - thick * 0.42);
+    for (const mesh of [board, trim]) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      into.add(mesh);
+    }
+  }
+
+  /** The ground at the very bottom, with grass spilling over its edge. */
+  private addTurf(into: Group, view: Ground, at: number, bookHeight: number, seed: number): void {
     const { unit, y } = this.ruler;
     const size = bookHeight * unit;
     const width = this.screen.width * unit * SPARE;
@@ -220,8 +264,8 @@ export class Wall {
     this.plantFlowers(into, view, at, bookHeight, seed, width, deep);
   }
 
-  /** A few flowers along the front of a shelf. */
-  private plantFlowers(into: Group, view: View, at: number, bookHeight: number, seed: number, width: number, front: number): void {
+  /** A few flowers along the front of the ground. */
+  private plantFlowers(into: Group, view: Ground, at: number, bookHeight: number, seed: number, width: number, front: number): void {
     const { unit, y } = this.ruler;
     const size = bookHeight * unit;
     const random = dice(seed * 13 + 5);

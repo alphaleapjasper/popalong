@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "studio"))
 import bake  # noqa: E402
 from clay import *  # noqa: E402,F403
-from lettering import Letters  # noqa: E402
+from lettering import LILITA, Letters  # noqa: E402
 
 OUT = HERE / "models"
 GLYPHS = string.ascii_letters + string.digits + "!?.,$'-"
@@ -26,7 +26,7 @@ MOUNT = Mat("#ffffff", rough=0.45, fuzz=0.15)
 
 def glyph(job: tuple[str, bool]) -> tuple[str, float]:
     ch, rim = job
-    letters = Letters()
+    letters = Letters(LILITA)
     m = Model(f"g-{ord(ch)}-{'mount' if rim else 'face'}", yaw=0)
     letters.lump(m.clay(k=0.004, detail=120, tris=3000 if rim else 6000, joint=0.01), ch, MOUNT if rim else WHITE_CLAY, rim, back=-0.11 if rim else 0.0)
     save(m)

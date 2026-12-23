@@ -94,27 +94,23 @@ button {
   white-space: nowrap;
 }
 
-/* Hidden, not gone: it keeps the space where the clay letters stand. */
+/* Hidden, not gone: it keeps the space where the real letters stand. */
 .masthead.sculpted .letter {
   opacity: 0;
 }
 
-/* A fat clay letter on a pale mount. */
+/* A scrap of coloured paper on a pale mount, cut into a letter. */
 .letter {
   position: relative;
   display: inline-block;
-  font-family: 'Lilita One', Andika, sans-serif;
+  font-family: 'Londrina Solid', Andika, sans-serif;
   font-weight: 900;
   line-height: 1;
   color: var(--ink);
   rotate: var(--tilt);
-  -webkit-text-stroke: 0.17em var(--paper);
+  -webkit-text-stroke: 0.15em var(--paper);
   paint-order: stroke fill;
-  text-shadow:
-    0 0.025em 0 #ecd6ae,
-    0 0.05em 0 #dfc394,
-    0 0.075em 0 #cfb07e,
-    0 0.13em 0.1em rgb(38 18 58 / 38%);
+  filter: drop-shadow(0 0.045em 0.02em rgb(38 18 58 / 38%));
   margin-inline: 0.012em;
 }
 

@@ -150,15 +150,15 @@ export function paintLabel(canvas: HTMLCanvasElement, width: number, height: num
   });
 }
 
-export const LETTER_FONT = '"Lilita One", Andika, sans-serif';
+export const LETTER_FONT = '"Londrina Solid", Andika, sans-serif';
 /** Room round a letter for its mount and shadow, as a share of the font size. */
 export const LETTER_SPILL = 0.3;
 
-/** One plump letter on a pale mount. Returns how wide it is, without the spill. */
+/** One letter cut out of coloured paper, on a pale mount. Returns how wide it is, without the spill. */
 export function paintLetter(canvas: HTMLCanvasElement, letter: string, colour: string, size: number): number {
   const measure = canvas.getContext('2d');
   if (!measure) return 0;
-  const font = `${size}px ${LETTER_FONT}`;
+  const font = `900 ${size}px ${LETTER_FONT}`;
   measure.font = font;
   const wide = measure.measureText(letter).width;
   const spill = size * LETTER_SPILL;
@@ -171,21 +171,14 @@ export function paintLetter(canvas: HTMLCanvasElement, letter: string, colour: s
   pen.lineJoin = 'round';
   const [x, y] = [spill, spill + size * 0.9];
   pen.save();
-  pen.shadowColor = SHADOW;
-  pen.shadowBlur = size * 0.1 * sharpness();
-  pen.shadowOffsetY = size * 0.07 * sharpness();
-  pen.lineWidth = size * 0.2;
-  pen.strokeStyle = '#e3c795';
-  pen.strokeText(letter, x, y + size * 0.05);
-  pen.restore();
-  pen.lineWidth = size * 0.2;
+  pen.shadowColor = 'rgba(38, 18, 58, 0.42)';
+  pen.shadowBlur = size * 0.06 * sharpness();
+  pen.shadowOffsetY = size * 0.05 * sharpness();
+  pen.lineWidth = size * 0.16;
   pen.strokeStyle = '#fffaf0';
   pen.strokeText(letter, x, y);
-  const face = pen.createLinearGradient(0, y - size * 0.75, 0, y);
-  face.addColorStop(0, mix(colour, '#ffffff', 0.34));
-  face.addColorStop(0.42, colour);
-  face.addColorStop(1, mix(colour, '#3a0a3a', 0.26));
-  pen.fillStyle = face;
+  pen.restore();
+  pen.fillStyle = colour;
   pen.fillText(letter, x, y);
   return wide;
 }

@@ -33,7 +33,7 @@ if you cannot run the rest, say so in the pull request.
 The sound tools in `tools` are only needed if you change recordings. They use Python 3 with `numpy`, and
 `ffmpeg`.
 
-The characters, scenery and covers are made by the scripts in `studio`. The README explains how to change them.
+The characters and scenery are sculpted by the scripts in `studio`, which also puts the titles on the painted covers. The README explains how to change them.
 
 ## Changing a story
 

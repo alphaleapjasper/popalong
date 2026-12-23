@@ -12,14 +12,16 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "models": "python3 studio/build.py",
-    "covers": "python3 studio/covers.py"
+    "covers": "node studio/covers.mjs",
+    "icon": "python3 studio/covers.py --icon"
   },
   "dependencies": {
     "@fontsource/andika": "^5.3.1",
-    "@fontsource/lilita-one": "^5.3.1",
+    "@fontsource/londrina-solid": "^5.3.1",
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@fontsource/lilita-one": "^5.3.1",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
     "@gltf-transform/functions": "^4.5.1",
