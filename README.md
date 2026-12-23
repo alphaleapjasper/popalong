@@ -71,9 +71,7 @@ site to be on `https` or `localhost`.
 
 Bug reports, story ideas, code and pictures are all welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to start.
 
-<!-- Uncomment once the Buy Me a Coffee page exists, and put its name in place of YOUR_PAGE_NAME here and in .github/FUNDING.yml.
-If your family enjoys Popalong, you can [buy me a coffee](https://buymeacoffee.com/YOUR_PAGE_NAME). It is never expected.
--->
+If your family enjoys Popalong, you can [buy me a coffee](https://buymeacoffee.com/doufulai). It is never expected.
 
 ## License
 
