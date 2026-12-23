@@ -97,7 +97,8 @@ export interface LightMood {
 
 export interface SpreadDef {
   readonly text: string;
-  readonly voice: string;
+  /** The page read aloud. Leave it out until there is a recording, and the page is silent. */
+  readonly voice?: string;
   /** Two-layer scenery sprite base: `<scenery>-back` and `<scenery>-mid`. */
   readonly scenery: string;
   readonly mood: LightMood;
@@ -115,7 +116,8 @@ export interface BookDef {
   readonly cover: string;
   readonly ground: string;
   readonly music: string;
-  readonly titleVoice: string;
+  /** The title read aloud, once there is a recording. */
+  readonly titleVoice?: string;
   readonly theme: {
     readonly board: string;
     readonly letters: readonly string[];
