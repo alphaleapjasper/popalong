@@ -12,8 +12,13 @@ import widths from './models/widths.json';
 
 export { THREE, toyMaterial, toyUniforms };
 export const FPS = 60;
-export const [W, H] = [1920, 1080];
 const query = new URLSearchParams(location.search);
+/** The vertical film, for phones. The same story and the same actors, on a stage that is built upwards. */
+export const TALL = query.has('tall');
+export const pick = (wide, tall) => (TALL ? tall : wide);
+export const [W, H] = pick([1920, 1080], [1080, 1920]);
+/** The shape of screen the books are opened on. A phone gets narrower pages, with taller scenery. */
+export const SHAPE = pick(1.7, 0.5);
 export const SCALE = Number(query.get('scale') ?? 1);
 
 // --- easing and springs ---------------------------------------------------------------------
@@ -88,7 +93,7 @@ stage.setSharpness = () => {
 stage.setSharpness();
 stage.lamp.shadow.mapSize.setScalar(SCALE < 0.6 ? 2048 : 4096);
 stage.lights.material.uniforms.uAspect.value = W / H;
-stage.backcloth.material.uniforms.uShape.value.set(1.25, 1);
+stage.backcloth.material.uniforms.uShape.value.set(...pick([1.25, 1], [0.72, 1.05]));
 
 const press = new PrintQueue({ print: (job) => job(), nextFrame: (run) => run(), working: () => true });
 export const art = new ArtLoader(press, (texture) => renderer.initTexture(texture));
