@@ -87,8 +87,8 @@ npm run covers -- lion --draft    # a quick look at one
 npm run covers -- --icon          # the picture for phones and tabs
 ```
 
-`studio/covers.py` sets up the same models in Blender and renders them with Cycles. Keep anything important in the middle
-70% of the picture, because upright phones trim the sides.
+`studio/covers.py` sets up the same models in Blender and renders them with Cycles, once wide and once tall. Upright phones
+show the tall one. Add `--only=tall` or `--only=wide` to make just one.
 
 The flat paper artwork this edition replaced is kept in `art/paper-edition`. The app does not use it.
 
@@ -111,6 +111,8 @@ For exact word timings, join the finished clips, transcribe the recording, and r
 - Everything a book puts on the graphics chip is taken off again when the book goes back. A test checks this.
 - Only what is in view has to arrive before the bookcase opens. The rest follows, nearest first (`src/core/errands.ts`).
 - When the reader stops scrolling, the first page of each book in view is fetched, unless their browser is saving data.
+- Words and buttons are painted on small canvases (`src/ui/paint.ts`), because dark modes repaint ordinary page colours and
+  can leave dark words on a dark label.
 - Phones get simpler models, half the size (`src/data/files.ts`).
 - Readers who ask their device for less movement get a still camera, no breeze and no sparkles.
 
