@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, openBook, pageIsOpen, shelfIsReady, snapshot, test, visit } from './helpers';
+import { everybodyIsHere, expect, openBook, pageIsOpen, shelfIsReady, test, visit } from './helpers';
 
 const SUN = 'Wake Up, Sun!';
 
@@ -95,7 +95,7 @@ test.describe('without a connection', () => {
     await context.setOffline(true);
     await page.getByRole('button', { name: SUN }).click();
     await pageIsOpen(page, 1);
-    expect(await snapshot(page)).toMatchObject({ scene: 'reading', ready: true });
+    await everybodyIsHere(page);
   });
 });
 

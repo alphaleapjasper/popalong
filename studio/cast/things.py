@@ -107,7 +107,9 @@ def _land(p: np.ndarray, seed: float, scale: float = 5.0) -> np.ndarray:
 @toy
 def earth() -> Model:
     m, c = _world("earth", Mat("#3f97e8", rough=0.3, glow=0.12, fuzz=0.5))
-    c.patch(lambda p: 0.03 - _land(p, 1.4), Mat("#66bf4f", rough=0.7, glow=0.08, fuzz=0.6))
+    # Mostly sea, because the story says that the Earth looks small and blue. The face has the ocean to itself.
+    lands = ((-0.33, 0.77, 0.27, 0.16), (-0.31, 0.24, 0.3, 0.12), (0.36, 0.7, 0.27, 0.14), (0.4, 0.4, 0.27, 0.1), (0.05, 0.6, -0.5, 0.24), (-0.4, 0.45, -0.3, 0.13))
+    c.patch(lambda p: np.min([d_ball(p, (x, y, z), r) for x, y, z, r in lands], axis=0) - 0.24 * _land(p, 1.4, 5), Mat("#66bf4f", rough=0.7, glow=0.08, fuzz=0.6))
     c.patch(lambda p: 0.93 - p[:, 1] + 0.02 * np.sin(p[:, 0] * 22), Mat("#ffffff", rough=0.6, glow=0.1))
     sky = m.clay(k=0.02, detail=92, tris=1700, joint=0.01)
     ring_ = m.bone("spinsky", (0, 0.5, 0), "body")

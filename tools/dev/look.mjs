@@ -1,4 +1,4 @@
-// Takes screenshots of the running app: node tools/dev/look.mjs <out-dir> <book[:page]|shelf[:scroll]>... [--size=WxH] [--tap=id] [--after=ms] [--look=0] [--port=5199]
+// Takes screenshots of the running app: node tools/dev/look.mjs <out-dir> <book[:page]|shelf[:scroll]>... [--size=WxH] [--tap=id] [--after=ms] [--settle=ms] [--look=0] [--port=5199]
 // It runs in the plainest look until everything has settled, then draws one frame in the look that was asked for.
 import { chromium } from 'playwright-core';
 

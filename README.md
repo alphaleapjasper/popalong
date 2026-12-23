@@ -67,7 +67,7 @@ A GLB made in Blender or any other program works too, if it uses the same bone n
 ## Change the covers
 
 ```bash
-npm run covers                    # all of them, about two minutes each
+npm run covers                    # all of them, a few minutes each
 npm run covers -- lion --draft    # a quick look at one
 npm run covers -- --icon          # the picture for phones and tabs
 ```
@@ -91,6 +91,9 @@ For exact word timings, join the finished clips, transcribe the recording, and r
   turned.
 - `src/core/pace.ts` times the frames. If the device cannot keep up, it steps down: first a softer picture, then no glow or
   soft focus, then simpler shadows. Add `?look=0` (everything) to `?look=3` (plainest) to the address to choose for yourself.
+- A computer without a graphics chip gets smooth clay in a softer picture, without reflections (`drawing.byHand` in
+  `src/scene/clay.ts`).
+- Everything a book puts on the graphics chip is taken off again when the book goes back. A test checks this.
 - Only what is in view has to arrive before the bookcase opens. The rest follows, nearest first (`src/core/errands.ts`).
 - When the reader stops scrolling, the first page of each book in view is fetched, unless their browser is saving data.
 - Phones get simpler models, half the size (`src/data/files.ts`).
