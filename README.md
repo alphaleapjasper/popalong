@@ -66,3 +66,16 @@ For exact word timings, join the finished clips, transcribe the recording, and r
 
 A book is saved on the device when it is opened. On Wi-Fi, or on a computer, the whole library is saved. This needs the
 site to be on `https` or `localhost`.
+
+## Join in
+
+Bug reports, story ideas, code and pictures are all welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to start.
+
+<!-- Uncomment once the Buy Me a Coffee page exists, and put its name in place of YOUR_PAGE_NAME here and in .github/FUNDING.yml.
+If your family enjoys Popalong, you can [buy me a coffee](https://buymeacoffee.com/YOUR_PAGE_NAME). It is never expected.
+-->
+
+## License
+
+The code and the words of the stories are under the [MIT License](LICENSE). The pictures and recordings have their own
+terms, in [ASSETS.md](ASSETS.md).
