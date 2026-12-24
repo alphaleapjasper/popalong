@@ -694,11 +694,11 @@ def baby_rex() -> Model:
     p.tint(dark * ~(feet | mouth), "#4c3a20", 0.7)
     p.long = np.where(feet | mouth, 0, 0.055 * (1 - 0.62 * head_))
     p.bare(feet, Mat("#ffffff", rough=0.56, fuzz=0, stuff="scales"))
-    eyes_ = [(*q[:3], 0.036) for q in _on_skin(p, *(neck_ + (vec((0.08, 0.815, 1.12)) - neck_) * size), 0.036)]
+    eyes_ = [(*q[:3], 0.044) for q in _on_skin(p, *(neck_ + (vec((0.08, 0.815, 1.12)) - neck_) * size), 0.044)]
     look(m, p, iris="#c08c20", pupil=26, ring=68, lid=hide("#6c5838", 0.6), rim=hide("#2c2014", 0.5), at=eyes_, ways=[(1, 0.05, 0.42), (-1, 0.05, 0.42)], looks=("open", "shut"))
-    m.pose("a", jaw=(-20, 0, 0), neck=(-4, 0, 0))
+    m.pose("a", jaw=(-31, 0, 0), neck=(-4, 0, 0))
     fold = {f"leg{t}": (-34, 0, s * 8) for s, t in LR} | {f"knee{t}": (52, 0, 0) for t in "LR"}
-    m.pose("b", body=dict(t=(0, -0.24, 0)), jaw=(-20, 0, 0), neck=(20, 0, 0), head=(16, 0, 12), tail1=(0, 34, 0), tail2=(0, 30, 0), **fold)
+    m.pose("b", body=dict(t=(0, -0.24, 0)), jaw=(-31, 0, 0), neck=(20, 0, 0), head=(16, 0, 12), tail1=(0, 34, 0), tail2=(0, 30, 0), **fold)
     return m
 
 

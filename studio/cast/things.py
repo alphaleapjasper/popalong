@@ -269,48 +269,71 @@ def saturn() -> Model:
     return m
 
 
-def _rocket(name: str, port: float) -> Model:
-    m = _plain(name, 0, 0.45)
-    white, red, alloy = paintwork("#dcd8d0", 0.28), paintwork("#a01c14", 0.24), steel("#a8acb0", 0.3)
-    prof = [(0.0, 0.16), (0.125, 0.16), (0.142, 0.17), (0.17, 0.27), (0.181, 0.4), (0.178, 0.52), (0.16, 0.66), (0.128, 0.79), (0.084, 0.895), (0.044, 0.955), (0.014, 0.992), (0, 0.998)]
-    line = curve([(x, y, 0) for x, y in prof[2:-1]], 60)
-    ys, rs = line[:, 1], line[:, 0]
-    hull = lathe([(0, 1.0)] + [(float(x), float(y)) for x, y, _ in line[::-1]] + [(0.125, 0.16), (0, 0.16)], 72, 40)
-    y = hull.v[:, 1]
-    a = np.arctan2(hull.v[:, 0], hull.v[:, 2])
-    chequer = (np.floor(a / (2 * math.pi) * 12) % 2 == 0) & (np.abs(y - 0.245) < 0.034)
-    tone = np.where((y > 0.795)[:, None], np.array(red.rgb), np.array(white.rgb))
-    tone = np.where(chequer[:, None], np.array([0.02, 0.02, 0.022]), tone)
-    m.solid("torso", Mat("#ffffff", rough=0.26, fuzz=0, stuff="metal"), Solid(hull.v, hull.n, hull.f, tone.astype(F)))
-    wide = lambda h: float(np.interp(h, ys, rs))  # noqa: E731
-    for h in (0.29, 0.43, 0.57, 0.7, 0.795):  # Plates, held on with rows of rivets.
-        m.solid("torso", alloy if h in (0.29, 0.795) else Mat("#6c6860", rough=0.5, fuzz=0), ring(wide(h) + 0.0002, 0.0042 if h in (0.29, 0.795) else 0.0014, 72, 7).moved((0, h, 0)))
-        for i in range(36):
-            t = i * 2 * math.pi / 36
-            m.solid("torso", alloy, sphere((0.0026, 0.0026, 0.0026), 5).moved((math.sin(t) * wide(h + 0.012), h + 0.012, math.cos(t) * wide(h + 0.012))))
-    for i in range(4):
-        t = math.radians(i * 90 + 45)
-        out = vec((math.sin(t), 0, math.cos(t)))
-        shape = blob([(0.12, 0.44), (0.2, 0.33), (0.27, 0.16), (0.29, 0.0), (0.262, -0.005), (0.215, 0.09), (0.13, 0.175)], 36)
-        g = m.clay(k=0.004, detail=90, tris=900, joint=0.006)
-        g.slab("torso", (0, 0, 0), shape, 0.0115, red, (0, math.degrees(t) - 90, 0), soft=0.01)
-        m.solid("torso", alloy, rod([tuple(out * 0.292 + UP * 0.045), tuple(out * 0.29 - UP * 0.0)], 0.009, 8, 1))
-    bell = lathe([(0.05, 0.17), (0.055, 0.14), (0.078, 0.1), (0.104, 0.05), (0.112, 0.03), (0.107, 0.03), (0.098, 0.05), (0.072, 0.1), (0.048, 0.14), (0, 0.145)][::-1], 40, 40)
-    m.solid("torso", steel("#7c7670", 0.34), bell)
-    for k in range(5):
-        h = 0.05 + k * 0.022
-        m.solid("torso", steel("#8c8680", 0.34), ring(float(np.interp(h, [0.03, 0.05, 0.1, 0.14], [0.112, 0.104, 0.078, 0.055])) + 0.001, 0.0026, 40, 6).moved((0, h, 0)))
-    for h, q in ((port, 0.052), (port - 0.17, 0.034)):  # Portholes, in brass.
-        z = wide(h)
-        lean = math.degrees(math.atan2(wide(h - 0.02) - wide(h + 0.02), 0.04))
-        f = turn((-lean, 0, 0))
-        p = vec((0, h, z - 0.004))
-        m.solid("torso", BRASS, ring(q, q * 0.2, 40, 11, "z").moved(p, f))
-        m.solid("torso", GLASS, sphere((q * 0.94, q * 0.94, q * 0.34), 26).moved(p, f))
-        for i in range(10):
-            t = i * math.pi / 5
-            m.solid("torso", steel("#e0c488", 0.2), sphere(q * 0.075, 6).moved(p + f @ vec((math.sin(t) * q, math.cos(t) * q, q * 0.19))))
-    m.solid("torso", alloy, rod([(0, 0.995, 0), (0, 1.06, 0)], [0.005, 0.0012], 7, 2))
+def _rocket(name: str) -> Model:
+    """A rocket for a crew, as they are now: a core in bare orange foam, two white boosters, and a capsule under its escape tower."""
+    m = _plain(name, 24, 0.45)
+    foam, white, soot = Mat("#a8592a", rough=0.92, fuzz=0, stuff="plaster"), paintwork("#dcdcd8", 0.4), paintwork("#1c1c1e", 0.5)
+    alloy, dark = steel("#a0a4a8", 0.34), steel("#54504c", 0.42)
+
+    def stack(mat: Mat, points: Sequence[tuple[float, float]], at: Vec = (0, 0, 0), sides: int = 64, crease: float = 28) -> None:
+        m.solid("torso", mat, lathe([(r, y) for r, y in points][::-1], sides, crease).moved(at))
+
+    def hoops(mat: Mat, r: float, ys: Sequence[float], thick: float, at: Vec = (0, 0, 0)) -> None:
+        for y in ys:
+            m.solid("torso", mat, ring(r, thick, 56, 6).moved((at[0], y, at[2])))
+
+    def bell(at: Vec, r: float, high: float) -> None:
+        shape = [(r * 0.34, high), (r * 0.36, high * 0.86), (r * 0.58, high * 0.62), (r * 0.84, high * 0.28), (r, 0.0), (r * 0.94, 0.0), (r * 0.78, high * 0.28), (r * 0.5, high * 0.62), (0, high * 0.8)]
+        m.solid("torso", dark, lathe(shape[::-1], 30, 40).moved(at))
+        for k in range(4):
+            t = 0.1 + k * 0.17
+            m.solid("torso", alloy, ring(float(np.interp(t, [0, 0.28, 0.62, 0.86], [r, r * 0.84, r * 0.58, r * 0.36])) + 0.0006, 0.0011, 30, 5).moved((at[0], at[1] + high * t, at[2])))
+
+    # The core: ribbed in the middle, with a dome at either end.
+    core = 0.078
+    stack(foam, [(0, 0.095), (core * 0.8, 0.1), (core, 0.125), (core, 0.635), (core * 0.97, 0.652), (0, 0.655)])
+    hoops(foam, core, np.linspace(0.33, 0.41, 9), 0.0022)
+    hoops(alloy, core + 0.0005, (0.126, 0.325, 0.418, 0.634), 0.0018)
+    stack(soot, [(0, 0.085), (core * 0.86, 0.085), (core * 1.02, 0.1), (core * 1.01, 0.124), (0, 0.125)])
+    for a in range(4):
+        t = math.radians(45 + 90 * a)
+        bell((math.sin(t) * 0.043, 0.032, math.cos(t) * 0.043), 0.028, 0.062)
+    for s in (-1, 1):  # Pipes down the side of the tank.
+        m.solid("torso", alloy, rod([(s * 0.03, 0.6, core + 0.004), (s * 0.03, 0.14, core + 0.004), (s * 0.026, 0.11, core * 0.7)], 0.0036, 8, 20))
+    m.solid("torso", white, block((0.0045, 0.235, 0.004), 0.002).moved((0, 0.37, core + 0.002)))
+    # The stage above, and the ship on top of it.
+    stack(white, [(0, 0.652), (core * 0.98, 0.652), (core * 0.98, 0.668), (0.058, 0.726), (0.058, 0.786), (0.061, 0.79), (0.061, 0.806), (0, 0.808)])
+    hoops(alloy, 0.0585, (0.728, 0.756, 0.785), 0.0011)
+    hoops(alloy, core * 0.982, (0.654, 0.667), 0.0013)
+    stack(white, [(0, 0.806), (0.0605, 0.808), (0.06, 0.816), (0.046, 0.86), (0.022, 0.892), (0.0105, 0.905), (0, 0.906)])
+    stack(white, [(0, 0.904), (0.0095, 0.905), (0.0085, 0.925), (0.0085, 0.978), (0.006, 0.988), (0.0015, 1.0), (0, 1.0)], sides=24)
+    hoops(soot, 0.0092, (0.93, 0.95, 0.97), 0.0012)
+    for a in range(4):  # The motors that would pull the crew away.
+        t = math.radians(45 + 90 * a)
+        m.solid("torso", dark, rod([(math.sin(t) * 0.0085, 0.926, math.cos(t) * 0.0085), (math.sin(t) * 0.02, 0.914, math.cos(t) * 0.02)], [0.0026, 0.0042], 10, 3))
+    for s in (-1, 1):
+        p = vec((s * 0.018, 0.846, 0.0475))
+        m.solid("torso", GLASS, sphere((0.0075, 0.0085, 0.003), 14).moved(p, (-20, s * 20, 0)))
+        m.solid("torso", alloy, ring(0.0085, 0.0014, 22, 6, "z").moved(p, (-20, s * 20, 0)))
+    # The boosters.
+    for s in (-1, 1):
+        at, r = (s * 0.127, 0, 0), 0.0425
+        stack(white, [(0, 0.09), (r * 1.18, 0.09), (r * 1.18, 0.104), (r, 0.128), (r, 0.575), (r * 0.97, 0.58), (r * 0.72, 0.616), (r * 0.3, 0.655), (0, 0.664)], at)
+        hoops(alloy, r + 0.0004, (0.13, 0.214, 0.298, 0.382, 0.466, 0.55, 0.576), 0.0013, at)
+        for y in (0.196, 0.532):
+            stack(soot, [(r + 0.0007, y), (r + 0.0007, y + 0.016)], at)
+        bell((at[0], 0.03, 0), 0.033, 0.07)
+        for y, high in ((0.13, 0.0), (0.56, 0.02)):  # What holds them on.
+            for z in (-0.028, 0.028):
+                m.solid("torso", alloy, rod([(s * (0.127 - r * 0.7), y, z), (s * core * 0.93, y + high, z * 0.9)], 0.0042, 8, 1))
+        for a in range(8):  # Chequers, for the cameras to follow.
+            t = math.radians(a * 45)
+            if a % 2 == 0:
+                m.solid("torso", soot, block((0.0085, 0.011, 0.0008), 0.0004).moved((at[0] + math.sin(t) * (r + 0.0006), 0.44, math.cos(t) * (r + 0.0006)), (0, math.degrees(t), 0)))
+    for a in range(8):
+        t = math.radians(a * 45 + 22)
+        if a % 2 == 0:
+            m.solid("torso", soot, block((0.013, 0.013, 0.0008), 0.0004).moved((math.sin(t) * (0.0587), 0.742, math.cos(t) * 0.0587), (0, math.degrees(t), 0)))
     return m
 
 
@@ -319,25 +342,27 @@ def _blaze(hexed: str, size: float) -> Mat:
     return Mat(hexed, rough=1, glow=0.95, fuzz=0, stuff="vapour", hair=size)
 
 
-def _exhaust(m: Model, bone: str, long: float, wide: float) -> None:
+def _exhaust(m: Model, bone: str, long: float, wide: float, x: float = 0.0) -> None:
     """Fire from a rocket engine: white-hot in the middle, with knots of shock in it."""
     c = m.clay(k=0.02, detail=80, tris=1800, joint=0.01)
     for r, h, hexed in ((wide, long, "#ff6414"), (wide * 0.66, long * 0.8, "#ffa03c"), (wide * 0.36, long * 0.55, "#ffe8b8")):
-        c.tube(bone, [(0, 0.06, 0), (0, 0.04 - h * 0.45, 0), (0, 0.04 - h, 0)], [r * 0.9, r * 0.8, r * 0.14], _blaze(hexed, r * 0.62), 10, k=0.0)
+        c.tube(bone, [(x, 0.06, 0), (x, 0.04 - h * 0.45, 0), (x, 0.04 - h, 0)], [r * 0.9, r * 0.8, r * 0.14], _blaze(hexed, r * 0.62), 10, k=0.0)
     g = np.random.default_rng(4)
     for i in range(34):
         a, u = g.uniform(0, 6.283), g.random()
         r = wide * (0.55 + 0.5 * u)
         y = 0.04 - long * (0.5 + 0.62 * u)
         q = g.uniform(0.004, 0.011)
-        m.solid(bone, Mat("#ff9c3c", rough=0.6, glow=0.95, fuzz=0), rod([(math.sin(a) * r * 0.7, y + q * 4, math.cos(a) * r * 0.7), (math.sin(a) * r * 0.8, y, math.cos(a) * r * 0.8), (math.sin(a) * r, y - q * 4, math.cos(a) * r)], [0.0005, q * 0.5, 0.0005], 5, 5))
+        m.solid(bone, Mat("#ff9c3c", rough=0.6, glow=0.95, fuzz=0), rod([(x + math.sin(a) * r * 0.7, y + q * 4, math.cos(a) * r * 0.7), (x + math.sin(a) * r * 0.8, y, math.cos(a) * r * 0.8), (x + math.sin(a) * r, y - q * 4, math.cos(a) * r)], [0.0005, q * 0.5, 0.0005], 5, 5))
 
 
 @toy
 def rocket() -> Model:
-    m = _rocket("rocket", 0.62)
-    fire = m.bone("fire", (0, 0.12, 0), "body")
-    _exhaust(m, fire, 0.24, 0.088)
+    m = _rocket("rocket")
+    fire = m.bone("fire", (0, 0.06, 0), "body")
+    _exhaust(m, fire, 0.26, 0.06)
+    for s in (-1, 1):
+        _exhaust(m, fire, 0.34, 0.036, s * 0.127)
     smoke = m.bone("smoke", (0, 0.04, 0))
     puff = m.clay(k=0.05, detail=120, tris=5200, joint=0.01)
     vapour(puff, [(math.sin(i * 2.4) * (0.2 + 0.012 * i), 0.05 + 0.03 * (i % 3), math.cos(i * 2.4) * (0.17 + 0.01 * i), 0.085 + 0.014 * (i % 3)) for i in range(13)], replace(VAPOUR, hex="#e0d8d0"), smoke, 3)
@@ -349,10 +374,12 @@ def rocket() -> Model:
 
 @toy
 def rocket_fly() -> Model:
-    m = _rocket("rocket-fly", 0.7)
+    m = _rocket("rocket-fly")
     m.traits["hovers"] = 1
-    fire = m.bone("fire", (0, 0.12, 0), "body")
-    _exhaust(m, fire, 0.34, 0.1)
+    fire = m.bone("fire", (0, 0.06, 0), "body")
+    _exhaust(m, fire, 0.34, 0.06)
+    for s in (-1, 1):
+        _exhaust(m, fire, 0.42, 0.036, s * 0.127)
     trail = m.bone("trail", (0, -0.2, 0), "body")
     puff = m.clay(k=0.04, detail=80, tris=2200, joint=0.01)
     vapour(puff, [(0.03 * math.sin(i * 2.1), -0.3 - i * 0.07, 0.03 * math.cos(i * 1.7), 0.045 + 0.007 * i) for i in range(6)], replace(VAPOUR, hex="#dcd4cc"), trail, 5)
