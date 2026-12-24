@@ -348,13 +348,16 @@ def _pool(m: Model, rx: float, rz: float) -> None:
 
 @toy
 def parasaurolophus() -> Model:
-    skin, dark, pale = scaly("#8c6a54", 0.5), scaly("#4c3228", 0.5), scaly("#d0b490", 0.5)
+    skin, dark, pale = (Mat(q, rough=0.6, fuzz=0, stuff="leather") for q in ("#7c6c4c", "#3c3424", "#b8a884"))
     b = _theropod("parasaurolophus", skin, dark, pale, open_=0, biped=0.5, snout=0.92)
     m, c = b.m, b.c
     m.solids = [(bone, mat, s) for bone, mat, s in m.solids if mat is not IVORY]  # A plant eater has no fangs.
+    c.exact = False
+    for k, (hexed, size, much) in enumerate((("#4c4c30", 9, 0.6), ("#a08858", 22, 0.5), ("#34301f", 40, 0.45))):
+        c.blush(lambda p, k=k, size=size: 0.16 - noise(p, size, 21 + k, 2), hexed, much, 0.25)
     crest = m.clay(k=0.02, detail=110, tris=2600, joint=0.01)
     crest.exact = False
-    red, cream = Mat("#a8341c", rough=0.45, fuzz=0, stuff="leather"), Mat("#d8a868", rough=0.45, fuzz=0, stuff="leather")
+    red, cream = Mat("#8c3c20", rough=0.5, fuzz=0, stuff="leather"), Mat("#b48c58", rough=0.5, fuzz=0, stuff="leather")
     crest.tube("head", [tuple(b.on_head(0, 0.03, 0.1)), tuple(b.on_head(0, 0.075, 0.02)), tuple(b.on_head(0, 0.13, -0.1)), tuple(b.on_head(0, 0.145, -0.22)), tuple(b.on_head(0, 0.115, -0.32))], [0.024, 0.04, 0.036, 0.031, 0.02], skin, 18)
     crest.cut(lambda p: 0.026 - np.abs(p[:, 0]) + 0.004, 0.014)
     crest.weather(0.005, 20, 3, 3, True)
@@ -372,7 +375,9 @@ def parasaurolophus() -> Model:
         t = i / 8
         puff.ball(toot, tuple(end + vec((0.03 * math.sin(i * 2.3), 0.05 + 0.2 * t, -0.03 - 0.09 * t + 0.02 * math.cos(i * 1.7)))), 0.022 + 0.04 * t, Mat("#e8e8e4", rough=1, fuzz=1, stuff="vapour"))
     m.only("b", toot)
-    m.pose("b", head=(-22, 0, 0), armL=(-30, 0, 20), armR=(-30, 0, -20), tail1=(0, 20, 0))
+    # Its back is level, and its tail balances it. Only toys stand up straight.
+    m.pose("a", body=(24, 0, 0), legL=(-24, 0, 0), legR=(-24, 0, 0), head=(-20, 0, 0), tail1=(10, 0, 0))
+    m.pose("b", body=(12, 0, 0), legL=(-12, 0, 0), legR=(-12, 0, 0), head=(-30, 0, 0), armL=(-24, 0, 14), armR=(-24, 0, -14), tail1=(4, 20, 0))
     return m
 
 

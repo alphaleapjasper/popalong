@@ -24,9 +24,9 @@ COVERS = {
     'wind': ('wind-2', [('traveller-cold', 0.0, 0.9, 1.5, 16, 'b')]),
     'night': ('night-2', [('owl', -0.55, 0.5, 0.95, 18, 'a', 0.38), ('log', -0.55, 0.48, 0.5, 8, 'a'), ('fox', 0.42, 1.2, 0.62, -34, 'b'), ('mouse', -0.2, 1.8, 0.24, 26, 'b')]),
     'coco': ('coco-1', [('coco-rainbow', 0.0, 0.75, 1.24, 44, 'a', 0.36), ('log', 0.0, 0.72, 0.5, 4, 'a'), ('frog-green', -0.8, 1.75, 0.4, 30, 'a'), ('butterfly', 0.78, 1.15, 0.42, -24, 'a', 1.3)]),
-    'dino': ('dino-1', [('trex', 0.3, -0.5, 1.5, 62, 'b'), ('triceratops', -0.5, 1.35, 0.62, 40, 'a')]),
+    'dino': ('dino-1', [('trex', 0.15, -0.7, 1.62, 20, 'b'), ('triceratops', -0.52, 1.4, 0.56, 34, 'a')]),
     'space': ('space-4', [('astronaut-bounce', -0.42, 0.9, 1.35, 24, 'b', 0.1), ('moon-buggy', 0.62, -0.4, 0.95, -30, 'a')]),
-    'sea': ('sea-2', [('whale', 0.1, -1.6, 0.95, 52, 'a', 1.15), ('turtle', -0.42, 1.1, 0.5, 40, 'a', 0.5), ('fish', 0.62, 1.5, 0.24, -56, 'a', 0.42), ('fish', 0.88, 1.0, 0.22, -48, 'a', 0.75), ('starfish', 0.3, 1.9, 0.2, 10, 'a')]),
+    'sea': ('sea-2', [('whale', 0.1, -2.6, 0.72, 46, 'a', 1.5), ('turtle', -0.36, 1.1, 0.46, 40, 'a', 0.46), ('fish', 0.62, 1.5, 0.24, -56, 'a', 0.42), ('fish', 0.88, 1.0, 0.22, -48, 'a', 0.75), ('starfish', 0.3, 1.9, 0.2, 10, 'a')]),
     'feel': ('feel-5', [('elephant-happy', -0.12, -0.5, 1.5, 34, 'a'), ('tiger-angry', 0.84, 1.2, 0.8, -20, 'a'), ('penguin-sad', -0.84, 1.4, 0.66, 22, 'b'), ('bunny-scared', 0.12, 1.85, 0.42, 0, 'b')]),
 }
 
@@ -41,6 +41,10 @@ class Outdoors(Spot):
         # Nobody stands up to their knees in grass, and nothing grows into the lens.
         room = lambda x, z: min([1.0] + [max(0.0, (math.hypot(x - a, z - b) - r) * 3) for a, b, r in self.feet]) * (0 if z > 4.1 else 1)
         super().turf(things, many, thin=lambda x, z: (thin(x, z) if thin else 1.0) * room(x, z), **{**kw, 'front': 4.4})
+    def strew(self, things, n, x0, x1, z0, z1, tall, clear=None, **kw):
+        # Nothing tall right behind the cast either: this picture is a narrow one.
+        high = tall[1] if isinstance(tall, tuple) else tall
+        super().strew(things, n, x0, x1, z0, z1, tall, clear=lambda x, z: (clear and clear(x, z)) or (high > 1 and abs(x) < 2.1 and z > -7.5), **kw)
 
 def stand_up(p, name, x, near, tall, yaw=0, pose='a', lift=0.0, tilt=0.0, thick=90000, most=150000):
     s = photo.read(name, pose); mesh = photo.mesh_of(name, s); k = tall / mesh['tall']; low = mesh['low']
@@ -72,7 +76,7 @@ def shoot_cover(book, quick):
         if photo.KINDS[int(m.name.split('-')[1]) % 64]['name'] == 'tress':  # Real hair glints, it does not shine like a helmet.
             for link in list(skin.inputs['Roughness'].links): m.node_tree.links.remove(link)
             skin.inputs['Roughness'].default_value = 0.72; skin.inputs['Specular IOR Level'].default_value = 0.12
-        deep = m.node_tree.nodes.new('ShaderNodeGamma'); deep.inputs['Gamma'].default_value = 1.28; paint_ = skin.inputs['Base Color'].links[0].from_socket  # Film washes colours out in full sun.
+        deep = m.node_tree.nodes.new('ShaderNodeGamma'); deep.inputs['Gamma'].default_value = 1.6 if photo.KINDS[int(m.name.split('-')[1]) % 64]['name'] in ('scales', 'leather') else 1.28; paint_ = skin.inputs['Base Color'].links[0].from_socket  # Film washes colours out in full sun.
         m.node_tree.links.new(paint_, deep.inputs['Color']); m.node_tree.links.new(deep.outputs['Color'], skin.inputs['Base Color'])
         for link in list(skin.inputs['Sheen Weight'].links): m.node_tree.links.remove(link)  # The velvet of toys. Black hair turns white with it.
         skin.inputs['Sheen Weight'].default_value = 0.0

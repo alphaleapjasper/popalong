@@ -643,6 +643,32 @@
   "night": 1.0,
   "print": "place"
  },
+ "sun-2": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    -8.99,
+    3.28,
+    0.72
+   ],
+   "colour": "#eedbff",
+   "power": 2.27
+  },
+  "sky": 2.167,
+  "night": 0.55,
+  "print": "place"
+ },
  "wolf-1": {
   "pitch": 10,
   "far": 12.4,
