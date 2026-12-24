@@ -10,31 +10,6 @@ WOOLLEN = knitted("#9c2c24")
 GRAPE = Mat("#4c2c50", rough=0.3, fuzz=0.35)
 
 
-def scarf(m: Model, y: float, r: float, mat: Mat, z: float = 0.0, side: int = 1, flying: bool = False, thick: float = 0.024, bone: str = "body") -> None:
-    """Knitted, wound once round the neck, with a fringe on the end."""
-    c = m.clay(k=0.012, detail=80, tris=2000, joint=0.02)
-    c.ring(bone, (0, y, z), r, thick, mat, rot=(8, 0, 0))
-    c.ring(bone, (0, y - thick * 0.8, z + 0.006), r * 1.04, thick * 0.86, mat, rot=(3, 0, 5))
-    c.weather(thick * 0.24, 22, 3, 2)
-    t = m.bone("tail2" if "tail2" not in m.bones else "scarf", (side * r * 0.6, y, z + r * 0.7), bone)
-    end = m.clay(k=0.008, detail=80, tris=1100, joint=0.02)
-    if flying:
-        path = curve([(-side * r * 0.4, y, z - r * 0.8), (-side * r * 1.6, y + 0.05, z - r * 1.9), (-side * r * 2.6, y + 0.0, z - r * 2.6), (-side * r * 3.3, y + 0.05, z - r * 3.4)], 12)
-    else:
-        path = curve([(side * r * 0.62, y, z + r * 0.8), (side * r * 0.72, y - 0.07, z + r * 1.02), (side * r * 0.8, y - 0.2, z + r * 1.0)], 10)
-    for a, b in zip(path[:-1], path[1:]):
-        mid = (a + b) / 2
-        way = unit(b - a)
-        across = unit(np.cross(way, vec((0.25, 0.1, 1)) if not flying else vec((0.2, 1, 0))))
-        frame = np.stack([across, way, np.cross(across, way)], axis=1)
-        end.box(t, tuple(mid), (thick * 1.45, float(np.linalg.norm(b - a)) * 0.75, thick * 0.28), thick * 0.26, mat, tuple(angles(frame)))
-    tip, way = path[-1], unit(path[-1] - path[-2])
-    across = unit(np.cross(way, vec((0.25, 0.1, 1)) if not flying else vec((0.2, 1, 0))))
-    for i in range(9):
-        p = tip + across * thick * 1.35 * (i - 4) / 4
-        m.solid(t, mat, rod([p - way * 0.004, p + way * thick * 1.1 + across * 0.002 * math.sin(i * 3)], [thick * 0.12, thick * 0.08], 5, 2))
-
-
 # --- the hare and the tortoise -------------------------------------------------------------------
 
 

@@ -1,11 +1,11 @@
-import { CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, type BufferGeometry, type Material, type Texture } from 'three';
+import { Color, CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, type BufferGeometry, type Material, type Texture } from 'three';
 import { pageBend, pageTwist } from '../core/fold';
 import { bookFormat, type BookFormat } from '../core/layout';
 import { createLeaves, dragLeaf, goTo, isSettled, openness, releaseLeaf, stepLeaves, type LeavesState, type TurnDirection } from '../core/leaves';
 import { ease } from '../core/spring';
 import type { BookDef } from '../data/types';
 import type { ArtFolder, ArtLoader } from './art';
-import { flatPage, type Curl } from './matter';
+import { flatPage, madeOf, toyMaterial, type Curl, type Finish } from './matter';
 import { plainCover } from './cover';
 import { UNGRADE } from './grade';
 import { boardGeometry, pageGeometry, pageMaterial, pageShadow, showWholePicture } from './paper';
@@ -17,6 +17,14 @@ const BOARD_OVERHANG = 0.1;
 /** Width over height of the cover pictures. */
 export const COVER_ASPECT = 0.84;
 const TALL_COVER_ASPECT = 840 / 1416;
+
+/** Dyed bookbinder's cloth: the colour of the book, but not as loud as paint. */
+function bookCloth(board: string): Finish {
+  const hsl = { h: 0, s: 0, l: 0 };
+  const colour = new Color(board);
+  colour.getHSL(hsl);
+  return { colour: `#${colour.setHSL(hsl.h, hsl.s * 0.66, hsl.l * 0.6).getHexString()}`, surface: 'cloth', rough: 0.86, fuzz: 0.08 };
+}
 
 interface Leaf {
   readonly pivot: Group;
@@ -247,8 +255,9 @@ export class Book {
   private build(): void {
     const { pageWidth, pageDepth } = this.format;
     const coverDepth = pageDepth + BOARD_OVERHANG * 2;
-    const cloth = this.paint(new MeshStandardMaterial({ color: this.def.theme.board, roughness: 0.62 }));
-    const board = this.keep(boardGeometry(pageWidth + BOARD_OVERHANG, coverDepth, BOARD_THICKNESS));
+    const cloth = this.paint(toyMaterial());
+    const binding = bookCloth(this.def.theme.board);
+    const board = this.keep(madeOf(boardGeometry(pageWidth + BOARD_OVERHANG, coverDepth, BOARD_THICKNESS), binding));
     const sheet = pageGeometry(pageWidth, pageDepth, PAGE_THICKNESS);
     const lining = pageGeometry(pageWidth, pageDepth, 0.008);
     for (const geometry of [...Object.values(sheet), ...Object.values(lining)]) this.keep(geometry);
@@ -266,14 +275,14 @@ export class Book {
     for (let i = 0; i < this.pageCount; i += 1) {
       const pivot = new Group();
       const curl = flatPage(pageWidth);
-      const paper = this.paint(pageMaterial(curl));
+      const [paper, edging] = [this.paint(pageMaterial(curl)), this.paint(pageMaterial(curl, undefined, true))];
       if (i === 0) {
         add(pivot, board, cloth, null).castShadow = true;
         this.inside.push(add(pivot, lining.back, paper, null, -BOARD_THICKNESS / 2 - 0.001));
       } else {
         const shadow = this.paint(pageShadow(curl));
         this.inside.push(add(pivot, sheet.front, paper, shadow), add(pivot, sheet.back, paper, null));
-        add(pivot, sheet.edge, paper, shadow);
+        add(pivot, sheet.edge, edging, shadow);
       }
       this.pivots.push({ pivot, curl, was: 0, way: 1 });
       this.root.add(pivot);
@@ -289,6 +298,7 @@ export class Book {
     // A rounded cloth spine.
     const spine = this.keep(new CylinderGeometry(this.thickness / 2, this.thickness / 2, coverDepth - 0.03, 20, 1, false, Math.PI, Math.PI));
     spine.rotateX(Math.PI / 2);
+    madeOf(spine, binding);
     this.spine = new Mesh(spine, cloth);
     this.spine.position.set(0.004, this.thickness / 2, 0);
     this.spine.castShadow = true;

@@ -67,7 +67,7 @@ def tree_blossom() -> Model:
 def tree_dusk() -> Model:
     """A copper beech, which is dark purple all summer."""
     m = plant("tree-dusk", 0.018)
-    tree(m, high=1.3, trunk=0.08, blobs=ROUND, leaf=leafy("#5a2f3a"), second=leafy("#74404a"), wood=PALE_BARK, count=4300, size=0.072, seed=21)
+    tree(m, high=1.3, trunk=0.08, blobs=ROUND, leaf=leafy("#3e2c34"), second=leafy("#553840"), wood=PALE_BARK, count=4300, size=0.072, seed=21)
     return m
 
 
@@ -741,6 +741,7 @@ VAPOUR = Mat("#ffffff", rough=1.0, fuzz=1.0, stuff="vapour")
 def vapour(c: Clay, spots: Sequence[tuple[float, float, float, float]], mat: Mat, bone: str = R, seed: int = 0, fine: float = 1.0) -> None:
     """Heaped cloud: big lobes, covered in smaller ones, covered in smaller ones still."""
     r = np.random.default_rng(seed)
+    mat = replace(mat, hair=float(np.clip(np.mean([s[3] for s in spots]) * 0.82, 0.012, 0.24)))
     for x, y, z, big in spots:
         c.ball(bone, (x, y, z), (big, big, big * 0.85), mat, k=big * 0.25)
         for _ in range(9):

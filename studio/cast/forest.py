@@ -2,7 +2,6 @@
 from kinds import *  # noqa: F403
 from workshop import toy
 
-INNER = hide("#c89484", 0.6)
 CREAM = coat("#e8dcc6", 0.034)
 
 
@@ -40,16 +39,6 @@ def bunny(name: str, fur_: Mat, belly: Mat, look: tuple[str, str], *, iris: str 
     t = m.bone("tail1", (0, 0.13, -0.24), "body")
     m.clays[0].ball(t, (0, 0.15, -0.262), (0.044, 0.046, 0.04), wool(belly.hex, 0.045), k=0.02)
     return b
-
-
-def bunny_head(b: Build, fur_: Mat, belly: Mat, look: tuple[str, str], at: Vec, neck: tuple, *, iris: str = "#4c3018", ear_long: float = 0.27, down: float = 10, big: float = 1.0, tip: Mat | None = None) -> None:
-    head(b, at, down, (0.069 * big, 0.074 * big, 0.092 * big), (0.128 * big, 0.022, 0.046, 0.029), fur_, wide=1.3, cheek=0.034, neck=neck, k=0.04)
-    jaw(b, (0, -0.05, 0.03), (0, -0.056, 0.094 * big), (0.024, 0.0135), belly, open_=11, tongue=0)
-    lips(b, -0.043, 0.024, 0.07, smile=0.1, split=0.026)
-    nosepad(b, (0, -0.012, 0), (0.0115, 0.0075, 0.008), PINK_NOSE)
-    ear(b, (0.026 * big, 0.058 * big, -0.03), ear_long, 0.04, fur_, INNER, shape="long", tilt=9, turn_=30, lean=-12, cup=0.95, hair=0.4, tip=tip)
-    whiskers(b, (0.024, -0.03, 0.09), 0.085, count=4)
-    eyes(b, 0.05 * big, 0.016, 0.0225 * big, side=54, iris=iris, pupil=34, ring=74, lid=fur_, look=look)
 
 
 @toy

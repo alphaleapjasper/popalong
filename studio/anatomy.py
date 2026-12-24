@@ -88,6 +88,9 @@ class Build:
     #: Middle of the skull, and how it is tilted.
     skull: np.ndarray = None  # type: ignore[assignment]
     tilt: np.ndarray = None  # type: ignore[assignment]
+    #: For people: the middle of each palm, and the clay that their clothes are made of.
+    palms: dict[str, np.ndarray] | None = None
+    clothes: Clay | None = None
 
     def on_head(self, x: float, y: float, z: float) -> np.ndarray:
         """A place on the head, measured from the middle of the skull: left, up and forwards."""
@@ -135,7 +138,7 @@ EYEBALL = Mat("#ffffff", rough=0.045, fuzz=0)
 LIDS = {"open": (0.0, 0), "wide": (-0.16, 0), "soft": (0.24, 0), "half": (0.5, 0), "shut": (1.0, 0), "cross": (0.2, 20), "sad": (0.3, -17), "worry": (0.08, -20)}
 
 
-def eyes(b: Build, x: float, y: float, r: float, *, side: float = 20, iris: str = "#4a2c14", white: str = "#1c120c", pupil: float = 27, ring: float = 58, lid: Mat | None = None, rim: Mat = DARK_SKIN, out: float = 0.42, look: tuple[str, str] = ("open", "open"), bone: str = "head", clay_: Clay | None = None, up: float = 0, deep: float = 3.0, one: int = 0) -> None:
+def eyes(b: Build, x: float, y: float, r: float, *, side: float = 20, iris: str = "#4a2c14", white: str = "#1c120c", pupil: float = 27, ring: float = 58, lid: Mat | None = None, rim: Mat = DARK_SKIN, out: float = 0.42, look: tuple[str, str] = ("open", "open"), bone: str = "head", clay_: Clay | None = None, up: float = 0, deep: float = 3.0, one: int = 0, tag: str = "") -> None:
     """Two eyes set into the head at (±x, y) from the middle of the skull. `side` turns them outwards, in degrees."""
     m, c = b.m, clay_ or b.c
     lids: dict[str, list[float]] = m.traits.setdefault("lids", {})  # type: ignore[assignment]
@@ -150,12 +153,12 @@ def eyes(b: Build, x: float, y: float, r: float, *, side: float = 20, iris: str 
         n = unit(n * 0.55 + b.tilt @ way * 0.45)
         at = p - n * r * (1 - out)
         frame = facing(n)
-        eye = m.bone(f"eye{t}", at, bone)
+        eye = m.bone(f"eye{t}{tag}", at, bone)
         m.solid(eye, EYEBALL, _eyeball(r, iris, white, pupil, ring).moved(at, frame))
         m.solid(eye, GLINT, sphere((r * 0.13, r * 0.13, r * 0.05), 7).moved(at + frame @ vec((-0.32 * r, 0.42 * r, 0.86 * r)), frame))
         # The lids are two half shells that slide over the ball.
         skin = lid or rim
-        top = m.bone(f"lid{t}", at, bone)
+        top = m.bone(f"lid{t}{tag}", at, bone)
         raised = 40
         shell = _lid(r * 1.1).moved(rot=(0, 0, 0))
         edge = ring_(r * 1.075, r * 0.085, 20, 6)
@@ -473,7 +476,7 @@ def sitter(name: str, mat: Mat, *, under: Mat | None = None, plump: float = 1.0,
     return b
 
 
-def upright(name: str, mat: Mat, *, under: Mat | None = None, top: Mat | None = None, bottoms: Mat | None = None, head_y: float = 0.77, shoulders: float = 0.095, plump: float = 1.0, arm_r: tuple[float, float] = (0.034, 0.026), leg_r: tuple[float, float] = (0.052, 0.03), hand: Mat | None = None, foot: Mat | None = None, size: float = 0.034, foot_size: float = 0.038, yaw: float = 20, claws: Mat | None = CLAW, foot_long: float = 1.5, hips: float = 1.0) -> Build:
+def upright(name: str, mat: Mat, *, under: Mat | None = None, top: Mat | None = None, bottoms: Mat | None = None, head_y: float = 0.77, shoulders: float = 0.095, plump: float = 1.0, arm_r: tuple[float, float] = (0.034, 0.026), leg_r: tuple[float, float] = (0.052, 0.03), hand: Mat | None = None, foot: Mat | None = None, size: float = 0.034, foot_size: float = 0.038, yaw: float = 20, claws: Mat | None = CLAW, foot_long: float = 1.5, hips: float = 1.0, sleeve: Mat | None = None, shod: Mat | None = None) -> Build:
     """An animal that has stood up on its hind legs, as hares and meerkats do, and foxes in stories."""
     m = Model(name, yaw=yaw)
     body = m.bone("body", (0, 0.3, 0))
@@ -489,8 +492,12 @@ def upright(name: str, mat: Mat, *, under: Mat | None = None, top: Mat | None = 
         arm = m.bone(f"arm{t}", (s * shoulders, 0.6, 0.0), body)
         elbow, wrist = (s * (shoulders + 0.052), 0.475, -0.012), (s * (shoulders + 0.062), 0.365, 0.035)
         a = m.clay(k=0.02, detail=60, tris=1100, joint=0.012)
-        a.limb(arm, (s * shoulders, 0.6, 0.0), elbow, arm_r[0], arm_r[0] * 0.86, mat)
-        a.limb(arm, elbow, wrist, arm_r[0] * 0.86, arm_r[1], hand or mat)
+        a.limb(arm, (s * shoulders, 0.6, 0.0), elbow, arm_r[0], arm_r[0] * 0.86, sleeve or mat)
+        if sleeve:  # The cuff ends short of the wrist.
+            cuff = vec(elbow) * 0.18 + vec(wrist) * 0.82
+            a.limb(arm, elbow, tuple(cuff), arm_r[0] * 0.95, arm_r[0] * 0.88, sleeve)
+            a.bumps.append(lambda p: 0.005 * noise(p * vec((1, 0.7, 1)), 18, 8, 3, True))
+        a.limb(arm, elbow, wrist, arm_r[0] * (0.6 if sleeve else 0.86), arm_r[1], hand or mat)
         a.ball(arm, (s * (shoulders + 0.064), 0.342, 0.042), (size * 0.8, size * 1.0, size * 0.62), hand or mat, k=0.012)
         for i in range(4):  # Fingers, half curled.
             side = (i - 1.5) * size * 0.4
@@ -501,6 +508,14 @@ def upright(name: str, mat: Mat, *, under: Mat | None = None, top: Mat | None = 
         knee, ankle = (s * 0.078, 0.19, 0.035), (s * 0.074, 0.055, -0.012)
         c.limb(g, (s * 0.062, 0.33, 0.0), knee, leg_r[0] * plump, leg_r[0] * 0.8, bottoms or mat, k=0.03)
         c.limb(g, knee, ankle, leg_r[0] * 0.8, leg_r[1], bottoms or mat, k=0.02)
+        if shod:
+            boot = m.clay(k=0.014, detail=64, tris=1000, joint=0.008)
+            boot.limb(g, (s * 0.074, 0.13, 0.0), (s * 0.076, 0.045, -0.01), leg_r[1] * 1.3, leg_r[1] * 1.16, shod)
+            boot.ball(g, (s * 0.079, 0.035, 0.038), (foot_size * 0.9, 0.034, foot_size * 1.45), shod)
+            boot.cut(lambda p: p[:, 1] - 0.012, 0.003)
+            m.solid(g, Mat("#2a221c", rough=0.8, fuzz=0, stuff="leather"), sphere((foot_size * 0.94, 0.014, foot_size * 1.62), 16).moved((s * 0.079, 0.0085, 0.028)))
+            m.comb(g, (0, -1, -0.1))
+            continue
         c.limb(g, (s * 0.074, 0.03, -0.012), (s * 0.078, 0.022, 0.03), leg_r[1] * 0.95, foot_size * 0.62, foot or mat, k=0.012)
         paw(c, g, (s * 0.078, 0, 0.028), foot_size, foot or mat, claws=claws, model=m, long=foot_long, turn_=s * 6)
         m.comb(g, (0, -1, -0.1))
@@ -672,3 +687,80 @@ def spines(m: Model, bone: str, c: Clay, count: int, long: float, wide: float, m
     v, n3, k3 = (np.stack(s, axis=1).reshape(-1, 3).astype(F) for s in (rows, normals, tone))
     f = [(i * 3 + a, i * 3 + (a + 1) % 3, i * 3 + a + 3) for i in range(3) for a in range(3)] + [(i * 3 + (a + 1) % 3, i * 3 + (a + 1) % 3 + 3, i * 3 + a + 3) for i in range(3) for a in range(3)]
     m.solid(bone, mats[0], Solid(v, n3, (np.asarray(f)[None] + (np.arange(len(p)) * 12)[:, None, None]).reshape(-1, 3), k3))
+
+
+# --- fins, flippers and membranes ----------------------------------------------------------------
+
+
+def fin(m: Model, bone: str, base: Sequence[Vec], edge: Sequence[Vec], mat: Mat, *, rays: int = 14, ripple: float = 0.004, frill: float = 0.0, dark: float = 0.72, rim: Mat | None = None, rim_at: float = 0.88, ragged: float = 0.0, seed: int = 1, rows: int = 9) -> None:
+    """A thin web of skin stretched over fine rays, from a line on the body out to a free edge."""
+    n = rays * 4
+    u = np.linspace(0, 1, n + 1)
+    a, e = curve(base, n), curve(edge, n)
+    g = np.random.default_rng(seed)
+    out = e - a
+    e = a + out * (1 + ragged * (np.cos(u * rays * 2 * np.pi)[:, None] * 0.5 - g.random((n + 1, 1)) * 0.3))
+    t = np.linspace(0, 1, rows + 1)
+    p = a[:, None] + (e - a)[:, None] * t[None, :, None]
+    du, dv = np.gradient(p, axis=0), np.gradient(p, axis=1)
+    normal = unit(np.cross(du, dv))
+    wave = np.cos(u * rays * 2 * np.pi)[:, None]
+    p = p + normal * (ripple * wave * np.clip(t * 2.5, 0, 1) + frill * np.sin(u * rays * 1.7 + 1)[:, None] * t**2)[..., None]
+    normal = unit(np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1)))
+    tone = 1 - (1 - dark) * np.clip(wave * 1.6 - 0.6, 0, 1) * (1 - 0.35 * t)
+    f = _grid(n, rows)
+    if rim:
+        share = rim_at if np.isscalar(rim_at) else np.interp(u, np.linspace(0, 1, len(rim_at)), rim_at)[:, None]  # type: ignore[arg-type]
+        out_ = ((np.broadcast_to(t, tone.shape) + 0.02 * wave) > share).ravel()
+        edge_ = out_[f].all(axis=1)
+        m.solid(bone, rim, Solid(p.reshape(-1, 3).astype(F), normal.reshape(-1, 3).astype(F), f[edge_], (tone.ravel()[:, None] * np.ones(3)).astype(F)))
+        f = f[~edge_]
+    m.solid(bone, mat, Solid(p.reshape(-1, 3).astype(F), normal.reshape(-1, 3).astype(F), f, (tone.ravel()[:, None] * np.ones(3)).astype(F)))
+
+
+def scutes(centres: np.ndarray, p0: np.ndarray, way: np.ndarray, size: Vec) -> Callable[[np.ndarray], tuple[np.ndarray, np.ndarray]]:
+    """Which horny plate each point of a shell belongs to: how far it is from the middle of that plate, and from the seam."""
+    c = unit(np.asarray(centres, dtype=F))
+
+    def plates(p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        q = unit(((p - p0) @ way) / vec(size))
+        near = np.sort(np.arccos(np.clip(q @ c.T, -1, 1)), axis=1)
+        return near[:, 0], near[:, 1] - near[:, 0]
+
+    return plates
+
+
+# --- horns, spikes, teeth and toes ---------------------------------------------------------------
+
+
+def tusk(m: Model, bone: str, path: Sequence[Vec], r: float, mat: Mat, *, tip: float = 0.6, root: float = 1.0, seg: int = 10, steps: int = 12, rings_: float = 0.0, r1: float = 0.0012) -> None:
+    """A horn, a tusk or a spike: thick where it grows from, and darker or paler towards its point."""
+    s = rod([tuple(vec(p)) for p in path], [r * (1 - t) ** 0.85 + r1 for t in np.linspace(0, 1, 6)], seg, steps)
+    a, z = vec(path[0]), vec(path[-1])
+    t = np.clip(((s.v - a) @ (z - a)) / float((z - a) @ (z - a)), 0, 1)
+    tone = root + (tip - root) * t
+    if rings_:
+        tone = tone * (1 - 0.3 * np.clip(np.sin(t * rings_ * 6.283), 0, 1) * (1 - t))
+    m.solid(bone, mat, Solid(s.v, s.n, s.f, (tone[:, None] * np.ones(3)).astype(F)))
+
+
+def row_of_teeth(b: Build, spots: Sequence[tuple[float, float, float]], long: float, *, bone: str = "head", up: int = -1, lean: float = 0.0) -> None:
+    """Small teeth down both sides of a mouth. The places are measured from the middle of the skull."""
+    line = curve(spots, len(spots) * 4)
+    n = len(line)
+    for s, _ in LR:
+        for i, (x, y, z) in enumerate(line):
+            h = long * (0.75 + 0.35 * math.sin(i * 2.1)) * (1 - 0.35 * i / n)
+            p, q = b.on_head(s * x, y, z), b.on_head(s * (x + lean), y + up * h, z - h * 0.18)
+            b.m.solid(bone, IVORY, rod([p, (p * 0.45 + q * 0.55), q], [h * 0.24, h * 0.18, 0.0006], 6, 3))
+
+
+def straw(m: Model, bone: str, count: int, at: Callable[[np.random.Generator], tuple[np.ndarray, np.ndarray]], long: float, mat: Mat, seed: int = 1, thick: float = 0.0028) -> None:
+    """Loose stalks. `at` gives the middle of each one and the way it points."""
+    g = np.random.default_rng(seed)
+    for _ in range(count):
+        p, d = at(g)
+        d = unit(d) * long * g.uniform(0.5, 1.0)
+        bend = g.normal(0, 0.12, 3).astype(F) * long
+        r = thick * g.uniform(0.7, 1.2)
+        m.solid(bone, mat, rod([p - d / 2, p + bend, p + d / 2], [r, r, r * 0.6], 4, 3).toned(float(g.uniform(0.6, 1.3))))

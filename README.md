@@ -1,8 +1,8 @@
 # Popalong
 
 Fifteen pop-up story books for toddlers, on one tall bookcase. Scroll down it and the day goes by, from a sunny morning
-to a starry bedtime. Tap a book, the cover opens, and a little 3D world of clay grows out of the page. Everybody in it
-breathes, blinks and looks about. Tap them and they move, change pose, make their sound and show their word. Tap the
+to a starry bedtime. Tap a book, the cover opens, and a little photorealistic world grows out of the page: real fur, real
+leaves, real light. Everybody in it breathes, blinks and looks about. Tap them and they move, change pose, make their sound and show their word. Tap the
 grass and the flowers jump.
 
 | Kind | Books |
@@ -52,9 +52,10 @@ sites are public to everyone, and always on `https`, so offline reading works.
 - `src/data/sets` holds the set designs: what stands where on each page, the ground, the hills and what is in the air.
 - `src/acts` says what happens when somebody is tapped. Every character has a scene of its own.
 - `src/scene` draws it all with Three.js. `Toy.ts` brings a model to life, `World.ts` grows a scene out of a page,
-  `clay.ts` is the material everything is made of, and `Lens.ts` adds the glow and the soft focus.
+  `matter.ts` is the material everything is made of, `Fur.ts` grows coats and `Puffs.ts` clouds, `sky.ts` lights it all, and
+  `Lens.ts` is the camera: depth of field, film and grain.
 - `src/app` runs the bookcase, page turning and taps.
-- `studio` is where the models are sculpted and the covers are put together.
+- `studio` is where the models are sculpted, their surfaces are grown and the covers are photographed.
 - `tools` turns recordings into web files. `tools/dev` has screenshots and contact sheets.
 
 ## Change what somebody does
@@ -98,29 +99,32 @@ npm run models -- cow      # only the cow
 node tools/dev/cast.mjs sheet.png cow,pig,sheep    # contact sheet of both poses (needs `npm run dev -- --port 5199`)
 ```
 
-- `studio/clay.py` is the sculpting kit. Shapes melt into each other like clay, and the kit works out the mesh, the paint
-  edges, the skin weights and the soft shading in the creases.
-- `studio/cast/kinds.py` has the body plans: sitting, four-legged, upright, bird, person. Most characters are one of these
-  plus their own colours, ears and habits.
-- `studio/cast` has the characters, each with a resting pose (`a`), a tapped pose (`b`) and a face. `studio/props` has the
-  scenery.
+- `studio/clay.py` is the sculpting kit. Shapes melt into each other, and the kit works out the mesh, the paint edges, the
+  skin weights and the soft shading in the creases. A `Mat` says what something is made of: its colour, its surface (bark,
+  fur, leather, steel...), how rough it is and how long its hair is.
+- `studio/anatomy.py` puts animals together: skulls and muzzles, eyes with lids, jaws, ears, paws, feathers and fins, and
+  body plans for sitting, four-legged and upright animals and for birds. `studio/growth.py` grows bark, branches, leaves and
+  flowers. `studio/cast/kinds.py` has people, clothes, wheels, metal and glass.
+- `studio/cast` has the characters, each with a resting pose (`a`) and a tapped pose (`b`). `studio/props` has the scenery.
+- `studio/surfaces/make.py` grows the textures in `public/surfaces` from noise. No photographs go in.
 - Bones with certain names move by themselves: `head` looks about, `torso` breathes, `tail1` wags, `wheel…` rolls, `wingL`
   flaps and `legFL` walks. See `src/scene/Toy.ts`.
 
-A GLB made in Blender or any other program works too, if it uses the same bone names and carries the `_BASE`, `_OVER` and
-`_SURF` paint attributes described in `studio/bake.py`.
+A GLB made in Blender or any other program works too, if it uses the same bone names and carries the `_BASE`, `_OVER`,
+`_SURF`, `_KIND` and `_HAIR` attributes described in `studio/bake.py`.
 
 ## Change the covers
 
 ```bash
-npm run covers            # all of them, a few seconds in all
-npm run covers -- lion    # only the lion
-npm run icon              # the picture for phones and tabs, rendered in Blender by studio/covers.py
+npm run photos -- lion    # sets the lion's cover up in Blender and photographs it (--draft for a quick look)
+npm run covers -- lion    # adds the title. Leave out the name to do all of them
+npm run icon              # the picture for phones and tabs
 ```
 
-`studio/covers.mjs` takes the paintings in `art/paper-edition/pictures` and sticks the titles on in cut-paper letters. The
-titles and their colours come from `src/data/books`. Upright phones show narrow books, so they get a tall cover, with the
-painted sky carried on upwards to make room for the title.
+`studio/photo.py` stands the models out of doors under a physical sky and path traces them in Cycles, with every hair of
+their coats. One picture takes a few minutes. They are kept in `art/photos`. `studio/covers.mjs` then sticks the titles on in
+cut-paper letters. The titles and their colours come from `src/data/books`. Upright phones show narrow books, so they get
+the whole of the picture, and wide books leave out some of the sky.
 
 ## Change the sound
 
@@ -134,10 +138,15 @@ For exact word timings, join the finished clips, transcribe the recording, and r
 - Each character is one mesh with one material, face and all. Repeated scenery is drawn in one go.
 - Models and pictures go to the graphics chip one per frame (`src/core/print-queue.ts`), before the page they belong to is
   turned.
-- `src/core/pace.ts` times the frames. If the device cannot keep up, it steps down: first a softer picture, then no glow or
-  soft focus, then simpler shadows. Add `?look=0` (everything) to `?look=3` (plainest) to the address to choose for yourself.
-- A computer without a graphics chip gets smooth clay in a softer picture, without reflections (`drawing.byHand` in
-  `src/scene/clay.ts`).
+- `src/core/pace.ts` times the frames. If the device cannot keep up, it steps down: first a softer picture with thinner
+  fur, then no lens effects, then simpler shadows and no fur. Add `?look=0` (everything) to `?look=3` (plainest) to the address to choose for yourself.
+- A computer without a graphics chip gets smooth models in a softer picture, without surfaces, fur or reflections
+  (`drawing.byHand` in `src/scene/matter.ts`).
+
+## Thanks
+
+The photorealistic edition follows the method of [Squirrel View](https://github.com/Zambrini/squirrel-view-opus-5-6) by
+Zambrini. See [THIRD-PARTY.md](THIRD-PARTY.md).
 - Everything a book puts on the graphics chip is taken off again when the book goes back. A test checks this.
 - Only what is in view has to arrive before the bookcase opens. The rest follows, nearest first (`src/core/errands.ts`).
 - When the reader stops scrolling, the first page of each book in view is fetched, unless their browser is saving data.

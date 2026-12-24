@@ -112,9 +112,9 @@ const TABLE_BACK = 3.15;
 /** An old oak table, made of planks that have moved a little over the years. */
 function makeTable(): Group {
   const table = new Group();
-  const wood = toyMaterial({ grain: 0.3 });
+  const wood = toyMaterial({ grain: 0.44 });
   const [wide, deep, thick] = [34, 1.32, 0.42];
-  const tones = ['#8a6443', '#94704d', '#7d5a3c', '#8f6846', '#83603f'];
+  const tones = ['#7c6248', '#866b4e', '#6f5742', '#82684d', '#765f48'];
   for (let i = 0; i < 9; i += 1) {
     const round = 0.022;
     const side = new Shape();

@@ -98,6 +98,7 @@ attribute vec4 _base;
 attribute vec4 _over;
 attribute vec4 _surf;
 attribute vec4 _kind;
+attribute vec4 _hair;
 varying vec4 vBase;
 varying vec4 vOver;
 varying vec4 vSurf;
@@ -114,6 +115,8 @@ vSurf = _surf;
 vKind = _kind;
 vClay = position;
 vClayFacing = normal;
+// Cloud is mostly puffs of mist. What is left in the middle is a little smaller, so that it never shows.
+if (abs(mod(_kind.x, 64.0) - ${surfaceNumber('vapour')}.0) < 0.5) transformed -= normal * _hair.w * ${(0.25 * 0.3).toFixed(4)};
 `;
 
 /** What a surface and its finish need, whether the paint comes from a model or from the page. */
@@ -189,13 +192,9 @@ const RELIEF = /* glsl */ `
 #include <normal_fragment_maps>
 normal = normalize(normal - normalMatrix * hide.slope);
 diffuseColor.a = 1.0;
-if (hide.more.x > 0.8) {
-  // Cloud: the edge is so thin that you can see through it, in more and more places.
-  float thick = dot(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0), normalize(vViewPosition)) * 1.5 + (hide.high - 0.62) * 1.7;
-  float dots = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  diffuseColor.a = smoothstep(0.0, 1.0, thick + (dots - 0.5) * 0.3);
-  if (diffuseColor.a < 0.04) discard;
-}
+// Flames are all puffs: there is nothing solid in the middle of a fire.
+if (hide.more.x > 0.8 && vSurf.b > 0.5) discard;
+if (hide.more.x > 0.8) normal = normalize(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0) + 0.7 * normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
 `;
 
 /** The bumps of a surface, if there is a chip to draw them. */

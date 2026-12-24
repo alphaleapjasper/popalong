@@ -5,7 +5,7 @@ const WIDTH = 512;
 const HEIGHT = 610;
 export const TITLE_FONT = '"Londrina Solid"';
 /** The mount every letter is stuck on, and the pale letters that would get lost on it. */
-const PAPER = '#fff8ea';
+const PAPER = '#f1e8d4';
 const PALE: ReadonlySet<string> = new Set(['#fff6df', '#fff4d6']);
 /** Each letter is a separate scrap of paper, so none of them sit quite straight. */
 const TILTS = [-0.06, 0.04, -0.025, 0.07, -0.045, 0.02, 0.055, -0.035];

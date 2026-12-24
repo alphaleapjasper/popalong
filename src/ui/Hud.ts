@@ -21,11 +21,11 @@ const TITLE = 'Popalong';
 const TITLE_COLOURS = ['#d8402f', '#f2a92b', '#1f9fb5', '#7b4fb0', '#4f9d4a', '#f2a92b', '#d8402f', '#34407f'];
 const TILTS = [-6, 4, -3, 7, -5, 3, 6, -4];
 const TONES = {
-  next: { face: '#ffd447', side: '#dc9a1c' },
-  ready: { face: '#7fdc6a', side: '#45a83c' },
-  back: { face: '#9fdcf6', side: '#5aa6cc' },
-  home: { face: '#ffb3a4', side: '#dc7a68' },
-  sound: { face: '#c9eaa4', side: '#8abb5c' },
+  next: { face: '#e2b23c', side: '#9a6a14' },
+  ready: { face: '#7cb060', side: '#3c6c2c' },
+  back: { face: '#8fb8cc', side: '#3c6c88' },
+  home: { face: '#d08a74', side: '#8c4434' },
+  sound: { face: '#e4dcc4', side: '#a89468' },
 } as const satisfies Record<string, Tones>;
 /** How long a word takes to light up. */
 const LIGHT_UP_MS = 130;

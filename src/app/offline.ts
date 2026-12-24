@@ -1,18 +1,19 @@
 import { bookcaseModels } from '../data/bookcase';
 import { LIBRARY } from '../data/library';
 import { NOISES } from '../data/noises';
-import { coverFile, fileSize, modelFile, spreadModels, type FileSize } from '../data/files';
+import { coverFile, fileSize, modelFile, spreadModels, surfaceFile, type FileSize } from '../data/files';
+import surfaces from '../data/surfaces.json';
 import type { BookDef } from '../data/types';
 import voices from '../data/voice.json';
 
 const sound = (name: string): string => `./audio/${name}.mp3`;
 const unique = (files: readonly string[]): string[] => [...new Set(files)];
 
-/** Sounds and models that belong to the shelf rather than to one book. */
+/** Surfaces, sounds and models that belong to the shelf rather than to one book. */
 function sharedFiles(size: FileSize): string[] {
   const words = Object.keys(voices).filter((name) => /^(word|say)-/.test(name));
   const effects = ['music-shelf', 'page-turn', 'pop', 'tap', 'whoosh', 'found-all', 'cheer'];
-  return [...bookcaseModels().map((name) => modelFile(name, size)), ...[...words, ...effects].map(sound)];
+  return [...surfaces.map(({ name }) => surfaceFile(name, size)), ...bookcaseModels().map((name) => modelFile(name, size)), ...[...words, ...effects].map(sound)];
 }
 
 /** Everything one book needs to be read without a connection. */

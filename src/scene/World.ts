@@ -1,6 +1,4 @@
 import {
-  BufferAttribute,
-  BufferGeometry,
   CanvasTexture,
   Color,
   Group,
@@ -19,7 +17,7 @@ import { pageDirection, pageNormal, room, type Vec3 } from '../core/fold';
 import type { BookFormat } from '../core/layout';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import { curveThrough, distanceToLine, makeTerrain, WATER_LEVEL, type Terrain } from '../core/terrain';
-import type { PropSpot, Ridge, SetDef } from '../data/scenery';
+import type { PropSpot, SetDef } from '../data/scenery';
 import { SETS } from '../data/sets';
 import { factsOf } from '../data/toys';
 import type { SpreadDef } from '../data/types';
@@ -27,9 +25,11 @@ import { Actor, type ActorParts } from './Actor';
 import type { ArtFolder, ArtLoader } from './art';
 import { drawing, flatPage, propShadow, retire, toyMaterial, type Curl } from './matter';
 import { sowGrass } from './grass';
+import { makeHills } from './hills';
 import { dice, groundMaterial, isWater, landGeometry, planGround, pondGeometry, seedOf, waterMaterial, type Shade } from './ground';
 import { SharedShape, type Model } from './models';
 import { Motes } from './Motes';
+import { mistOver, type Hung } from './Puffs';
 
 /** Seconds for a scene to climb all the way out of the page. */
 const RISE_SECONDS = 1.35;
@@ -204,7 +204,8 @@ export class World {
       land.push(water);
       scenery.push(['middle', water]);
     }
-    const hills = (set.ridges ?? []).map((ridge) => makeRidge(ridge, format, terrain, toyPaint, keep));
+    const distant = keep(toyMaterial({ grain: 2.6 }));
+    const hills = (set.ridges ?? []).map((ridge) => makeHills(ridge, set.ground, def.mood, format, terrain, distant, keep, detail));
     for (const hill of hills) scenery.push(['middle', hill]);
 
     const propPaint = keep(toyMaterial({ instanced: true, rise }));
@@ -214,7 +215,7 @@ export class World {
       if (!model) return;
       for (const side of SIDES) {
         const mine = spots.filter((s) => s.prop === name && s.side === side);
-        if (mine.length) scenery.push([side, plant(model, mine, propPaint, shadow, terrain, seed + i, keep)]);
+        if (mine.length) for (const thing of plant(model, mine, propPaint, shadow, terrain, seed + i, keep, rise)) scenery.push([side, thing]);
       }
     });
     const road = set.path ? curveThrough(set.path.points, 24).map(([x, z]) => [x * format.pageWidth, (z * format.pageDepth) / 2] as const) : [];
@@ -403,7 +404,7 @@ function placeProps(set: SetDef, def: SpreadDef, format: BookFormat, terrain: Te
 }
 
 /** Many copies of one prop, drawn in one go. Each has its own moment to spring up. */
-function plant(model: Model, spots: readonly Placed[], paint: MeshStandardMaterial, shadow: Material, terrain: Terrain, seed: number, keep: <T extends { dispose(): void }>(thing: T) => T): InstancedMesh {
+function plant(model: Model, spots: readonly Placed[], paint: MeshStandardMaterial, shadow: Material, terrain: Terrain, seed: number, keep: <T extends { dispose(): void }>(thing: T) => T, rise: IUniform<number>): Object3D[] {
   const random = dice(seed);
   const { mesh, notes } = model;
   // Shares its points with every other copy, but has its own list of places.
@@ -415,11 +416,14 @@ function plant(model: Model, spots: readonly Placed[], paint: MeshStandardMateri
   const planted = keep(new InstancedMesh(geometry, paint, spots.length));
   const matrix = new Matrix4();
   const colour = new Color();
+  const hung: Hung[] = [];
   spots.forEach((spot, i) => {
     const y = spot.lift > 0 ? spot.lift : terrain.height(spot.x, spot.z) - 0.012;
     matrix.compose(new Vector3(spot.x, y, spot.z), new Quaternion().setFromAxisAngle(UP, (spot.turn * Math.PI) / 180), new Vector3().setScalar(spot.scale));
     planted.setMatrixAt(i, matrix);
-    life.set([spot.delay, sways, random() * 6.3, spot.lift > 0.4 && !turns ? 0.035 : 0], i * 4);
+    const [phase, bob] = [random() * 6.3, spot.lift > 0.4 && !turns ? 0.035 : 0];
+    life.set([spot.delay, sways, phase, bob], i * 4);
+    hung.push({ matrix: matrix.clone(), delay: spot.delay, phase, bob });
     colour.set(spot.tint ?? '#ffffff').toArray(tints, i * 4);
     tints[i * 4 + 3] = turns;
   });
@@ -430,50 +434,9 @@ function plant(model: Model, spots: readonly Placed[], paint: MeshStandardMateri
   planted.receiveShadow = true;
   planted.computeBoundingSphere();
   if (planted.boundingSphere) planted.boundingSphere.radius += 0.4;
-  return planted;
-}
-
-/** A row of plump, rounded hills. */
-function makeRidge({ z, height, colour, seed }: Ridge, format: BookFormat, terrain: Terrain, paint: MeshStandardMaterial, keep: <T extends { dispose(): void }>(thing: T) => T): Mesh {
-  const [along, around] = [72, 10];
-  const width = terrain.halfWidth - 0.06;
-  const at = z * (format.pageDepth / 2);
-  const tall = height * (format.sceneryHeight / 2.55);
-  const thick = 0.3;
-  const top = (x: number): number => {
-    const u = x / format.pageWidth;
-    const wave = 0.62 + 0.26 * Math.sin(u * 4.1 + seed) + 0.16 * Math.sin(u * 9.3 + seed * 2.1) + 0.05 * Math.sin(u * 19 + seed * 3.7);
-    return tall * wave * Math.sqrt(clamp((width - Math.abs(x)) / 0.35));
-  };
-  const points: number[] = [];
-  const faces: number[] = [];
-  const count = (along + 1) * (around + 1);
-  const paintAt = new Float32Array(count * 4);
-  const over = new Float32Array(count * 4);
-  const surface = new Float32Array(count * 4);
-  const base = new Color(colour);
-  const raw = [base.r, base.g, base.b].map((c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055));
-  for (let i = 0; i <= along; i += 1)
-    for (let j = 0; j <= around; j += 1) {
-      const x = ((i / along) * 2 - 1) * width;
-      const a = (j / around) * Math.PI;
-      const k = i * (around + 1) + j;
-      points.push(x, top(x) * Math.sin(a) ** 0.75, at + Math.cos(a) * thick * (0.5 + 0.5 * Math.min(1, top(x) / tall)));
-      const light = 0.86 + 0.18 * Math.sin(a);
-      paintAt.set([...raw.map((c) => Math.min(1, c * light)), 0.45 + 0.55 * Math.sin(a)], k * 4);
-      over.set([...raw, 0], k * 4);
-      surface.set([0.9, 0, 0, 0.9], k * 4);
-      if (i < along && j < around) faces.push(k, k + around + 1, k + 1, k + 1, k + around + 1, k + around + 2);
-    }
-  const geometry = keep(new BufferGeometry());
-  geometry.setAttribute('position', new BufferAttribute(new Float32Array(points), 3));
-  geometry.setAttribute('_base', new BufferAttribute(paintAt, 4));
-  geometry.setAttribute('_over', new BufferAttribute(over, 4));
-  geometry.setAttribute('_surf', new BufferAttribute(surface, 4));
-  geometry.setIndex(faces);
-  geometry.computeVertexNormals();
-  const mesh = new Mesh(geometry, paint);
-  mesh.receiveShadow = true;
-  mesh.castShadow = true;
-  return mesh;
+  const mist = mistOver(model, hung, rise);
+  if (!mist) return [planted];
+  keep(mist.geometry);
+  keep(mist.material as Material);
+  return [planted, mist];
 }

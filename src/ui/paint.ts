@@ -11,13 +11,13 @@ export interface Tones {
   readonly side: string;
 }
 
-export const INK = '#3a2636';
-const CREAM: Tones = { face: '#fffaf0', side: '#e6cda2' };
-const SHADOW = 'rgba(38, 18, 58, 0.32)';
+export const INK = '#2b211b';
+const CARD: Tones = { face: '#f5eedd', side: '#cdbb95' };
+const SHADOW = 'rgba(30, 18, 10, 0.42)';
 /** Room round a button or a label for its side and its shadow, in pixels. */
 export const SPILL = 26;
 /** Thickness of a button or a label, in pixels. */
-const THICK = 6;
+const THICK = 3;
 
 const sharpness = (): number => Math.min(3, Math.max(1, window.devicePixelRatio || 1));
 
@@ -38,66 +38,111 @@ function mix(a: string, b: string, amount: number): string {
   return `rgb(${from.map((v, i) => Math.round(v + ((to[i] ?? 0) - v) * amount)).join(', ')})`;
 }
 
-/** A thick slab of clay: shadow, side, face, and the light rolling over its edges. */
-function slab(pen: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, { face, side }: Tones, shine: number): void {
-  const shape = (inset = 0, dy = 0): Path2D => {
-    const path = new Path2D();
-    path.roundRect(x + inset, y + inset + dy, w - inset * 2, h - inset * 2, Math.max(0, r - inset));
-    return path;
-  };
+/** Specks and fibres, drawn once and used everywhere. */
+let fibres: HTMLCanvasElement | null = null;
+
+function grain(pen: CanvasRenderingContext2D): CanvasPattern | null {
+  if (!fibres) {
+    fibres = document.createElement('canvas');
+    fibres.width = fibres.height = 160;
+    const dots = fibres.getContext('2d');
+    if (!dots) return null;
+    let seed = 5;
+    const random = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 2600; i += 1) {
+      dots.fillStyle = random() < 0.5 ? `rgba(90, 64, 36, ${0.05 * random()})` : `rgba(255, 255, 255, ${0.16 * random()})`;
+      dots.fillRect(random() * 160, random() * 160, 1 + random() * 1.4, 1 + random());
+    }
+    dots.lineWidth = 0.6;
+    for (let i = 0; i < 60; i += 1) {
+      dots.strokeStyle = `rgba(96, 70, 44, ${0.05 + 0.09 * random()})`;
+      const [x, y, a] = [random() * 160, random() * 160, random() * 6.3];
+      dots.beginPath();
+      dots.moveTo(x, y);
+      dots.quadraticCurveTo(x + Math.cos(a) * 5, y + Math.sin(a) * 5, x + Math.cos(a + 0.5) * 10, y + Math.sin(a + 0.5) * 10);
+      dots.stroke();
+    }
+  }
+  return pen.createPattern(fibres, 'repeat');
+}
+
+/** A shadow on the table, soft at the edges because the window is wide. */
+function lift(pen: CanvasRenderingContext2D, shape: Path2D, fill: string): void {
   pen.save();
   pen.shadowColor = SHADOW;
-  pen.shadowBlur = 16 * sharpness();
-  pen.shadowOffsetY = 9 * sharpness();
-  pen.fillStyle = side;
-  pen.fill(shape(0, THICK));
-  pen.restore();
-  const flank = pen.createLinearGradient(0, y + h * 0.5, 0, y + h + THICK);
-  flank.addColorStop(0, side);
-  flank.addColorStop(1, mix(side, '#5a2a30', 0.22));
-  pen.fillStyle = flank;
-  pen.fill(shape(0, THICK));
-  const top = pen.createLinearGradient(0, y, 0, y + h);
-  top.addColorStop(0, mix(face, '#ffffff', 0.55));
-  top.addColorStop(0.45, face);
-  top.addColorStop(1, mix(face, side, 0.42));
-  pen.fillStyle = top;
-  pen.fill(shape());
-  // Light along the top edge, and shade where the face rolls away at the bottom.
-  pen.save();
-  pen.clip(shape());
-  pen.lineWidth = shine;
-  pen.filter = 'none';
-  const rim = pen.createLinearGradient(0, y, 0, y + h);
-  rim.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-  rim.addColorStop(0.35, 'rgba(255, 255, 255, 0.15)');
-  rim.addColorStop(0.7, 'rgba(255, 255, 255, 0)');
-  pen.strokeStyle = rim;
-  pen.stroke(shape(shine * 0.35));
+  pen.shadowBlur = 15 * sharpness();
+  pen.shadowOffsetX = 2 * sharpness();
+  pen.shadowOffsetY = 8 * sharpness();
+  pen.fillStyle = fill;
+  pen.fill(shape);
   pen.restore();
 }
 
+/** Thick cotton paper, cut to size: you can see its edge, and the fibres in its face. */
+function card(pen: CanvasRenderingContext2D, w: number, h: number, r: number, { face, side }: Tones): void {
+  const shape = (inset = 0, dy = 0): Path2D => {
+    const path = new Path2D();
+    path.roundRect(inset, inset + dy, w - inset * 2, h - inset * 2, Math.max(0, r - inset));
+    return path;
+  };
+  lift(pen, shape(0, THICK), side);
+  pen.fillStyle = side;
+  pen.fill(shape(0, THICK));
+  const light = pen.createLinearGradient(0, 0, w, h);
+  light.addColorStop(0, mix(face, '#ffffff', 0.35));
+  light.addColorStop(1, mix(face, side, 0.2));
+  pen.fillStyle = light;
+  pen.fill(shape());
+  const paper = grain(pen);
+  if (paper) {
+    pen.fillStyle = paper;
+    pen.fill(shape());
+  }
+  pen.lineWidth = 1;
+  pen.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+  pen.stroke(shape(0.5));
+}
+
+/** A glazed button set in a ring of brass. */
 export function paintButton(canvas: HTMLCanvasElement, size: number, tones: Tones, icon: Icon): void {
   const pen = prepare(canvas, size + SPILL * 2, size + SPILL * 2);
   if (!pen) return;
-  slab(pen, SPILL, SPILL, size, size, size / 2, tones, size * 0.05);
-  // A soft window of light on the shoulder.
+  const middle = SPILL + size / 2;
+  const round = (r: number, dy = 0): Path2D => {
+    const path = new Path2D();
+    path.arc(middle, middle + dy, r, 0, Math.PI * 2);
+    return path;
+  };
+  lift(pen, round(size / 2, THICK), '#6b4c22');
+  const brass = pen.createConicGradient(-2.2, middle, middle);
+  for (const [at, colour] of [[0, '#fff0c4'], [0.12, '#d0a044'], [0.3, '#8a6224'], [0.46, '#c89a48'], [0.56, '#f0d494'], [0.7, '#9c7230'], [0.88, '#d8ac58'], [1, '#fff0c4']] as const) brass.addColorStop(at, colour);
+  pen.fillStyle = brass;
+  pen.fill(round(size / 2));
+  pen.fillStyle = 'rgba(40, 24, 8, 0.55)';
+  pen.fill(round(size * 0.452));
+  const glaze = pen.createRadialGradient(middle - size * 0.12, middle - size * 0.18, size * 0.04, middle, middle, size * 0.46);
+  glaze.addColorStop(0, mix(tones.face, '#ffffff', 0.4));
+  glaze.addColorStop(0.55, tones.face);
+  glaze.addColorStop(1, mix(tones.face, tones.side, 0.75));
+  pen.fillStyle = glaze;
+  pen.fill(round(size * 0.44));
+  // The window, reflected in the glaze.
   pen.save();
-  pen.translate(SPILL + size * 0.34, SPILL + size * 0.2);
-  pen.rotate(-0.5);
-  const glint = pen.createRadialGradient(0, 0, 0, 0, 0, size * 0.2);
-  glint.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
-  glint.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  pen.scale(1, 0.5);
-  pen.fillStyle = glint;
-  pen.fillRect(-size * 0.2, -size * 0.2, size * 0.4, size * 0.4);
+  pen.clip(round(size * 0.44));
+  const sheen = pen.createLinearGradient(0, middle - size * 0.44, 0, middle - size * 0.04);
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.62)');
+  sheen.addColorStop(1, 'rgba(255, 255, 255, 0.04)');
+  pen.fillStyle = sheen;
+  pen.beginPath();
+  pen.ellipse(middle, middle - size * 0.27, size * 0.34, size * 0.2, 0, 0, Math.PI * 2);
+  pen.fill();
   pen.restore();
 
   const scale = (size * 0.6) / 48;
   pen.translate(SPILL + size * 0.2, SPILL + size * 0.2);
   pen.scale(scale, scale);
   pen.lineCap = pen.lineJoin = 'round';
-  for (const [colour, dy] of [['rgba(255, 255, 255, 0.55)', 1.8], [INK, 0]] as const) {
+  for (const [colour, dy] of [['rgba(255, 255, 255, 0.5)', 1.5], [INK, 0]] as const) {
     pen.save();
     pen.translate(0, dy);
     pen.fillStyle = pen.strokeStyle = colour;
@@ -124,7 +169,7 @@ export function paintLabel(canvas: HTMLCanvasElement, width: number, height: num
   const pen = prepare(canvas, width + SPILL * 2, height + SPILL * 2);
   if (!pen) return;
   pen.translate(SPILL, SPILL);
-  slab(pen, 0, 0, width, height, Math.min(26, height * 0.36), CREAM, 5);
+  card(pen, width, height, Math.min(12, height * 0.18), CARD);
   pen.font = font;
   pen.textBaseline = 'alphabetic';
   pen.textAlign = 'center';
@@ -171,11 +216,11 @@ export function paintLetter(canvas: HTMLCanvasElement, letter: string, colour: s
   pen.lineJoin = 'round';
   const [x, y] = [spill, spill + size * 0.9];
   pen.save();
-  pen.shadowColor = 'rgba(38, 18, 58, 0.42)';
+  pen.shadowColor = 'rgba(30, 18, 10, 0.5)';
   pen.shadowBlur = size * 0.06 * sharpness();
   pen.shadowOffsetY = size * 0.05 * sharpness();
   pen.lineWidth = size * 0.16;
-  pen.strokeStyle = '#fffaf0';
+  pen.strokeStyle = CARD.face;
   pen.strokeText(letter, x, y);
   pen.restore();
   pen.fillStyle = colour;

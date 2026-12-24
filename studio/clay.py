@@ -298,6 +298,16 @@ class Patch:
 
 
 @dataclass
+class Blush:
+    """A colour that fades in over `soft`, the way skin does. `amount` is how much of it shows in the middle."""
+
+    region: Region
+    hex: str
+    soft: float
+    amount: float
+
+
+@dataclass
 class Trim:
     """Makes hair shorter or longer near a place, fading in over `soft`."""
 
@@ -315,6 +325,7 @@ class Clay:
         self.cuts: list[tuple[Callable[[np.ndarray], np.ndarray], float]] = []
         self.patches: list[Patch] = []
         self.trims: list[Trim] = []
+        self.blushes: list[Blush] = []
         self.bumps: list[Callable[[np.ndarray], np.ndarray]] = []
         #: Whether to cut the mesh along every line of paint. Mottled things look the same without, and are much lighter.
         self.exact = True
@@ -392,6 +403,11 @@ class Clay:
     def patch(self, region: Region, mat: Mat, on: str | Iterable[str] | None = None) -> "Clay":
         """Paints wherever `region` is negative."""
         self.patches.append(Patch(region, mat, (on,) if isinstance(on, str) else tuple(on) if on else None))
+        return self
+
+    def blush(self, region: Region, hex: str, amount: float = 0.5, soft: float = 0.03) -> "Clay":
+        """Tints softly, with no edge to be seen."""
+        self.blushes.append(Blush(region, hex, soft, amount))
         return self
 
     def spot(self, at: Vec, r: float | Vec, mat: Mat, rot: Vec | None = None, on: str | Iterable[str] | None = None) -> "Clay":
@@ -500,7 +516,8 @@ class Clay:
             v, f = fast_simplification.simplify(v.astype(F), f.astype(np.int32), target_count=self.tris, agg=4)
             v, f = np.asarray(v, dtype=F), np.asarray(f, dtype=np.int64)
         v = self.settle(v, cell)
-        for _ in range(8 if self.exact else 0):  # Big flat sides start with big triangles, which take a few goes.
+        furry = any(mat.hair for lump in self.lumps for _, mat, _ in lump.pieces)  # Hairs of two colours mix where they meet, so no line is needed.
+        for _ in range(8 if self.exact and not furry else 0):  # Big flat sides start with big triangles, which take a few goes.
             v, f, done = self.sharpen(v, f, cell)
             if done:
                 break
@@ -646,6 +663,10 @@ def sphere(r: float | Vec, seg: int = 16) -> Solid:
 
 def lathe(profile: Sequence[Sequence[float]], seg: int = 24, crease: float = 40, axis: str = "y") -> Solid:
     """Spins a profile of (radius, height) points, from the bottom up, around the upright axis."""
+    if profile[0][0] < 1e-6 and profile[-1][0] < 1e-6:  # A whole solid, so there is only one way out.
+        r, h = np.asarray(profile, dtype=float).T
+        if float(r[:-1] @ h[1:] - r[1:] @ h[:-1]) < 0:
+            profile = list(profile)[::-1]
     p = np.asarray(profile, dtype=float)
     keep = np.r_[True, np.linalg.norm(np.diff(p, axis=0), axis=1) > 1e-6]
     p = p[keep]
@@ -724,8 +745,20 @@ def rod(points: Sequence[Vec], r: float | Sequence[float], seg: int = 8, steps: 
 
 
 def block(half: Vec, soft: float = 0.012, steps: int = 1) -> Solid:
-    """A box with rounded edges."""
+    """A box with rounded edges. Very small ones, or any with no `steps`, are left square, since nobody could tell."""
     h = vec(half)
+    if steps == 0 or np.sort(h)[1] < 0.0075:
+        vs, ns, fs = [], [], []
+        for axis in range(3):
+            a, b = [i for i in range(3) if i != axis]
+            for sign in (-1, 1):
+                p, n = np.zeros((4, 3)), np.zeros((4, 3))
+                p[:, axis], n[:, axis] = sign, sign
+                p[:, a], p[:, b] = (-1, 1, 1, -1), (-1, -1, 1, 1)
+                fs += [(len(vs) * 4 + i, len(vs) * 4 + j, len(vs) * 4 + k) for i, j, k in ((0, 1, 2), (0, 2, 3))]
+                vs.append(p * h)
+                ns.append(n)
+        return Solid(np.vstack(vs).astype(F), np.vstack(ns).astype(F), np.asarray(fs))
     s = float(min(soft, h.min() * 0.98))
     inner = h - s
     t = np.r_[-1 - np.linspace(1, 0, steps + 1), 1 + np.linspace(0, 1, steps + 1)]  # Bevel, flat, bevel.

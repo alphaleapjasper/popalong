@@ -9,20 +9,23 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
+  PlaneGeometry,
   Quaternion,
   Shape,
   Vector3,
   type Material,
+  type MeshStandardMaterial,
 } from 'three';
 import type { Bookcase, Screen } from '../core/bookcase';
 import type { Dressing, Ground, View } from '../data/bookcase';
 import { factsOf } from '../data/toys';
 import type { ArtFolder } from './art';
-import { drawing, toyMaterial } from './matter';
 import { sowLedge } from './grass';
+import { hillRange, landOf } from './hills';
+import { drawing, madeOf, toyMaterial, type Finish } from './matter';
 import { dice } from './ground';
 import { SharedShape } from './models';
+import { mistOver } from './Puffs';
 import type { Ruler } from './ruler';
 
 /** The wall is a little further away than the books, so it has to be a little wider than the screen. */
@@ -48,8 +51,9 @@ export interface Chore {
   readonly run: () => Promise<void>;
 }
 
-/** The shelves are painted wood, with a paper frill. */
-const CREAM = '#fff0d3';
+const RISEN = { value: 9 };
+/** The shelves are oiled oak. */
+const OAK: Finish = { colour: '#94673c', surface: 'wood', along: 'x', rough: 0.52 };
 
 /** Everything on the bookcase that is not a book: sky, hills, trees and shelves. */
 export class Wall {
@@ -60,6 +64,8 @@ export class Wall {
   private gone = false;
   /** For the grass and flowers, which grow in crowds. */
   private readonly meadow: MeshStandardMaterial;
+  /** For the hills. They are far off, so whatever covers them looks very fine. */
+  private readonly distant: MeshStandardMaterial;
 
   constructor(
     private readonly art: ArtFolder,
@@ -68,7 +74,8 @@ export class Wall {
     private readonly paint: MeshStandardMaterial,
   ) {
     this.meadow = toyMaterial({ instanced: true });
-    this.rubbish.push(this.meadow);
+    this.distant = toyMaterial({ grain: 7 });
+    this.rubbish.push(this.meadow, this.distant);
   }
 
   /** Puts up the shelves. The trees and clouds are left as chores. */
@@ -82,7 +89,7 @@ export class Wall {
       const band = this.addBand(from, ledge + bookHeight * 0.16);
       const start = i ? top - bookHeight * 0.16 : Math.min(0, top - bookHeight);
       const behind = this.recess(band.group, bookHeight);
-      this.addSky(behind, from, ledge + bookHeight * 0.16, view.sky, next.sky, i === 0);
+      this.addSky(behind, from, ledge + bookHeight * 0.16, view, next.sky, i === 0);
       this.addHills(behind, view, ledge, bookHeight, i);
       this.addShelf(band.group, ledge, bookHeight);
       // Lower down, the shelf above is in the way of the top of the sky.
@@ -93,7 +100,7 @@ export class Wall {
     const ground = this.addBand(from, plan.height + this.screen.height);
     const foot = plan.height - (plan.height - plan.floor) * 0.05;
     const behind = this.recess(ground.group, bookHeight);
-    this.addSky(behind, from, plan.height + this.screen.height, floor.sky, '#1d2152', false);
+    this.addSky(behind, from, plan.height + this.screen.height, floor, '#06070e', false);
     this.addHills(behind, floor, foot, bookHeight * 1.05, 11);
     this.addTurf(ground.group, floor, foot, bookHeight * 1.6, 12);
     this.furnish(behind, floor, from, foot, bookHeight, 0.18);
@@ -119,16 +126,16 @@ export class Wall {
   }
 
   /** One stretch of sky, fading into the next. */
-  private addSky(into: Group, from: number, to: number, above: string, below: string, isFirst: boolean): void {
+  private addSky(into: Group, from: number, to: number, { sky: above, horizon }: View, below: string, isFirst: boolean): void {
     const { unit, y } = this.ruler;
     const width = this.screen.width * unit * SPARE * 1.2;
     const geometry = this.keep(new BufferGeometry());
     // Paler towards the hills, like a real sky. The very top is held back, so the title always has the same blue behind it.
-    const stops = isFirst ? [from, to - (to - from) * 0.3, to] : [from, to];
+    const stops = isFirst ? [from, to - (to - from) * 0.42, to] : [from, to];
     const points = stops.flatMap((at) => [-width / 2, y(at), 0, width / 2, y(at), 0]);
     const colours = stops.flatMap((_, i) => {
       const colour = new Color(above);
-      if (i === stops.length - 1) colour.lerp(new Color(below), 0.25).lerp(new Color('#ffffff'), 0.3);
+      if (i === stops.length - 1) colour.set(horizon).lerp(new Color(below), 0.12);
       return [...colour.toArray(), ...colour.toArray()];
     });
     const faces = stops.slice(1).flatMap((_, i) => [i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3]);
@@ -140,75 +147,57 @@ export class Wall {
     into.add(sky);
   }
 
-  /** Two rows of plump hills behind the books. */
+  /** A mesh made in book heights and then scaled, so that the grain of its surface is always the right size. */
+  private piece(geometry: BufferGeometry, finish: Finish | null, size: number): Mesh {
+    if (finish) madeOf(geometry, finish);
+    const mesh = new Mesh(this.keep(geometry), finish ? this.paint : this.distant);
+    mesh.scale.setScalar(size);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  /** Two ranges of hills behind the books, the further one lost in the haze. */
   private addHills(into: Group, view: View, ledge: number, bookHeight: number, seed: number): void {
     const { unit, y } = this.ruler;
-    const width = this.screen.width * unit * SPARE;
     const size = bookHeight * unit;
-    view.hills.forEach((colour, row) => {
-      const tall = size * (row ? 0.34 : 0.56);
-      const shape = new Shape();
-      const steps = 60;
-      const top = (x: number): number => tall * (0.66 + 0.24 * Math.sin((x / size) * 1.7 + seed * 2.1 + row * 2) + 0.12 * Math.sin((x / size) * 4.3 + seed + row));
-      shape.moveTo(-width / 2, 0);
-      for (let i = 0; i <= steps; i += 1) {
-        const x = (i / steps - 0.5) * width;
-        shape.lineTo(x, top(x));
-      }
-      shape.lineTo(width / 2, 0);
-      shape.closePath();
-      const soft = size * 0.035;
-      const geometry = this.keep(new ExtrudeGeometry(shape, { depth: size * 0.03, bevelEnabled: true, bevelThickness: soft, bevelSize: soft, bevelSegments: 5, curveSegments: 2 }));
-      const hill = new Mesh(geometry, this.matt(colour));
+    const halfWidth = (this.screen.width * SPARE) / bookHeight / 2;
+    [0.6, 0.36].forEach((tall, row) => {
+      const hill = this.piece(
+        hillRange({ land: landOf(view.land), halfWidth, tall, thick: 0.05 + row * 0.02, at: 0, seed: seed * 2.1 + row * 2, rolls: 0.42, tree: 0.022 + row * 0.014, air: view.horizon, haze: row ? 0.22 : 0.52, light: view.light, detail: drawing.byHand ? 0.5 : 1 }),
+        null,
+        size,
+      );
       // Its foot is hidden inside the shelf, and must not show underneath.
-      hill.position.set(0, y(ledge) + soft * 0.7 - size * 0.02, -size * 0.06 + row * size * 0.045);
-      hill.receiveShadow = true;
+      hill.position.set(0, y(ledge) - size * 0.015, -size * 0.06 + row * size * 0.05);
       hill.castShadow = row > 0;
       into.add(hill);
     });
   }
 
-  private matt(colour: string): Material {
-    return this.keep(new MeshStandardMaterial({ color: colour, roughness: 0.92 }));
-  }
-
-  /** A thick shelf with a scalloped frill along its edge. It stays quiet, because the covers are what matters. */
+  /** A thick oak board, with a moulding along its edge. It stays quiet, because the covers are what matters. */
   private addShelf(into: Group, at: number, bookHeight: number): void {
     const { unit, y } = this.ruler;
     const size = bookHeight * unit;
-    const width = this.screen.width * unit * SPARE;
-    const [thick, deep, back] = [size * 0.05, size * 0.3, size * RECESS];
-    const cream = this.matt(CREAM);
-    const soft = thick * 0.3;
-    const side = new Shape();
-    side.moveTo(-width / 2, 0);
-    side.lineTo(width / 2, 0);
-    side.lineTo(width / 2, thick - soft * 2);
-    side.lineTo(-width / 2, thick - soft * 2);
-    side.closePath();
-    const board = new Mesh(this.keep(new ExtrudeGeometry(side, { depth: deep + back - soft * 2, bevelEnabled: true, bevelThickness: soft, bevelSize: soft, bevelSegments: 6 })), cream);
-    board.position.set(0, y(at) - thick + soft, soft - back);
-
-    const count = Math.max(6, Math.round((this.screen.width * unit) / (size * 0.16)));
-    const step = (this.screen.width * unit * 1.02) / count;
-    const spare = Math.ceil((width / step - count) / 2);
-    const left = -(count / 2 + spare) * step;
-    const frill = new Shape();
-    frill.moveTo(left, 0);
-    for (let i = 0; i < count + spare * 2; i += 1) {
-      const x = left + i * step;
-      frill.absarc(x + step / 2, -thick * 0.3, step / 2, Math.PI, Math.PI * 2, false);
-    }
-    frill.lineTo(-left, 0);
-    frill.closePath();
-    const puff = thick * 0.1;
-    const trim = new Mesh(this.keep(new ExtrudeGeometry(frill, { depth: thick * 0.08, bevelEnabled: true, bevelThickness: puff, bevelSize: puff, bevelSegments: 4, curveSegments: 20 })), cream);
-    trim.position.set(0, y(at) - thick * 0.72, deep - thick * 0.42);
-    for (const mesh of [board, trim]) {
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      into.add(mesh);
-    }
+    const width = (this.screen.width * SPARE) / bookHeight;
+    const [thick, deep, back] = [0.058, 0.3, RECESS];
+    // The shape of its edge, seen from the side: rounded above, with a step and a hollow below.
+    const edge = new Shape();
+    edge.moveTo(-back, 0);
+    edge.lineTo(deep - 0.014, 0);
+    edge.quadraticCurveTo(deep, 0, deep, -0.014);
+    edge.lineTo(deep, -thick * 0.52);
+    edge.lineTo(deep - 0.009, -thick * 0.56);
+    edge.quadraticCurveTo(deep - 0.011, -thick * 0.92, deep - 0.034, -thick);
+    edge.lineTo(-back, -thick);
+    edge.closePath();
+    const board = new ExtrudeGeometry(edge, { depth: width, bevelEnabled: false, curveSegments: 8 });
+    board.rotateY(-Math.PI / 2);
+    board.translate(width / 2, 0, 0);
+    const shelf = this.piece(board, OAK, size);
+    // No two boards were cut from the same place in the tree.
+    shelf.position.set(0, y(at), 0);
+    into.add(shelf);
   }
 
   /** The ground at the very bottom, with grass spilling over its edge. */
@@ -216,48 +205,35 @@ export class Wall {
     const { unit, y } = this.ruler;
     const size = bookHeight * unit;
     const width = this.screen.width * unit * SPARE;
-    const [thick, deep, back] = [size * 0.075, size * 0.34, size * RECESS];
-    const soft = thick * 0.42;
-    const rounded = (w: number, h: number): Shape => {
-      const shape = new Shape();
-      shape.moveTo(-w / 2, -h / 2);
-      shape.lineTo(w / 2, -h / 2);
-      shape.lineTo(w / 2, h / 2);
-      shape.lineTo(-w / 2, h / 2);
-      shape.closePath();
-      return shape;
-    };
-    const bevel = { bevelEnabled: true, bevelThickness: soft, bevelSize: soft, bevelSegments: 5 };
-    const board = this.keep(new ExtrudeGeometry(rounded(width, thick - soft * 2), { depth: deep + back - soft * 2, ...bevel }));
-    const plank = new Mesh(board, this.matt('#c98d5a'));
-    plank.position.set(0, y(at) - thick * 0.86, soft - back);
-
-    // The turf hangs over in uneven scallops.
-    const lip = new Shape();
-    const step = size * 0.092;
-    const count = Math.ceil(width / step);
-    lip.moveTo(-width / 2, thick * 0.3);
-    lip.lineTo(-width / 2, 0);
-    for (let i = 0; i < count; i += 1) {
-      const x = -width / 2 + i * step;
-      const drop = thick * (0.62 + 0.32 * Math.sin(i * 2.3 + seed) + 0.2 * Math.sin(i * 5.1 + seed));
-      lip.bezierCurveTo(x + step * 0.08, -drop * 1.3, x + step * 0.92, -drop * 1.3, x + step, 0);
-    }
-    lip.lineTo(width / 2 + step, thick * 0.3);
-    lip.closePath();
-    const puff = thick * 0.3;
-    const turf = this.matt(view.turf);
-    const drape = new Mesh(this.keep(new ExtrudeGeometry(lip, { depth: thick * 0.12, bevelEnabled: true, bevelThickness: puff, bevelSize: puff * 0.7, bevelSegments: 6, curveSegments: 16 })), turf);
-    drape.position.set(0, y(at) - thick * 0.3, deep - puff);
-    const top = new Mesh(this.keep(new ExtrudeGeometry(rounded(width, thick * 0.1), { depth: deep + back - soft, bevelEnabled: true, bevelThickness: puff * 0.6, bevelSize: puff * 0.4, bevelSegments: 3 })), turf);
-    top.position.set(0, y(at) - thick * 0.1, puff - back);
-    for (const mesh of [plank, drape, top]) {
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+    const [deep, back] = [size * 0.34, size * RECESS];
+    // A bank of earth, crumbling away in front, with the turf growing over its edge.
+    const [across, down] = [150, 14];
+    const [wide, front, rear, tall] = [width / size, deep / size, back / size, 0.17];
+    const bank = new PlaneGeometry(1, 1, across, down);
+    const [place, turf] = [bank.getAttribute('position') as BufferAttribute, bank.clone()];
+    const random = dice(seed * 3 + 1);
+    const jitter = Array.from({ length: across + 1 }, () => random());
+    for (let j = 0; j <= down; j += 1)
+      for (let i = 0; i <= across; i += 1) {
+        const k = j * (across + 1) + i;
+        const u = i / across - 0.5;
+        const t = j / down;
+        const lump = 0.012 * Math.sin(i * 1.7 + j * 2.3 + seed) + 0.016 * Math.sin(i * 0.61 - j * 1.1);
+        place.setXYZ(k, u * wide, -0.004 - t * tall, front - 0.016 - 0.05 * t + lump * Math.sin(t * Math.PI));
+        // The turf lies flat, and then hangs down in front as far as its roots will hold it.
+        const over = Math.max(0, t - 0.45) / 0.55;
+        const hang = 0.018 + 0.026 * (0.5 + 0.5 * Math.sin(i * 0.9 + seed)) * (jitter[i] ?? 0) + 0.012 * (jitter[i] ?? 0);
+        (turf.getAttribute('position') as BufferAttribute).setXYZ(k, u * wide, over ? -over * over * hang : 0.003 * Math.sin(i * 2.1 + j), t < 0.45 ? -rear + (rear + front - 0.012) * (t / 0.45) : front - 0.012 + 0.016 * Math.sin(Math.min(1, over * 1.6) * (Math.PI / 2)));
+      }
+    for (const geometry of [bank, turf]) geometry.computeVertexNormals();
+    const soil = this.piece(bank, { colour: '#4c3826', surface: 'soil', rough: 0.96 }, size);
+    const lawn = this.piece(turf, { colour: view.turf, surface: 'turf', rough: 0.95, fuzz: 0.4 }, size);
+    for (const mesh of [soil, lawn]) {
+      mesh.position.y = y(at);
       into.add(mesh);
     }
     const grass = sowLedge(view.turf, width, deep, -back * 0.6, size, seed * 7 + 3, this.meadow, drawing.byHand ? 0.25 : 1);
-    grass.position.y = y(at) - thick * 0.02;
+    grass.position.y = y(at) - size * 0.002;
     this.keep(grass.geometry);
     this.keep(grass);
     into.add(grass);
@@ -314,6 +290,11 @@ export class Wall {
         thing.castShadow = stands;
         thing.receiveShadow = stands;
         into.add(thing);
+        thing.updateMatrix();
+        const mist = mistOver(model, [{ matrix: thing.matrix, delay: 0, phase: across * 9, bob: 0 }], RISEN);
+        if (!mist) return;
+        this.rubbish.push(mist.geometry, mist.material as Material);
+        into.add(mist);
       };
       this.chores.push({ top: foot - bookHeight, bottom: foot, essential: false, run });
     };

@@ -502,13 +502,28 @@ def vapour():
     return rough(0.16, 341, 2.3), 1 + 0.05 * rough(0.2, 342, 2.2)
 
 
+@surface(0.5, 0.5)
+def face():
+    """Human skin: pores too small to see, over an uneven flush."""
+    a1, a2, _, _ = cells(0.02, 0.02, 351, (0.004 * rough(0.05, 352), 0.004 * rough(0.05, 353)))
+    pores = 1 - sstep(0, 0.35, a2 - a1)
+    return -0.6 * pores + 0.3 * rough(0.012, 354, 1.4), 1 + 0.08 * rough(0.22, 355, 2.3) - 0.03 * pores
+
+
+@surface(0.8, 0.9)
+def tress():
+    """Combed hair."""
+    high, who, along = strokes(5600, (0.12, 0.26), (0.0018, 0.0034), lambda r: r.normal(np.pi / 2, 0.07), 361, 0.2)
+    return high + 0.2 * rough(0.08, 362, 2.2, 3.0), 0.7 + 0.5 * who * (0.4 + 0.6 * high) + 0.1 * along
+
+
 #: The order is the number each surface goes by in the models and in the shaders.
 ORDER = (
     "plain", "fur", "fleece", "feather", "skin", "scales", "fishscale", "bark",
     "wood", "planks", "leaf", "moss", "turf", "soil", "sand", "gravel",
     "litter", "regolith", "rock", "asphalt", "cloth", "knit", "metal", "plaster",
     "brick", "shingle", "masonry", "thatch", "hay", "paper", "leather", "coral",
-    "ember", "vapour",
+    "ember", "vapour", "face", "tress",
 )
 
 

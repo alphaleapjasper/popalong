@@ -32,6 +32,9 @@ export const furUniforms: { readonly uPixel: IUniform<number>; readonly uGloss: 
 export const furThickness = { value: 1 };
 
 const FLUFFY = new Set(['fleece', 'cloth', 'knit']);
+/** What people have on their heads: finer than fur, much closer together, and combed. */
+const SLEEK = 'tress';
+const SLEEK_SHARE = 5;
 
 /** One hair: a ribbon that narrows to a point and always turns its flat side to the reader. */
 function hairShape(): { readonly place: Float32Array; readonly faces: number[] } {
@@ -62,6 +65,7 @@ function growCoat(source: BufferGeometry): InstancedBufferGeometry | null {
   const [joints, weights] = [read(source, 'skinIndex', 4), read(source, 'skinWeight', 4)];
   const { index } = source;
   if (!hair || !at || !facing || !base || !over || !kind || !joints || !weights || !index) return null;
+  const named = (i: number): string => table[Math.round(kind[i * 4] ?? 0) % 64]?.name ?? '';
   let seed = index.count;
   const random = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
 
@@ -71,12 +75,13 @@ function growCoat(source: BufferGeometry): InstancedBufferGeometry | null {
   let total = 0;
   for (let t = 0; t < count; t += 1) {
     const [a, b, c] = [index.getX(t * 3), index.getX(t * 3 + 1), index.getX(t * 3 + 2)];
-    const long = Math.max(hair[a * 4 + 3] ?? 0, hair[b * 4 + 3] ?? 0, hair[c * 4 + 3] ?? 0);
+    // Cloud keeps the size of its puffs in the same place.
+    const long = named(a) === 'vapour' ? 0 : Math.max(hair[a * 4 + 3] ?? 0, hair[b * 4 + 3] ?? 0, hair[c * 4 + 3] ?? 0);
     if (long > 0.012) {
       const p = (i: number, j: number): number => at[i * 3 + j] ?? 0;
       const [ux, uy, uz, vx, vy, vz] = [p(b, 0) - p(a, 0), p(b, 1) - p(a, 1), p(b, 2) - p(a, 2), p(c, 0) - p(a, 0), p(c, 1) - p(a, 1), p(c, 2) - p(a, 2)];
       // Long hair hides more, so there can be a little less of it.
-      total += (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2) * (long > 0.4 ? 0.8 : 1);
+      total += (Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2) * (long > 0.4 ? 0.8 : 1) * (named(a) === SLEEK ? SLEEK_SHARE : 1);
     }
     upTo[t] = total;
   }
@@ -124,8 +129,10 @@ function growCoat(source: BufferGeometry): InstancedBufferGeometry | null {
       joint[k * 4 + j] = joints[near * 4 + j] ?? 0;
       weight[k * 4 + j] = weights[near * 4 + j] ?? 0;
     }
-    const surface = table[Math.round(kind[near * 4] ?? 0) % 64]?.name ?? '';
-    if (FLUFFY.has(surface)) up[k * 4 + 3] = (up[k * 4 + 3] ?? 0) + 2; // Marks wool, which curls.
+    const surface = named(near);
+    // Marks wool, which curls, and people's hair, which lies flat.
+    if (FLUFFY.has(surface)) up[k * 4 + 3] = (up[k * 4 + 3] ?? 0) + 2;
+    else if (surface === SLEEK) up[k * 4 + 3] = (up[k * 4 + 3] ?? 0) + 4;
   }
   const { place, faces } = hairShape();
   const geometry = new InstancedBufferGeometry();
@@ -154,7 +161,7 @@ varying float vAlong;
 varying float vDeep;
 varying vec3 vStrand;
 vec3 strand(float t) {
-  float fluffy = step(1.5, aUp.w), luck = fract(aUp.w);
+  float sleek = step(3.5, aUp.w), fluffy = step(1.5, aUp.w) - sleek, luck = fract(aUp.w);
   vec3 up = normalize(aUp.xyz), lie = normalize(aLie.xyz + 1e-4);
   // Hairs lean together in tufts.
   vec3 tuft = sin(aRoot.yzx * 43.0 + sin(aRoot.zxy * 29.0) * 2.0) * 0.26 + sin(aRoot.zxy * 131.0 + luck * 6.0) * 0.16;
@@ -167,6 +174,12 @@ vec3 strand(float t) {
   vec3 p = aRoot + up * len * 0.02 + len * (out_ * t * (1.0 - 0.42 * t) + over * t * t * mix(0.72, 0.1, fluffy));
   p.y -= len * t * t * (0.12 + 0.42 * hangs);
   p += fluffy * len * 0.34 * vec3(sin(t * 9.0 + luck * 40.0), cos(t * 8.0 + luck * 60.0), sin(t * 7.0 + luck * 20.0)) * t;
+  if (sleek > 0.5) {
+    // Combed: along the head first, and then falling, in locks that part a little at their ends.
+    vec3 lock_ = sin(aRoot.yzx * 61.0 + sin(aRoot.zxy * 37.0) * 2.0);
+    p = aRoot + up * len * (0.05 + 0.2 * luck) * t * (1.35 - t) + len * t * normalize(lie + up * 0.1 + lock_ * 0.13 * t + (luck - 0.5) * 0.16 * lock_.zxy);
+    p.y -= len * t * t * 0.2;
+  }
   p.x += uBreeze * len * t * t * 0.1 * sin(uTime * 1.7 + aRoot.x * 5.0 + aRoot.y * 3.0);
   return p;
 }
@@ -196,7 +209,7 @@ export function furMaterial(): MeshStandardMaterial {
         float size = length(modelMatrix[1].xyz);
         // Hidden parts are shrunk to nothing, and so is their hair.
         float here = smoothstep(0.02, 0.2, length(along) / max(aLie.w * size * 0.08, 1e-6));
-        float wide = max((0.0012 + aLie.w * 0.017) * size, -mvPosition.z * uPixel * 0.55) * (1.0 - 0.75 * position.y * position.y) * here;
+        float wide = max((0.0012 + aLie.w * 0.017) * (aUp.w > 3.5 ? 0.42 : 1.0) * size, -mvPosition.z * uPixel * 0.55) * (1.0 - 0.75 * position.y * position.y) * here;
         mvPosition.xyz += normalize(cross(along, mvPosition.xyz) + 1e-6) * position.x * wide;
         vStrand = normalize(along + 1e-6);
         gl_Position = here > 0.0 ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);`,

@@ -11,6 +11,7 @@
   import { toyMaterial, toyUniforms } from '/src/scene/matter.ts';
   import { applyGrade } from '/src/scene/grade.ts';
   import { furFor, furUniforms } from '/src/scene/Fur.ts';
+  import { mistFor, mistOver } from '/src/scene/Puffs.ts';
   import { Sky } from '/src/scene/sky.ts';
   import { loadSurfaces } from '/src/scene/surfaces.ts';
   import { openModel } from '/src/scene/models.ts';
@@ -68,6 +69,8 @@
         const holder = new THREE.Group();
         const fur = mesh.isSkinnedMesh && ask.get('fur') !== '0' ? furFor({ mesh, bones, notes }, mesh) : null;
         if (fur) holder.add(fur);
+        const mist = mesh.isSkinnedMesh ? mistFor({ mesh, bones, notes }, mesh) : mistOver({ mesh, bones, notes }, [{ matrix: new THREE.Matrix4(), delay: 0, phase: 0, bob: 0 }], { value: 1 });
+        if (mist) holder.add(mist);
         if (bones) {
           holder.add(bones, mesh);
           for (const [bone, { r, t, s }] of Object.entries(notes.poses[pose])) {

@@ -3,7 +3,7 @@
 The [MIT License](LICENSE) covers the code and the words of the stories. It does **not** cover the pictures and
 recordings, which are:
 
-- `public/models`, `public/covers` and the app icons in `public`
+- `public/models`, `public/surfaces`, `public/covers` and the app icons in `public`
 - `public/audio` and `film/sound`
 - anything in `art` other than the text prompts
 
@@ -12,10 +12,12 @@ them out and share or sell them by themselves, for example as a sound pack, a mu
 
 ## Where they came from
 
-- **Models and icons** are made by the Python scripts in `studio`, which were written with Claude, an AI assistant. The
-  icons are rendered in Blender.
-- **The paintings on the covers**, and the rest of the first edition's pictures in `art/paper-edition`, were made with
-  Muse, an AI image generator, from the prompts in `art/paper-edition/prompts`. `studio/covers.mjs` adds the titles.
+- **Models, surfaces, covers and icons** are made by the Python scripts in `studio`, which were written with Claude, an AI
+  assistant. The surfaces are grown from numbers. The covers and icons are path traced in Blender, and are in `art/photos`
+  without their titles. No photographs and no AI image generator were used. The method follows Squirrel View by Zambrini
+  (see [THIRD-PARTY.md](THIRD-PARTY.md)).
+- **The pictures of the first edition**, in `art/paper-edition`, were made with Muse, an AI image generator, from the
+  prompts in `art/paper-edition/prompts`. The app no longer shows them.
 - **Narration, music and most sound effects** were made with [ElevenLabs](https://elevenlabs.io)
   (elevenlabs.io), the music with Eleven Music. Its
   [sound effects terms](https://elevenlabs.io/sound-effects-terms) and [music terms](https://elevenlabs.io/music-terms)

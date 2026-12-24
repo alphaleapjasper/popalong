@@ -36,7 +36,7 @@ class Baked:
 
 
 #: Surfaces that belong to living things are never one even colour.
-LIVELY = {"fur": 0.13, "fleece": 0.06, "feather": 0.1, "skin": 0.06, "scales": 0.12, "fishscale": 0.08, "bark": 0.12, "rock": 0.1, "moss": 0.12, "leaf": 0.05}
+LIVELY = {"fur": 0.13, "fleece": 0.06, "feather": 0.1, "skin": 0.06, "scales": 0.12, "fishscale": 0.08, "bark": 0.12, "rock": 0.1, "moss": 0.12, "leaf": 0.05, "face": 0.035, "tress": 0.14, "leather": 0.06}
 
 
 def _mottle(p: np.ndarray, seed: int = 0) -> np.ndarray:
@@ -55,7 +55,7 @@ def _alive(rgb: np.ndarray, mat: Mat, p: np.ndarray, n: np.ndarray) -> np.ndarra
     power = LIVELY.get(mat.stuff, 0.0)
     if not power:
         return rgb
-    under = 0.0 if mat.stuff in ("bark", "rock", "moss", "leaf") else 0.09 * np.clip(-n[:, 1], 0, 1) - 0.07 * np.clip(n[:, 1], 0, 1)
+    under = 0.0 if mat.stuff in ("bark", "rock", "moss", "leaf", "face", "leather") else 0.09 * np.clip(-n[:, 1], 0, 1) - 0.07 * np.clip(n[:, 1], 0, 1)
     return np.clip(rgb * (1 + power * _mottle(p, len(mat.hex)) + under)[:, None], 0, 1)
 
 
@@ -91,9 +91,15 @@ def _bake_clay(model: Model, clay: Clay, order: dict[str, int]) -> Baked:
             mine = which == i
             if mine.any():
                 side[mine] = _alive(side[mine], mat, here[mine], facing[mine])
+    for blush in clay.blushes:
+        t = np.clip(0.5 - blush.region(here) / blush.soft, 0, 1)
+        t = (blush.amount * t * t * (3 - 2 * t))[:, None]
+        tint = np.array(Mat(blush.hex).rgb, dtype=F)
+        near, far = near * (1 - t) + tint * t, far * (1 - t) + tint * t
     codes = np.array([code(m) for m in mats], dtype=np.uint8)
     kind = np.stack([codes[lo], codes[hi], np.zeros(len(at), np.uint8), np.zeros(len(at), np.uint8)], axis=1)
-    long = np.array([m.hair for m in mats], dtype=F)[own]
+    # Cloud keeps the size of its puffs where fur keeps its length.
+    long = np.array([m.hair or (0.075 if m.stuff == "vapour" else 0) for m in mats], dtype=F)[own]
     hair = np.zeros((len(at), 4), dtype=F)
     if long.max() > 0:
         way = sum(by_bone[b][:, None] * model.lie(b, here) for b in names)
