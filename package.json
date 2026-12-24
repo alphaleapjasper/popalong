@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "models": "python3 studio/build.py",
     "covers": "node studio/covers.mjs",
-    "icon": "python3 studio/covers.py --icon"
+    "photos": "python3 studio/photo.py",
+    "icon": "python3 studio/photo.py --icon"
   },
   "dependencies": {
     "@fontsource/andika": "^5.3.1",

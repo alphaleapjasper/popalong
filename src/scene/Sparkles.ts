@@ -12,6 +12,8 @@ import {
   Vector3,
 } from 'three';
 import { Jet } from './Jet';
+import { drawing } from './matter';
+import { LooseMist } from './Puffs';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** What bursts out when something is tapped. */
@@ -66,7 +68,7 @@ export function speedFor(kind: Sparkle, far: number, life: number): number {
 const HABITS: Readonly<Record<Sparkle, Habit>> = {
   star: { gravity: -4.2, drag: 1.5, size: 1 },
   heart: { gravity: -1.1, drag: 2.1, size: 1.05 },
-  drop: { gravity: -7.5, drag: 0.5, size: 0.8 },
+  drop: { gravity: -7.5, drag: 0.5, size: 0.62, gloss: 0.04 },
   leaf: { gravity: -2.2, drag: 2.6, size: 1 },
   bead: { gravity: -6, drag: 1, size: 0.8 },
   paper: { gravity: -3.2, drag: 2.2, size: 0.95 },
@@ -76,6 +78,24 @@ const HABITS: Readonly<Record<Sparkle, Habit>> = {
   bubble: { gravity: 0.7, drag: 1.8, size: 1, floats: true, gloss: 0.05 },
   coin: { gravity: -6, drag: 0.6, size: 1, gloss: 0.2 },
 };
+
+/** Water and soap film: clear in the middle, and shiny round the edge, where they reflect the room. */
+function clear(material: MeshStandardMaterial, kind: 'drop' | 'bubble'): void {
+  material.transparent = true;
+  material.depthWrite = false;
+  material.envMapIntensity = 1.5;
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), ${kind === 'drop' ? '1.6' : '2.6'});
+      ${kind === 'bubble' ? 'outgoingLight *= 0.8 + 0.3 * cos(6.283 * (edge * 1.7 + normal.y * 0.4 + vec3(0.0, 0.33, 0.67)));' : ''}
+      float glint = smoothstep(0.7, 1.6, max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)));
+      diffuseColor.a = clamp(mix(${kind === 'drop' ? '0.42, 0.95' : '0.05, 0.8'}, edge) + glint, 0.0, 1.0);
+      #include <opaque_fragment>`,
+    );
+  };
+  material.customProgramCacheKey = () => kind;
+}
 
 function outline(kind: Sparkle): Shape {
   const shape = new Shape();
@@ -112,7 +132,7 @@ function outline(kind: Sparkle): Shape {
 
 function makeShape(kind: Sparkle): BufferGeometry {
   if (kind === 'bead') return new SphereGeometry(0.036, 10, 8);
-  if (kind === 'drop') return new CapsuleGeometry(0.022, 0.03, 4, 8);
+  if (kind === 'drop') return new CapsuleGeometry(0.022, 0.012, 5, 10);
   if (kind === 'bubble') return new SphereGeometry(0.05, 14, 10);
   if (kind === 'puff') {
     // A handful of soft lumps, so that smoke has some shape to it.
@@ -129,14 +149,27 @@ function makeShape(kind: Sparkle): BufferGeometry {
 class Handful {
   readonly mesh: InstancedMesh;
   private readonly helper = new Object3D();
+  private readonly mist: LooseMist | null = null;
   private scraps: Scrap[] = [];
 
   constructor(private readonly kind: Sparkle) {
-    const material = new MeshStandardMaterial({ roughness: HABITS[kind].gloss ?? (kind === 'drop' ? 0.1 : 0.35), ...(kind === 'bubble' ? { transparent: true, opacity: 0.55 } : {}) });
+    const material = new MeshStandardMaterial({ roughness: HABITS[kind].gloss ?? 0.5 });
+    if (kind === 'drop' || kind === 'bubble') clear(material, kind);
     this.mesh = new InstancedMesh(makeShape(kind), material, LIMIT);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
     this.mesh.visible = false;
+    if (kind === 'puff' && !drawing.byHand) this.mist = new LooseMist(LIMIT);
+  }
+
+  get root(): Object3D {
+    return this.mist?.mesh ?? this.mesh;
+  }
+
+  /** Water is hardly coloured at all. */
+  private tint(colour: string): Color {
+    const tint = new Color(colour);
+    return this.kind === 'drop' ? tint.lerp(new Color('#dfe9ec'), 0.8) : tint;
   }
 
   throw(at: Vector3, colours: readonly string[], amount: number, power: number): void {
@@ -149,7 +182,7 @@ class Handful {
         velocity: new Vector3(Math.cos(angle) * speed, (1.9 + Math.random() * 2.1) * power, Math.sin(angle) * speed * 0.6 + 0.25),
         rotation: new Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6),
         spin: new Vector3(Math.random() * 8 - 4, Math.random() * 8 - 4, Math.random() * 8 - 4),
-        colour: new Color(colours[i % colours.length] ?? '#ffffff'),
+        colour: this.tint(colours[i % colours.length] ?? '#ffffff'),
         size: (0.75 + Math.random() * 0.9) * size,
         life: 1 + Math.random() * 0.8,
         gravity: HABITS[this.kind].gravity,
@@ -168,7 +201,7 @@ class Handful {
       velocity: way.clone().add(new Vector3(dice(), dice(), dice()).multiplyScalar(stray)),
       rotation: habit.faces ? new Vector3(0, 0, dice() * 0.3) : new Vector3(Math.random() * 6, Math.random() * 6, Math.random() * 6),
       spin: habit.faces ? new Vector3(0, 0, dice() * 0.6) : new Vector3(dice(), dice(), dice()).multiplyScalar(habit.floats ? 1 : 5),
-      colour: new Color(colours[Math.floor(Math.random() * colours.length)] ?? '#ffffff'),
+      colour: this.tint(colours[Math.floor(Math.random() * colours.length)] ?? '#ffffff'),
       size: size * habit.size * (0.8 + Math.random() * 0.45),
       life: life * (0.85 + Math.random() * 0.35),
       gravity: gravity ?? habit.gravity,
@@ -178,7 +211,8 @@ class Handful {
   }
 
   update(dt: number): void {
-    if (!this.scraps.length && !this.mesh.count) return;
+    const { mist } = this;
+    if (!this.scraps.length && !this.mesh.count && !mist?.mesh.visible) return;
     const { drag, floats, swells } = HABITS[this.kind];
     this.scraps = this.scraps.filter((s) => s.age < s.life);
     this.scraps.forEach((scrap, i) => {
@@ -194,6 +228,12 @@ class Handful {
         if (!bounces) scrap.spin.set(0, 0, 0);
       }
       scrap.rotation.addScaledVector(scrap.spin, dt);
+      if (mist) {
+        // Smoke spreads out until it is too thin to see.
+        const old = scrap.age / scrap.life;
+        mist.set(i, scrap.position, scrap.rotation.z, scrap.size * 0.17 * (0.5 + 1.25 * Math.sqrt(old)), scrap.colour, Math.min(1, scrap.age * 12) * (1 - old) ** 1.4 * 1.15);
+        return;
+      }
       this.helper.position.copy(scrap.position);
       this.helper.rotation.set(scrap.rotation.x, scrap.rotation.y, scrap.rotation.z);
       const old = scrap.age / scrap.life;
@@ -203,6 +243,7 @@ class Handful {
       this.mesh.setMatrixAt(i, this.helper.matrix);
       this.mesh.setColorAt(i, scrap.colour);
     });
+    if (mist) return mist.show(this.scraps.length);
     this.mesh.count = this.scraps.length;
     this.mesh.visible = this.scraps.length > 0;
     this.mesh.instanceMatrix.needsUpdate = true;
@@ -211,6 +252,7 @@ class Handful {
 
   clear(): void {
     this.scraps = [];
+    this.mist?.show(0);
     this.mesh.count = 0;
     this.mesh.visible = false;
   }
@@ -260,7 +302,7 @@ export class Sparkles {
     if (known) return known;
     const made = new Handful(kind);
     this.handfuls.set(kind, made);
-    this.root.add(made.mesh);
+    this.root.add(made.root);
     return made;
   }
 

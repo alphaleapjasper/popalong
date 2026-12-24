@@ -2,6 +2,7 @@
 bpy>=5.1
 numpy
 scikit-image
+scipy
 fast-simplification
 fonttools
 brotli

@@ -28,7 +28,9 @@ for (const [shape, viewport] of Object.entries(SHAPES))
       await page.setViewportSize(viewport);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto(`./?look=0#${id}`);
+      // The app chooses its own look, which is the quickest one if there is no graphics chip. A scene goes the same way in
+      // all of them, and `speed.spec.ts` plays one in each.
+      await page.goto(`./#${id}`);
       await page.waitForFunction(() => {
         const { scene, ready, open } = (window as never as { popalong: { scene: string; ready: boolean; open: number } }).popalong;
         return scene === 'reading' && ready && open > 0.99;

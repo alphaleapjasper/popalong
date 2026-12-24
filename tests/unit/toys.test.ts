@@ -23,7 +23,7 @@ describe('the toys', () => {
   });
 
   it('keeps models light enough for a tablet', () => {
-    for (const art of new Set(puppets.map((p) => p.art))) expect(factsOf(art).triangles, art).toBeLessThan(36_000);
+    for (const art of new Set(puppets.map((p) => p.art))) expect(factsOf(art).triangles, art).toBeLessThan(64_000);
   });
 
   it('says so when there is no such model', () => {

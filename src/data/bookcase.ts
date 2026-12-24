@@ -1,4 +1,5 @@
 import { LIBRARY } from './library';
+import type { SetDef } from './scenery';
 import type { BookDef, BookId, PuppetDef } from './types';
 
 /** Who peeks over the top of each book. */
@@ -25,10 +26,13 @@ export const TITLE_LETTERS: readonly string[] = Array.from({ length: 8 }, (_, i)
 
 /** The view behind one shelf, at one time of day. */
 export interface View {
-  /** Colour of the sky at the top of the shelf. */
+  /** Colour of the sky at the top of the shelf, and down by the hills. */
   readonly sky: string;
-  /** Hills, from the furthest to the nearest. */
-  readonly hills: readonly string[];
+  readonly horizon: string;
+  /** What the hills are made of. */
+  readonly land: SetDef['ground'];
+  /** Colour of the light on them. */
+  readonly light: string;
   /** Scenery standing among the hills: what, how far across the screen, and how tall beside a book. */
   readonly props: readonly (readonly [prop: string, x: number, size: number])[];
   /** Things in the sky: what, how far across, how far down the shelf, and how big. */
@@ -63,45 +67,45 @@ export interface Dressing {
 }
 
 const MORNING: View = {
-  sky: '#86cfe6', hills: ['#cfe5bf', '#a6cf96'],
+  sky: '#4f86b4', horizon: '#d6e2e6', land: 'meadow', light: '#fff6e8',
   props: [['tree-round', 0.02, 0.62], ['tree-round', 0.985, 0.7], ['cottage', 0.93, 0.3], ['windmill', 0.075, 0.42]],
   aloft: [['cloud', 0.2, 0.16, 0.2], ['cloud', 0.52, 0.06, 0.16], ['cloud', 0.94, 0.2, 0.22]],
 };
 const NOON: View = {
-  sky: '#93d5e6', hills: ['#d3e5b2', '#b2d290'],
+  sky: '#4a84b4', horizon: '#dbe6e8', land: 'meadow', light: '#ffffff',
   props: [['tree-apple', 0.01, 0.62], ['barn', 0.95, 0.36], ['tree-round', 0.99, 0.6]],
   aloft: [['cloud', 0.32, 0.12, 0.2], ['cloud', 0.74, 0.08, 0.18]],
 };
 const HARVEST: View = {
-  sky: '#fbdfa6', hills: ['#f0cf94', '#d3ca88'],
+  sky: '#8fa8b4', horizon: '#f2dcae', land: 'savannah', light: '#fff0d0',
   props: [['villa', 0.05, 0.36], ['tree-cypress', 0.01, 0.62], ['tree-cypress', 0.97, 0.66], ['tree-cypress', 0.935, 0.5]],
   aloft: [['cloud', 0.24, 0.14, 0.18], ['cloud', 0.66, 0.08, 0.2]],
 };
 const BLOSSOM: View = {
-  sky: '#fbcfc0', hills: ['#efb2b0', '#dcb091'],
+  sky: '#a4a0b0', horizon: '#f2ccb0', land: 'meadow', light: '#ffdcc4',
   props: [['tree-blossom', 0.015, 0.66], ['castle', 0.945, 0.4], ['tree-blossom', 0.995, 0.6]],
   aloft: [['cloud', 0.3, 0.12, 0.2], ['cloud', 0.82, 0.1, 0.18]],
 };
 const SUNSET: View = {
-  sky: '#f9ae98', hills: ['#d38ca4', '#a988a6'],
+  sky: '#8a6a80', horizon: '#f4a870', land: 'savannah', light: '#e8a07c',
   props: [['tree-acacia', 0.02, 0.62], ['tree-acacia', 0.975, 0.72]],
   aloft: [['sundown', 0.5, 0.2, 0.34], ['cloud', 0.26, 0.14, 0.18], ['cloud', 0.8, 0.12, 0.2]],
 };
 const DUSK: View = {
-  sky: '#8c6fc0', hills: ['#7463ac', '#5d6ba2'],
+  sky: '#34335a', horizon: '#a8748a', land: 'meadow', light: '#7c6c8c',
   props: [['tree-dusk', 0.015, 0.64], ['tree-dusk', 0.985, 0.7]],
-  aloft: [['star', 0.18, 0.12, 0.05], ['star', 0.44, 0.06, 0.07], ['star', 0.7, 0.14, 0.05], ['crescent', 0.87, 0.14, 0.16]],
+  aloft: [['star', 0.09, 0.06, 0.013], ['star', 0.71, 0.18, 0.016], ['star', 0.33, 0.14, 0.01], ['star', 0.94, 0.1, 0.02], ['star', 0.56, 0.07, 0.02], ['star', 0.18, 0.19, 0.013], ['star', 0.80, 0.15, 0.01], ['star', 0.42, 0.11, 0.01], ['crescent', 0.87, 0.14, 0.16]],
 };
 const NIGHT: View = {
-  sky: '#42408a', hills: ['#3f4a92', '#37608c'],
+  sky: '#111836', horizon: '#34466f', land: 'meadow', light: '#6c7ca6',
   props: [['tree-pine', 0.02, 0.66], ['tree-pine', 0.98, 0.72], ['tree-pine', 0.94, 0.5]],
-  aloft: [['star', 0.1, 0.1, 0.06], ['star', 0.3, 0.06, 0.05], ['star', 0.56, 0.12, 0.07], ['star', 0.8, 0.07, 0.05]],
+  aloft: [['star', 0.09, 0.07, 0.01], ['star', 0.71, 0.22, 0.02], ['star', 0.33, 0.17, 0.024], ['star', 0.94, 0.12, 0.016], ['star', 0.56, 0.07, 0.01], ['star', 0.18, 0.22, 0.013], ['star', 0.80, 0.18, 0.024], ['star', 0.42, 0.13, 0.024], ['star', 0.03, 0.08, 0.016], ['star', 0.65, 0.23, 0.016], ['star', 0.27, 0.18, 0.013], ['star', 0.89, 0.13, 0.01], ['star', 0.51, 0.08, 0.016], ['star', 0.12, 0.03, 0.013]],
 };
 const BEDTIME: Ground = {
-  sky: '#2c2f6e', hills: ['#333c84', '#305a80'], turf: '#3f7480',
+  sky: '#0e1532', horizon: '#32456f', land: 'meadow', light: '#7484b0', turf: '#5c7060',
   flowers: ['bluebell'],
   props: [['tree-pine', 0.03, 0.9], ['tree-pine', 0.96, 1.0], ['tree-pine', 0.9, 0.7], ['tree-dusk', 0.1, 0.6], ['mushroom-glow', 0.5, 0.14], ['mushroom-glow', 0.93, 0.12]],
-  aloft: [['star', 0.14, 0.2, 0.07], ['star', 0.36, 0.1, 0.05], ['star', 0.48, 0.3, 0.06], ['star', 0.84, 0.16, 0.07]],
+  aloft: [['star', 0.09, 0.14, 0.01], ['star', 0.71, 0.56, 0.016], ['star', 0.33, 0.42, 0.016], ['star', 0.94, 0.29, 0.013], ['star', 0.56, 0.15, 0.013], ['star', 0.18, 0.57, 0.016], ['star', 0.80, 0.43, 0.016], ['star', 0.42, 0.3, 0.016], ['star', 0.03, 0.16, 0.01], ['star', 0.65, 0.58, 0.024], ['star', 0.27, 0.44, 0.016], ['star', 0.89, 0.31, 0.02], ['star', 0.51, 0.17, 0.024], ['star', 0.12, 0.04, 0.013], ['star', 0.74, 0.45, 0.013], ['star', 0.36, 0.32, 0.013], ['star', 0.98, 0.18, 0.02], ['star', 0.60, 0.05, 0.016], ['star', 0.21, 0.46, 0.01], ['star', 0.83, 0.33, 0.024]],
 };
 
 const DRESSINGS: Readonly<Record<number, Dressing>> = {

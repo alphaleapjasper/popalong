@@ -1,4 +1,6 @@
 import { Bone, Box3, Euler, Group, Quaternion, Skeleton, SkinnedMesh, Vector3, type Material, type Object3D } from 'three';
+import { furFor } from './Fur';
+import { mistFor } from './Puffs';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import type { BonePose, Model, PoseName } from './models';
 
@@ -7,7 +9,9 @@ const FULL_TURN = Math.PI * 2;
 /** Parts of the face. They swap in an instant, where anything else pops in and out. */
 const FEATURE = /^(eye|shut|arch|mouth|worry|cross)/;
 const GONE = 0.0001;
-const BLINK_SECONDS = 0.15;
+const BLINK_SECONDS = 0.17;
+/** How far an upper lid travels, in radians. */
+const LID_TRAVEL = 1.43;
 /** How far a head turns to look at something, in radians. */
 const LOOK = { side: 0.5, up: 0.3 };
 
@@ -53,6 +57,8 @@ interface Joint {
   readonly shownIn: { readonly a: boolean; readonly b: boolean };
   readonly isFeature: boolean;
   readonly blinks: boolean;
+  /** For an eyelid: the line it turns about, and how far it can still close in each pose. */
+  readonly lid: { readonly axis: Vector3; readonly a: number; readonly b: number } | null;
 }
 
 const euler = new Euler();
@@ -71,11 +77,16 @@ function readPose(pose: BonePose | undefined): Joint['a'] {
   };
 }
 
+/** How much further a lid can close from here. */
+const lidLeft = ({ w }: Quaternion): number => Math.max(0, LID_TRAVEL - 2 * Math.acos(Math.min(1, Math.abs(w))));
+
 /** A copy of a model that breathes, blinks, looks about and moves between its two poses. */
 export class Toy {
   readonly root = new Group();
   readonly mesh: SkinnedMesh;
   readonly model: Model;
+  /** Its fur, if it has any. */
+  readonly coat: SkinnedMesh | null;
   /** Parts a scene has hold of. */
   readonly limbs = new Map<string, Limb>();
   readonly aims = new Map<string, Aim>();
@@ -111,21 +122,29 @@ export class Toy {
     this.mesh.receiveShadow = true;
     // It moves about too much for its resting outline to say whether it can be seen.
     this.mesh.frustumCulled = false;
+    const lids = (this.traits.lids ?? {}) as Readonly<Record<string, readonly [number, number, number]>>;
     this.joints = inOrder.map((bone) => {
+      const [a, b] = [readPose(notes.poses.a[bone.name]), readPose(notes.poses.b[bone.name])];
+      const axis = lids[bone.name];
       const joint: Joint = {
         bone,
         name: bone.name,
         home: bone.position.clone(),
-        a: readPose(notes.poses.a[bone.name]),
-        b: readPose(notes.poses.b[bone.name]),
+        a,
+        b,
         shownIn: { a: !notes.hidden.a.includes(bone.name), b: !notes.hidden.b.includes(bone.name) },
         isFeature: FEATURE.test(bone.name),
         blinks: notes.blinks?.includes(bone.name) ?? false,
+        lid: axis ? { axis: new Vector3(...axis), a: lidLeft(a.q), b: lidLeft(b.q) } : null,
       };
       this.named.set(bone.name, joint);
       return joint;
     });
     this.root.add(top, this.mesh);
+    this.coat = furFor(model, this.mesh);
+    if (this.coat) this.root.add(this.coat);
+    const mist = mistFor(model, this.mesh);
+    if (mist) this.root.add(mist);
   }
 
   has(trait: string): boolean {
@@ -216,7 +235,7 @@ export class Toy {
     if (this.blinkIn < -BLINK_SECONDS) this.blinkIn = Math.random() < 0.2 ? 0.12 : 1.8 + Math.random() * 3.6;
   }
 
-  private place({ bone, home, a, b, shownIn, isFeature, blinks }: Joint, k: number): void {
+  private place({ bone, home, a, b, shownIn, isFeature, blinks, lid }: Joint, k: number): void {
     bone.position.lerpVectors(a.t, b.t, k).add(home);
     bone.quaternion.slerpQuaternions(a.q, b.q, k);
     bone.scale.lerpVectors(a.s, b.s, k);
@@ -226,7 +245,9 @@ export class Toy {
       else shown = Math.max(GONE, shownIn.b ? smoothstep(0.25, 1, k) * (1 + Math.max(0, k - 1)) : smoothstep(0.6, 0, k));
     } else if (!shownIn.a) shown = GONE;
     if (shown !== 1) bone.scale.multiplyScalar(shown);
-    if (blinks && this.blinkIn < 0) bone.scale.y *= 0.12;
+    if (this.blinkIn >= 0) return;
+    if (blinks) bone.scale.y *= 0.12;
+    if (lid) bone.quaternion.multiply(extra.setFromAxisAngle(lid.axis, (lid.a + (lid.b - lid.a) * clamp(k)) * Math.sin((-this.blinkIn / BLINK_SECONDS) * Math.PI)));
   }
 
   private twist(name: string, axis: Vector3, angle: number): void {

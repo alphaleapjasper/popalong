@@ -28,8 +28,8 @@ describe('choosing files for the screen', () => {
   });
 
   it('keeps small copies in a folder of their own', () => {
-    expect(modelFile('cow', 'small')).toBe('./models/small/cow.glb');
-    expect(modelFile('cow', 'full')).toBe('./models/cow.glb');
+    expect(modelFile('cow', 'small')).toMatch(/^\.\/models\/small\/cow\.glb\?v=\d+$/);
+    expect(modelFile('cow', 'full')).toMatch(/^\.\/models\/cow\.glb\?v=\d+$/);
     expect(coverFile('cover-sun', 'small')).toMatch(/^\.\/covers\/small\/cover-sun\.webp\?/);
   });
 

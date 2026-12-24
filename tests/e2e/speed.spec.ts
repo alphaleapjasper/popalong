@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { everybodyIsHere, expect, openBook, pageIsOpen, shelfIsReady, test, visit } from './helpers';
+import { everybodyIsHere, expect, openBook, pageIsOpen, shelfIsReady, snapshot, test, visit } from './helpers';
 
 const SUN = 'Wake Up, Sun!';
 
@@ -74,7 +74,7 @@ test('the bookcase opens before everything further down has arrived', async ({ p
   let release = (): void => undefined;
   const held = new Promise<void>((resolve) => (release = resolve));
   // The scenery at the very bottom.
-  await page.route('**/tree-pine.glb', async (route) => {
+  await page.route('**/tree-pine.glb*', async (route) => {
     await held;
     await route.continue();
   });
@@ -118,3 +118,44 @@ test('the scene comes back if the device takes the graphics chip away', async ({
     }, { timeout: 12_000 })
     .toBeLessThan(0.08);
 });
+
+for (const [look, what] of Object.entries({ 0: 'everything', 1: 'a softer picture with thinner fur', 2: 'no lens', 3: 'no fur, and plain shadows' }))
+  test(`draws a scene with ${what}`, async ({ page }) => {
+    await page.goto(`./?look=${look}#fire`);
+    await expect.poll(async () => (await snapshot(page)).scene, { timeout: 40_000 }).toBe('reading');
+    await expect.poll(async () => { const { ready, open } = await snapshot(page); return ready && open > 0.99; }, { timeout: 60_000 }).toBe(true);
+    // The firefighter puts the fire out: skin, cloth, a puppy's coat, clouds, flames, water and smoke, all at once.
+    // Any complaint from the graphics chip about a shader fails the test, and so does a picture with nothing on it.
+    const seen = await page.evaluate(async () => {
+      interface Backstage {
+        step(dt: number): void;
+        stage: { render(took: number): void; renderer: { domElement: HTMLCanvasElement; setAnimationLoop(run: null): void } };
+        open: { book: { turnTo(page: number): void; openAmount: number; spread(page: number): { isUp: boolean } | null }; reader: { tap(id: string): void; show: { isPlaying: boolean } | null } };
+      }
+      const app = (window as never as { studio: Backstage }).studio;
+      app.stage.renderer.setAnimationLoop(null);
+      app.open.book.turnTo(5);
+      for (let i = 0; i < 8000; i += 1) {
+        app.step(1 / 40);
+        if (i < 60) continue;
+        await new Promise((go) => setTimeout(go, 4));
+        if (app.open.book.spread(5)?.isUp && app.open.book.openAmount > 0.99 && (window as never as { popalong: { ready: boolean } }).popalong.ready) break;
+      }
+      app.open.reader.tap('firefighter');
+      const small = Object.assign(document.createElement('canvas'), { width: 32, height: 20 });
+      const pen = small.getContext('2d')!;
+      const tones: number[] = [];
+      let played = 0;
+      for (; app.open.reader.show?.isPlaying && played < 90; played += 1) {
+        app.step(1 / 30);
+        if (played % 18 !== 17) continue;
+        app.stage.render(0);
+        pen.drawImage(app.stage.renderer.domElement, 0, 0, 32, 20);
+        const { data } = pen.getImageData(0, 0, 32, 20);
+        tones.push(new Set(Array.from({ length: 640 }, (_, i) => (data[i * 4]! >> 4) * 256 + (data[i * 4 + 1]! >> 4) * 16 + (data[i * 4 + 2]! >> 4))).size);
+      }
+      return { played, tones };
+    });
+    expect(seen.played).toBe(90);
+    expect(Math.min(...seen.tones)).toBeGreaterThan(25);
+  });

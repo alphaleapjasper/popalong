@@ -13,7 +13,9 @@ import { ArtLoader } from '../scene/art';
 import { Book } from '../scene/Book';
 import { Shelf } from '../scene/Shelf';
 import { Sparkles } from '../scene/Sparkles';
+import { drawing } from '../scene/matter';
 import { Stage } from '../scene/Stage';
+import { loadSurfaces } from '../scene/surfaces';
 import type { Chore } from '../scene/Wall';
 import { Hud } from '../ui/Hud';
 import { Flight, type Landing } from './flight';
@@ -53,23 +55,9 @@ export interface Snapshot {
   readonly saying: string | null;
 }
 
-const SHELF_MOOD: LightMood = {
-  room: '#9adcf7',
-  sky: '#fffaf0',
-  ground: '#e4d8c4',
-  key: '#fff2d8',
-  ambient: 2.1,
-  keyPower: 2,
-};
+const SHELF_MOOD: LightMood = { room: '#e2dccc', sky: '#7ca6d2', ground: '#6c5a44', key: '#ffeacc', ambient: 1.05, keyPower: 3.3 };
 /** By the bottom of the bookcase it is nearly bedtime. */
-const BEDTIME_MOOD: LightMood = {
-  room: '#2b2958',
-  sky: '#efe9ff',
-  ground: '#b3a6d6',
-  key: '#ffe9cf',
-  ambient: 1.95,
-  keyPower: 1.45,
-};
+const BEDTIME_MOOD: LightMood = { room: '#4c4a62', sky: '#2c3658', ground: '#3c2c22', key: '#ffc890', ambient: 1.1, keyPower: 1.9 };
 const FLIGHT_SECONDS = 0.95;
 const CURTAIN_SECONDS = 0.45;
 /** The book swoops this share of the way towards the reader, which keeps it in front of the wall. */
@@ -141,6 +129,8 @@ export class App {
       working: () => !renderer.getContext().isContextLost(),
     });
     this.art = new ArtLoader(this.press, (texture) => renderer.initTexture(texture));
+    // Bark, brick and everything else things are made of. Until a surface arrives, it is smooth.
+    if (!drawing.byHand) void loadSurfaces((job) => this.press.add(job), ['wood', 'paper', 'cloth', 'leaf', 'bark', 'fur']);
     this.art.setAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
     canvas.addEventListener('webglcontextlost', () => this.art.lose());
     canvas.addEventListener('webglcontextrestored', () => {
@@ -283,7 +273,7 @@ export class App {
     ]);
   }
 
-  /** Printed letters stand in for the title until the clay ones are ready. */
+  /** Printed letters stand in for the title until the wooden ones are ready. */
   private sculptTitle(shelf: Shelf): void {
     this.hud.setTitleSculpted(false);
     shelf.raiseTitle(this.hud.titleRoom).then(() => {

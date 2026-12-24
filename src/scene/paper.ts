@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, ExtrudeGeometry, MeshDepthMaterial, MeshStandardMaterial, Shape, type Texture } from 'three';
-import { CURL, curlUniforms, type Curl } from './clay';
+import { CURL, curlUniforms, type Curl } from './matter';
 
-export const PAPER = '#fdf6e6';
+export const PAPER = '#e9e0cb';
 
 type Outline = readonly (readonly [x: number, z: number])[];
 
@@ -107,8 +107,8 @@ export function showWholePicture(picture: BufferGeometry, width: number, depth: 
   uv.needsUpdate = true; // The book may have been on show for a while before its cover arrived.
 }
 
-/** Paper that curls as it is turned. */
-export function pageMaterial(curl: Curl, map?: Texture): MeshStandardMaterial {
+/** Paper that curls as it is turned. Seen from the side, a stiff page is many thin sheets pressed together. */
+export function pageMaterial(curl: Curl, map?: Texture, side = false): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ color: PAPER, roughness: 0.92, shadowSide: DoubleSide, ...(map ? { map } : {}) });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, curlUniforms(curl));
@@ -116,8 +116,13 @@ export function pageMaterial(curl: Curl, map?: Texture): MeshStandardMaterial {
       .replace('#include <common>', `#include <common>\n${CURL}`)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = curledNormal(objectNormal, position);')
       .replace('#include <begin_vertex>', 'vec3 transformed = curled(position);');
+    if (!side) return;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSheet;').replace('vec3 transformed = curled(position);', 'vec3 transformed = curled(position);\nvSheet = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSheet;')
+      .replace('#include <color_fragment>', 'float sheet = vSheet.y * 330.0 + 0.5 * sin(vSheet.x * 9.0 + vSheet.z * 7.0);\ndiffuseColor.rgb *= vec3(0.86, 0.82, 0.74) * (0.9 + 0.16 * sin(sheet * 1.7) * sin(sheet) + 0.05 * sin((vSheet.x + vSheet.z) * 310.0 + sheet * 4.0));');
   };
-  material.customProgramCacheKey = () => 'curling-page';
+  material.customProgramCacheKey = () => (side ? 'curling-page-side' : 'curling-page');
   return material;
 }
 

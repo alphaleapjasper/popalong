@@ -8,8 +8,10 @@ Models stand on y = 0, are about 1 unit tall, and look towards +z. "L" is the mo
 """
 from __future__ import annotations
 
+import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Callable, Iterable, Sequence
 
 import numpy as np
@@ -25,13 +27,19 @@ LR = ((1, "L"), (-1, "R"))
 
 @dataclass(frozen=True)
 class Mat:
-    """Paint: colour, and how it catches the light."""
+    """What something is made of: its colour, how it catches the light, and its surface."""
 
     hex: str
     rough: float = 0.62
     metal: float = 0.0
     glow: float = 0.0
     fuzz: float = 0.35
+    #: One of the surfaces in src/data/surfaces.json.
+    stuff: str = "plain"
+    #: Which way its grain runs: x, y or z.
+    along: str = "y"
+    #: Length of the hairs growing out of it, in model units.
+    hair: float = 0.0
 
     @property
     def rgb(self) -> tuple[float, float, float]:
@@ -39,43 +47,17 @@ class Mat:
         return tuple(int(h[i : i + 2], 16) / 255 for i in (0, 2, 4))  # type: ignore[return-value]
 
 
-def clay(hex: str) -> Mat:
-    return Mat(hex)
+STUFF: dict[str, int] = {s["name"]: i for i, s in enumerate(json.loads((Path(__file__).resolve().parents[1] / "src/data/surfaces.json").read_text()))}
 
 
-def fur(hex: str) -> Mat:
-    return Mat(hex, rough=0.8, fuzz=0.9)
-
-
-def gloss(hex: str) -> Mat:
-    return Mat(hex, rough=0.22, fuzz=0.0)
-
-
-def shiny(hex: str) -> Mat:
-    """Painted metal and plastic."""
-    return Mat(hex, rough=0.32, fuzz=0.05)
-
-
-def metal(hex: str) -> Mat:
-    return Mat(hex, rough=0.34, metal=0.55, fuzz=0.0)
-
-
-def glow(hex: str, power: float = 0.7) -> Mat:
-    return Mat(hex, rough=0.5, glow=power, fuzz=0.1)
+def code(mat: Mat) -> int:
+    """Surface and grain, packed into one number for the shader."""
+    return STUFF[mat.stuff] + 64 * "yxz".index(mat.along)
 
 
 def mix(a: str, b: str, t: float) -> str:
     pa, pb = Mat(a).rgb, Mat(b).rgb
     return "#" + "".join(f"{round((x + (y - x) * t) * 255):02x}" for x, y in zip(pa, pb))
-
-
-INK = Mat("#2a1a22", rough=0.12, fuzz=0.0)
-SHINE = Mat("#ffffff", rough=0.1, glow=0.55, fuzz=0.0)
-LINE = Mat("#4a2a2c", rough=0.5, fuzz=0.0)
-MOUTH = Mat("#8e2f38", rough=0.4, fuzz=0.0)
-TONGUE = Mat("#f5808a", rough=0.35, fuzz=0.1)
-CHEEK = Mat("#ff8f98", rough=0.7, fuzz=0.6)
-TEETH = Mat("#fffaf0", rough=0.25, fuzz=0.0)
 
 
 # --- small maths ---------------------------------------------------------------------------------
@@ -130,6 +112,29 @@ def smin(a: np.ndarray, b: np.ndarray, k: float) -> np.ndarray:
         return np.minimum(a, b)
     h = np.maximum(k - np.abs(a - b), 0) / k
     return np.minimum(a, b) - h * h * k * 0.25
+
+
+_LATTICE = np.random.default_rng(5).random((32, 32, 32)).astype(F) * 2 - 1
+
+
+def noise(p: np.ndarray, scale: float, seed: int = 0, octaves: int = 3, ridged: bool = False) -> np.ndarray:
+    """Soft lumps, about -1 to 1. `scale` is how many there are in one unit. Ridged ones have sharp crests, like rock."""
+    total, power, weight = np.zeros(len(p), dtype=F), 1.0, 0.0
+    for o in range(octaves):
+        q = p * (scale * 2.03**o) + np.array([seed * 7.31 + o * 3.7, seed * 3.17 + o * 9.1, seed * 5.9 + o * 1.3], dtype=F)
+        i = np.floor(q).astype(np.int64)
+        f = q - i
+        f = f * f * (3 - 2 * f)
+        value = np.zeros(len(p), dtype=F)
+        for dx in (0, 1):
+            for dy in (0, 1):
+                for dz in (0, 1):
+                    w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                    value += w * _LATTICE[(i[:, 0] + dx) % 32, (i[:, 1] + dy) % 32, (i[:, 2] + dz) % 32]
+        total += power * (1 - 2 * np.abs(value) if ridged else value)
+        weight += power
+        power *= 0.5
+    return total / weight
 
 
 # --- distance fields -----------------------------------------------------------------------------
@@ -258,6 +263,25 @@ class Patch:
     on: tuple[str, ...] | None
 
 
+@dataclass
+class Blush:
+    """A colour that fades in over `soft`, the way skin does. `amount` is how much of it shows in the middle."""
+
+    region: Region
+    hex: str
+    soft: float
+    amount: float
+
+
+@dataclass
+class Trim:
+    """Makes hair shorter or longer near a place, fading in over `soft`."""
+
+    region: Region
+    by: float
+    soft: float
+
+
 class Clay:
     """Lumps that melt together into one smooth body."""
 
@@ -266,6 +290,11 @@ class Clay:
         self.lumps: list[Lump] = []
         self.cuts: list[tuple[Callable[[np.ndarray], np.ndarray], float]] = []
         self.patches: list[Patch] = []
+        self.trims: list[Trim] = []
+        self.blushes: list[Blush] = []
+        self.bumps: list[Callable[[np.ndarray], np.ndarray]] = []
+        #: Whether to cut the mesh along every line of paint. Mottled things look the same without, and are much lighter.
+        self.exact = True
 
     # Adding clay
 
@@ -332,13 +361,41 @@ class Clay:
         self.cuts.append((field, k))
         return self
 
+    def weather(self, amount: float, scale: float, seed: int = 0, octaves: int = 3, ridged: bool = False) -> "Clay":
+        """Roughens the whole shape, the way wind and frost do."""
+        self.bumps.append(lambda p: noise(p, scale, seed, octaves, ridged) * amount)
+        return self
+
     def patch(self, region: Region, mat: Mat, on: str | Iterable[str] | None = None) -> "Clay":
         """Paints wherever `region` is negative."""
         self.patches.append(Patch(region, mat, (on,) if isinstance(on, str) else tuple(on) if on else None))
         return self
 
+    def blush(self, region: Region, hex: str, amount: float = 0.5, soft: float = 0.03) -> "Clay":
+        """Tints softly, with no edge to be seen."""
+        self.blushes.append(Blush(region, hex, soft, amount))
+        return self
+
     def spot(self, at: Vec, r: float | Vec, mat: Mat, rot: Vec | None = None, on: str | Iterable[str] | None = None) -> "Clay":
         return self.patch(lambda p: d_ball(p, at, r, rot), mat, on)
+
+    def trim(self, at: Vec, r: float | Vec, by: float, soft: float = 0.05, rot: Vec | None = None) -> "Clay":
+        """Clips the hair round a place: 0 shaves it, and 2 lets it grow twice as long."""
+        self.trims.append(Trim(lambda p: d_ball(p, at, r, rot), by, soft))
+        return self
+
+    def mow(self, region: Region, by: float, soft: float = 0.05) -> "Clay":
+        """The same, for any shape of place."""
+        self.trims.append(Trim(region, by, soft))
+        return self
+
+    def length(self, p: np.ndarray) -> np.ndarray:
+        """How long the hair may grow at each point, as a share of its full length."""
+        share = np.ones(len(p), dtype=F)
+        for t in self.trims:
+            near = np.clip(0.5 - t.region(p) / t.soft, 0, 1)
+            share *= 1 + (t.by - 1) * near * near * (3 - 2 * near)
+        return share
 
     # Reading the shape
 
@@ -352,6 +409,8 @@ class Clay:
                 pieces.append((bone, mat, d))
                 whole = d if whole is None else np.minimum(whole, d)
             total = whole if total is None else smin(total, whole, lump.k)
+        for bump in self.bumps:
+            total = total + bump(p)
         for f, k in self.cuts:
             total = -smin(-total, f(p).astype(F), k)
         return total, pieces
@@ -423,7 +482,8 @@ class Clay:
             v, f = fast_simplification.simplify(v.astype(F), f.astype(np.int32), target_count=self.tris, agg=4)
             v, f = np.asarray(v, dtype=F), np.asarray(f, dtype=np.int64)
         v = self.settle(v, cell)
-        for _ in range(8):  # Big flat sides start with big triangles, which take a few goes.
+        furry = any(mat.hair for lump in self.lumps for _, mat, _ in lump.pieces)  # Hairs of two colours mix where they meet, so no line is needed.
+        for _ in range(8 if self.exact and not furry else 0):  # Big flat sides start with big triangles, which take a few goes.
             v, f, done = self.sharpen(v, f, cell)
             if done:
                 break
@@ -531,6 +591,11 @@ class Solid:
     v: np.ndarray
     n: np.ndarray
     f: np.ndarray
+    #: Colour of each point, as a share of its paint. Left out, it is the paint itself.
+    tone: np.ndarray | None = None
+    #: Which leaf each point belongs to and where that leaf is joined on, so that phones can have fewer, bigger ones.
+    leaf: np.ndarray | None = None
+    root: np.ndarray | None = None
 
     def moved(self, at: Vec = (0, 0, 0), rot: Vec | np.ndarray | None = None, scale: float | Vec = 1) -> "Solid":
         s = radii(scale)
@@ -538,7 +603,11 @@ class Solid:
         n = self.n / s
         n = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9)
         f = self.f if np.prod(s) > 0 else self.f[:, ::-1]
-        return Solid((self.v * s) @ m.T + vec(at), n @ m.T, f)
+        return Solid((self.v * s) @ m.T + vec(at), n @ m.T, f, self.tone, self.leaf, None if self.root is None else (self.root * s) @ m.T + vec(at))
+
+    def toned(self, shade: float | Vec) -> "Solid":
+        """The same thing, a little lighter or darker."""
+        return replace(self, tone=np.tile(radii(shade), (len(self.v), 1)) * (1 if self.tone is None else self.tone))
 
 
 def _grid(nu: int, nv: int, flip: bool = False) -> np.ndarray:
@@ -560,6 +629,10 @@ def sphere(r: float | Vec, seg: int = 16) -> Solid:
 
 def lathe(profile: Sequence[Sequence[float]], seg: int = 24, crease: float = 40, axis: str = "y") -> Solid:
     """Spins a profile of (radius, height) points, from the bottom up, around the upright axis."""
+    if profile[0][0] < 1e-6 and profile[-1][0] < 1e-6:  # A whole solid, so there is only one way out.
+        r, h = np.asarray(profile, dtype=float).T
+        if float(r[:-1] @ h[1:] - r[1:] @ h[:-1]) < 0:
+            profile = list(profile)[::-1]
     p = np.asarray(profile, dtype=float)
     keep = np.r_[True, np.linalg.norm(np.diff(p, axis=0), axis=1) > 1e-6]
     p = p[keep]
@@ -638,8 +711,20 @@ def rod(points: Sequence[Vec], r: float | Sequence[float], seg: int = 8, steps: 
 
 
 def block(half: Vec, soft: float = 0.012, steps: int = 1) -> Solid:
-    """A box with rounded edges."""
+    """A box with rounded edges. Very small ones, or any with no `steps`, are left square, since nobody could tell."""
     h = vec(half)
+    if steps == 0 or np.sort(h)[1] < 0.0075:
+        vs, ns, fs = [], [], []
+        for axis in range(3):
+            a, b = [i for i in range(3) if i != axis]
+            for sign in (-1, 1):
+                p, n = np.zeros((4, 3)), np.zeros((4, 3))
+                p[:, axis], n[:, axis] = sign, sign
+                p[:, a], p[:, b] = (-1, 1, 1, -1), (-1, -1, 1, 1)
+                fs += [(len(vs) * 4 + i, len(vs) * 4 + j, len(vs) * 4 + k) for i, j, k in ((0, 1, 2), (0, 2, 3))]
+                vs.append(p * h)
+                ns.append(n)
+        return Solid(np.vstack(vs).astype(F), np.vstack(ns).astype(F), np.asarray(fs))
     s = float(min(soft, h.min() * 0.98))
     inner = h - s
     t = np.r_[-1 - np.linspace(1, 0, steps + 1), 1 + np.linspace(0, 1, steps + 1)]  # Bevel, flat, bevel.
@@ -670,7 +755,13 @@ def block(half: Vec, soft: float = 0.012, steps: int = 1) -> Solid:
 
 def join(*solids: Solid) -> Solid:
     base = np.cumsum([0] + [len(s.v) for s in solids[:-1]])
-    return Solid(np.vstack([s.v for s in solids]), np.vstack([s.n for s in solids]), np.vstack([s.f + b for s, b in zip(solids, base)]))
+    tone = np.vstack([np.ones_like(s.v) if s.tone is None else s.tone for s in solids]).astype(F) if any(s.tone is not None for s in solids) else None
+    leaf = root = None
+    if any(s.leaf is not None for s in solids):
+        first = np.cumsum([0] + [0 if s.leaf is None else int(s.leaf.max()) + 1 for s in solids[:-1]])
+        leaf = np.concatenate([np.full(len(s.v), -1) if s.leaf is None else s.leaf + b for s, b in zip(solids, first)])
+        root = np.vstack([s.v if s.root is None else s.root for s in solids])
+    return Solid(np.vstack([s.v for s in solids]), np.vstack([s.n for s in solids]), np.vstack([s.f + b for s, b in zip(solids, base)]), tone, leaf, root)
 
 
 # --- models --------------------------------------------------------------------------------------
@@ -699,6 +790,8 @@ class Model:
     bright: set[str] = field(default_factory=set)
     #: How it behaves: "floats", "flies" and so on. Read by the app.
     traits: dict[str, object] = field(default_factory=dict)
+    #: Which way the hair on each bone lies: a direction, or a function from points to directions.
+    combs: dict[str, object] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.bone("root", (0, 0, 0), None)
@@ -716,6 +809,30 @@ class Model:
         self.solids.append((bone, mat, join(*solids) if len(solids) > 1 else solids[0]))
         return self
 
+    def comb(self, bone: str, way) -> "Model":
+        """Lays the hair on a bone. `way` is a direction, or works one out for every point."""
+        self.combs[bone] = way
+        return self
+
+    def lie(self, bone: str, p: np.ndarray) -> np.ndarray:
+        """Which way the hair lies at each point that belongs to a bone."""
+        way = self.combs.get(bone)
+        if callable(way):
+            d = np.asarray(way(p), dtype=F)
+        elif way is not None:
+            d = np.tile(vec(way), (len(p), 1))  # type: ignore[arg-type]
+        elif bone.startswith("ear"):
+            d = p - self.bones[bone].at + vec((0, 0.01, 0))
+        elif bone.startswith("tail"):
+            d = p - self.bones[bone].at + vec((0, 0, -0.03))
+        elif bone.startswith("head"):  # Away from the nose.
+            d = p - (self.bones[bone].at + vec((0, 0.02, 0.6)))
+        elif bone.startswith(("leg", "arm")):
+            d = np.tile(vec((0, -1, -0.1)), (len(p), 1))
+        else:
+            d = np.tile(vec((0, -0.55, -0.85)), (len(p), 1))
+        return d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-9)
+
     def pose(self, which: str, **bones) -> "Model":
         """Turns bones, in degrees. Give a dict with r, t or s to move or scale as well."""
         for name, value in bones.items():
@@ -730,182 +847,4 @@ class Model:
     def only(self, which: str, *bones: str) -> "Model":
         """These parts are seen in one pose and hidden in the other."""
         self.hidden["b" if which == "a" else "a"].update(bones)
-        return self
-
-
-class Face:
-    """Eyes, cheeks and mouth, pressed onto the clay. Each expression shows some of the pieces and hides the rest."""
-
-    LOOKS = {
-        "smile": ("eye", "smile"),
-        "happy": ("eye", "open"),
-        "laugh": ("arch", "open"),
-        "glad": ("arch", "smile"),
-        "sleep": ("shut", "small"),
-        "snore": ("shut", "ooh"),
-        "yawn": ("shut", "wide"),
-        "ooh": ("eye", "ooh"),
-        "sad": ("eye", "frown", "worry"),
-        "worried": ("eye", "ooh", "worry"),
-        "cry": ("arch", "wide", "worry"),
-        "cross": ("eye", "frown", "cross"),
-        "roar": ("eye", "wide", "cross"),
-        "calm": ("shut", "smile"),
-        "wink": ("eyeR", "archL", "open"),
-        "peek": ("eyeR", "shutL", "smile"),
-        "blank": ("eye",),
-    }
-
-    def __init__(self, model: Model, clay: Clay, bone: str, centre: Vec) -> None:
-        self.m, self.c, self.bone, self.centre = model, clay, bone, vec(centre)
-        self.made: dict[str, list[str]] = {}
-        self.eye_spec: tuple | None = None
-        self.mouth_spec: tuple | None = None
-
-    def _touch(self, x: float, y: float, side: float) -> tuple[np.ndarray, np.ndarray]:
-        """Finds the surface at a place on the face. `side` turns the view towards the side of the head, in degrees."""
-        p, n = self._touches([x], [y], side)
-        return p[0], n[0]
-
-    def _touches(self, xs: Sequence[float], ys: Sequence[float], side: float) -> tuple[np.ndarray, np.ndarray]:
-        a = math.radians(side)
-        look = vec((math.sin(a), 0, math.cos(a)))
-        across = vec((math.cos(a), 0, -math.sin(a)))
-        starts = self.centre + across * vec(xs)[:, None] + vec((0, 1, 0)) * vec(ys)[:, None] + look * 1.5
-        return self.c.hits(starts, -look)
-
-    def _piece(self, kind: str, name: str, at: np.ndarray, *parts: tuple[Mat, Solid]) -> None:
-        bone = self.m.bone(f"{name}", at, self.bone)
-        for mat, solid in parts:
-            self.m.solid(bone, mat, solid)
-        self.made.setdefault(kind, []).append(bone)
-
-    def eyes(self, x: float, y: float, r: float = 0.045, tall: float = 1.25, side: float = 0, white: float = 0, ink: Mat = INK, white_mat: Mat | None = None) -> "Face":
-        """Two eyes, at (±x, y) from the middle of the face."""
-        self.eye_spec = (x, y, r, tall, side)
-        for s, tag in LR:
-            p, n = self._touch(s * x, y, s * side)
-            frame = facing(n)
-            parts = []
-            if white:
-                parts.append((white_mat or TEETH, sphere((r * white, r * white * tall * 0.95, r * 0.5), 16).moved(p, frame)))
-            lift = r * 0.32 if white else 0
-            parts.append((ink, sphere((r, r * tall, r * 0.55), 16).moved(p + n * lift, frame)))
-            glint = p + n * (lift + r * 0.42)
-            # The highlight is on the same side of both eyes, as if from one window.
-            parts.append((SHINE, sphere((r * 0.34, r * 0.36, r * 0.2), 8).moved(glint + frame @ vec((-r * 0.32, r * tall * 0.4, 0)), frame)))
-            parts.append((SHINE, sphere((r * 0.15, r * 0.15, r * 0.1), 6).moved(glint + frame @ vec((r * 0.34, -r * tall * 0.36, 0.0)), frame)))
-            self._piece("eye", f"eye{tag}", p, *parts)
-        return self
-
-    def _lids(self, kind: str) -> None:
-        x, y, r, _, side = self.eye_spec  # type: ignore[misc]
-        for s, tag in LR:
-            p, _ = self._touch(s * x, y, s * side)
-            sag = -1 if kind == "shut" else 1
-            t = np.linspace(-1, 1, 7)
-            q, n = self._touches(s * x + t * r * 1.25, y + sag * r * 0.75 * (0.55 - t * t), s * side)
-            line = q + n * r * 0.14
-            self._piece(kind, f"{kind}{tag}", p, (LINE, rod(line, [r * 0.16, r * 0.26, r * 0.16], 8, 12)))
-
-    def _brows(self, kind: str) -> None:
-        x, y, r, tall, side = self.eye_spec  # type: ignore[misc]
-        slope = -1 if kind == "cross" else 1
-        for s, tag in LR:
-            high = y + r * tall * (1.15 if kind == "cross" else 1.75)
-            p, _ = self._touch(s * x, high, s * side)
-            t = np.linspace(-1, 1, 5)
-            q, n = self._touches(s * (x + t * r * 1.2), high - slope * t * r * 0.55, s * side)
-            line = q + n * r * 0.2
-            self._piece(kind, f"{kind}{tag}", p, (LINE, rod(line, [r * 0.22, r * 0.34, r * 0.22], 8, 10)))
-
-    def cheeks(self, x: float, y: float, r: float = 0.05, side: float = 0, mat: Mat = CHEEK) -> "Face":
-        for s, _ in LR:
-            p, n = self._touch(s * x, y, s * side)
-            self.m.solid(self.bone, mat, sphere((r, r * 0.86, r * 0.22), 12).moved(p + n * r * 0.02, facing(n)))
-        return self
-
-    def mouth(self, y: float, w: float = 0.07, tongue: bool = True, x: float = 0, teeth: bool = False) -> "Face":
-        """Where the mouth goes, and how wide it is."""
-        self.mouth_spec = (x, y, w, tongue, teeth)
-        return self
-
-    def _line_mouth(self, kind: str) -> None:
-        x, y, w, _, _ = self.mouth_spec  # type: ignore[misc]
-        bend, wide = {"smile": (0.55, 1.0), "small": (0.4, 0.5), "frown": (-0.5, 0.75)}[kind]
-        p, _ = self._touch(x, y, 0)
-        t = np.linspace(-1, 1, 9)
-        q, n = self._touches(x + t * w * wide, y + bend * w * wide * (t * t - 0.5), 0)
-        thick = w * 0.13
-        line = q + n * thick * 0.75
-        self._piece(kind, f"mouth_{kind}", p, (LINE, rod(line, [thick, thick * 1.15, thick], 8, 16)))
-
-    def _open_mouth(self, kind: str) -> None:
-        """A rounded, dark mouth with a tongue in it, hugging the curve of the face."""
-        x, y, w, tongue, teeth = self.mouth_spec  # type: ignore[misc]
-        shape = {"open": (1.0, 0.95, 0.42), "ooh": (0.42, 0.55, 0.0), "wide": (1.05, 1.35, 0.12)}[kind]
-        half, drop, flat = shape[0] * w, shape[1] * w, shape[2]
-        cy = y - drop * 0.35
-        p, n0 = self._touch(x, cy, 0)
-        hangs: list[bool] = []
-
-        def dish(scale: float, out: float, low: float = 0.0, squash: float = 1.0) -> Solid:
-            rings, spokes = 5, 28
-            k = np.repeat(np.arange(rings + 1) / rings, spokes)
-            a = np.tile(np.linspace(0, 2 * np.pi, spokes, endpoint=False), rings + 1)
-            dx, dy = np.cos(a) * half * scale * k, np.sin(a) * drop * scale * k * squash
-            dy = np.where(dy > 0, dy * (1 - flat), dy)
-            q, n = self._touches(x + dx, cy + dy - low, 0)
-            # Below a muzzle there is nothing to press against, so the mouth hangs open there instead.
-            behind = np.maximum(p[2] - half * 0.42 * k - q[:, 2], 0)
-            hangs.append(float(behind.max()) > w * 0.12)
-            q = q + vec((0, 0, 1)) * behind[:, None]
-            v = (q + n * (out * (1 - k**4) + 0.0025 - np.where(k > 0.99, 0.008, 0))[:, None]).astype(F)
-            f = []
-            for i in range(rings):
-                for j in range(spokes):
-                    a, b = i * spokes + j, i * spokes + (j + 1) % spokes
-                    f += [(a, a + spokes, b + spokes), (a, b + spokes, b)]
-            fa = np.asarray(f)
-            normal = np.tile(n0, (len(v), 1)) + (v - p) * (0.6 / max(half, drop))
-            normal /= np.linalg.norm(normal, axis=1, keepdims=True)
-            return Solid(v, normal.astype(F), fa)
-
-        parts = [(MOUTH, dish(1.0, w * 0.1))]
-        if hangs[0]:
-            mats, scores = self.c.paint(p[None])
-            jaw = sphere((half * 1.13, drop * (1.1 - flat * 0.45), w * 0.42), 16).moved(p + vec((0, -flat * drop * 0.42, -w * 0.45)))
-            parts.append((mats[int(scores[0].argmax())], jaw))
-        if tongue and kind != "ooh":
-            parts.append((TONGUE, dish(0.62, w * 0.2, drop * 0.42, 0.62)))
-        if teeth and kind != "ooh":
-            parts.append((TEETH, dish(0.66, w * 0.17, -drop * (0.36 if kind == "open" else 0.6), 0.28)))
-        self._piece(kind, f"mouth_{kind}", p, *parts)
-
-    def _make(self, piece: str) -> list[str]:
-        """Makes a feature the first time an expression asks for it, and says which bones it is on."""
-        kind, only = (piece[:-1], piece[-1]) if piece[-1] in "LR" and piece[:-1] in ("eye", "shut", "arch") else (piece, "")
-        if kind not in self.made:
-            if kind in ("shut", "arch"):
-                self._lids(kind)
-            elif kind in ("cross", "worry"):
-                self._brows(kind)
-            elif kind in ("smile", "small", "frown"):
-                self._line_mouth(kind)
-            elif kind in ("open", "ooh", "wide"):
-                self._open_mouth(kind)
-        return [b for b in self.made[kind] if b.endswith(only)]
-
-    def look(self, a: str, b: str) -> "Face":
-        """The expression at rest, and the one when tapped."""
-        shown = {}
-        for which, name in (("a", a), ("b", b)):
-            pieces = [p for p in self.LOOKS[name] if self.mouth_spec or p not in ("smile", "small", "frown", "open", "ooh", "wide")]
-            shown[which] = {bone for p in pieces for bone in self._make(p)}
-        everything = {bone for bones in self.made.values() for bone in bones}
-        for which in ("a", "b"):
-            self.m.hidden[which] |= everything - shown[which]
-        # Eyes that are open in either pose can blink.
-        self.m.traits.setdefault("blinks", [])
-        self.m.traits["blinks"] += [b for b in self.made.get("eye", []) if b in shown["a"] | shown["b"]]  # type: ignore[operator]
         return self

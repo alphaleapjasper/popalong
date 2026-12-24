@@ -1,4 +1,5 @@
 """Small things that turn up in the middle of a scene."""
+from kinds import *  # noqa: F403
 from nature import *  # noqa: F403
 from workshop import toy
 
@@ -6,10 +7,15 @@ from workshop import toy
 @toy
 def cat_branch() -> Model:
     """What the kitten is sitting on. It fits under the model called "kitten"."""
-    m, c = prop("cat-branch", 88, 1700, 0.02)
-    c.tube(R, [(-0.6, -0.08, 0), (-0.2, -0.045, 0.06), (0.2, -0.05, 0.05), (0.55, 0.05, 0)], [0.075, 0.075, 0.06, 0.03], clay("#8a5a34"), 12)
-    for x, y, a in ((0.45, 0.02, -30), (0.52, 0.04, -100), (-0.45, -0.04, 36), (0.3, -0.05, 170), (0.5, 0.05, 20)):
-        c.slab(R, (x, y, 0.05), leaf(0.24, 0.075), 0.012, clay("#5fae42"), (0, 0, a), puff=0.04)
+    m = plant("cat-branch", 0.0)
+    line = wander((-0.62, -0.08, 0), (0.55, 0.05, 0), 14, 0.02, 4)
+    line[:, 1] = np.interp(line[:, 0], [-0.62, -0.2, 0.2, 0.55], [-0.085, -0.055, -0.06, 0.05])
+    wood = bark("#6c5844", along="x")
+    m.solid(R, wood, limb(line, 0.062, 0.02, 14, lumps=0.14, seed=4))
+    for i, (j, way) in enumerate(((10, (0.7, 0.6, 0.3)), (11, (0.6, -0.4, 0.5)), (3, (-0.3, 0.8, 0.4)), (12, (0.9, 0.3, -0.3)))):
+        twig = wander(line[j], line[j] + unit(vec(way)) * 0.26, 6, 0.05, 20 + i)
+        m.solid(R, wood, limb(twig, 0.013, 0.004, 6, lumps=0.2))
+        m.solid(R, (SUMMER, SPRING)[i % 2], sprigs(twig, 15, 0.13, 40 + i, "oak", 0.9, 0.2))
     return m
 
 
@@ -17,84 +23,98 @@ def cat_branch() -> Model:
 def fire_pole() -> Model:
     """It goes with the model called "firefighter-slide", and reaches all the way up through the ceiling."""
     m = Model("fire-pole", yaw=0)
-    m.solid(R, GOLD, cylinder(0.026, 1.2, 0.01, 18).moved((-0.19, 0.88, 0.26)))
+    m.solid(R, BRASS, cylinder(0.022, 1.2, 0.01, 28).moved((-0.19, 0.88, 0.26)))
     return m
 
 
 @toy
 def egg() -> Model:
-    m, c = prop("egg", 64, 900, 0.004)
-    shell = clay("#fff1d8")
-    c.ball(R, (0, 0.36, 0), (0.33, 0.36, 0.33), shell)
-    c.ball(R, (0, 0.5, 0), (0.26, 0.42, 0.26), shell, k=0.12)
-    for i in range(9):
-        a, y = i * 2.4, 0.2 + 0.07 * i
-        r = 0.32 - abs(y - 0.36) * 0.28
-        c.spot((math.sin(a) * r, y, math.cos(a) * r), (0.055, 0.05, 0.055), clay("#f0b67a"))
+    m, c = prop("egg", 90, 3000, 0.004)
+    shell_ = Mat("#c89c78", rough=0.5, fuzz=0, stuff="leather")
+    c.ball(R, (0, 0.36, 0), (0.33, 0.36, 0.33), shell_)
+    c.ball(R, (0, 0.5, 0), (0.26, 0.42, 0.26), shell_, k=0.12)
+    r = np.random.default_rng(4)
+    for i in range(60):
+        a, y, s = r.uniform(0, 6.28), r.uniform(0.05, 0.85), r.uniform(0.004, 0.018)
+        p, n = c.hit((math.cos(a) * 2, y, math.sin(a) * 2), (-math.cos(a), 0, -math.sin(a)))
+        c.spot(tuple(p), s, Mat("#9c6c4c", rough=0.5, fuzz=0, stuff="leather"))
     return m
 
 
 @toy
 def pearl() -> Model:
     m = Model("pearl", yaw=0)
-    m.solid(R, Mat("#fdf3ff", rough=0.12, fuzz=0, glow=0.25), sphere(0.5, 26).moved((0, 0.5, 0)))
-    m.solid(R, Mat("#ffffff", rough=0.1, fuzz=0, glow=0.9), sphere(0.09, 10).moved((-0.17, 0.72, 0.38)))
+    m.solid(R, Mat("#e8dcd8", rough=0.1, metal=0.25, fuzz=0), sphere(0.5, 40).moved((0, 0.5, 0)))
     return m
 
 
 @toy
 def grape() -> Model:
     m = Model("grape", yaw=0)
-    m.solid(R, shiny("#8a4fc8"), sphere((0.47, 0.5, 0.47), 22).moved((0, 0.5, 0)))
-    m.solid(R, Mat("#e6ccff", rough=0.15, fuzz=0, glow=0.5), sphere(0.085, 10).moved((-0.17, 0.7, 0.36)))
-    m.solid(R, clay("#7a9a3a"), cylinder(0.05, 0.08, 0.015, 10).moved((0, 1.03, 0)))
+    skin = sphere((0.47, 0.5, 0.47), 40).moved((0, 0.5, 0))
+    skin.tone = np.repeat((0.9 + 0.35 * np.clip(noise(skin.v, 5, 3, 3), -1, 1) + 0.25 * skin.n[:, 1])[:, None], 3, axis=1).astype(F)
+    m.solid(R, Mat("#5c3464", rough=0.24, fuzz=0.4), skin)
+    m.solid(R, bark("#6c5a3c"), limb(np.array([(0, 0.96, 0), (0.02, 1.04, 0), (0.05, 1.11, 0.01)], dtype=F), 0.034, 0.045, 9))
     return m
 
 
 @toy
 def ice_cream() -> Model:
-    m, c = prop("ice-cream", 84, 1700, 0.012)
-    cone, pink, mint = clay("#e8a95c"), clay("#ff9fc0"), clay("#a8e6cf")
-    c.limb(R, (0, 0.02, 0), (0, 0.5, 0), 0.03, 0.2, cone)
-    lines = lambda p, s: np.abs(((p[:, 1] * 0.9 + s * p[:, 0]) / 0.17) % 1 - 0.5) * 0.17 - 0.014  # noqa: E731
-    c.patch(lambda p: np.maximum(np.minimum(lines(p, 1), lines(p, -1)), p[:, 1] - 0.42), clay("#c98440"))
-    c.ball(R, (0, 0.62, 0), (0.25, 0.22, 0.25), pink)
-    for i in range(9):
-        a = i * math.tau / 9
-        c.ball(R, (math.sin(a) * 0.2, 0.5, math.cos(a) * 0.2), (0.075, 0.07, 0.075), pink, k=0.03)
-    c.ball(R, (0, 0.88, 0), (0.2, 0.18, 0.2), mint)
-    m.solid(R, shiny("#e2283c"), sphere(0.075, 16).moved((0, 1.09, 0)))
+    m, c = prop("ice-cream", 120, 3200, 0.004)
+    wafer = Mat("#b87c40", rough=0.75, fuzz=0, stuff="leather")
+    c.limb(R, (0, 0.02, 0), (0, 0.5, 0), 0.026, 0.19, wafer)
+    c.cut(lambda p: 0.52 - p[:, 1], 0.004)
+    lines = lambda p, s: np.abs(((p[:, 1] * 0.9 / 0.075 + s * np.arctan2(p[:, 0], p[:, 2]) * 2.546) % 1) - 0.5) * 0.075 - 0.007  # noqa: E731
+    c.bumps.append(lambda p: -0.006 * np.clip(1 - np.minimum(lines(p, 1), lines(p, -1)) / 0.01, 0, 1))
+    c.patch(lambda p: np.minimum(lines(p, 1), lines(p, -1)), Mat("#d09c5c", rough=0.75, fuzz=0, stuff="leather"))
+    for y, r, hexed, seed in ((0.62, 0.235, "#cc8890", 2), (0.88, 0.19, "#a8c4a0", 5)):
+        s = m.clay(k=0.02, detail=100, tris=3800)
+        ice = Mat(hexed, rough=0.4, fuzz=0, stuff="coral")
+        s.ball(R, (0, y, 0), (r, r * 0.92, r), ice)
+        for i in range(11):
+            a = i * math.tau / 11
+            s.ball(R, (math.sin(a) * r * 0.86, y - r * 0.5 - 0.02 * (i % 3), math.cos(a) * r * 0.86), r * 0.24, ice, k=0.05)
+        s.weather(0.024, 11, seed, 4, True)
+    m.solid(R, Mat("#8c1420", rough=0.12, fuzz=0), sphere((0.066, 0.062, 0.066), 24).moved((0, 1.09, 0)))
+    m.solid(R, STEM, rod([(0, 1.14, 0), (0.02, 1.2, 0), (0.07, 1.25, 0.01)], 0.006, 6, 8))
     return m
 
 
 @toy
 def hoop() -> Model:
-    m, c = prop("hoop", 92, 2200, 0.004)
-    ring = [(math.sin(i * math.tau / 24) * 0.46, 0.5 + math.cos(i * math.tau / 24) * 0.46, 0) for i in range(25)]
-    c.tube(R, ring, [0.05] * 25, clay("#ff6f59"), 40)
-    c.patch(lambda p: np.sin(np.arctan2(p[:, 0], p[:, 1] - 0.5) * 8) * 0.05, clay("#fff6df"))
+    m = Model("hoop", yaw=0)
+    for i in range(24):
+        red = i % 2
+        m.solid(R, Mat("#b03c2c" if red else "#e4dcc8", rough=0.36, fuzz=0, stuff="leather"), ring(0.47, 0.026, 6, 14, "z", 15).moved((0, 0.5, 0), (0, 0, i * 15)))
     return m
 
 
 @toy
 def quilt() -> Model:
     """A blanket with someone under it: a soft hump of patchwork, open at the front."""
-    m, c = prop("quilt", 108, 3400, 0.03)
-    base = fur("#7d8fe0")
+    m, c = prop("quilt", 150, 9000, 0.03)
+    base = fabric("#4c5c84")
     c.ball(R, (0, 0.1, -0.04), (0.6, 0.62, 0.5), base)
-    c.disc(R, (0, 0.04, -0.02), 0.66, 0.03, 0.03, base)
+    c.disc(R, (0, 0.02, -0.02), 0.68, 0.03, 0.03, base)
+    c.weather(0.055, 3.4, 5, 4)
     c.cut(lambda p: p[:, 1], 0.004)
     c.cut(lambda p: d_ball(p, (0, 0.0, 0.0), (0.54, 0.6, 0.44)), 0.004)
-    around = lambda p: np.arctan2(p[:, 0], p[:, 2])  # noqa: E731
-    for i, mat in enumerate((fur("#ffd36b"), fur("#ff9fb2"), fur("#9fe0c0"))):
-        c.patch(lambda p, i=i: 0.5 - np.where((np.floor(around(p) * 10 / math.tau) + np.floor(p[:, 1] / 0.16)) % 4 == i, 1.0, 0.0), mat)
+    around = lambda p: np.arctan2(p[:, 0], p[:, 2]) * 14 / math.tau  # noqa: E731
+    seam = lambda p: np.minimum(np.abs(around(p) % 1 - 0.5), np.abs((p[:, 1] / 0.115) % 1 - 0.5))  # noqa: E731
+    c.bumps.append(lambda p: -0.013 * np.sqrt(np.clip(0.5 - np.maximum(np.abs(around(p) % 1 - 0.5), np.abs((p[:, 1] / 0.115) % 1 - 0.5)), 0, 1)))
+    for i, hexed in enumerate(("#b88c44", "#a04c50", "#5c8468", "#c8b48c", "#7c5474")):
+        c.patch(lambda p, i=i: 0.5 - np.where((np.floor(around(p)) * 3 + np.floor(p[:, 1] / 0.115) * 2) % 6 == i, 1.0, 0.0), fabric(hexed))
+    del seam
     return m
 
 
 @toy
 def acorn() -> Model:
-    m, c = prop("acorn", 64, 900, 0.01)
-    c.ball(R, (0, 0.36, 0), (0.27, 0.36, 0.27), clay("#d99a4e"))
-    c.ball(R, (0, 0.66, 0), (0.33, 0.2, 0.33), clay("#8a5a34"))
-    c.limb(R, (0, 0.8, 0), (0.04, 0.97, 0), 0.05, 0.035, clay("#6b4426"))
+    m, c = prop("acorn", 110, 3600, 0.006)
+    nut = Mat("#94602c", rough=0.26, fuzz=0, stuff="wood")
+    c.ball(R, (0, 0.36, 0), (0.27, 0.36, 0.27), nut)
+    c.ball(R, (0, 0.015, 0), (0.03, 0.03, 0.03), nut, k=0.05)
+    c.ball(R, (0, 0.66, 0), (0.32, 0.2, 0.32), Mat("#7c6444", rough=0.9, fuzz=0.2, stuff="scales"))
+    c.cut(lambda p: np.maximum(np.abs(p[:, 1] - 0.5) - 0.02, 0.285 - np.hypot(p[:, 0], p[:, 2])), 0.01)
+    c.tube(R, [(0, 0.8, 0), (0.01, 0.9, 0), (0.05, 0.98, 0)], [0.045, 0.026, 0.034], bark("#5c4a36"), 8)
     return m

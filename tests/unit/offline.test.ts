@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bookFiles, libraryFiles } from '../../src/app/offline';
-import { coverFile, setModels } from '../../src/data/files';
+import { coverFile, modelFile, setModels, surfaceFile } from '../../src/data/files';
 import { findBook, LIBRARY } from '../../src/data/library';
 
 describe('saving the books for offline reading', () => {
@@ -14,11 +14,11 @@ describe('saving the books for offline reading', () => {
     expect(files).toContain(`./audio/${book.music}.mp3`);
     for (const spread of book.spreads) {
       expect(files).toContain(`./audio/${spread.voice}.mp3`);
-      for (const prop of setModels(spread.scenery)) expect(files).toContain(`./models/${prop}.glb`);
+      for (const prop of setModels(spread.scenery)) expect(files).toContain(modelFile(prop));
       for (const puppet of spread.puppets) {
         expect(files).toContain(`./audio/${puppet.sound}.mp3`);
         if (puppet.say) expect(files).toContain(`./audio/${puppet.say}.mp3`);
-        expect(files).toContain(`./models/${puppet.art}.glb`);
+        expect(files).toContain(modelFile(puppet.art));
       }
     }
   });
@@ -28,7 +28,11 @@ describe('saving the books for offline reading', () => {
     const silent = { ...book, spreads: book.spreads.map(({ voice: _voice, ...spread }) => spread) };
     const files = bookFiles(silent);
     expect(files.some((file) => /undefined|title-seed|seed-1\.mp3/.test(file))).toBe(false);
-    expect(files).toContain('./models/sunflower.glb');
+    expect(files).toContain(modelFile('sunflower'));
+  });
+
+  it('includes the surfaces that everything is made of', () => {
+    expect(bookFiles(findBook('coco')!)).toEqual(expect.arrayContaining(['fur', 'bark', 'cloth'].map((name) => surfaceFile(name))));
   });
 
   it('includes the cover', () => {

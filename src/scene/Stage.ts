@@ -1,6 +1,8 @@
 import {
   AdditiveBlending,
   Color,
+  ExtrudeGeometry,
+  Group,
   CustomToneMapping,
   DirectionalLight,
   HemisphereLight,
@@ -13,7 +15,7 @@ import {
   Raycaster,
   Scene,
   ShaderMaterial,
-  ShadowMaterial,
+  Shape,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -22,15 +24,22 @@ import { fitView, spreadPoints, type BookFormat, type ClearMargins } from '../co
 import { Pace, PLAINEST, type Finery } from '../core/pace';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import type { LightMood } from '../data/types';
-import { drawing, toyUniforms } from './clay';
+import { furThickness, furUniforms } from './Fur';
 import { applyGrade } from './grade';
 import { Lens } from './Lens';
-import { studioReflections } from './studio';
+import { drawing, madeOf, toyMaterial, toyUniforms } from './matter';
+import { Sky } from './sky';
 
 const FOV = 28;
 const WHITE = new Color('#ffffff');
 const MOOD_SPEED = 2.4;
-const LAMP_OFFSET = new Vector3(-3.9, 7.4, 5.2);
+const LAMP_OFFSET = new Vector3(-5.6, 6.6, 4.1);
+/** Share of the hairs drawn at each level of finery. */
+const FUR: Readonly<Record<Finery, number>> = { 0: 1, 1: 0.6, 2: 0.32, 3: 0 };
+/** The sky is photographed again when its light has changed by this much. It is a lot of work, so not for every little change. */
+const SKY_STEP = 0.07;
+/** Once the light has come to rest, much less is enough. */
+const SKY_REST = 0.004;
 /** How far the camera swings round to look at the book from another side, in radians. */
 const SWING = { side: 0.15, up: 0.055 };
 /** Sharpest the picture is drawn, in screen pixels for each CSS pixel, and the most pixels in all, in millions, for each level of finery. */
@@ -56,24 +65,39 @@ const toColours = (mood: LightMood): MoodColours => ({
   keyPower: mood.keyPower,
 });
 
-/** The painted wall behind everything: a pool of light that fades towards the corners. */
+/** What is behind the table, far out of focus: a stretch of country under the sky. */
 function makeBackcloth(): Mesh<PlaneGeometry, ShaderMaterial> {
   const material = new ShaderMaterial({
     depthTest: false,
     depthWrite: false,
-    uniforms: { uRoom: { value: new Color() }, uNight: toyUniforms.uNight, uShape: { value: new Vector2(1, 1) } },
+    uniforms: { uRoom: { value: new Color() }, uSky: { value: new Color() }, uLand: { value: new Color() }, uNight: toyUniforms.uNight, uTime: toyUniforms.uTime, uShape: { value: new Vector2(1, 1) }, uEdge: { value: 0.3 } },
     vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }',
     fragmentShader: /* glsl */ `
       uniform vec3 uRoom;
+      uniform vec3 uSky;
+      uniform vec3 uLand;
       uniform float uNight;
+      uniform float uTime;
+      uniform float uEdge;
       uniform vec2 uShape;
       varying vec2 vAt;
+      float soft(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        #define DICE(o) fract(sin(dot(i + o, vec2(127.1, 311.7))) * 43758.5453)
+        return mix(mix(DICE(vec2(0.0)), DICE(vec2(1.0, 0.0)), f.x), mix(DICE(vec2(0.0, 1.0)), DICE(vec2(1.0)), f.x), f.y);
+      }
       void main() {
-        vec2 q = vAt * uShape;
-        float pool = exp(-dot(q - vec2(-0.12, 0.3), q - vec2(-0.12, 0.3)) * 0.75);
-        vec3 far = uRoom * mix(0.88, 0.62, uNight);
-        vec3 near = mix(uRoom * 1.14, vec3(1.0), mix(0.34, 0.07, uNight));
-        gl_FragColor = vec4(mix(far, near, pool), 1.0);
+        vec2 q = vAt * vec2(uShape.x * 1.6, 1.0);
+        float up = (vAt.y - uEdge) / max(1.0 - uEdge, 0.05);
+        // Tree tops and hills, so blurred that only their weight is left.
+        float ridge = 0.34 + 0.2 * soft(vec2(q.x * 1.7 + 3.0, 1.0)) + 0.1 * soft(vec2(q.x * 4.1, 7.0));
+        float cloud = soft(vec2(q.x * 1.3 + uTime * 0.004, q.y * 3.2)) * 0.6 + soft(vec2(q.x * 3.1 - uTime * 0.006, q.y * 6.0)) * 0.4;
+        vec3 sky = mix(uRoom * 1.12, uSky, smoothstep(0.25, 1.5, up));
+        sky = mix(sky, mix(uRoom, vec3(1.0), 0.4) * 1.1, smoothstep(0.45, 0.85, cloud) * 0.5 * (1.0 - uNight));
+        float leafy = soft(q * vec2(5.0, 6.0) + 11.0) * 0.6 + soft(q * vec2(11.0, 13.0)) * 0.4;
+        vec3 land = mix(uLand, uRoom, 0.32) * mix(0.42, 1.0, leafy);
+        gl_FragColor = vec4(mix(land, sky, smoothstep(-0.16, 0.2, up - ridge)), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -82,6 +106,38 @@ function makeBackcloth(): Mesh<PlaneGeometry, ShaderMaterial> {
   cloth.frustumCulled = false;
   cloth.renderOrder = -10;
   return cloth;
+}
+
+/** How far the table reaches behind the middle of the book. */
+const TABLE_BACK = 3.15;
+
+/** An old oak table, made of planks that have moved a little over the years. */
+function makeTable(): Group {
+  const table = new Group();
+  const wood = toyMaterial({ grain: 0.44 });
+  const [wide, deep, thick] = [34, 1.32, 0.42];
+  const tones = ['#7c6248', '#866b4e', '#6f5742', '#82684d', '#765f48'];
+  for (let i = 0; i < 9; i += 1) {
+    const round = 0.022;
+    const side = new Shape();
+    side.moveTo(round, 0);
+    side.lineTo(deep - 0.012 - round, 0);
+    side.quadraticCurveTo(deep - 0.012, 0, deep - 0.012, -round);
+    side.lineTo(deep - 0.012, -thick);
+    side.lineTo(0, -thick);
+    side.lineTo(0, -round);
+    side.quadraticCurveTo(0, 0, round, 0);
+    const plank = new ExtrudeGeometry(side, { depth: wide, bevelEnabled: false, curveSegments: 4 });
+    plank.rotateY(Math.PI / 2);
+    // Every plank comes from a different part of the tree, so its place is set before the grain is worked out.
+    plank.translate(-wide / 2 + i * 0.37, 0, deep);
+    const drop = -0.006 - Math.abs(Math.sin(i * 7.3)) * 0.012;
+    plank.translate(0, drop, -TABLE_BACK + i * deep);
+    const mesh = new Mesh(madeOf(plank, { colour: tones[i % tones.length] ?? '#8a6443', surface: 'wood', rough: 0.5, along: 'x' }), wood);
+    mesh.receiveShadow = true;
+    table.add(mesh);
+  }
+  return table;
 }
 
 /** Soft round lights, far out of focus, drifting behind the book. */
@@ -152,7 +208,10 @@ export class Stage {
   private readonly lamp = new DirectionalLight();
   private readonly backcloth = makeBackcloth();
   private readonly lights = makeLights();
-  private readonly shade: Mesh<PlaneGeometry, ShadowMaterial>;
+  private readonly table = makeTable();
+  private readonly sky: Sky | null;
+  /** The light the sky was last photographed in. */
+  private developed: MoodColours | null = null;
   private readonly lens: Lens;
   private readonly pace: Pace;
   private readonly mood: MoodColours;
@@ -185,18 +244,15 @@ export class Stage {
     this.lamp.castShadow = true;
     const { shadow } = this.lamp;
     shadow.mapSize.setScalar(this.shadowSize);
-    shadow.radius = 4.5;
-    shadow.bias = -0.0005;
-    shadow.normalBias = 0.022;
-    shadow.intensity = 0.8;
+    shadow.radius = 2.6;
+    shadow.bias = -0.0006;
+    shadow.normalBias = 0.02;
+    shadow.intensity = 0.97;
     const reach = 5;
     Object.assign(shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 22 });
 
-    this.shade = new Mesh(new PlaneGeometry(60, 60), new ShadowMaterial({ color: '#1f1430', opacity: 0.46 }));
-    this.shade.rotation.x = -Math.PI / 2;
-    this.shade.position.y = -0.006;
-    this.shade.receiveShadow = true;
-    this.scene.add(this.hemisphere, this.lamp, this.backcloth, this.lights, this.shade);
+    this.scene.add(this.hemisphere, this.lamp, this.backcloth, this.lights, this.table);
+    this.sky = drawing.byHand ? null : new Sky(this.renderer, LAMP_OFFSET);
     this.dressSet();
     this.applyMood();
     window.addEventListener('pointermove', (event) => {
@@ -218,10 +274,9 @@ export class Stage {
     return this.finery < 2 ? 1 : 0.7;
   }
 
-  /** Hangs the lamps that show up in every shiny thing. Needed again if the graphics chip is taken away. */
+  /** Forgets what the sky looked like, so that it is photographed again. Needed if the graphics chip is taken away. */
   dressSet(): void {
-    this.scene.environment?.dispose();
-    this.scene.environment = drawing.byHand ? null : studioReflections(this.renderer);
+    this.developed = null;
   }
 
   /** Moves the lamp so its shadows are sharpest around a point. The light always falls the same way. */
@@ -262,9 +317,10 @@ export class Stage {
     this.camera.updateProjectionMatrix();
     this.roaming = 0;
     this.placeCamera();
-    // The middle of the page is what should be sharp.
-    const middle = new Vector3(0, 0.7, 0).project(this.camera);
-    this.lens.focus = clamp((middle.y + 1) / 2, 0.3, 0.7);
+    this.lens.focus.x = view.distance - 0.35;
+    // The country begins where the table ends.
+    this.backcloth.material.uniforms.uEdge!.value = new Vector3(0, 0, -TABLE_BACK).project(this.camera).y;
+    furUniforms.uPixel.value = (2 * Math.tan((FOV * Math.PI) / 360)) / (height * this.renderer.getPixelRatio());
     this.backcloth.material.uniforms.uShape!.value.set(Math.min(1.25, Math.max(0.7, aspect * 0.8)), 1);
   }
 
@@ -274,6 +330,8 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, drawing.byHand ? BY_HAND : Math.min(most, affordable)));
     this.renderer.setSize(this.width, this.height, false);
     this.lens.resize();
+    furThickness.value = FUR[this.finery];
+    furUniforms.uPixel.value = (2 * Math.tan((FOV * Math.PI) / 360)) / (this.height * this.renderer.getPixelRatio());
   }
 
   /** Height in pixels of something one unit tall, one unit away. Sizes the motes in the air. */
@@ -364,23 +422,44 @@ export class Stage {
 
   private applyMood(): void {
     const { room, sky, ground, key, ambient, keyPower } = this.mood;
-    const night = smoothstep(0.24, 0.07, room.r * 0.2126 + room.g * 0.7152 + room.b * 0.0722);
+    const night = smoothstep(0.2, 0.05, room.r * 0.2126 + room.g * 0.7152 + room.b * 0.0722);
     toyUniforms.uNight.value = night;
-    this.backcloth.material.uniforms.uRoom!.value.copy(room);
+    const { uRoom, uSky, uLand } = this.backcloth.material.uniforms;
+    uRoom?.value.copy(room);
+    uSky?.value.copy(sky);
+    uLand?.value.copy(ground);
     this.lights.material.uniforms.uRoom!.value.copy(room);
     this.lights.material.uniforms.uSeen!.value = this.roaming * (drawing.byHand ? 0 : 1);
-    this.hemisphere.color.copy(sky);
-    this.hemisphere.groundColor.copy(ground).lerp(room, 0.25);
-    // Without reflections, the sky has to do all the filling in.
-    this.hemisphere.intensity = ambient * (0.3 - night * 0.03) * (this.scene.environment ? 1 : 1.55);
-    // Coloured light turns white wool yellow, so only some of its colour is let through.
-    this.lamp.color.copy(key).lerp(WHITE, 0.4);
-    this.lamp.intensity = keyPower * (1.42 - night * 0.2);
-    this.scene.environmentIntensity = ambient * (0.21 - night * 0.05);
-    toyUniforms.uRim.value.copy(sky).lerp(room, 0.35).multiplyScalar(0.62 + night * 0.35);
-    this.lens.corner.copy(room).lerp(new Color('#ffffff'), 0.35).multiplyScalar(0.8);
+    this.lamp.color.copy(key);
+    this.lamp.intensity = keyPower;
+    toyUniforms.uRim.value.copy(room).multiplyScalar(ambient);
+    if (!this.sky) {
+      // Without a photograph of the sky, two flat colours have to do.
+      this.hemisphere.color.copy(sky).lerp(WHITE, 0.45);
+      this.hemisphere.groundColor.copy(ground);
+      this.hemisphere.intensity = ambient * 1.9;
+      return;
+    }
+    this.hemisphere.intensity = 0;
+    const atRest = !hasMoved(this.mood, this.target, SKY_REST);
+    if (this.developed && !hasMoved(this.developed, this.mood, atRest ? SKY_REST : SKY_STEP)) {
+      // Until the next photograph, the last one gets brighter or darker along with the light.
+      this.scene.environmentIntensity = (ambient * brightness(this.mood)) / brightness(this.developed);
+      return;
+    }
+    this.scene.environmentIntensity = ambient;
+    this.developed = { ...this.mood, room: room.clone(), sky: sky.clone(), ground: ground.clone(), key: key.clone() };
+    this.scene.environment = this.sky.photograph({ zenith: sky, horizon: room, ground, sun: key.clone().multiplyScalar(keyPower), night });
   }
 }
+
+/** Whether the light has changed enough to see. */
+function hasMoved(from: MoodColours, to: MoodColours, step: number): boolean {
+  const far = (a: Color, b: Color): number => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b));
+  return Math.max(far(from.room, to.room), far(from.sky, to.sky), far(from.ground, to.ground), far(from.key, to.key), Math.abs(from.keyPower - to.keyPower) * 0.2) > step;
+}
+
+const brightness = ({ room, sky }: MoodColours): number => 0.02 + (room.r + sky.r) * 0.21 + (room.g + sky.g) * 0.72 + (room.b + sky.b) * 0.07;
 
 /** Asks, on a canvas of its own, whether there is a real graphics chip. It has to be known before the first real picture is set up. */
 function hasChip(): boolean {

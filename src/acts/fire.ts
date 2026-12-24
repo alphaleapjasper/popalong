@@ -7,7 +7,7 @@ const STEAM = ['#ffffff', '#eef4fa', '#dfe9f2'];
 const FLAMES = ['#ff7a2a', '#ffb02e', '#ffe05a'];
 
 /** Where the water leaves the hose of the firefighter, and of the hose that has a mind of its own. */
-const nozzle = (me: Player): Vector3 => me.spotOf('hose', [0.41, 0.39, 0.24]);
+const nozzle = (me: Player): Vector3 => me.spotOf('hose', [0.43, 0.585, 0.27]);
 const spout = (me: Player): Vector3 => me.spotOf('arm1', [0.55, 0.92, 0.07]);
 
 /** Water raining down where a jet lands. */

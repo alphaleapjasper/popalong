@@ -3,7 +3,7 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
-import { cloneDocument, meshopt, simplify } from '@gltf-transform/functions';
+import { meshopt, simplify } from '@gltf-transform/functions';
 import { Logger } from '@gltf-transform/core';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
 
@@ -20,7 +20,7 @@ const squeeze = () => meshopt({ encoder: MeshoptEncoder, level: 'high', quantize
 const totals = { full: 0, small: 0 };
 for (const name of names) {
   const document = (await io.readBinary(new Uint8Array(await readFile(`${from}/${name}.glb`)))).setLogger(quiet);
-  const lighter = cloneDocument(document).setLogger(quiet);
+  const lighter = (await io.readBinary(new Uint8Array(await readFile(`${from}/small/${name}.glb`)))).setLogger(quiet);
   await document.transform(squeeze());
   // The error is a share of the model's size, small enough to keep every eye and whisker.
   await lighter.transform(simplify({ simplifier: MeshoptSimplifier, ratio: 0.4, error: 0.004 }), squeeze());
