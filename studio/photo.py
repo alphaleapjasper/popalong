@@ -225,11 +225,12 @@ def surface(code: int) -> bpy.types.Material:
     # No two things are quite the same colour.
     luck = t.add("ShaderNodeObjectInfo").outputs["Random"]
     colour = t.add("ShaderNodeHueSaturation", {"Hue": t.maths("ADD", 0.494, t.maths("MULTIPLY", luck, 0.012)), "Value": t.maths("ADD", 0.93, t.maths("MULTIPLY", luck, 0.14)), "Color": colour}).outputs[0]
-    t.put(skin.inputs["Base Color"], colour)
+    t.put(skin.inputs["Base Color"], colour if kind["name"] != "ember" else t.mix(1.0, colour, (0.55, 0.62, 0.12, 1), "MULTIPLY"))
     t.put(skin.inputs["Roughness"], t.maths("ADD", rough, t.maths("MULTIPLY", t.maths("SUBTRACT", 0.5, high), 1.6 * kind["spread"]), clamp=True))
     t.put(skin.inputs["Metallic"], metal)
-    t.put(skin.inputs["Emission Color"], paint)
-    t.put(skin.inputs["Emission Strength"], t.maths("MULTIPLY", t.maths("GREATER_THAN", glow, 0.5 if not NIGHT_NOW[0] else 0.3), t.maths("MULTIPLY", glow, 1.5 if kind["name"] == "ember" else 0.75 if kind["name"] == "regolith" else 2.4)))
+    # Film turns bright yellow into cream, so the sun starts out more golden than it should look.
+    t.put(skin.inputs["Emission Color"], paint if kind["name"] != "ember" else t.mix(1.0, paint, (0.86, 1.12, 0.1, 1), "MULTIPLY"))
+    t.put(skin.inputs["Emission Strength"], t.maths("MULTIPLY", t.maths("GREATER_THAN", glow, 0.5 if not NIGHT_NOW[0] else 0.3), t.maths("MULTIPLY", glow, 0.8 if kind["name"] == "ember" else 0.75 if kind["name"] == "regolith" else 2.4)))
     t.put(skin.inputs["Sheen Weight"], t.maths("MULTIPLY", surf.outputs["Alpha"], 0.3))
     skin.inputs["Sheen Roughness"].default_value = 0.45
     bump = t.add("ShaderNodeBump", {"Strength": min(1.0, 0.8 * kind["bump"]) * {"metal": 0.1, "plain": 0.15, "wood": 0.6}.get(kind["name"], 1.0), "Distance": 0.034 / kind["repeat"], "Height": high})
@@ -246,10 +247,13 @@ def surface(code: int) -> bpy.types.Material:
         soak = t.add("ShaderNodeBsdfTranslucent", {"Color": colour, "Normal": bump})
         t.put(out.inputs[0], t.add("ShaderNodeMixShader", {0: 0.38, 1: skin, 2: soak}))
     if kind["name"] == "vapour":  # Mist: no edge to it, and light goes right through.
-        edge = t.add("ShaderNodeLayerWeight", {"Blend": 0.36}).outputs["Facing"]
-        solid = t.maths("MULTIPLY", t.maths("SUBTRACT", 1.0, edge), t.maths("ADD", 0.55, high), clamp=True)
-        solid = t.maths("POWER", solid, 1.5)
+        lumps = t.add("ShaderNodeTexNoise", {"Vector": spot.outputs["Vector"], "Scale": 9.0, "Detail": 8.0, "Roughness": 0.62}).outputs[0]
+        edge = t.add("ShaderNodeLayerWeight", {"Blend": 0.42, "Normal": t.add("ShaderNodeBump", {"Strength": 0.7, "Distance": 0.05, "Height": lumps})}).outputs["Facing"]
+        solid = t.maths("MULTIPLY", t.maths("SUBTRACT", 1.0, edge), t.maths("MULTIPLY", 1.9, lumps), clamp=True)
+        solid = t.maths("POWER", solid, 1.3)
+        paint = t.mix(0.34, paint, (0.8, 0.84, 0.88, 1.0))  # Light bounces about inside a cloud, and washes its colour out.
         soft = t.add("ShaderNodeMixShader", {0: 0.5, 1: t.add("ShaderNodeBsdfDiffuse", {"Color": paint}), 2: t.add("ShaderNodeBsdfTranslucent", {"Color": paint})})
+        soft = t.add("ShaderNodeAddShader", {0: soft, 1: t.add("ShaderNodeEmission", {"Color": paint, "Strength": 0.0 if NIGHT_NOW[0] else 0.16})})
         burn = t.add("ShaderNodeEmission", {"Color": paint, "Strength": 6.0})
         either = t.add("ShaderNodeMixShader", {0: t.maths("GREATER_THAN", glow, 0.5), 1: soft, 2: burn})
         t.put(out.inputs[0], t.add("ShaderNodeMixShader", {0: solid, 1: t.add("ShaderNodeBsdfTransparent"), 2: either}))
@@ -715,7 +719,7 @@ COVERS: dict[str, Cover] = {
         [("tree-acacia", -2.2, -7.5, 3.4, 0), ("tree-acacia", 2.6, -11.0, 3.8, 90), ("rocks-red", 1.5, -0.8, 0.6, 0)],
         [("rock", 8, (0.06, 0.12))], ("tree-acacia",)),
     "wind": Cover(MORNING, MEADOW,
-        [("wind", 0.66, -2.6, 1.12, -8, "a", 1.12), ("sun-awake", -0.78, -2.8, 1.2, 8, "b", 1.12), ("traveller", 0.0, 0.95, 1.3, 16, "a")],
+        [("wind", 0.66, -2.6, 1.12, -8, "a", 1.12), ("sun-awake", -0.78, -2.8, 1.2, 8, "a", 1.12), ("traveller", 0.0, 0.95, 1.3, 16, "a")],
         [("tree-bent", 1.75, -2.2, 1.9, 0), ("cottage", 1.3, -10, 1.6, -6)], FLOWERS),
     "dino": Cover(GOLDEN, Land("turf", ("#5c6434", "#746c44"), ("#4c6430", "#5c7434", "#74803c"), (0.05, 0.16)),
         [("trex", 0.24, -0.1, 1.78, 34, "b"), ("triceratops", -0.62, 1.15, 0.86, 30, "a"), ("dino-egg", 0.78, 1.8, 0.4, 0)],
@@ -730,7 +734,7 @@ COVERS: dict[str, Cover] = {
         [("rocks-moon", 16, (0.04, 0.12))], ()),
     "seed": Cover(DAY, MEADOW,
         [("sunflower", 0.3, -0.1, 1.86, -8, "b"), ("seed", -0.5, 1.35, 0.62, 10, "b"), ("bee", 0.92, 1.0, 0.36, -46, "a", 1.05), ("snail", 0.62, 1.75, 0.32, -44)],
-        [("shed", -1.5, -4.4, 1.7, 14), ("fence-picket", -0.9, -1.4, 0.46, 0), ("fence-picket", -1.75, -1.4, 0.46, 0), ("fence-picket", 1.2, -1.4, 0.46, 0)], [("tulip", 24, (0.2, 0.3)), *FLOWERS]),
+        [("shed", -1.5, -4.4, 1.7, 14), ("fence-picket", -0.9, -1.4, 0.46, 0), ("fence-picket", -2.06, -1.43, 0.46, 0), ("fence-picket", 1.2, -1.4, 0.46, 0)], [("tulip", 24, (0.2, 0.3)), *FLOWERS]),
     "feel": Cover(DAY, MEADOW,
         [("elephant-happy", -0.08, -0.2, 1.62, 10, "b"), ("tiger-angry", 0.86, 1.15, 0.86, -20, "a"), ("penguin-sad", -0.86, 1.2, 0.8, 22, "b"), ("bunny-scared", 0.06, 1.75, 0.5, 0, "b")],
         [], FLOWERS),
@@ -769,7 +773,7 @@ def make_icon(draft: bool) -> None:
 
     s = Studio(MORNING, MEADOW, draft, (640, 640), 15.5)
     s.look((0, 0, 0.98), 7.9, 0.8)
-    s.put("sun-awake", 0, 0.0, 1.62, 0, "b", 0.16, hero=True)
+    s.put("sun-awake", 0, 0.0, 1.62, 0, "a", 0.16, hero=True)
     s.lawn([(0, 0.4, 0.4)])
     for name, x, near, tall in (("daisy", -0.72, 0.9, 0.3), ("poppy", 0.76, 0.95, 0.32), ("daisy", 0.5, 1.2, 0.24), ("poppy", -0.95, 0.6, 0.3), ("daisy", 0.98, 0.5, 0.28)):
         s.put(name, x, near, tall, x * 90)
