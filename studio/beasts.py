@@ -126,6 +126,8 @@ FLAMINGO = dict(against="hips|neck|head", drop="", bones=(
 ))
 
 BEASTS: dict[str, Beast] = {
+    "train": Beast(tris=36000, detail=4096, relief=0.006, hard=42, split=0.06),
+    "sailboat": Beast(tris=12000, turn=180, detail=2048, relief=0.01, hard=45),
     "digger": Beast(tris=26000, keep=r"Object_[234]$", detail=4096, relief=0.012),
     "dumptruck": Beast(tris=24000, turn=90, detail=4096, relief=0.012),
     "police-car": Beast(tris=30000, turn=90, drop="Anthena|Engine_bay|inner|Inner|Doorcard|SUSPENSION|suspension|Sweepers", detail=4096, relief=0.012, split=0.03, hard=38),

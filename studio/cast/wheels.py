@@ -346,6 +346,7 @@ def mixer() -> Model:
     ladder_ = [(-0.1, 0.2, -0.645), (-0.1, 0.62, -0.6)]
     m.solid("torso", IRON, rod(ladder_, 0.005, 6, 1), rod([(x + 0.06, y, z) for x, y, z in ladder_], 0.005, 6, 1), *(rod([(-0.1, 0.26 + i * 0.07, -0.64 + i * 0.0075), (-0.04, 0.26 + i * 0.07, -0.64 + i * 0.0075)], 0.004, 5, 1) for i in range(5)))
     m.pose("b", body=dict(t=(0, 0.02, 0), r=(-2, 0, 0)))
+    m.traits["stretch"] = (1.24, 0.86)
     return m
 
 
@@ -430,6 +431,7 @@ def fire_engine() -> Model:
     m.solid(lad, IRON, block((0.055, 0.018, 0.045), 0.006).moved((0, 0.622, -0.5)))
     _tail_lamps(m, 0.17, 0.35, -0.645)
     m.pose("b", ladder=(-22, 0, 0), body=dict(t=(0, 0.02, 0), r=(-2, 0, 0)))
+    m.traits["stretch"] = (1.38, 0.78)
     m.traits["flashes"] = 1
     return m
 
@@ -463,6 +465,7 @@ def ladder_truck() -> Model:
     _tail_lamps(m, 0.17, 0.35, -0.642)
     m.pose("a", arm1=(-3, 0, 0))
     m.pose("b", arm1=(-46, 0, 0), reach=dict(t=(0, 0.09, 0.62)))
+    m.traits["stretch"] = (1.38, 0.78)
     m.traits["flashes"] = 1
     return m
 
@@ -522,6 +525,7 @@ def engine_tank() -> Model:
             m.solid(jet, WATER, sphere((s_, s_ * 1.5, s_), 5).moved(z + r.normal(0, 0.006, 3)))
     m.only("b", jet)
     m.pose("b", body=(0, 0, 0))
+    m.traits["stretch"] = (1.38, 0.78)
     m.traits["flashes"] = 1
     return m
 
@@ -706,126 +710,6 @@ def bunny_traveller() -> Model:
 
 
 # --- in the air and on the water -----------------------------------------------------------------
-
-
-@toy
-def sailboat() -> Model:
-    m = Model("sailboat", yaw=66)
-    body = m.bone("body", (0, 0.1, 0))
-    torso = m.bone("torso", (0, 0.1, 0), body)
-    m.traits["bobs"] = 1
-    teak = timber("#7c4c28", "z", 0.32)
-    # Planks run from stem to stern, each one lapped over the next.
-    n, rows = 40, 7
-    z = np.linspace(-1, 1, n + 1)
-    beam = np.interp(z, [-1, -0.8, -0.2, 0.4, 0.8, 1], [0.105, 0.14, 0.168, 0.15, 0.085, 0.004])
-    keel = np.interp(z, [-1, -0.6, 0, 0.6, 1], [0.13, 0.085, 0.075, 0.1, 0.235])
-    sheer = 0.265 + 0.055 * np.clip(z, 0, 1) ** 2 + 0.02 * np.clip(-z, 0, 1) ** 2
-    long = 0.43 * z
-    for k in range(rows):
-        for s in (-1, 1):
-            strips = []
-            for t, out in ((k / rows, 0.0045), ((k + 1.1) / rows, 0.0)):
-                a = min(t, 1.0)
-                w = np.sin(a * np.pi / 2) ** 0.62
-                strips.append(np.stack([s * (beam * w + out), keel + (sheer - keel) * a**1.35, long + 0.0 * z], axis=1))
-            v = np.stack(strips, axis=1)
-            nn = unit(np.cross(np.gradient(v, axis=0), (v[:, 1:] - v[:, :1]).repeat(2, axis=1)) * s * -1)
-            if nn[n // 2, 0, 0] * s < 0:
-                nn = -nn
-            i = np.arange(n) * 2
-            m.solid(torso, teak, Solid(v.reshape(-1, 3).astype(F), nn.reshape(-1, 3).astype(F), np.concatenate([np.stack([i, i + 2, i + 1], 1), np.stack([i + 2, i + 3, i + 1], 1)])).toned(0.85 + 0.3 * ((k * 7) % 5) / 5))
-            inner = v * vec((0.95, 1, 0.985)) + vec((0, 0.004, 0))
-            m.solid(torso, timber("#a87c4c", "z", 0.5), Solid(inner.reshape(-1, 3).astype(F), -nn.reshape(-1, 3).astype(F), np.concatenate([np.stack([i, i + 1, i + 2], 1), np.stack([i + 2, i + 1, i + 3], 1)])))
-    for s in (-1, 1):
-        m.solid(torso, timber("#54301a", "z", 0.3), rod([(s * (b_ + 0.002), y, q) for b_, y, q in zip(beam[::4], sheer[::4], long[::4])], 0.0085, 8, 40))
-    stern = [(math.copysign(1, x) * 0.105 * np.sin(min(1, abs(x)) * np.pi / 2) ** 0.62, 0.13 + (0.285 - 0.13) * abs(x) ** 1.35) for x in np.linspace(-1, 1, 21)]
-    g = m.clay(k=0.003, detail=60, tris=600, joint=0.006)
-    g.slab(torso, (0, 0, -0.428), np.asarray(stern, dtype=F), 0.008, teak, soft=0.003)
-    m.solid(torso, timber("#54301a", "y", 0.4), rod([(0, 0.075, 0.0), (0, 0.105, 0.26), (0, 0.23, 0.42), (0, 0.345, 0.44)], 0.0105, 7, 18))
-    floor = m.clay(k=0.004, detail=60, tris=500, joint=0.006)
-    floor.ball(torso, (0, 0.165, -0.02), (0.14, 0.01, 0.36), boards("#a07848", "z"))
-    for q in (-0.24, 0.2):
-        m.solid(torso, timber("#8c5c34", "x", 0.5), block((0.142 if q < 0 else 0.13, 0.0065, 0.032), 0.003).moved((0, 0.232, q)))
-    m.solid(torso, timber("#8c6038", "y", 0.36), rod([(0, 0.12, 0.06), (0, 1.0, 0.06)], [0.0135, 0.008], 10, 4))
-    boom = m.bone("arm1", (0, 0.4, 0.06), torso)
-    m.solid(boom, timber("#8c6038", "z", 0.36), rod([(0, 0.4, 0.05), (0, 0.405, -0.36)], 0.0085, 9, 2))
-
-    def sail(bone: str, a: Vec, b: Vec, c_: Vec, belly: float, mat: Mat, bands: int) -> None:
-        """Canvas between three corners, filled by the wind, with stitched seams."""
-        k = 26
-        a_, b_, d_ = vec(a), vec(b), vec(c_)
-        u, w = np.meshgrid(np.linspace(0, 1, k + 1), np.linspace(0, 1, k + 1), indexing="ij")
-        p = (a_ * (1 - u)[..., None] + b_ * u[..., None]) * (1 - w)[..., None] + (a_ * (1 - u)[..., None] + d_ * u[..., None]) * w[..., None]
-        fill = belly * np.sin(u * np.pi) ** 0.8 * np.sin(np.clip(w * 0.86 + 0.07, 0, 1) * np.pi)
-        p[..., 0] += fill + 0.0035 * np.sin(u * 40 + w * 9) * u * (1 - w)
-        nn = unit(np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1)))
-        seam = np.exp(-(((u * bands) % 1 - 0.5) / 0.03) ** 2)
-        tone = (1 - 0.22 * seam)[..., None] * np.ones(3)
-        i, j = np.meshgrid(np.arange(k), np.arange(k), indexing="ij")
-        q = (i * (k + 1) + j).ravel()
-        m.solid(bone, mat, Solid(p.reshape(-1, 3).astype(F), nn.reshape(-1, 3).astype(F), np.concatenate([np.stack([q, q + k + 1, q + 1], 1), np.stack([q + k + 1, q + k + 2, q + 1], 1)]), tone.reshape(-1, 3).astype(F)))
-
-    canvas = Mat("#e0d4b8", rough=0.9, fuzz=0.3, stuff="leaf")
-    sail(boom, (0, 0.96, 0.05), (0, 0.42, 0.048), (0, 0.42, -0.35), 0.075, canvas, 7)
-    sail(torso, (0, 0.9, 0.07), (0, 0.38, 0.09), (0, 0.37, 0.415), 0.06, Mat("#a8482c", rough=0.9, fuzz=0.3, stuff="leaf"), 6)
-    rope = Mat("#b09c70", rough=0.95, fuzz=0.3, stuff="knit")
-    for line in ([(0, 0.93, 0.06), (0, 0.34, 0.44)], [(0, 0.93, 0.06), (0, 0.285, -0.43)], [(0.0, 0.8, 0.06), (0.16, 0.275, 0.04)], [(0.0, 0.8, 0.06), (-0.16, 0.275, 0.04)], [(0, 0.4, -0.3), (0.02, 0.26, -0.26)]):
-        m.solid(torso, rope, rod(line, 0.0024, 5, 1))
-    flag = m.clay(k=0.002, detail=40, tris=260, joint=0.004)
-    flag.slab(torso, (0, 0.985, 0.05), np.array([(0, 0.022), (-0.09, 0.0), (0, -0.022)], dtype=F), 0.0032, fabric("#a8281c"), (0, -90, 0), soft=0.002)
-    # A duck is the captain.
-    white, bill = plume("#dcd6c8", 0.012), Mat("#d08c1c", rough=0.36, fuzz=0, stuff="leather")
-    d = m.clay(k=0.03, detail=90, tris=2600, joint=0.014)
-    d.exact = False
-    captain = m.bone("head", (0, 0.36, 0.215), body)
-    d.ball(torso, (0, 0.285, 0.19), (0.062, 0.06, 0.082), white, (-20, 0, 0))
-    d.tube([torso, captain], [(0, 0.3, 0.23), (0, 0.36, 0.245), (0, 0.4, 0.24)], [0.045, 0.03, 0.03], white, 6)
-    d.ball(captain, (0, 0.415, 0.245), (0.036, 0.036, 0.042), white, k=0.014)
-    b = Build(m, d, vec((0, 0.415, 0.245)), np.eye(3, dtype=F))
-    beak(b, 0.056, 0.016, 0.017, bill, y=-0.008, flat=0.75, open_=18)
-    d.limb(torso, (0, 0.29, 0.12), (0, 0.315, 0.075), 0.035, 0.012, white)
-    eyes(b, -0.004, 0.009, 0.0072, side=66, iris="#1c120c", white="#1c120c", lid=white, out=0.4, deep=0.5)
-    for s, t in LR:
-        w = m.bone(f"arm{t}", (s * 0.052, 0.315, 0.215), torso)
-        d.ball(w, (s * 0.064, 0.288, 0.18), (0.014, 0.034, 0.062), white, (-24, s * -8, s * 8), k=0.008)
-        u = np.linspace(0, 1, 6)
-        starts = np.stack([vec((s * 0.07, 0.31 - 0.034 * q, 0.165 - 0.01 * q)) for q in u])
-        feathers(m, w, starts, np.stack([vec((s * -0.05, 0.02 - 0.12 * q, -1)) for q in u]), 0.075 * (1 - 0.3 * u), 0.0085, [quill("#d4cec0")], np.tile(vec((s, 0.3, 0)), (6, 1)), seed=4)
-    m.solid(captain, fabric("#1c2c4c"), lathe([(0.034, 0.0), (0.0355, 0.004), (0.034, 0.016), (0.041, 0.026), (0.036, 0.033), (0, 0.035)], 26, 40).moved((0, 0.436, 0.238), (-6, 0, 0)))
-    m.solid(captain, Mat("#101014", rough=0.2, fuzz=0, stuff="leather"), sphere((0.028, 0.003, 0.018), 14).moved((0, 0.439, 0.272), (14, 0, 0)))
-    m.solid(captain, GOLD, sphere((0.0055, 0.0055, 0.002), 8).moved((0, 0.452, 0.273)))
-    # The sea it sits in.
-    k, q = 24, 64
-    r = np.linspace(0, 1, k + 1)
-    a = np.linspace(0, 2 * np.pi, q + 1)
-    x, zz = r[:, None] * np.sin(a) * 0.3, r[:, None] * np.cos(a) * 0.55
-    flat = np.stack([x, 0 * x, zz], axis=2).reshape(-1, 3).astype(F)
-    lift = 0.02 * noise(flat, 9, 4, 3).reshape(x.shape) + 0.01 * np.sin(zz * 26 + x * 9)
-    edge = np.clip((1 - r[:, None]) / 0.6, 0, 1)
-    p = np.stack([x, (0.1 + lift) * edge * (2 - edge), zz], axis=2)
-    nn = unit(np.cross(np.gradient(p, axis=1), np.gradient(p, axis=0)) + vec((0, 1e-7, 0)))
-    nn = np.where(nn[..., 1:2] < 0, -nn, nn)
-    i, j = np.meshgrid(np.arange(k), np.arange(q), indexing="ij")
-    f = (i * (q + 1) + j).ravel()
-    m.solid("root", Mat("#17343f", rough=0.05, fuzz=0), Solid(p.reshape(-1, 3).astype(F), nn.reshape(-1, 3).astype(F), np.concatenate([np.stack([f, f + q + 1, f + 1], 1), np.stack([f + q + 1, f + q + 2, f + 1], 1)])))
-    g_ = np.random.default_rng(3)
-    for _ in range(190):  # Foam where the bow cuts through.
-        t = g_.random()
-        side = g_.choice([-1, 1])
-        at = vec((side * (0.02 + 0.2 * t**0.7) + g_.normal(0, 0.012), 0.112 + g_.normal(0, 0.004), 0.44 - 0.7 * t + g_.normal(0, 0.015)))
-        s_ = g_.uniform(0.003, 0.0095) * (1.2 - 0.6 * t)
-        m.solid("root", FROTH, sphere((s_ * 1.5, s_ * 0.7, s_ * 1.4), 5).moved(at))
-    splash = m.bone("splash", (0, 0.1, 0))
-    for _ in range(80):
-        side = g_.choice([-1, 1])
-        t = g_.random()
-        s_ = g_.uniform(0.003, 0.0095)
-        m.solid(splash, WATER if g_.random() < 0.7 else FROTH, sphere((s_, s_ * g_.uniform(1, 2), s_), 5).moved((side * (0.05 + 0.24 * t), 0.13 + 0.22 * math.sin(t * 2.6) * g_.random(), 0.46 - 0.5 * t)))
-    m.only("b", splash)
-    m.pose("a", body=(0, 0, 0))
-    m.pose("b", body=(-12, 0, 5), armL=(0, 0, 100), head=(-10, 0, 0))
-    return m
 
 
 @toy

@@ -896,3 +896,17 @@ def balloon() -> Model:
     m.pose("b", torso=dict(s=(1.03, 1.03, 1.03)))
     m.traits["floats"] = 1
     return m
+
+
+@toy
+def sailboat() -> Model:
+    """A gaff cutter under sail, after the boat by Yevhenii Dubiaha."""
+    m = Model("sailboat", yaw=66)
+    p = pelt(m, "sailboat", [("body", ""), ("torso", "hull")], Mat("#ffffff", rough=0.6, fuzz=0, stuff="wood"), bones={"hull": (0, 0.2, 0)})
+    sails = (p.rgb[:, 0] > 0.6) & (p.rgb[:, 2] < p.rgb[:, 0] * 0.8) & (p.v[:, 1] > 0.24)
+    p.tint(sails * 1.0, "#e4d8bc", 0.8).bare(sails, Mat("#ffffff", rough=0.85, fuzz=0.2, stuff="cloth"))
+    p.grade((1.05, 1.0, 0.95), 1.05)
+    m.pose("a", body=(0, 0, 3))
+    m.pose("b", body=(0, 0, -5))
+    m.traits["bobs"] = 1
+    return m

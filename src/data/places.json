@@ -97,6 +97,32 @@
   "night": 0,
   "print": "place"
  },
+ "bus-5": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    9.48,
+    1.5,
+    0.12
+   ],
+   "colour": "#ffd8ab",
+   "power": 3.66
+  },
+  "sky": 1.288,
+  "night": 0,
+  "print": "place"
+ },
  "fire-1": {
   "pitch": 10,
   "far": 12.4,

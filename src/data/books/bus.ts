@@ -46,7 +46,7 @@ export const busBook: BookDef = {
       puppets: [
         { id: 'digger', art: 'digger', name: 'Digger', x: -0.48, z: 0.44, h: 1.45, move: 'wiggle', sound: 'digger', word: 'Dig, dig!' },
         { id: 'dumptruck', art: 'dumptruck', name: 'Dump truck', x: 0.38, z: 0.46, h: 1.05, move: 'wiggle', sound: 'dumptruck', word: 'Crash!' },
-        { id: 'mixer', art: 'mixer', name: 'Cement mixer', x: 0.04, z: 0.82, h: 0.8, move: 'drive', sound: 'mixer', word: 'Round and round!' },
+        { id: 'mixer', art: 'mixer', name: 'Cement mixer', x: 0.04, z: 0.82, h: 0.85, move: 'drive', sound: 'mixer', word: 'Round and round!' },
       ],
     },
     {
@@ -55,7 +55,7 @@ export const busBook: BookDef = {
       scenery: 'bus-4',
       mood: MOODS.townHurry,
       puppets: [
-        { id: 'fire', art: 'fire-engine', name: 'Fire engine', x: 0.14, z: 0.5, h: 1.45, move: 'drive', sound: 'fire-engine', word: 'Nee-naw!' },
+        { id: 'fire', art: 'fire-engine', name: 'Fire engine', x: 0.14, z: 0.5, h: 1.15, move: 'drive', sound: 'fire-engine', word: 'Nee-naw!' },
         { id: 'helicopter', art: 'helicopter', name: 'Helicopter', x: -0.44, z: 0.16, h: 1.15, lift: 0.95, move: 'fly', sound: 'helicopter', word: 'Chop, chop!' },
         { id: 'police', art: 'police-car', name: 'Police car', x: -0.5, z: 0.8, h: 0.75, move: 'drive', sound: 'police-car', word: 'Wee-oo!' },
       ],
