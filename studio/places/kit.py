@@ -299,14 +299,18 @@ class Spot:
     def track(self, mat, middle, half, x0=-40, x1=40, seed=0, soft=0.42):
         """A path along the ground, over the page and off both ends of it. `middle(x)` is where it runs. Its edges are ragged."""
         import numpy as np
-        xs = np.unique(np.concatenate([np.linspace(x0, -6, 60), np.linspace(-6, 6, 120), np.linspace(6, x1, 60)])); across = 9; v, e, f = [], [], []
+        xs = np.unique(np.concatenate([np.linspace(x0, -6, 60), np.linspace(-6, 6, 120), np.linspace(6, x1, 60)])); across = 9 if half < 1 else 85; v, e, f = [], [], []; edge_ = self.deep + 0.02
         for x in xs:
             for j in range(across):
                 k = j / (across - 1) * 2 - 1; z = middle(x) + k * half * 1.35; v.append(at(x, self.ground(x, z) + 0.008, z)); e.append(abs(k))
         n = len(xs)
         for i in range(n - 1):
-            if (abs(xs[i]) - self.wide - 0.02) * (abs(xs[i + 1]) - self.wide - 0.02) < 0: continue  # Not up the side of the book.
-            f += [(i * across + j, (i + 1) * across + j, (i + 1) * across + j + 1, i * across + j + 1) for j in range(across - 1)]
+            steps = (abs(xs[i]) - self.wide - 0.02) * (abs(xs[i + 1]) - self.wide - 0.02) < 0
+            for j in range(across - 1):
+                square = (i * across + j, (i + 1) * across + j, (i + 1) * across + j + 1, i * across + j + 1); beside = [abs(v[q][1]) < edge_ for q in square]
+                # It goes past the book, and over it, but not up its sides.
+                if (steps and any(beside)) or (any(beside) and not all(beside) and min(abs(v[q][0]) for q in square) < self.wide + 0.02): continue
+                f.append(square)
         me = bpy.data.meshes.new('track'); me.from_pydata(v, [], f); edge = me.attributes.new('edge', 'FLOAT', 'POINT'); edge.data.foreach_set('value', e)
         m = mat.copy(); t = m.node_tree; p = t.nodes['Principled BSDF']; a = t.nodes.new('ShaderNodeAttribute'); a.attribute_name = 'edge'; nz = t.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 5.5; nz.inputs['Detail'].default_value = 8; co = t.nodes.new('ShaderNodeTexCoord'); t.links.new(co.outputs['Object'], nz.inputs['Vector'])
         s = t.nodes.new('ShaderNodeMath'); s.operation = 'MULTIPLY_ADD'; s.inputs[1].default_value = 1.1; s.inputs[2].default_value = -0.55; t.links.new(nz.outputs[0], s.inputs[0]); q = t.nodes.new('ShaderNodeMath'); q.operation = 'ADD'; t.links.new(a.outputs['Fac'], q.inputs[0]); t.links.new(s.outputs[0], q.inputs[1])

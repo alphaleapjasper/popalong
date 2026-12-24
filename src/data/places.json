@@ -617,6 +617,58 @@
   "night": 0,
   "print": "place"
  },
+ "seed-1": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    3.25,
+    3.9,
+    8.15
+   ],
+   "colour": "#ffeed3",
+   "power": 3.32
+  },
+  "sky": 1.011,
+  "night": 0,
+  "print": "place"
+ },
+ "seed-2": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    -5.27,
+    7.13,
+    -3.67
+   ],
+   "colour": "#eef6ff",
+   "power": 1.08
+  },
+  "sky": 1.202,
+  "night": 0,
+  "print": "place"
+ },
  "sun-1": {
   "pitch": 10,
   "far": 12.4,
@@ -667,6 +719,84 @@
   },
   "sky": 1.122,
   "night": 0.55,
+  "print": "place"
+ },
+ "sun-3": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    8.95,
+    2.0,
+    -2.85
+   ],
+   "colour": "#ffd3ba",
+   "power": 2.16
+  },
+  "sky": 1.202,
+  "night": 0.2,
+  "print": "place"
+ },
+ "sun-4": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    9.01,
+    1.5,
+    -2.96
+   ],
+   "colour": "#ffd8a8",
+   "power": 3.53
+  },
+  "sky": 1.244,
+  "night": 0,
+  "print": "place"
+ },
+ "sun-5": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    8.59,
+    3.28,
+    2.76
+   ],
+   "colour": "#ffe6c0",
+   "power": 4.38
+  },
+  "sky": 1.046,
+  "night": 0,
   "print": "place"
  },
  "wolf-1": {
