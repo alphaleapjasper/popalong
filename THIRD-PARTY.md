@@ -59,14 +59,48 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Seahorse](https://sketchfab.com/3d-models/2651aa6a55944f34abdd12f29dcf99a2), scanned from a real one | Rigsters |
 | [TRex PD](https://sketchfab.com/3d-models/1c7266374504408891d386aad9289079) and [Stegosaurus](https://sketchfab.com/3d-models/b2545ed6031e49939b823b1c8435989e) | PAndras (PusztaiAndras) |
 | [Strong Bear](https://sketchfab.com/3d-models/1d1bb459a39a428282ce4cb46bdc3ed5) | Pebegou |
-| [Redhead Duck](https://sketchfab.com/3d-models/14f196c232d14b4d819c9377463169ff), scanned from a real one | Innovation Studio (cmp_innovation_studio) |
-| [Animal - 3D Scan - Pig](https://sketchfab.com/3d-models/93545b2c370c4152a4ada6471f84fb9d), scanned from a real one | 3DSKScans |
 | [Hyundai Excavator](https://sketchfab.com/3d-models/a805e66f565a412682ac8ce45ab9ac3e), scanned from a real one | thesidekick |
 | [Small Dump Truck](https://sketchfab.com/3d-models/ac775d1288e84833b3d1ed9fced5b228), scanned from a real one | leoskateman |
 | [80s Generic police car](https://sketchfab.com/3d-models/61766c1e6e1e4b2b803c174f33433a74) | Daniel Zhabotinsky |
 | [Hot Air Balloon](https://sketchfab.com/3d-models/a0fe31afa2274bd78a13bbbf06f30aaa) | volbergd |
+| [Tree Frog](https://sketchfab.com/3d-models/f0e348fa1b694fc5b49f990d8f1e3324), [North Pacific Giant Octopus](https://sketchfab.com/3d-models/7fb48f6cbcd54149bb23837a3ac09b2e), [Puffer](https://sketchfab.com/3d-models/7cbf59ce656e4bab827d80e0a55a624f) and [Carpenter Bee](https://sketchfab.com/3d-models/83a27b2b104e4f7f8b42c3c8654153db), scanned from real ones | ffishAsia and floraZia |
+| [Southern Right Whale](https://sketchfab.com/3d-models/3bddfdfafc6c43758df9b94bc9e0fe9e), [Bottlenose Dolphin](https://sketchfab.com/3d-models/2ec20f15b08c4c2fb16e4df5d837b893) and [Pumpkinseed Sunfish](https://sketchfab.com/3d-models/e8cbd8d90e47463b831ceed70bc146cb) | DigitalLife3D |
+| [Elephant in the Rotunda](https://sketchfab.com/3d-models/26ee59c981964681bf9f4e5eae2a3a26), scanned from a real one | agancz |
+| [Triceratops](https://sketchfab.com/3d-models/300583c7ac6a4449aee23cd2b5d40f09), scanned from a statue | aumakua |
+| [Ankylosaurus](https://sketchfab.com/3d-models/163daf7cc0664671b017ea874766e809) | InaLaAtzu |
+| [Plesiosaure](https://sketchfab.com/3d-models/2f59d503e0754c9d9e157a90ed415c38) | leo.kerjean |
+| [Snail](https://sketchfab.com/3d-models/bb08d9f67f194f6f92e1f2c719584803) | misfit410 |
+| [drifting Astronaut](https://sketchfab.com/3d-models/739af7000c0242d8b327d7fdf6062aaa) | specter |
+| [Yellow scooter](https://sketchfab.com/3d-models/77a6c9b31b644a089decc7c7cbe61eb8) | Pavlo_Holubov |
+| [Old suitcase](https://sketchfab.com/3d-models/dad21b61a3044db0a6088a43f54d25bf) | MrZeuglodon |
+| [Sailboat](https://sketchfab.com/3d-models/84f398b362bf47b495822f529d69a696) | YevheniiDubiaha |
 | [Tortoise](https://sketchfab.com/3d-models/031b140380654dedb3b18e7cdd8c190c) | dalez92 |
 | [Ladybird](https://sketchfab.com/3d-models/9b46e54611c543f3aeeacd2580994c34) | suttonj94 |
+
+The people, the cow, the sheep, the deer, the pig, the duck and the small birds come from
+[Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), under the MIT licence:
+
+```text
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
 
 The skies, trees, grass, flowers and ground are scans and photographs from [Poly Haven](https://polyhaven.com), which gives them
 away without conditions (CC0): Golden Gate Hills, Asphalt 02, Pavement 02, Cobblestone Floor 04, Leafy Grass, Tree Small 02,

@@ -154,14 +154,6 @@ def froggy(name: str, green: Mat, pale: Mat, dark: Mat, look: tuple[str, str]) -
     return b
 
 
-@toy
-def frog_green() -> Model:
-    b = froggy("frog-green", wet("#648c34", 0.2), wet("#dcdcac", 0.2), wet("#3c5c20", 0.2), ("open", "wide"))
-    m = b.m
-    m.pose("b", body=dict(r=(-14, 0, 0), t=(0, 0.1, 0)), legL=(30, 0, 14), legR=(30, 0, -14), armL=(-60, 0, 40), armR=(-60, 0, -40))
-    return m
-
-
 def _wing(m: Model, bone: str, at: Vec, outline: np.ndarray, base: str, rim: str, spots: Sequence[tuple[float, float, float]], root: Vec, flip: int) -> None:
     """A butterfly's wing: thinner than paper, with dark veins fanning out from the shoulder and a dusted edge."""
     from scipy.spatial import Delaunay

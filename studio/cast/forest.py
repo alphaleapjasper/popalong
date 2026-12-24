@@ -70,24 +70,6 @@ def acorn_(m: Model, bone: str, at: Vec, r: float) -> None:
     m.solid(bone, Mat("#5c4a36", rough=0.9, fuzz=0, stuff="bark"), rod([(x, y + r * 1.3, z), (x + r * 0.2, y + r * 1.9, z)], r * 0.13, 7, 2))
 
 
-@toy
-def squirrel() -> Model:
-    red, white = coat("#a44a1e", 0.034), coat("#eee2ce", 0.034)
-    b = sitter("squirrel", red, under=white, high=0.44, plump=0.86, front=(0.034, 0.022), size=0.028, haunch=1.1)
-    m = b.m
-    squirrelly(b, red, white, ("open", "shut"), (0, 0.605, 0.115), ((0, 0.42, 0.04), 0.076, 0.058))
-    brush = coat("#94401a", 0.12)
-    tail(b, [(0, 0.06, -0.2), (0.02, 0.12, -0.33), (0.04, 0.42, -0.38), (0.05, 0.7, -0.35), (0.05, 0.82, -0.44), (0.05, 0.76, -0.52)], [0.03, 0.05, 0.062, 0.06, 0.044, 0.016], [brush, brush, coat("#b05a28", 0.12), brush], steps=22)
-    nut = m.bone("nut", (0, 0.36, 0.22), "body")
-    acorn_(m, nut, (0, 0.35, 0.232), 0.034)
-    for s, t in LR:
-        m.pose("a", **{f"arm{t}": dict(r=(-66, s * -14, 0), t=(0, 0.02, 0.0))})
-    m.only("a", nut)
-    curl(m, drop=0.35, ahead=0.14)
-    m.pose("b", tail1=(4, 20, -16), tail2=(24, 0, 0))
-    return m
-
-
 def mousey(b: Build, fur_: Mat, look: tuple[str, str], at: Vec, neck: tuple, down: float = 8, big: float = 1.0) -> None:
     head(b, at, down, (0.069 * big, 0.066 * big, 0.082 * big), (0.142 * big, 0.022, 0.044, 0.0155), fur_, wide=1.1, cheek=0.032, neck=neck, k=0.036)
     jaw(b, (0, -0.042, 0.026), (0, -0.041, 0.102 * big), (0.021, 0.0105), fur_, open_=15, tongue=0)
@@ -131,83 +113,6 @@ def prickly(name: str, standing: bool, look: tuple[str, str]) -> Build:
         spines(m, "torso", back, 520, 0.1, 0.0031, [brown], lambda p: p[2] < 0.05 and p[1] > 0.04, 5)
     del y0
     return b
-
-
-@toy
-def hedgehog() -> Model:
-    b = prickly("hedgehog", False, ("open", "shut"))
-    curl(b.m, drop=0.27, ahead=0.12, flat=0.72)
-    return b.m
-
-
-@toy
-def frog_sleepy() -> Model:
-    from growth import bloom, petal
-    from jungle import froggy
-
-    b = froggy("frog-sleepy", wet("#3c5c2c", 0.16), wet("#b8b888", 0.2), wet("#1c3018", 0.16), ("soft", "shut"))
-    m = b.m
-    a = np.linspace(0.5, 2 * np.pi + 0.14, 60)
-    rows = [np.stack([np.sin(a) * 0.46 * k, 0.01 + 0.03 * k**7 + 0.004 * np.sin(a * 6) * k, 0.03 + np.cos(a) * 0.46 * k], axis=1) for k in np.linspace(0, 1, 9)]
-    v = np.concatenate(rows).astype(F)
-    f = [q for i in range(8) for j in range(59) for q in ((i * 60 + j, (i + 1) * 60 + j, i * 60 + j + 1), (i * 60 + j + 1, (i + 1) * 60 + j, (i + 1) * 60 + j + 1))]
-    vein = 0.84 + 0.32 * np.clip(np.cos(np.tile(a, 9) * 16), 0, 1) ** 8
-    m.solid("root", Mat("#486c34", rough=0.26, fuzz=0, stuff="leaf"), Solid(v, np.tile(UP, (len(v), 1)).astype(F), np.asarray(f), np.tile(vein[:, None], (1, 3)).astype(F)))
-    lily = m.bone("lily", (-0.36, 0.03, 0.2))
-    bloom(m, (-0.36, 0.035, 0.2), (0, 1, 0.15), 10, 0.15, 0.95, 0.2, petal("#eec4d0"), 2, rows=3, bone=lily)
-    m.solid(lily, Mat("#dca82c", rough=0.9, fuzz=0, stuff="moss"), sphere((0.03, 0.026, 0.03), 12).moved((-0.36, 0.065, 0.2)))
-    m.pose("a", body=dict(t=(0, 0.015, 0)))
-    m.pose("b", torso=dict(s=(1.08, 0.86, 1.08)), head=dict(t=(0, -0.05, 0.02), r=(8, 0, 5)))
-    return m
-
-
-@toy
-def snail() -> Model:
-    m = Model("snail", yaw=56)
-    body = m.bone("body", (0, 0.1, 0))
-    torso = m.bone("torso", (0, 0.1, 0), body)
-    head_ = m.bone("head", (0, 0.13, 0.26), body)
-    skin = Mat("#8c7a62", rough=0.2, fuzz=0, stuff="scales")
-    c = m.clay(k=0.05, detail=150, tris=8000, joint=0.03)
-    c.tube([torso, torso, head_], [(0, 0.02, -0.52), (0, 0.055, -0.25), (0, 0.075, 0.1), (0, 0.13, 0.32), (0, 0.24, 0.42)], [0.008, 0.075, 0.1, 0.088, 0.062], skin, 16)
-    c.ball(torso, (0, 0.02, -0.05), (0.13, 0.034, 0.42), skin)
-    c.ball(head_, (0, 0.255, 0.445), (0.062, 0.056, 0.066), skin)
-    c.weather(0.0045, 26, 2, 2)
-    c.cut(lambda p: p[:, 1], 0.006)
-    b = Build(m, c, vec((0, 0.255, 0.445)), np.eye(3, dtype=F))
-    for s, t in LR:
-        stalk = m.bone(f"ear{t}", (s * 0.026, 0.295, 0.45), head_)
-        path = curve([(s * 0.026, 0.285, 0.45), (s * 0.044, 0.4, 0.475), (s * 0.07, 0.5, 0.49)], 9)
-        m.solid(stalk, skin, rod([tuple(p) for p in path], np.linspace(0.0175, 0.0115, 10), 10, 9, smooth=False))
-        m.solid(stalk, Mat("#1c1612", rough=0.08, fuzz=0), sphere(0.0195, 18).moved((s * 0.071, 0.508, 0.491)))
-        m.solid(stalk, GLINT, sphere((0.004, 0.004, 0.002), 6).moved((s * 0.071 - 0.005, 0.518, 0.508)))
-        m.solid(head_, skin, rod([(s * 0.03, 0.225, 0.49), (s * 0.042, 0.2, 0.545)], [0.0125, 0.008], 9, 4))
-    # The shell is a log spiral, striped along its growth.
-    home = m.bone("shell", (0, 0.3, -0.08), body)
-    turns_, seg, along = 3.1, 26, 150
-    t = np.linspace(0, 1, along + 1)
-    a = t * turns_ * 2 * np.pi - 0.6
-    r = 0.012 * np.exp(t * 3.05)
-    side = 0.11 * (1 - t) ** 1.3
-    mid = np.stack([side * 0.95 + 0.0, 0.31 - np.sin(a) * r * -1, -0.1 + np.cos(a) * r], axis=1)
-    tube = r * 0.62 + 0.004
-    w = np.linspace(0, 2 * np.pi, seg + 1)
-    out = np.stack([np.zeros(along + 1), np.sin(a), np.cos(a)], axis=1)
-    v, n, tone = [], [], []
-    for j in w:
-        d = out * math.cos(j) + vec((1, 0, 0)) * math.sin(j)
-        v.append(mid + d * tube[:, None] * vec((1.05, 1, 1)))
-        n.append(d)
-        stripe = 0.5 + 0.5 * math.cos(j * 3 + 0.4)
-        ribs = 0.93 + 0.12 * np.sin(t**1.5 * 260)
-        tone.append((vec((0.62, 0.4, 0.2)) * (1 - stripe) + vec((0.9, 0.76, 0.52)) * stripe)[None] * ribs[:, None] * (0.75 + 0.4 * t[:, None]))
-    v, n, tone = (np.concatenate(q).astype(F) for q in (v, n, tone))
-    k = along + 1
-    f = np.array([q for i in range(seg) for j in range(along) for q in ((i * k + j, (i + 1) * k + j, i * k + j + 1), (i * k + j + 1, (i + 1) * k + j, (i + 1) * k + j + 1))])
-    m.solid(home, Mat("#ffffff", rough=0.24, fuzz=0), Solid(v, n, f, tone))
-    lips(b, -0.024, 0.026, 0.02, smile=0.2, mat=Mat("#3c3024", rough=0.4, fuzz=0))
-    m.pose("b", head=dict(t=(0, -0.07, -0.05), r=(20, 0, 0)), earL=dict(s=(1, 0.4, 1), t=(0, -0.02, 0)), earR=dict(s=(1, 0.4, 1), t=(0, -0.02, 0)))
-    return m
 
 
 @toy

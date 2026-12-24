@@ -148,21 +148,6 @@ def tortoise_win() -> Model:
 
 
 @toy
-def hedgehog_cheer() -> Model:
-    b = prickly("hedgehog-cheer", True, ("open", "wide"))
-    m = b.m
-    r = np.random.default_rng(4)
-    for s, t in LR:  # Pompoms made of paper streamers.
-        at = vec((s * 0.168, 0.3, 0.06))
-        n = 150
-        way = unit(r.normal(size=(n, 3)))
-        for i, hexed in enumerate(("#d8a028", "#e8c050")):
-            m.solid(f"arm{t}", Mat(hexed, rough=0.45, fuzz=0, stuff="paper"), leaves(np.tile(at, (n // 2, 1)).astype(F), way[i::2], 0.115, 5 + i, "long", way[i::2], 0.3, wide=0.8))
-    m.pose("b", armL=(0, 0, 88), armR=(0, 0, -88), head=(-8, 0, -5), legL=(0, 0, 10), legR=(0, 0, -10))
-    return m
-
-
-@toy
 def ladybird() -> Model:
     """After the ladybird by suttonj94."""
     m = Model("ladybird", yaw=34)
@@ -324,59 +309,6 @@ def grape_bunch() -> Model:
         _leaf_on(m, top, (x, 0.94, 0.01), way, long, long * 0.44, leafy(("#4c7030", "#62803a")[x > 0]), 0.3)
     m.solid(top, leafy("#64803a"), rod([(0.2, 0.95, 0), (0.24, 0.86, 0.06), (0.2, 0.82, 0.09), (0.23, 0.78, 0.09), (0.26, 0.81, 0.08), (0.23, 0.83, 0.07)], [0.005, 0.0018], 6, 22))
     m.pose("b", torso=(0, 0, 9), body=(0, 0, -5))
-    return m
-
-
-@toy
-def bee() -> Model:
-    m = Model("bee", yaw=48)
-    body = m.bone("body", (0, 0.42, 0))
-    m.bone("torso", (0, 0.42, 0), body)
-    m.bone("head", (0, 0.42, 0.2), body)
-    amber, black, fluff = Mat("#b8781c", rough=0.3, fuzz=0.1, hair=0.016, stuff="leather"), Mat("#1c1410", rough=0.3, fuzz=0.1, hair=0.012, stuff="leather"), wool("#c49438", 0.062)
-    c = m.clay(k=0.02, detail=120, tris=5200)
-    c.ball("torso", (0, 0.44, 0.06), (0.165, 0.16, 0.155), fluff)
-    for i, (z, r) in enumerate(((-0.13, 0.15), (-0.2, 0.17), (-0.27, 0.165), (-0.34, 0.14), (-0.41, 0.1), (-0.46, 0.055))):
-        c.ball("torso", (0, 0.41 - 0.014 * i, z), (r, r * 0.92, 0.058), amber if i % 2 == 0 else black, (-6, 0, 0), k=0.014)
-    c.ball("head", (0, 0.41, 0.24), (0.105, 0.1, 0.07), Mat("#1c1410", rough=0.5, fuzz=0.3, hair=0.024, stuff="leather"), k=0.012)
-    for s, t in LR:
-        w = m.bone(f"wing{t}", (s * 0.07, 0.56, 0.04), body)
-        _membrane(m, w, (s * 0.07, 0.565, 0.04), s, 0.42, 0.15, -0.75, 0.5)
-        _membrane(m, w, (s * 0.07, 0.55, 0.0), s, 0.28, 0.12, -1.0, 0.3)
-        m.solid("head", Mat("#140e0a", rough=0.12, fuzz=0, stuff="scales"), sphere((0.036, 0.062, 0.046), 22).moved((s * 0.084, 0.425, 0.255), (0, s * 20, s * -12)))
-        m.solid("head", GLINT, sphere(0.005, 6).moved((s * 0.09 - 0.01, 0.46, 0.293)))
-        m.solid("head", black, rod([(s * 0.025, 0.43, 0.3), (s * 0.05, 0.5, 0.36), (s * 0.1, 0.49, 0.43)], [0.0085, 0.0075, 0.0085], 8, 10))
-        for i in range(3):
-            x, z = s * 0.08, 0.12 - i * 0.08
-            fat = 0.012 + 0.008 * (i == 2)
-            m.solid(body, black, rod([(x, 0.32, z), (x + s * 0.09, 0.25, z - 0.01 - 0.03 * i), (x + s * 0.09, 0.13, z - 0.03 - 0.05 * i), (x + s * 0.1, 0.09, z - 0.01 - 0.05 * i)], [0.013, fat, fat * 0.8, 0.004], 8, 12))
-        m.solid(body, Mat("#d8a028", rough=0.95, fuzz=0.4, stuff="moss"), sphere((0.022, 0.036, 0.024), 12).moved((s * 0.17, 0.185, -0.14)))  # Pollen.
-    m.solid("head", black, rod([(0, 0.34, 0.29), (0, 0.28, 0.3)], [0.012, 0.004], 7, 4))
-    m.pose("b", body=(-10, 0, 8))
-    m.traits["flutters"] = 26
-    return m
-
-
-@toy
-def squirrel_helper() -> Model:
-    red, white = coat("#a44a1e", 0.034), coat("#eee2ce", 0.034)
-    b = sitter("squirrel-helper", red, under=white, high=0.44, plump=0.86, front=(0.034, 0.022), size=0.028, haunch=1.1, yaw=-14)
-    m = b.m
-    squirrelly(b, red, white, ("open", "soft"), (0, 0.605, 0.115), ((0, 0.42, 0.04), 0.076, 0.058))
-    brush = coat("#94401a", 0.12)
-    tail(b, [(0, 0.06, -0.2), (0.02, 0.12, -0.33), (0.05, 0.42, -0.38), (0.07, 0.72, -0.33), (0.07, 0.82, -0.42), (0.07, 0.76, -0.5)], [0.03, 0.05, 0.062, 0.06, 0.044, 0.016], [brush, brush, coat("#b05a28", 0.12), brush], steps=22)
-    bunch = m.bone("bunch", (0, 0.38, 0.22), "body")
-    cluster(m, (0, 0.42, 0.24), 0.17, 0.022, GRAPE, 6, bunch)
-    wood = bark("#6c5a44", along="x")
-    line = wander((-0.62, -0.055, 0), (0.62, -0.02, -0.02), 14, 0.02, 9)
-    line[:, 1] = np.minimum(line[:, 1], -0.03)
-    m.solid("root", wood, limb(line, 0.045, 0.024, 12, lumps=0.16, seed=3))
-    for x, way in ((0.45, (0.7, 0.5, 0.4)), (-0.45, (-0.6, 0.6, 0.4)), (0.3, (0.3, -0.6, 0.7))):
-        _leaf_on(m, "root", (x, -0.02, 0.03), way, 0.2, 0.06)
-    for s, t in LR:
-        m.pose("a", **{f"arm{t}": dict(r=(-66, s * -14, 0), t=(0, 0.02, 0))})
-        m.pose("b", **{f"arm{t}": (-88, 0, s * 18)})
-    m.pose("b", bunch=dict(t=(-0.28, -0.3, 0.12), r=(0, 0, -20)), head=(6, 0, 6))
     return m
 
 

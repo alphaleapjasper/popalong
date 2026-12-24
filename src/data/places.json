@@ -253,6 +253,136 @@
   "night": 0,
   "print": "place"
  },
+ "grapes-1": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    -2.11,
+    6.19,
+    -7.02
+   ],
+   "colour": "#fff5e1",
+   "power": 3.55
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
+ "grapes-2": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    -6.76,
+    6.19,
+    -2.85
+   ],
+   "colour": "#fff5e1",
+   "power": 3.55
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
+ "grapes-3": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    6.88,
+    5.87,
+    -3.23
+   ],
+   "colour": "#ffebcd",
+   "power": 3.68
+  },
+  "sky": 0.911,
+  "night": 0,
+  "print": "place"
+ },
+ "grapes-4": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    1.15,
+    2.04,
+    9.31
+   ],
+   "colour": "#f3f7ff",
+   "power": 1.41
+  },
+  "sky": 1.046,
+  "night": 0,
+  "print": "place"
+ },
+ "grapes-5": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    9.31,
+    1.5,
+    -1.81
+   ],
+   "colour": "#ffdbab",
+   "power": 3.59
+  },
+  "sky": 1.202,
+  "night": 0,
+  "print": "place"
+ },
  "hare-1": {
   "pitch": 10,
   "far": 12.4,
@@ -484,6 +614,32 @@
    "power": 4.7
   },
   "sky": 1.43,
+  "night": 0,
+  "print": "place"
+ },
+ "wolf-1": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    -4.5,
+    2.04,
+    -8.23
+   ],
+   "colour": "#fff6e9",
+   "power": 3.42
+  },
+  "sky": 0.88,
   "night": 0,
   "print": "place"
  }

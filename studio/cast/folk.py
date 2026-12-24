@@ -36,6 +36,20 @@ def frame(first: np.ndarray, second: np.ndarray) -> np.ndarray:
     return np.stack([a, b, np.cross(a, b)], axis=1)
 
 
+def _stuff(p: Pelt, scale: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Gives skin, hair, cloth and shoes their own surface. Returns what is head, what is hand and what is the colour of skin."""
+    rough = p.v[:, 1] / scale
+    head = p.pull(FACE) > 0.5
+    hands = p.pull("Hand|Finger") > 0.5
+    r, g, b = p.rgb.T
+    eyes = p.eyes[:, 1:3].mean(axis=0) / scale
+    # Hair is what is not the colour of skin, above the brows or behind the face. Brows and lips are painted on.
+    flesh = p.calm((r > g * 1.12) & (g > b * 1.02) & (p.rgb.max(axis=1) > 0.22))
+    flesh |= head & (rough < eyes[0] + 0.022) & (p.v[:, 2] / scale > eyes[1] - 0.022)
+    p.bare(hands, SKIN).bare(head & flesh, SKIN).bare(head & ~flesh, TRESS).bare((p.pull("Foot|Toe") > 0.5) & (rough < 0.07), SHOE)
+    return head, hands, flesh
+
+
 class Folk:
     """Somebody, on their way to becoming a character."""
 
@@ -47,16 +61,7 @@ class Folk:
         # A shoulder moves with the arm as well as with the chest.
         for side in "LR":
             self._lend(f" {side} Clavicle", f" {side} UpperArm", 0.4)
-        rough = p.v[:, 1] / scale
-        head = p.pull(FACE) > 0.5
-        hands = p.pull("Hand|Finger") > 0.5
-        r, g, b = p.rgb.T
-        eyes = p.eyes[:, 1:3].mean(axis=0) / scale
-        # Hair is what is not the colour of skin, above the brows or behind the face. Brows and lips are painted on.
-        flesh = p.calm((r > g * 1.12) & (g > b * 1.02) & (p.rgb.max(axis=1) > 0.22))
-        flesh |= head & (rough < eyes[0] + 0.022) & (p.v[:, 2] / scale > eyes[1] - 0.022)
-        p.bare(hands, SKIN).bare(head & flesh, SKIN).bare(head & ~flesh, TRESS).bare((p.pull("Foot|Toe") > 0.5) & (rough < 0.07), SHOE)
-        self.head, self.hands, self.flesh = head, hands, flesh
+        self.head, self.hands, self.flesh = _stuff(p, scale)
         self.settle(None, {"EyeBlinkTop": (0, -0.0032, 0.0008), "EyeBlinkBottom": (0, 0.0007, 0.0004)})
 
     def _lend(self, one: str, other: str, share: float) -> None:
@@ -619,4 +624,96 @@ def firefighter_hose() -> Model:
     m.only("b", spray)
     f.done(speaks=False, holds="LR")
     m.pose("b", body=(-3, 0, 2))
+    return m
+
+
+# --- the astronaut -------------------------------------------------------------------------------
+
+SUIT = [
+    ("body", ""), ("torso", "hips|spine"), ("head", "head"), ("armL", "armL$"), ("armL.elbowL", "armL"), ("armR", "armR$"), ("armR.elbowR", "armR"),
+    ("legL", "legL$"), ("legL.kneeL", "legL2"), ("kneeL.footL", "legL"), ("legR", "legR$"), ("legR.kneeR", "legR2"), ("kneeR.footR", "legR"),
+]
+
+
+def _astronaut(name: str, yaw: float, bare_in: str = "") -> tuple[Model, Pelt]:
+    """The suit is after the one by specter. In one of the poses the helmet can be off, and then there is a girl inside."""
+    m = Model(name, yaw=yaw)
+    p = pelt(m, "spacesuit", SUIT, Mat("#ffffff", rough=0.82, fuzz=0.25, stuff="cloth"))
+    m.traits["folk"] = 1
+    x, y, z = p.v.T
+    light = (p.rgb @ vec((0.35, 0.4, 0.25)))[:, None]
+    p.rgb = (np.array(Mat("#e4e2dc").rgb) * np.clip(light / np.median(light), 0.7, 1.1) * (0.94 + 0.12 * noise(p.v, 30, 4))[:, None]).astype(F)
+    cloth_ = p.made("Mat_2")
+    # Red bands round the arms and the legs, grey soles, gloves and fittings.
+    along = p.pull("armL|armR")
+    p.tint(cloth_ * smooth(-np.abs(y - 0.69), -0.016, -0.011) * (along > 0.5), "#b02c20").tint(cloth_ * smooth(-np.abs(y - 0.4), -0.014, -0.009) * (y < 0.5), "#b02c20")
+    p.tint(cloth_ * (y < 0.028), "#5c5c60").tint(p.calm(cloth_ & (along > 0.5) & (np.hypot(x, z * 0.2) > 0.235), 2) * 1.0, "#9ca0a4", 0.8)
+    helmet_, visor, pack = p.made("Mat_1"), p.made("Glass"), p.made("^material$")
+    p.bare(helmet_, Mat("#ffffff", rough=0.28, fuzz=0, stuff="gloss")).bare(pack, Mat("#ffffff", rough=0.55, fuzz=0, stuff="gloss"))
+    inner = visor[p.f].all(axis=1)  # The glass was made to be looked through from inside.
+    p.f[inner] = p.f[inner][:, ::-1]
+    p.n[visor] *= -1
+    p.tint(visor * 1.0, "#c89030").bare(visor, Mat("#ffffff", rough=0.06, metal=0.85, fuzz=0, stuff="gloss"))
+    on = helmet_ | visor
+    whole = p.f
+    p.f = whole[~on[whole].any(axis=1)]
+    hat = m.bone("helmet", tuple(p.at("head")), "head")
+    alone = lambda bone: Pelt("helmet", p.v, p.n, whole[on[whole].all(axis=1)], p.rgb, p.long, p.lie, p.what, p.mats, p.part, np.zeros((0, 4)), p.names, p.joints, p.weight, [(bone, "")])  # noqa: E731
+    m.pelts.append(alone(hat))
+    for q, own, at in ((0.72, "#b83428", -0.03), (0.72, "#2c5cac", 0.0), (0.72, "#d8b038", 0.03)):  # Buttons on the box in front.
+        front = p.v[(np.abs(x - at) < 0.012) & (np.abs(y - q) < 0.012)][:, 2].max()
+        m.solid("torso", Mat(own, rough=0.3, fuzz=0, stuff="gloss"), cylinder(0.007, 0.004, 0.001, 14, "z").moved((at, q, float(front) + 0.002)))
+    if bare_in:
+        m.only("b" if bare_in == "a" else "a", hat)
+        k = 0.98
+        her = pelt(m, "girl", [("head.face", "")], CLOTH, scale=k, pivots={"face": "Neck"})
+        head_, _, flesh = _stuff(her, k)
+        her.f = her.f[(head_ & (her.v[:, 1] > 0.83 * k))[her.f].all(axis=1)]
+        down = vec((0, 0.79 - 0.83 * k, 0.012))
+        her.shift(down)
+        her.settle({"EyeBlinkTop": np.eye(3)}, {"EyeBlinkTop": (0, -0.0032, 0.0008), "EyeBlinkBottom": (0, 0.0007, 0.0004), "LMouthCorner": (0.003, 0.0046, -0.0018), "RMouthCorner": (-0.003, 0.0046, -0.0018)})
+        m.bones["face"].at = her.at("Neck").copy()
+        lid = "#" + "".join(f"{int(np.clip(c, 0, 1) * 255):02x}" for c in np.median(her.rgb[head_ & flesh], axis=0) * 0.86)
+        look(m, her, iris="#5c7484", side=0, up=0, pupil=13, ring=33, size=0.97, deep=0.03, lid=Mat(lid, rough=0.5, fuzz=0, stuff="skin"), rim=Mat("#2c1c16", rough=0.6, fuzz=0), white="#dcd6cc", socket=True, bone="face")
+        m.only(bare_in, "face")
+        spare = m.bone("spare", tuple(p.at("armL2")), "elbowL")
+        held = alone(spare)
+        turned = turn((-14, 30, 0))
+        middle = held.v[np.unique(held.f)].mean(axis=0)
+        hand = p.v[p.pull("armL2") > 0.9]
+        hand = hand[hand[:, 1].argmin()]
+        held.v, held.n = ((held.v - middle) @ turned.T + hand + vec((-0.02, 0.0, 0.085))).astype(F), (held.n @ turned.T).astype(F)
+        m.pelts.append(held)
+        m.only(bare_in, spare)
+    return m, p
+
+
+@toy
+def astronaut() -> Model:
+    m, _ = _astronaut("astronaut", 16, "a")
+    m.pose("a", armL=(-24, 0, 6), elbowL=(-34, -10, 0), armR=(4, 0, 12), elbowR=(-10, 0, 0))
+    m.pose("b", armL=(-16, 0, 62), elbowL=(-20, 0, 74), armR=(4, 0, 12), elbowR=(-10, 0, 0), head=(-4, 0, 5))
+    m.traits["holds"] = "L"
+    return m
+
+
+@toy
+def astronaut_bounce() -> Model:
+    m, p = _astronaut("astronaut-bounce", 20)
+    hand = p.v[p.pull("armR2") > 0.9]
+    x, y, z = (float(q) for q in hand[hand[:, 1].argmin()] + vec((0.012, 0.03, 0.0)))
+    flag = m.bone("flag", tuple(p.at("armR2")), "elbowR")
+    m.solid(flag, STEEL, rod([(x, y - 0.3, z), (x, y + 0.5, z)], 0.0052, 10, 2), rod([(x, y + 0.485, z), (x - 0.23, y + 0.485, z)], 0.003, 8, 2))
+    n, k = 25, 15
+    u, t = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, k), indexing="ij")
+    v = np.stack([x - 0.226 * u, y + 0.484 - 0.15 * t, z + 0.007 * np.sin(u * 11 + t * 2)], axis=-1).reshape(-1, 3)
+    normal = unit(np.stack([0.4 * np.cos(u * 11 + t * 2), np.zeros_like(u), np.ones_like(u)], axis=-1).reshape(-1, 3)).astype(F)
+    f = np.array([q for a in range(n - 1) for b in range(k - 1) for q in ((a * k + b, (a + 1) * k + b, a * k + b + 1), (a * k + b + 1, (a + 1) * k + b, (a + 1) * k + b + 1))])
+    away = np.hypot((u - 0.5) * 1.5, t - 0.5).reshape(-1)
+    ray = 0.17 + 0.07 * (np.cos(np.arctan2(t - 0.5, (u - 0.5) * 1.5) * 12) > 0).reshape(-1)
+    tone = np.where((away < ray)[:, None], np.array(Mat("#e0b040").rgb), np.array(Mat("#24407c").rgb)).astype(F)
+    m.solid(flag, Mat("#ffffff", rough=0.8, fuzz=0.3, stuff="cloth"), Solid(v.astype(F), normal, f, tone), Solid((v - normal * 0.002).astype(F), -normal, f[:, ::-1], tone))
+    m.pose("a", armR=(-14, 0, -10), elbowR=(-22, 0, 0), armL=(0, 0, 14), elbowL=(-14, 0, 0))
+    m.pose("b", armR=(-14, 0, -34), elbowR=(-22, 0, 0), armL=(-6, 0, 58), elbowL=(-10, 0, 20), legL=(-34, 0, 6), kneeL=(46, 0, 0), legR=(12, 0, -5), kneeR=(34, 0, 0), head=(-6, 0, 5))
+    m.traits["holds"] = "R"
     return m

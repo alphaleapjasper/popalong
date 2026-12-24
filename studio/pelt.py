@@ -193,6 +193,7 @@ class Pelt:
             left &= ~mine
             w[:, k] = self.weight[:, mine].sum(axis=1)
         w[:, 0] += self.weight[:, left].sum(axis=1)
+        w[:, 0] += np.clip(1 - w.sum(axis=1), 0, 1)  # What follows no bone at all stays with the body.
         joints, weights = _strongest(w, np.array([order[g] for g, _ in self.groups]))
         codes = np.array([code(m) for m in self.mats], dtype=np.uint8)[self.what]
         surf = np.array([_surface(m) for m in self.mats], dtype=F)[self.what]

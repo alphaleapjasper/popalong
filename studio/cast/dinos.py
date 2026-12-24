@@ -227,20 +227,6 @@ def _trike(name: str, skin: Mat, dark: Mat, pale: Mat, bright: Mat, small: bool,
 
 
 @toy
-def triceratops() -> Model:
-    b = _trike("triceratops", scaly("#86684a", 0.56), scaly("#4c3826", 0.56), scaly("#c0a67c", 0.56), scaly("#b04c20", 0.52), False)
-    b.m.pose("b", head=(-12, 0, 6), legFL=(-42, 0, 0), body=dict(r=(-5, 0, 0)), tail1=(0, 22, 0))
-    return b.m
-
-
-@toy
-def baby_trike() -> Model:
-    b = _trike("baby-trike", scaly("#a88c58", 0.52), scaly("#6c5434", 0.52), scaly("#d8c494", 0.52), scaly("#c88434", 0.5), True)
-    b.m.pose("b", body=dict(r=(-14, 0, 0), t=(0, 0.05, 0)), legFL=(-44, 0, 0), legFR=(-30, 0, 0), legBL=(14, 0, 0), legBR=(14, 0, 0), head=(2, 0, 8), tail1=(0, 26, 0))
-    return b.m
-
-
-@toy
 def dino_egg() -> Model:
     m = Model("dino-egg", yaw=0)
     shell, blotch, inside = Mat("#d8ccb0", rough=0.42, fuzz=0, stuff="leather"), Mat("#6c8884", rough=0.42, fuzz=0, stuff="leather"), Mat("#ece4d4", rough=0.4, fuzz=0)
@@ -357,67 +343,6 @@ def brachiosaurus() -> Model:
 
 
 @toy
-def ankylosaurus() -> Model:
-    skin, dark, pale = scaly("#7c6448", 0.58), scaly("#4a3828", 0.58), scaly("#c0a67c", 0.58)
-    armour, bone_ = Mat("#5c4c38", rough=0.52, fuzz=0, stuff="leather"), horn("#c8b48c", 0.42)
-    b = quad("ankylosaurus", skin, high=0.4, long=0.17, chest=(0.2, 0.125, 0.17), rump=(0.215, 0.135, 0.19), stance=(0.78, 0.74), front=(0.07, 0.056, 0.048, 0.046), back=(0.078, 0.058, 0.048, 0.046), foot="round", size=0.054, yaw=52, belly=0.01, tris=8500, detail=160)
-    m, c = b.m, b.c
-    c.exact = False
-    head(b, (0, 0.3, 0.4), 10, (0.1, 0.072, 0.092), (0.155, 0.02, 0.066, 0.045), skin, wide=1.25, cheek=0.04, neck=((0, 0.3, 0.2), 0.12, 0.085))
-    lips(b, -0.045, 0.075, 0.0, smile=0.22, mat=Mat("#2c2018", rough=0.5, fuzz=0), thick=0.0034)
-    tail(b, [(0, 0.3, -0.28), (0, 0.24, -0.46), (0, 0.22, -0.62), (0, 0.22, -0.74)], [0.12, 0.066, 0.04, 0.034], skin, apart=False, steps=16, k=0.08)
-    club = m.clay(k=0.03, detail=70, tris=1500, joint=0.01)
-    for s in (-1, 1):
-        club.ball("tail2", (s * 0.05, 0.22, -0.78), (0.062, 0.05, 0.068), armour)
-    club.ball("tail2", (0, 0.225, -0.835), (0.055, 0.045, 0.045), armour)
-    club.weather(0.02, 16, 3, 3)
-    c.weather(0.0085, 15, 3, 3, True)
-    c.patch(lambda p: 0.02 + 0.08 * noise(p, 8, 4), dark, on=("torso", "tail1", "tail2"))
-    c.patch(lambda p: p[:, 1] - 0.2 + 0.02 * noise(p, 9, 2), pale, on="torso")
-    r = np.random.default_rng(5)
-
-    def stud(p: np.ndarray, n: np.ndarray, size: float, high: float, bone: str) -> None:
-        f = facing(unit(n + vec((0, 0, -0.12)))) @ turn((0, 0, r.uniform(-12, 12)))
-        ridge = lathe([(size, -size * 0.3), (size * 0.96, size * 0.06), (size * 0.6, high * 0.55), (size * 0.16, high), (0, high)], 11, 46, "z")
-        m.solid(bone, armour, ridge.moved(p, f, (0.82, 1.12, 1)).toned(float(r.uniform(0.75, 1.3))))
-
-    for zi in range(9):  # Rows of bony studs all over its back.
-        z = 0.27 - zi * 0.066
-        for i in range(-4, 5):
-            a = i * 0.29 + (0.145 if zi % 2 else 0)
-            d = vec((math.sin(a) * 1.25, math.cos(a), 0))
-            try:
-                p, n = c.hit(vec((0, 0.22, z)) + d, -unit(d))
-            except ValueError:
-                continue
-            if abs(a) > 1.3:
-                continue
-            stud(p, n, 0.028 - 0.0022 * abs(i) + r.uniform(-0.002, 0.003), 0.02 + 0.006 * (abs(i) % 2), "torso")
-    for s in (-1, 1):
-        for i in range(8):  # Spikes along its sides.
-            z = 0.26 - i * 0.075
-            p, n = c.hit((s, 0.285, z), (-s, 0, 0))
-            q = 0.075 * (0.72 + 0.4 * math.sin((i + 1) / 9 * math.pi))
-            tusk(m, "torso", [p - n * 0.014, p + n * q * 0.6 + vec((0, 0.004, -q * 0.1)), p + n * q + vec((0, 0.004, -q * 0.42))], 0.022, bone_, root=0.62, tip=1.1)
-        for i in range(4):
-            p, n = c.hit((s, 0.25 - i * 0.008, -0.38 - i * 0.08), (-s, 0, 0))
-            tusk(m, "tail1" if i < 2 else "tail2", [p - n * 0.01, p + n * (0.05 - i * 0.007) + vec((0, 0, -0.02))], 0.0165 - i * 0.002, bone_, root=0.62, tip=1.1, steps=5)
-        for x, y, z, dx, dy, dz in ((0.085, 0.05, -0.05, 0.075, 0.05, -0.06), (0.095, -0.035, -0.045, 0.07, -0.025, -0.05)):  # Four horns at the back of the skull.
-            tusk(m, "head", [b.on_head(s * x * 0.86, y * 0.86, z), b.on_head(s * (x + dx * 0.6), y + dy * 0.6, z + dz * 0.4), b.on_head(s * (x + dx), y + dy, z + dz)], 0.026, bone_, root=0.62, tip=1.1)
-        m.solid("head", NOSE, sphere((0.008, 0.006, 0.005), 8).moved(c.hit(b.on_head(s * 0.026, 0.0, 1), (0, 0, -1))[0]))
-    for i in range(24):
-        x, z = r.uniform(-0.085, 0.085), r.uniform(-0.05, 0.11)
-        p, n = c.hit(b.on_head(x, 0.5, z), -(b.tilt @ UP))
-        stud(p, n, r.uniform(0.012, 0.0175), 0.008, "head")
-    for t in ("FL", "FR", "BL", "BR"):
-        s = 1 if t[1] == "L" else -1
-        _nails(m, f"leg{t}", (s * (0.2 * 0.78 if t[0] == "F" else 0.215 * 0.74), 0, 0.146 if t[0] == "F" else -0.173), 0.052)
-    eyes(b, 0.09 * 0.6 - 0.055 * 0.8, 0.016, 0.0155, side=52, iris="#a86c1c", white="#2c2014", pupil=32, ring=68, lid=skin, rim=dark, out=0.44, deep=0.4, look=("open", "wide"))
-    m.pose("b", head=(-10, 0, 6), tail1=(-24, 20, 0), tail2=(-22, 20, 0), body=dict(t=(0, 0.02, 0)))
-    return m
-
-
-@toy
 def pteranodon() -> Model:
     down, dark, pale = coat("#8c5c3c", 0.02), coat("#4c3020", 0.02), coat("#dcc8a4", 0.022)
     skin = Mat("#a8623c", rough=0.5, fuzz=0.1, stuff="skin")
@@ -479,56 +404,6 @@ def pteranodon() -> Model:
     eyes(b, 0.034 * 0.36 - 0.012 * 0.93, 0.012, 0.0155, side=68, iris="#d89c24", white="#3c2814", pupil=30, ring=68, lid=skin, rim=Mat("#2c1810", rough=0.4, fuzz=0), out=0.42, deep=0.4, look=("open", "open"))
     m.pose("a", body=(34, 0, 0), head=(-24, 0, 0))
     m.pose("b", body=(20, 0, 0), wingL=(0, 0, 28), wingR=(0, 0, -28), tipL=(0, 0, 16), tipR=(0, 0, -16), head=(-14, 0, 0))
-    return m
-
-
-@toy
-def plesiosaur() -> Model:
-    m = Model("plesiosaur", yaw=44)
-    skin, dark, pale = wet("#48606c", 0.2), wet("#223440", 0.2), wet("#c4ccc4", 0.24)
-    body = m.bone("body", (0, 0.2, 0))
-    torso = m.bone("torso", (0, 0.2, 0), body)
-    neck = m.bone("neck", (0, 0.24, 0.16), body)
-    m.bone("head", (0, 0.76, 0.27), neck)
-    m.traits["swims"] = 0.4
-    c = m.clay(k=0.07, detail=190, tris=10000)
-    c.exact = False
-    c.ball(torso, (0, 0.17, -0.05), (0.17, 0.115, 0.28), skin)
-    at = vec((0, 0.8, 0.315))
-    b = Build(m, c, at, turn((10, 0, 0)))
-    c.tube([torso, neck, neck, neck, "head"], [(0, 0.19, 0.08), (0, 0.29, 0.22), (0, 0.45, 0.262), (0, 0.63, 0.25), (0, 0.785, 0.285)], [0.115, 0.076, 0.055, 0.044, 0.041], skin, 26, k=0.07)
-    c.ball("head", tuple(at), (0.048, 0.042, 0.066), skin, (10, 0, 0), k=0.02)
-    c.limb("head", tuple(b.on_head(0, -0.004, 0.045)), tuple(b.on_head(0, -0.013, 0.125)), 0.036, 0.021, skin, k=0.02)
-    jaw(b, (0, -0.026, 0.0), (0, -0.033, 0.112), (0.03, 0.018), skin, open_=14, tongue=0.4, lip=dark)
-    row_of_teeth(b, [(0.03, -0.026, 0.05), (0.024, -0.028, 0.1), (0.008, -0.03, 0.142)], 0.012, lean=0.003)
-    tail(b, [(0, 0.17, -0.28), (0, 0.13, -0.42), (0, 0.13, -0.56)], [0.085, 0.045, 0.01], skin, apart=False, k=0.07)
-    for s, t in LR:
-        a = m.bone(f"arm{t}", (s * 0.14, 0.14, 0.1), body)
-        g = m.clay(k=0.02, detail=90, tris=1500, joint=0.02)
-        from_ = [(s * 0.12, 0.14, 0.1), (s * 0.25, 0.115, 0.1), (s * 0.36, 0.085, 0.03), (s * 0.43, 0.07, -0.06)]
-        line = curve(from_, 12)
-        for i, p in enumerate(line):
-            w = np.interp(i / 12, [0, 0.35, 0.7, 1], [0.042, 0.06, 0.046, 0.012])
-            g.ball(a, tuple(p), (0.03, 0.013, float(w)), skin, (0, s * (10 + i * 3.4), s * -10), k=0.014)
-        g.patch(lambda p: 0.02 + 0.06 * noise(p, 12, 4), dark)
-        g.exact = False
-    c.weather(0.0055, 15, 3, 3, True)
-    c.patch(lambda p: 0.2 - p[:, 1] + 0.1 * noise(p, 7, 4), dark, on=(torso, "tail1"))
-    c.patch(lambda p: 0.02 + 0.07 * noise(p, 11, 5), dark, on=(neck, "head"))
-    c.patch(lambda p: p[:, 1] - 0.115 + 0.02 * noise(p, 8, 2), pale, on=torso)
-    c.patch(lambda p: 0.014 - (p[:, 2] - np.interp(p[:, 1], [0.25, 0.45, 0.63, 0.785], [0.215, 0.268, 0.256, 0.29])) + 0.02 * noise(p, 10, 2), pale, on=neck)
-    for s in (-1, 1):
-        m.solid("head", NOSE, sphere((0.0035, 0.004, 0.0035), 7).moved(c.hit(b.on_head(s * 0.012, 0.3, 0.095), -(b.tilt @ UP))[0]))
-    eyes(b, 0.04 * 0.45 - 0.012 * 0.89, 0.014, 0.0155, side=63, iris="#c89c34", white="#1c2428", pupil=34, ring=68, lid=skin, rim=dark, out=0.42, deep=0.4, look=("open", "soft"))
-    _pool(m, 0.38, 0.35)
-    splash = m.bone("splash", (0, 0.1, 0))
-    r = np.random.default_rng(3)
-    for i in range(110):
-        a, q = r.uniform(0, 6.283), r.uniform(0.36, 0.52)
-        s = r.uniform(0.004, 0.013)
-        m.solid(splash, WATER if i % 4 else FROTH, sphere((s, s * r.uniform(1, 2.2), s), 6).moved((math.sin(a) * q, r.uniform(0.04, 0.32) * r.random() + 0.03, math.cos(a) * q * 0.86)))
-    m.only("b", splash)
-    m.pose("b", neck=(-14, 0, 0), head=(4, 0, 6), body=dict(t=(0, 0.025, 0), r=(-8, 0, 0)), armL=(0, 0, 30), armR=(0, 0, -30))
     return m
 
 

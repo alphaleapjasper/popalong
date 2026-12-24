@@ -63,13 +63,18 @@ def rigged(spec: Beast):
     bpy.ops.object.parent_set(type="ARMATURE_AUTO")
     # What the heat did not reach (teeth, tongues, whiskers) goes with the nearest bone.
     ends = [(b.name, np.array(b.head_local), np.array(b.tail_local)) for b in rig.data.bones]
+    alone = {o.name: [v for v in o.data.vertices if sum(g.weight for g in v.groups) < 0.01] for o in skins}
+    share_ = sum(map(len, alone.values())) / sum(len(o.data.vertices) for o in skins)
+    print(f"{share_:.0%} of the points found no bone by themselves")
+    # If that is more than a few teeth, none of them can be trusted: neighbours would follow different bones, and the skin would crack.
+    scanned = share_ > 0.1
     for o in skins:
-        lost = [v for v in o.data.vertices if sum(g.weight for g in v.groups) < 0.01]
-        print(f"{o.name}: {len(lost)} of {len(o.data.vertices)} points found no bone by themselves")
-        for v in lost:
+        if scanned:
+            o.vertex_groups.clear()
+        for v in o.data.vertices if scanned else alone[o.name]:
             p = np.array(v.co)
             far = [np.linalg.norm(p - a - (b - a) * np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)) for _, a, b in ends]
-            if len(lost) < len(o.data.vertices) * 0.5:
+            if not scanned:
                 share = {int(np.argmin(far)): 1.0}
             else:  # A scan has too many holes for the heat to spread, so every point follows the bones around it, the nearest most.
                 near = 1 / (np.array(far) ** 2 + 2e-4) ** 2.5
@@ -394,7 +399,9 @@ def main() -> None:
     smooth /= np.linalg.norm(smooth, axis=1, keepdims=True) + 1e-9
 
     # Fewer triangles, spent where the shape needs them, and the pattern of the coat.
-    raised = v + smooth * (rgb @ np.array([0.3, 0.6, 0.1], dtype=np.float32))[:, None] * spec.relief if spec.relief else v
+    # Both sides of a seam in the picture have to be raised by the same, or the skin would tear there.
+    bright = np.bincount(same.ravel(), rgb @ np.array([0.3, 0.6, 0.1])) / np.bincount(same.ravel())
+    raised = v + smooth * bright[same.ravel()][:, None].astype(np.float32) * spec.relief if spec.relief else v
     mesh = bpy.data.meshes.new("all")
     mesh.from_pydata(raised.tolist(), [], f.tolist())
     o = bpy.data.objects.new("all", mesh)
