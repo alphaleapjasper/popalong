@@ -464,6 +464,7 @@ export class App {
     this.travelling = null;
     const { stage, audio, hud, sparkles } = this;
     this.open = { book, reader: new Reader(book, { stage, audio, hud, sparkles, calm: this.calm.matches }) };
+    if (!this.calm.matches) sparkles.warmUp();
     book.setScale(stage.pixelsPerUnit);
     book.turnTo(page);
     keepBook(book.def);

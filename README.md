@@ -50,11 +50,42 @@ sites are public to everyone, and always on `https`, so offline reading works.
 - `src/core` holds the logic with no graphics in it: page turning, springs, the lie of the land, keeping up a smooth pace.
 - `src/data/books` holds the stories: words, characters, positions, sounds. Change a story here.
 - `src/data/sets` holds the set designs: what stands where on each page, the ground, the hills and what is in the air.
+- `src/acts` says what happens when somebody is tapped. Every character has a scene of its own.
 - `src/scene` draws it all with Three.js. `Toy.ts` brings a model to life, `World.ts` grows a scene out of a page,
   `clay.ts` is the material everything is made of, and `Lens.ts` adds the glow and the soft focus.
 - `src/app` runs the bookcase, page turning and taps.
 - `studio` is where the models are sculpted and the covers are put together.
 - `tools` turns recordings into web files. `tools/dev` has screenshots and contact sheets.
+
+## Change what somebody does
+
+Tap a character and it acts out a little scene: the ladder goes up and the kitten comes down, the rocket flies round the
+page and lands. Each book has a file in `src/acts`, with one entry per character per page:
+
+```ts
+// Up the back, and down the tail. Wheee!
+baby: act(['brachiosaurus'], function* (c, me) {
+  const big = c.who('brachiosaurus');
+  yield* me.go(above(big.at(0, 0.1), 0, 0.2, 0.5), { gait: 'gallop', speed: 2.4 });
+  yield* me.jump({ to: big.at(0.62, 0.05), high: 0.8 });
+  c.sound('slide');
+  ...
+}),
+```
+
+- A scene is a script. `yield*` waits until something is done; `all(...)` does things at once; `during(a, b)` stops `b` when
+  `a` is over (`src/core/script.ts`).
+- `act([...])` names the others it needs. If one of them is busy, the character does its simple move instead (`move` in
+  `src/data/books`), which is also what readers who prefer less movement always get.
+- `src/scene/Show.ts` has everything a character can be told to do (`go`, `fly`, `jump`, `climb`, `bend`, `aim`...), and what
+  a scene can use besides: water, smoke, sparkles, sounds and props.
+- Afterwards everybody finds their own way home. Turn the page in the middle, and the scene stops at once.
+- Props go in `extras` on the page, sounds in `src/data/noises.ts`. A test says so if you forget.
+
+```bash
+node tools/dev/act.mjs strip.png fire:4:kitten space:1:rocket    # film strips, to see what it looks like (--tall for phones)
+npx playwright test scenes --project laptop                      # plays every scene in every book, in both shapes
+```
 
 ## Change the models
 

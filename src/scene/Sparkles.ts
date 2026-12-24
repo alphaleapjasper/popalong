@@ -221,10 +221,24 @@ export class Sparkles {
   readonly root = new Group();
   private readonly handfuls = new Map<Sparkle, Handful>();
   private readonly jets: Jet[] = [];
+  private dripping: Jet | null = null;
 
   burst(at: Vector3, kinds: readonly Sparkle[], colours: readonly string[], amount: number, power = 1): void {
     const each = Math.max(1, Math.round(amount / kinds.length));
     for (const kind of kinds) this.handful(kind).throw(at, colours, each, power);
+  }
+
+  /** Shows the graphics chip one tiny bit of everything, out of sight, so that nothing has to be got ready in the middle of a scene. */
+  warmUp(): void {
+    const under = new Vector3(0, -4, 0);
+    for (const kind of Object.keys(HABITS) as Sparkle[]) this.emit(kind, under, { size: 0.01, life: 0.3, way: new Vector3(), stray: 0, gravity: 0 });
+    const jet = this.jet();
+    jet.from.copy(under);
+    jet.to.copy(under).x += 0.1;
+    jet.wide = 0.001;
+    jet.on = true;
+    // One frame is enough. After that it runs dry.
+    this.dripping = jet;
   }
 
   /** A stream of water that nobody is using. Turn it `on`, then off again, and it runs dry by itself. */
@@ -253,6 +267,10 @@ export class Sparkles {
   update(dt: number): void {
     for (const handful of this.handfuls.values()) handful.update(dt);
     for (const jet of this.jets) if (jet.isRunning) jet.update(dt);
+    if (this.dripping?.reached) {
+      this.dripping.on = false;
+      this.dripping = null;
+    }
   }
 
   clear(): void {
