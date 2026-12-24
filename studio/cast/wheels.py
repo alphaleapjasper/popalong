@@ -210,7 +210,7 @@ def bus() -> Model:
         _pane(m, (x, 0.41, z), (0.097, 0.078, 0.0045))
     m.solid("torso", SEAM, block((0.115, 0.028, 0.004), 0.003).moved((0, 0.555, z + 0.001)))
     for i in range(9):  # Where it is going, in yellow letters on a blind.
-        m.solid("torso", Mat("#f0c848", rough=0.5, glow=0.4, fuzz=0), block((0.0068 if i % 3 else 0.004, 0.0115, 0.0008), 0.0008).moved((-0.082 + i * 0.0205, 0.555, z + 0.0055)))
+        m.solid("torso", Mat("#f0c848", rough=0.5, glow=0.35, fuzz=0), block((0.0068 if i % 3 else 0.004, 0.0115, 0.0008), 0.0008).moved((-0.082 + i * 0.0205, 0.555, z + 0.0055)))
     _wipers(m, 0.41, z, 0.13, 0.07, 0)
     _grille(m, (0, 0.235, z + 0.001), (0.062, 0.058), 9, CHROME)
     m.solid("torso", GOLD, cylinder(0.0165, 0.003, 0.0015, 24, "z").moved((0, 0.312, z + 0.004)))
@@ -1040,7 +1040,7 @@ def sailboat() -> Model:
     nn = np.where(nn[..., 1:2] < 0, -nn, nn)
     i, j = np.meshgrid(np.arange(k), np.arange(q), indexing="ij")
     f = (i * (q + 1) + j).ravel()
-    m.solid("root", Mat("#2c5460", rough=0.05, metal=0.1, fuzz=0), Solid(p.reshape(-1, 3).astype(F), nn.reshape(-1, 3).astype(F), np.concatenate([np.stack([f, f + q + 1, f + 1], 1), np.stack([f + q + 1, f + q + 2, f + 1], 1)])))
+    m.solid("root", Mat("#17343f", rough=0.05, fuzz=0), Solid(p.reshape(-1, 3).astype(F), nn.reshape(-1, 3).astype(F), np.concatenate([np.stack([f, f + q + 1, f + 1], 1), np.stack([f + q + 1, f + q + 2, f + 1], 1)])))
     g_ = np.random.default_rng(3)
     for _ in range(190):  # Foam where the bow cuts through.
         t = g_.random()

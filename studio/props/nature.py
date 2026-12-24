@@ -770,7 +770,7 @@ def star_() -> Model:
 def crescent() -> Model:
     m, c = prop("crescent", 110, 3600, 0.01)
     c.ball(R, (0, 0, 0), 0.32, Mat("#e8e2d0", rough=0.95, glow=0.72, fuzz=0, stuff="regolith"))
-    c.cut(lambda p: d_ball(p, (0.17, 0.1, 0.06), 0.31), 0.006)
+    c.cut(lambda p: d_ball(p, (0.15, 0.09, 0), (0.29, 0.29, 0.9)), 0.006)
     return m
 
 
@@ -992,18 +992,43 @@ def sea_rock() -> Model:
 
 @toy
 def wave() -> Model:
-    m, c = prop("wave", 120, 5200, 0.04)
-    sea = Mat("#1c4a54", rough=0.05, fuzz=0)
-    c.tube(R, [(-0.7, 0, 0), (-0.35, 0.14, 0), (0.0, 0.42, 0), (0.28, 0.58, 0), (0.48, 0.46, 0), (0.42, 0.3, 0)], [0.1, 0.17, 0.2, 0.15, 0.08, 0.03], sea, 18)
-    c.ball(R, (-0.1, 0.02, 0), (0.7, 0.16, 0.24), sea)
-    c.weather(0.04, 5, 3, 4, True)
-    c.cut(lambda p: p[:, 1], 0.01)
-    c.patch(lambda p: 0.5 - p[:, 1] - 0.55 * p[:, 0] + 0.28 * noise(p, 7, 3, 3, True), Mat("#8ab4b4", rough=0.3, fuzz=0, stuff="plain"))
+    """A breaker: a smooth glassy back, a hollow face, and foam where the lip is tearing."""
+    m = Model("wave", yaw=0)
+    long, high = 0.36, 0.62
+    # The outline of the wave from its back, over the lip, and down the hollow, seen from the side.
+    side = curve([(-0.95, 0.0, 0), (-0.55, 0.09, 0), (-0.2, 0.32, 0), (0.08, 0.56, 0), (0.3, high, 0), (0.46, 0.55, 0), (0.5, 0.44, 0), (0.42, 0.47, 0), (0.29, 0.47, 0), (0.17, 0.36, 0), (0.15, 0.19, 0), (0.26, 0.06, 0), (0.5, 0.0, 0)], 80)
+    n, rows = len(side), 37
     r = np.random.default_rng(1)
-    for i in range(120):  # Spray, thrown off the crest.
-        t = r.random()
-        at = vec((0.02 + 0.55 * t, 0.68 + 0.1 * math.sin(t * 3.1) - 0.3 * t * t, 0)) + r.normal(0, 1, 3) * vec((0.05, 0.05, 0.1))
-        m.solid(R, FOAM, sphere(r.uniform(0.008, 0.034), 6).moved(at))
+    grid = np.zeros((rows, n, 3), dtype=F)
+    for j, t in enumerate(np.sin(np.linspace(-1, 1, rows) * math.pi / 2)):
+        tall = (1 - abs(t) ** 2.4) ** 0.6 * (1 + 0.07 * math.sin(t * 5 + 0.6)) + 0.002
+        grid[j] = side * vec((1, tall, 1)) + vec((0.07 * math.sin(t * 3.1) - 0.16 * t * t, 0, t * long))
+    flat = grid.reshape(-1, 3)
+    flat += np.stack([noise(flat, 6, 3, 3), 0.6 * noise(flat, 9, 5, 3), 0 * flat[:, 0]], axis=1) * 0.02 * np.clip(flat[:, 1:2] * 6, 0, 1)
+    f = [(j * n + i, j * n + i + 1, (j + 1) * n + i) for j in range(rows - 1) for i in range(n - 1)] + [(j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(rows - 1) for i in range(n - 1)]
+    f = np.array(f)
+    way = np.zeros_like(flat)
+    turned = np.cross(flat[f[:, 1]] - flat[f[:, 0]], flat[f[:, 2]] - flat[f[:, 0]])
+    for k in range(3):
+        np.add.at(way, f[:, k], turned)
+    way /= np.linalg.norm(way, axis=1, keepdims=True) + 1e-9
+    if way[(rows // 2) * n + n // 4][1] < 0:
+        f, way = f[:, [0, 2, 1]], -way
+    along = np.tile(np.arange(n) / (n - 1), rows)
+    def rise(x: np.ndarray, low: float, high_: float) -> np.ndarray:
+        t = np.clip((x - low) / (high_ - low), 0, 1)
+        return (t * t * (3 - 2 * t))[:, None]
+
+    lace = 0.17 * (noise(flat, 11, 7, 4, True) - 0.42) + 0.09 * noise(flat, 34, 8, 3)
+    foam = np.maximum(np.maximum(rise(0.13 + lace - np.abs(along - 0.43), -0.015, 0.02), rise(along + lace, 0.92, 0.97)), 0.8 * rise(lace, 0.06, 0.1))
+    thin = rise(along + 0.3 * lace, 0.1, 0.36)  # Light comes through where the water is thin.
+    deep, green, white = (np.array(Mat(h).rgb, dtype=F) for h in ("#1b5766", "#458f96", "#eef4f5"))
+    water = (deep * (1 - thin) + green * thin) * (1 - foam) + white * foam
+    m.solid(R, Mat("#ffffff", rough=0.09, fuzz=0.2, stuff="plain"), Solid(flat, way.astype(F), f, water.astype(F)))
+    for _ in range(230):  # Spray, thrown off the lip.
+        t, back = r.uniform(-0.85, 0.85), r.random()
+        at = vec((0.4 - 0.3 * back - 0.16 * t * t, high * (1 - abs(t) ** 2.4) ** 0.6 + 0.02 + 0.09 * back * r.random(), t * long)) + r.normal(0, 1, 3) * vec((0.05, 0.022, 0.015))
+        m.solid(R, FOAM, sphere(float(r.uniform(0.003, 0.012)), 6).moved(at))
     return m
 
 

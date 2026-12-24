@@ -187,8 +187,10 @@ def _comb(b: Build, points: Sequence[tuple[float, float, float]], wattle: float)
         c.ball("head", tuple(b.on_head(0, y, z)), (0.0085, r, r * 0.6), COMB)
     for s in (-1, 1):
         c.ball("head", tuple(b.on_head(s * 0.022, -0.075 - wattle * 0.4, 0.062)), (0.0085, wattle, 0.02), COMB)
-        c.ball("head", tuple(b.on_head(s * 0.058, -0.004, 0.034)), (0.012, 0.021, 0.022), COMB)
-        c.ball("head", tuple(b.on_head(s * 0.066, -0.034, 0.0)), (0.008, 0.02, 0.013), Mat("#e0c8b0", rough=0.6, fuzz=0, stuff="skin"))
+        # Bare red skin round the eye.
+        c.ball("head", tuple(b.on_head(s * 0.052, 0.002, 0.026)), (0.015, 0.026, 0.028), COMB)
+        c.cut(lambda p, s=s: d_ball(p, tuple(b.on_head(s * 0.06, 0.01, 0.026)), (0.03, 0.0165, 0.0165)), 0.003)
+        c.ball("head", tuple(b.on_head(s * 0.064, -0.034, -0.008)), (0.008, 0.017, 0.012), Mat("#e0c8b0", rough=0.6, fuzz=0, stuff="skin"))
 
 
 @toy
@@ -201,7 +203,7 @@ def hen() -> Model:
     t = m.bone("tail1", (0, 0.44, -0.2), "body")
     u = np.linspace(-1, 1, 12)
     feathers(m, t, np.stack([(q * 0.035, 0.45, -0.19) for q in u]), np.stack([(q * 0.42, 0.85 - 0.25 * abs(q), -0.85) for q in u]), 0.23 - 0.03 * np.abs(u), 0.03, [dark, quill("#6c3a1e")], np.stack([(q, 0.4, 0.6) for q in u]), -0.1)
-    eyes(b, 0.05, 0.008, 0.0145, side=66, iris="#b8641c", white="#8c4a1c", pupil=30, ring=66, lid=COMB, rim=Mat("#5c1814", rough=0.5, fuzz=0), look=("open", "wide"))
+    eyes(b, 0.008, 0.01, 0.0155, side=62, iris="#b8641c", white="#8c4a1c", pupil=30, ring=66, lid=COMB, rim=Mat("#5c1814", rough=0.5, fuzz=0), look=("open", "wide"))
     crow_out(m, 62)
     return m
 
@@ -226,7 +228,7 @@ def rooster() -> Model:
         n = np.tile(unit(np.cross(side, way)), (3, 1))
         f_ = np.array([(a * 12 + j, (a + 1) * 12 + j, a * 12 + j + 1) for a in range(2) for j in range(11)] + [(a * 12 + j + 1, (a + 1) * 12 + j, (a + 1) * 12 + j + 1) for a in range(2) for j in range(11)])
         m.solid(t, (green, Mat("#1c2c40", rough=0.26, metal=0.35, fuzz=0, stuff="feather"), green, quill("#8a3414"))[i % 4], Solid(v.astype(F), n.astype(F), f_))
-    eyes(b, 0.047, 0.008, 0.014, side=66, iris="#c86c1c", white="#8c4a1c", pupil=30, ring=66, lid=COMB, rim=Mat("#5c1814", rough=0.5, fuzz=0), look=("open", "wide"))
+    eyes(b, 0.007, 0.01, 0.0155, side=62, iris="#c86c1c", white="#8c4a1c", pupil=30, ring=66, lid=COMB, rim=Mat("#5c1814", rough=0.5, fuzz=0), look=("open", "wide"))
     crow_out(m, 56, -34)
     return m
 
@@ -269,7 +271,7 @@ def fluffy(name: str, down: Mat, *, bill: Mat, feet: Mat, webbed: bool = False, 
 @toy
 def chick() -> Model:
     b = fluffy("chick", wool("#f2b848", 0.045), bill=horn("#c88a5c", 0.4), feet=Mat("#cf9458", rough=0.5, fuzz=0, stuff="scales"))
-    eyes(b, 0.082, 0.018, 0.022, side=54, iris="#1c120c", pupil=40, lid=Mat("#c8a050", rough=0.8, stuff="skin"), look=("open", "wide"))
+    eyes(b, 0.026, 0.018, 0.0225, side=54, iris="#1c120c", pupil=40, lid=Mat("#c8a050", rough=0.8, stuff="skin"), look=("open", "wide"))
     b.m.pose("b", head=(-14, 0, 0), wingL=(-10, 0, 74), wingR=(-10, 0, -74))
     return b.m
 
@@ -286,7 +288,7 @@ def _duck(name: str, white: Mat, wing: Mat, bill: Mat) -> Build:
 @toy
 def duck() -> Model:
     b = _duck("duck", plume("#eeeae0", 0.022), quill("#e6e2d8"), horn("#d08a34", 0.34))
-    eyes(b, 0.054, 0.014, 0.0145, side=66, iris="#1c1814", pupil=40, lid=Mat("#e6e0d4", rough=0.7, stuff="skin"), look=("open", "wide"))
+    eyes(b, 0.006, 0.014, 0.0145, side=64, iris="#1c1814", pupil=40, lid=Mat("#e6e0d4", rough=0.7, stuff="skin"), look=("open", "wide"))
     crow_out(b.m, 72)
     return b.m
 
@@ -307,7 +309,7 @@ def puddle_duck() -> Model:
     splash = m.bone("splash", (0, 0.02, 0))
     drops(m, splash, [(math.sin(a) * 0.4, 0.13 + 0.09 * (i % 3), math.cos(a) * 0.3) for i, a in enumerate(np.linspace(0, 6.28, 22, endpoint=False))], 0.018)
     m.only("b", splash)
-    eyes(b, 0.082, 0.008, 0.02, side=54, iris="#1c120c", pupil=40, lid=Mat("#c8a050", rough=0.8, stuff="skin"), look=("open", "wide"))
+    eyes(b, 0.026, 0.01, 0.0205, side=54, iris="#1c120c", pupil=40, lid=Mat("#c8a050", rough=0.8, stuff="skin"), look=("open", "wide"))
     m.pose("b", legL=(-34, 0, 0), body=dict(t=(0, 0.05, 0)), head=(-14, 0, 0), wingL=(-10, 0, 74), wingR=(-10, 0, -74))
     return m
 

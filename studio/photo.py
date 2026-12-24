@@ -429,14 +429,14 @@ class Studio:
         scene = self.scene
         scene.render.engine = "CYCLES"
         c = scene.cycles
-        c.device, c.samples, c.use_adaptive_sampling, c.adaptive_threshold = "CPU", 20 if draft else 64, True, 0.025
+        c.device, c.samples, c.use_adaptive_sampling, c.adaptive_threshold = "CPU", 20 if draft else 44, True, 0.04
         c.use_denoising, c.denoiser, c.denoising_input_passes = True, "OPENIMAGEDENOISE", "RGB_ALBEDO_NORMAL"
         c.max_bounces, c.transparent_max_bounces, c.transmission_bounces = 6, 12, 4
         c.caustics_reflective = c.caustics_refractive = False
         c.sample_clamp_indirect = 6
         scene.cycles_curves.shape = "RIBBONS"
         scene.render.resolution_x, scene.render.resolution_y = size
-        scene.render.resolution_percentage = 34 if draft else 100
+        scene.render.resolution_percentage = 34 if draft else 84
         scene.view_settings.view_transform = "AgX"
         scene.view_settings.look = "AgX - Medium High Contrast"
         scene.view_settings.exposure = light.exposure

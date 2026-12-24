@@ -518,7 +518,7 @@ def bluebird() -> Model:
     t = m.bone("tail1", (0, 0.27, -0.2), "body")
     u = np.linspace(-1, 1, 9)
     feathers(m, t, np.stack([(q * 0.035, 0.265, -0.18) for q in u]), np.stack([(q * 0.2, -0.3, -1) for q in u]), np.full(9, 0.26), 0.024, [quill("#1f4484"), quill("#2c5ca4")], np.tile(vec((0, 1, -0.2)), (9, 1)), 0.0)
-    eyes(b, 0.075, 0.012, 0.0205, side=58, iris="#140e0a", white="#140e0a", pupil=40, ring=80, lid=hide("#28508c", 0.6), look=("open", "wide"))
+    eyes(b, 0.03, 0.012, 0.0205, side=58, iris="#140e0a", white="#140e0a", pupil=40, ring=80, lid=hide("#28508c", 0.6), look=("open", "wide"))
     crow_out(m, 88)
     m.traits["flutters"] = 7
     return m

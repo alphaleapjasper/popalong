@@ -14,8 +14,8 @@ const mood = (
  * the ground, and of the sun or moon; then how strong the sky is, and how strong the sun.
  */
 export const MOODS = {
-  farmNight: mood('#2e4166', '#16233f', '#1d2620', '#a9c2ff', 1.15, 1.50),
-  farmBeforeDawn: mood('#6e6a92', '#31406c', '#2a2c2a', '#c3c0f0', 1.10, 1.50),
+  farmNight: mood('#2e4166', '#16233f', '#1d2620', '#a9c2ff', 1.45, 2.10),
+  farmBeforeDawn: mood('#6e6a92', '#31406c', '#2a2c2a', '#c3c0f0', 1.30, 2.00),
   farmDawn: mood('#e0a59a', '#6d86b4', '#4c4638', '#ffc49a', 0.95, 2.70),
   farmSunrise: mood('#f0c08e', '#7f9fca', '#5a5238', '#ffcf96', 0.95, 3.30),
   farmMorning: mood('#e6dcc2', '#6f9fd4', '#626040', '#ffe9c8', 1.00, 3.70),
@@ -39,10 +39,10 @@ export const MOODS = {
   townSunset: mood('#f0b088', '#7484ac', '#64544c', '#ffb880', 0.90, 3.30),
 
   forestDusk: mood('#a884a0', '#4c5a8c', '#38382c', '#ffb89c', 0.95, 2.20),
-  forestTwilight: mood('#5c5c8c', '#2c3a68', '#24281f', '#b8b8f0', 1.10, 1.50),
-  forestEvening: mood('#3c4a78', '#1e2c52', '#1e241e', '#a8bcf8', 1.15, 1.40),
-  forestNight: mood('#2a3c60', '#14213c', '#1a221c', '#a4bcff', 1.20, 1.40),
-  forestDeepNight: mood('#22325a', '#101a34', '#161e1a', '#9cb6ff', 1.25, 1.35),
+  forestTwilight: mood('#5c5c8c', '#2c3a68', '#24281f', '#b8b8f0', 1.30, 2.00),
+  forestEvening: mood('#3c4a78', '#1e2c52', '#1e241e', '#a8bcf8', 1.42, 2.00),
+  forestNight: mood('#2a3c60', '#14213c', '#1a221c', '#a4bcff', 1.50, 2.00),
+  forestDeepNight: mood('#22325a', '#101a34', '#161e1a', '#9cb6ff', 1.55, 1.95),
 
   meadowMorning: mood('#dce4cc', '#74a4d4', '#5a6438', '#ffeecc', 1.00, 3.60),
   meadowNoon: mood('#cfe0e6', '#5c94d0', '#5e683c', '#fff4de', 1.00, 3.80),

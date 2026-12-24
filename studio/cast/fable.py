@@ -199,7 +199,7 @@ def robin_flag() -> Model:
     t = m.bone("tail1", (0, 0.29, -0.18), "body")
     u = np.linspace(-1, 1, 9)
     feathers(m, t, np.stack([(q * 0.032, 0.28, -0.16) for q in u]), np.stack([(q * 0.2, 0.1, -1) for q in u]), np.full(9, 0.22), 0.021, [quill("#5c4a34")], np.tile(vec((0, 1, 0.1)), (9, 1)), 0.0)
-    eyes(b, 0.075, 0.018, 0.0205, side=58, iris="#140e0a", white="#140e0a", pupil=40, ring=80, lid=hide("#6c5a44", 0.6), look=("open", "wide"))
+    eyes(b, 0.031, 0.018, 0.0205, side=58, iris="#140e0a", white="#140e0a", pupil=40, ring=80, lid=hide("#6c5a44", 0.6), look=("open", "wide"))
     flag = m.bone("flag", (-0.2, 0.4, 0.05), "wingR")
     m.solid(flag, timber("#a07848"), rod([(-0.235, 0.05, 0.1), (-0.235, 0.82, 0.1)], 0.0085, 9, 1))
     n, k = 25, 13
@@ -510,7 +510,7 @@ def crow() -> Model:
     t = m.bone("tail1", (0, 0.3, -0.22), "body")
     u = np.linspace(-1, 1, 11)
     feathers(m, t, np.stack([(q * 0.04, 0.29, -0.2) for q in u]), np.stack([(q * 0.24, -0.32, -1) for q in u]), 0.28 - 0.04 * np.abs(u), 0.03, [sheen], np.tile(vec((0, 1, -0.3)), (11, 1)), 0.0)
-    eyes(b, 0.058, 0.014, 0.0155, side=62, iris="#2c1c10", white="#1c120a", pupil=34, ring=74, lid=hide("#2c2a30", 0.6), look=("open", "wide"))
+    eyes(b, 0.017, 0.014, 0.0155, side=62, iris="#2c1c10", white="#1c120a", pupil=34, ring=74, lid=hide("#2c2a30", 0.6), look=("open", "wide"))
     crow_out(m, 92)
     return m
 

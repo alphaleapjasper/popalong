@@ -328,7 +328,7 @@ def moon() -> Model:
             continue
         q = 0.012 + 0.06 * g.random() ** 2.5
         c.cut(lambda p, d=d, q=q: d_ball(p, tuple(vec((0, 0.52, 0)) + d * (0.34 + q * 0.55)), q), q * 0.4)
-    c.patch(lambda p: 0.1 - 0.4 * noise(p, 3.4, 6), Mat("#b8ae98", rough=0.95, glow=0.4, fuzz=0, stuff="regolith"))
+    c.patch(lambda p: 0.1 - 0.4 * noise(p, 3.4, 6), Mat("#b8ae98", rough=0.95, glow=0.52, fuzz=0, stuff="regolith"))
     puff_ = m.clay(k=0.03, detail=120, tris=5200, joint=0.01)
     from nature import vapour, VAPOUR
 
