@@ -39,7 +39,7 @@ NAMES = (
      "happy", "sad", "hug", "angry", "breathe", "scared", "light", "loved", "calm", "brave"),
 )
 # Quieter effects for bedtime.
-SOFT = {"breathe", "aww", "rain", "owl", "mouse", "hedgehog", "bear", "small-yawn", "sun-snore", "page-turn"}
+SOFT = {"purr", "breathe", "aww", "rain", "owl", "mouse", "hedgehog", "bear", "small-yawn", "sun-snore", "page-turn"}
 # New effect -> (source clip, playback rate): variations on one recording.
 VARIATIONS = {"fox": ("small-yawn", 1.0), "rabbit": ("small-yawn", 1.22), "raccoon": ("small-yawn", 0.84),
               "squirrel": ("small-yawn", 1.4), "deer": ("small-yawn", 0.72), "frog-soft": ("frog", 0.8),

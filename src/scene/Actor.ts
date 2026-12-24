@@ -7,6 +7,7 @@ import type { Terrain } from '../core/terrain';
 import { fitToy, factsOf, type Fit } from '../data/toys';
 import type { PuppetDef } from '../data/types';
 import type { ArtFolder } from './art';
+import type { Model } from './models';
 import { Toy } from './Toy';
 import { retire, toyMaterial } from './clay';
 
@@ -15,8 +16,33 @@ const TAPPED_FROM = 0.05;
 const TAPPED_TO = 0.88;
 const BECKON_SECONDS = 1.1;
 const RADIANS = Math.PI / 180;
+const ONE = new Vector3(1, 1, 1);
+const UNHIDE_AFTER = 0.6;
 /** Moves that carry somebody along the page. */
 const TRAVELS = new Set(['drive', 'plod', 'fly', 'stomp']);
+
+/** What a scene has asked of somebody, on top of standing where they belong. */
+export interface Part {
+  /** Away from home, in world units. */
+  readonly offset: Vector3;
+  /** Which way they face, in radians. 0 is towards the reader. */
+  heading: number;
+  pitch: number;
+  roll: number;
+  /** What they tip and tumble round: 0 is their feet, 0.5 the middle of their body. */
+  pivot: number;
+  size: number;
+  /** Above 0 is flatter and wider, below 0 taller and thinner. */
+  squash: number;
+  /** Whether their legs should move when they do. */
+  walks: boolean;
+  /** `on` while a scene is running, `stay` if they were left somewhere new, `off` on the way home. */
+  state: 'on' | 'stay' | 'off';
+  /** Seconds since the scene ended. */
+  since: number;
+}
+
+const turnTowards = (from: number, to: number, share: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
 
 export interface ActorParts {
   readonly terrain: Terrain;
@@ -31,22 +57,25 @@ export class Actor {
   readonly def: PuppetDef;
   /** Which page it stands on. */
   readonly side: 'left' | 'right';
-  private readonly toy: Toy;
-  private readonly fit: Fit;
+  readonly toy: Toy;
+  readonly fit: Fit;
   /** Carries the toy through its moves, while `root` stays where it belongs. */
-  private readonly stage = new Group();
+  readonly stage = new Group();
   private readonly shade: Mesh<PlaneGeometry, MeshBasicMaterial>;
   private readonly parts: ActorParts;
-  private readonly yaw: number;
-  private readonly home: Vector3;
+  readonly yaw: number;
+  readonly home: Vector3;
   private readonly phase = Math.random() * Math.PI * 2;
   private readonly delay: number;
-  private readonly lift: number;
+  readonly lift: number;
   /** Only Coco has paint of its own, because Coco changes colour. */
   private dye: MeshStandardMaterial | null = null;
   private readonly dyeGoal = new Color('#ffffff');
   private resting: 'a' | 'b';
   private action: { elapsed: number } | null = null;
+  part: Part | null = null;
+  private perch: Mesh | null = null;
+  private readonly wasOff = new Vector3();
   private size: Spring = still(0);
   private wasAt = 0;
   private beckoning = 0;
@@ -72,6 +101,8 @@ export class Actor {
     this.shade.rotation.x = -Math.PI / 2;
     this.shade.renderOrder = 1;
     this.stage.add(toy.root);
+    // Turn first, then lean, so that leaning forwards is always forwards.
+    this.stage.rotation.order = 'YXZ';
     this.root.add(this.stage, this.shade);
     this.root.position.copy(home);
   }
@@ -80,7 +111,19 @@ export class Actor {
     const toy = new Toy(await art.model(def.art), parts.material);
     const actor = new Actor(def, toy, home, delay, parts);
     if (def.art === 'coco') actor.mixDye();
+    if (def.perch) actor.sitOn(await art.model(def.perch));
     return actor;
+  }
+
+  /** Puts something under them that stays where it is when they leave. */
+  private sitOn({ mesh: { geometry } }: Model): void {
+    const perch = new Mesh(geometry, this.parts.material);
+    perch.castShadow = perch.receiveShadow = true;
+    perch.scale.setScalar(this.fit.scale);
+    perch.position.y = this.lift + this.fit.foot;
+    perch.rotation.y = this.yaw;
+    this.perch = perch;
+    this.root.add(perch);
   }
 
   private mixDye(): void {
@@ -104,7 +147,69 @@ export class Actor {
   }
 
   get isBusy(): boolean {
-    return this.action !== null;
+    return this.action !== null || this.part?.state === 'on';
+  }
+
+  /** Joins a scene. */
+  perform(): Part {
+    this.action = null;
+    this.part ??= { offset: new Vector3(), heading: this.facing, pitch: 0, roll: 0, pivot: 0, size: 1, squash: 0, walks: true, state: 'on', since: 0 };
+    this.part.state = 'on';
+    this.wasOff.copy(this.part.offset);
+    return this.part;
+  }
+
+  /** The scene is over. They drift back to where they belong, unless they are to `stay` where they are. */
+  release(stay = false): void {
+    if (this.part) this.part.state = stay ? 'stay' : 'off';
+    if (this.part) this.part.since = 0;
+    this.toy.airborne = this.lift > 0;
+    if (!stay) this.toy.strike(this.resting);
+  }
+
+  /** Changes how they stand from now on. */
+  settle(pose: 'a' | 'b'): void {
+    this.resting = pose;
+    this.toy.strike(pose);
+  }
+
+  get pose(): 'a' | 'b' {
+    return this.resting;
+  }
+
+  /** Height of the ground at a place on the page. */
+  groundAt(x: number, z: number): number {
+    return this.parts.terrain.height(x, z);
+  }
+
+  private recover(part: Part, dt: number): void {
+    const share = 1 - Math.exp(-6 * dt);
+    part.since += dt;
+    if (part.state === 'off') {
+      part.offset.multiplyScalar(1 - share);
+      part.heading = turnTowards(part.heading, this.yaw, share);
+    }
+    part.pitch -= part.pitch * share;
+    part.roll -= part.roll * share;
+    part.size += (1 - part.size) * share;
+    part.squash -= part.squash * share;
+    if (Math.abs(part.roll) + Math.abs(part.pitch) < 0.05) part.pivot = 0;
+    let left = part.state === 'stay' ? 1 : part.offset.length() + Math.abs(part.pitch) + Math.abs(part.roll) + Math.abs(part.size - 1) + Math.abs(Math.sin((part.heading - this.yaw) / 2));
+    for (const [name, { turn, shift, size }] of this.toy.limbs) {
+      turn.multiplyScalar(1 - share);
+      shift.multiplyScalar(1 - share);
+      // Whatever was hidden stays hidden until they have had time to change their pose.
+      if (part.since > UNHIDE_AFTER) size.lerp(ONE, share);
+      const still = turn.length() + shift.length() + size.distanceTo(ONE);
+      if (still < 0.01) this.toy.limbs.delete(name);
+      else left += still;
+    }
+    for (const [name, aim] of this.toy.aims) {
+      aim.weight -= aim.weight * share;
+      if (aim.weight < 0.01) this.toy.aims.delete(name);
+      else left += aim.weight;
+    }
+    if (left < 0.02) this.part = null;
   }
 
   /** Middle of the body, for sparkles. */
@@ -137,20 +242,27 @@ export class Actor {
     if (!this.root.visible) return;
 
     const pose = this.advance(dt);
+    const { part } = this;
+    if (part && part.state !== 'on') this.recover(part, dt);
     const { halfWidth, height } = this.parts.terrain;
     const way = this.def.flip && this.def.move === 'drive' ? -1 : 1;
     const x = pose.x * halfWidth * way;
     const ground = height(this.home.x + x, this.home.z) - height(this.home.x, this.home.z);
     this.beckoning = Math.max(0, this.beckoning - dt);
     const wave = Math.sin((this.beckoning / BECKON_SECONDS) * Math.PI);
-    const quiet = this.action ? 0 : stillness;
+    const quiet = this.action || part ? 0 : stillness;
     const floats = this.toy.trait('floats') || (this.lift && !this.def.glued ? 0.7 : 0) || (this.toy.has('swims') ? 0.5 : 0);
     const bob = Math.sin(time * 1.25 + this.phase) * 0.035 * floats * stillness;
     const hop = wave * Math.abs(Math.sin(this.beckoning * 8)) * 0.12;
 
     const { stage } = this;
     stage.position.set(x, this.lift + ground + (pose.y + hop) * this.fit.height + bob + this.fit.foot * size * pose.scaleY, 0);
+    this.perch?.scale.setScalar(Math.max(0.0001, this.fit.scale * size));
     this.face(x, dt, pose);
+    if (part) {
+      stage.position.add(part.offset);
+      this.facing = part.heading;
+    }
     stage.rotation.set(pose.bend * 0.45, this.facing + pose.spin + Math.sin(time * 0.6 + this.phase) * 0.05 * quiet, pose.tilt + Math.sin(this.beckoning * 15) * wave * 0.09 + (floats ? Math.sin(time * 0.9 + this.phase) * 0.035 * quiet : 0));
     if (this.def.move === 'swing') {
       // Fruit hangs from the top, so the bottom is what has to move.
@@ -159,11 +271,24 @@ export class Actor {
     }
     const away = 1 - pose.fold * 0.96;
     stage.scale.set(pose.scaleX * size * away, pose.scaleY * size * away, pose.scaleX * size * away);
-
-    const speed = dt > 0 ? (x - this.wasAt) / dt : 0;
+    let speed = dt > 0 ? (x - this.wasAt) / dt : 0;
     this.wasAt = x;
-    const travelling = TRAVELS.has(this.def.move) && this.action !== null;
-    this.toy.update(dt, time, { rolling: Math.abs(speed) * 0.55, walking: travelling ? clamp(Math.abs(speed) * 0.8 + (this.def.move === 'stomp' ? 0.6 : 0)) : 0, gaze: this.gaze, liveliness: stillness }, speed);
+    let walking = TRAVELS.has(this.def.move) && this.action !== null ? clamp(Math.abs(speed) * 0.8 + (this.def.move === 'stomp' ? 0.6 : 0)) : 0;
+    if (part) {
+      stage.rotation.x += part.pitch;
+      stage.rotation.z += part.roll;
+      const wide = part.size * (1 + part.squash * 0.6);
+      stage.scale.multiply(new Vector3(wide, part.size * (1 - part.squash), wide));
+      if (part.pivot) {
+        const middle = new Vector3(0, part.pivot * this.fit.height * part.size, 0);
+        stage.position.add(middle).sub(middle.applyEuler(stage.rotation));
+      }
+      const moved = dt > 0 ? Math.hypot(part.offset.x - this.wasOff.x, part.offset.z - this.wasOff.z) / dt : 0;
+      speed = dt > 0 ? (part.offset.x - this.wasOff.x) / dt : 0;
+      this.wasOff.copy(part.offset);
+      walking = part.walks ? clamp(moved * 1.1) : 0;
+      this.toy.update(dt, time, { rolling: moved * 0.55, walking, gaze: this.gaze, liveliness: stillness }, speed);
+    } else this.toy.update(dt, time, { rolling: Math.abs(speed) * 0.55, walking, gaze: this.gaze, liveliness: stillness }, speed);
     this.castBlob(x, ground, pose, size * away);
     if (this.dye) this.dye.color.lerp(this.dyeGoal, 1 - Math.exp(-7 * dt));
   }
@@ -177,10 +302,13 @@ export class Actor {
   }
 
   private castBlob(x: number, ground: number, pose: Pose, size: number): void {
-    const high = this.lift + pose.y * this.fit.height;
-    const near = Math.exp(-high * 1.5);
+    const { part, home } = this;
+    const [dx, dz] = [part?.offset.x ?? 0, part?.offset.z ?? 0];
+    const below = part ? this.groundAt(home.x + dx, home.z + dz) - home.y : ground;
+    const high = Math.max(0, this.lift + pose.y * this.fit.height + (part?.offset.y ?? 0) - (part ? below : 0));
+    const near = Math.exp(-high * 1.5) * (part?.size ?? 1);
     const wide = this.fit.width * size * (1.15 + high * 0.25);
-    this.shade.position.set(x, ground + 0.012, 0.02);
+    this.shade.position.set(x + dx, below + 0.012, 0.02 + dz);
     this.shade.scale.set(Math.max(0.01, wide), Math.max(0.01, wide * 0.72), 1);
     this.shade.material.opacity = 0.5 * near * size;
   }
@@ -235,6 +363,8 @@ export class Actor {
   /** Back to how it was before anyone touched it. */
   reset(): void {
     this.action = null;
+    if (this.part) this.part.state = 'off';
+    this.part?.offset.set(0, 0, 0);
     this.resting = this.def.startsTapped ? 'b' : 'a';
     this.toy.strike(this.resting);
     this.dyeGoal.set('#ffffff');

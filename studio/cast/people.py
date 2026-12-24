@@ -274,12 +274,10 @@ def _firefighter(name: str, suit: Mat, trim: Mat, helmet: bool = True, hair: str
 
 
 @toy
-def firefighter_pole() -> Model:
-    b = _firefighter("firefighter-pole", YELLOW, NAVY, helmet=False)
+def firefighter_slide() -> Model:
+    """Sliding down a pole. The pole is a model of its own, called "fire-pole", so that it stays where it is."""
+    b = _firefighter("firefighter-slide", YELLOW, NAVY, helmet=False)
     m = b.m
-    pole = m.bone("pole", (0, 0.5, 0.17))
-    m.solid(pole, GOLD, cylinder(0.026, 0.62, 0.01, 16).moved((-0.19, 0.6, 0.09)))
-    m.only("a", pole)
     m.pose("a", body=dict(t=(0.06, 0.14, 0), r=(0, 0, 10)), armR=(-40, 0, -64), armL=(-80, 0, -84), legL=(-58, 0, -22), legR=(-34, 0, -16), head=(0, 0, -6))
     m.pose("b", armL=(-104, 0, -10), armR=(0, 0, 26), head=(-4, 0, 0))
     return b.face(FACE["eyes"], FACE["cheeks"], FACE["mouth"], ("happy", "smile"))

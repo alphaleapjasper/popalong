@@ -806,9 +806,10 @@ def worm() -> Model:
 
 
 @toy
-def cat_tree() -> Model:
+def kitten() -> Model:
+    """A small cat that has climbed too high. The branch it sits on is a model of its own, so that it can be left behind."""
     grey, dark, pale = fur("#a4adbd"), fur("#7f899c"), fur("#f2f4f8")
-    b = sitter("cat-tree", grey, pale, paw=pale, muzzle=(0.085, 0.055, 0.055))
+    b = sitter("kitten", grey, pale, paw=pale, muzzle=(0.085, 0.055, 0.055))
     m, c = b.m, b.c
     m.yaw = 10
     add_ears(b, "head", "pointed", grey, clay("#ffab9f"), (0.135, 0.82, 0.04), (0.08, 0.14))
@@ -819,10 +820,6 @@ def cat_tree() -> Model:
             c.spot((s * 0.235, y, 0.08), (0.075, 0.012, 0.11), dark, on="head")
     add_tail(b, [(0.0, 0.08, -0.16), (0.16, 0.06, -0.3), (0.3, 0.2, -0.3), (0.28, 0.42, -0.26)], [0.042, 0.046, 0.044, 0.03], [grey, dark] * 4)
     nose(b, (0, 0.64, 0.2), (0.021, 0.015, 0.012), clay("#e07a7e"))
-    branch = m.clay(k=0.02, detail=88, tris=1700, joint=0.01)
-    branch.tube("root", [(-0.6, -0.08, 0), (-0.2, -0.045, 0.06), (0.2, -0.05, 0.05), (0.55, 0.05, 0)], [0.075, 0.075, 0.06, 0.03], clay("#8a5a34"), 12)
-    for x, y, a in ((0.45, 0.02, -30), (0.52, 0.04, -100), (-0.45, -0.04, 36), (0.3, -0.05, 170), (0.5, 0.05, 20)):
-        branch.slab("root", (x, y, 0.05), leaf(0.24, 0.075), 0.012, LEAF, (0, 0, a), puff=0.04)
     m.pose("b", body=dict(t=(0, 0.12, 0)), armL=(-30, 0, 70), armR=(-30, 0, -70), head=(-8, 0, 6))
     return b.face((0.09, 0.018, 0.04, 1.25, 6), (0.152, -0.055, 0.038, 18), (-0.075, 0.045), ("worried", "happy"))
 

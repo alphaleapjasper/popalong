@@ -1,0 +1,20 @@
+import type { BookId } from './types';
+
+/** Sounds that the scenes of each book make (see `src/acts`), besides everybody's own. A test keeps this list right. */
+export const NOISES: Readonly<Record<BookId, readonly string[]>> = {
+  sun: ['boing', 'bounce', 'breeze', 'horse', 'pop', 'purr', 'sheep', 'splash', 'steps'],
+  sea: ['bump', 'clap', 'pop', 'sparkle', 'splash', 'tap-light', 'whale', 'whoosh'],
+  coco: ['bluebird', 'boing', 'bounce', 'frog', 'munch', 'pop', 'sneeze'],
+  bus: ['bump', 'bus', 'digger', 'dumptruck', 'pop', 'splash', 'tap-light', 'train'],
+  night: ['breeze', 'pop', 'sparkle', 'splash'],
+  hare: ['cheer', 'clap', 'pop', 'pop-balloon', 'sneeze', 'steps', 'whistle', 'zoom'],
+  grapes: ['boing', 'bump', 'munch', 'pop'],
+  wolf: ['boy-laugh', 'hmph', 'pop', 'tap-light'],
+  lion: ['pop', 'sneeze', 'tap'],
+  wind: ['aah', 'breeze', 'pop', 'sparkle', 'tap-light', 'whoosh'],
+  dino: ['baby-dino', 'bump', 'munch', 'parasaurolophus', 'pop', 'slide', 'splash', 'tap-light'],
+  fire: ['aww', 'boots', 'cat', 'dog', 'fire-engine', 'ladder', 'pop', 'purr', 'sizzle', 'slide', 'spray', 'steps'],
+  space: ['alien', 'boing', 'launch', 'pop', 'rocket-fly', 'tap', 'tap-light'],
+  seed: ['munch', 'pop', 'snail', 'splash'],
+  feel: ['aww', 'bounce', 'breeze', 'click', 'munch', 'pop', 'sneeze', 'sparkle', 'spray'],
+};

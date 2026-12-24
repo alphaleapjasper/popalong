@@ -20,6 +20,7 @@ export const sunBook: BookDef = {
       text: 'Shhh. The farm is dark. The sun is still asleep.',
       voice: 'sun-1',
       scenery: 'sun-1',
+      extras: ['egg'],
       mood: MOODS.farmNight,
       puppets: [
         { id: 'sun', art: 'sun-sleepy', name: 'Sleeping sun', x: 0.02, z: 0.1, h: 1.25, lift: 0.75, move: 'wiggle', sound: 'sun-snore', word: 'Zzz' },

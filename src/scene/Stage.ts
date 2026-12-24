@@ -161,6 +161,8 @@ export class Stage {
   private pointer: [number, number] = [0, 0];
   private swung: [number, number] = [0, 0];
   private push: Spring = still(0);
+  /** How hard the table is shaking. */
+  private quake = 0;
   private seat = { distance: 10, pitch: 0.5 };
   private frames = 0;
 
@@ -284,6 +286,11 @@ export class Stage {
     if (!this.calm) this.push = { at: this.push.at, speed: this.push.speed + amount };
   }
 
+  /** Shakes the table, when something heavy lands. */
+  jolt(power: number): void {
+    if (!this.calm) this.quake = Math.min(1, Math.max(this.quake, power));
+  }
+
   /** Makes the scenery near a point jump, as if the table had been patted. */
   pat(at: Vector3, strength: number): void {
     if (!this.calm) toyUniforms.uTouch.value.set(at.x, at.z, 0, strength);
@@ -310,6 +317,7 @@ export class Stage {
     this.roaming = this.calm ? 0 : ease(this.roaming, this.freedom, 2.2, dt);
     this.lens.tilt = ease(this.lens.tilt, this.freedom, 3, dt);
     this.push = pull(this.push, 0, 5, 0.7, dt);
+    this.quake *= Math.exp(-5.5 * dt);
     const drift = [Math.sin(time * 0.23) * 0.22, Math.sin(time * 0.31 + 1) * 0.2] as const;
     this.swung = [ease(this.swung[0], this.pointer[0] * 0.75 + drift[0], 2.6, dt), ease(this.swung[1], this.pointer[1] * 0.75 + drift[1], 2.6, dt)];
     this.placeCamera();
@@ -322,6 +330,11 @@ export class Stage {
     const far = distance * (1 - clamp(this.push.at, -0.05, 0.09));
     this.camera.position.set(Math.sin(side) * Math.cos(up) * far, Math.sin(up) * far, Math.cos(side) * Math.cos(up) * far);
     this.camera.lookAt(0, 0, 0);
+    if (this.quake > 0.002) {
+      const t = this.frames * 1.7;
+      this.camera.position.x += Math.sin(t * 1.9) * this.quake * 0.05;
+      this.camera.position.y += Math.sin(t * 2.7 + 1) * this.quake * 0.07;
+    }
     this.camera.updateMatrixWorld();
   }
 

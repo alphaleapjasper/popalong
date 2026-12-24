@@ -35,4 +35,4 @@ export function setModels(scenery: string): string[] {
 }
 
 /** Every model that comes out of a page. */
-export const spreadModels = ({ scenery, puppets }: SpreadDef): string[] => [...new Set([...setModels(scenery), ...puppets.map((p) => p.art)])];
+export const spreadModels = ({ scenery, puppets, extras = [] }: SpreadDef): string[] => [...new Set([...setModels(scenery), ...puppets.flatMap(({ art, perch }) => (perch ? [art, perch] : [art])), ...extras])];

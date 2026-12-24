@@ -464,6 +464,7 @@ export class App {
     this.travelling = null;
     const { stage, audio, hud, sparkles } = this;
     this.open = { book, reader: new Reader(book, { stage, audio, hud, sparkles, calm: this.calm.matches }) };
+    if (!this.calm.matches) sparkles.warmUp();
     book.setScale(stage.pixelsPerUnit);
     book.turnTo(page);
     keepBook(book.def);
@@ -486,6 +487,7 @@ export class App {
     void this.audio.playMusic('music-shelf');
     if (this.rebuilding) return; // The new shelf will notice that nobody is reading any more.
     if (this.open) {
+      this.open.reader.stopShow();
       this.scene = 'closing';
       this.open.book.turnTo(0);
       void this.audio.effect('page-turn');

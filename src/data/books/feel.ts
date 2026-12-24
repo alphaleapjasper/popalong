@@ -27,6 +27,7 @@ export const feelBook: BookDef = {
       text: 'Penguin is sad. Her ice cream fell. A hug can help.',
       voice: 'feel-2',
       scenery: 'feel-2',
+      extras: ['ice-cream'],
       mood: MOODS.seaside,
       puppets: [
         { id: 'penguin', art: 'penguin-sad', name: 'Sad penguin', x: -0.26, z: 0.52, h: 1.45, stays: true, move: 'snuggle', sound: 'aww', word: 'That helps!', say: 'name-sad' },
