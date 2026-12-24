@@ -23,13 +23,13 @@ def take(name):
         hidden = [o for o in sc.objects if o.get('book')]
         for o in hidden: o.visible_camera = False
         c = camera(0, 30, 1, 0, 512, 256); c.location = at(0, 0.95, 0.2); c.rotation_euler = (math.pi / 2, 0, -math.pi / 2); c.data.type = 'PANO'; c.data.panorama_type = 'EQUIRECTANGULAR'
-        sc.cycles.samples = 48; f.file_format = 'HDR'; r.filepath = f'{out}/around'; bpy.ops.render.render(write_still=True); bpy.data.objects.remove(c)
+        sc.cycles.samples = 28; f.file_format = 'HDR'; r.filepath = f'{out}/around'; bpy.ops.render.render(write_still=True); bpy.data.objects.remove(c)
         for o in hidden: o.visible_camera = True
     if only in (None, 'place'):
         c = camera(PITCH, math.degrees(2 * math.atan(high / 2)), FAR, middle / high, int(3072 * share), int(1768 * share))
         # A real lens is only sharp at one distance, and that is where the book is.
         c.data.dof.use_dof = True; c.data.dof.focus_distance = FAR - 0.4; c.data.dof.aperture_fstop = c.data.lens * 1e-3 / (2 * at_.lens)
-        sc.cycles.samples = 14 if quick else at_.samples; sc.cycles.adaptive_threshold = 0.08 if quick else 0.05
+        sc.cycles.samples = 14 if quick else at_.samples; sc.cycles.adaptive_threshold = 0.08 if quick else 0.09
         sc.view_layers[0].use_pass_z = True; f.media_type = 'MULTI_LAYER_IMAGE'; f.file_format = 'OPEN_EXR_MULTILAYER'; f.color_depth = '16'; stem = f'{out}/{name}' if quick else f'{out}/place'
         r.filepath = stem; bpy.ops.render.render(write_still=True)
         f.media_type = 'IMAGE'; f.file_format = 'PNG'; f.color_mode = 'RGB'; f.color_depth = '8'; bpy.data.images['Render Result'].save_render(f'{stem}.png')

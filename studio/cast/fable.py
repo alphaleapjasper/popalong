@@ -3,6 +3,7 @@ from forest import bunny_head, foxy, mousey, prickly, squirrelly
 from growth import bark, blades, bloom, cluster, leafy, leaves, limb, petal, scatter, sprigs, wander
 from jungle import _leaf_on
 from kinds import *  # noqa: F403
+from pelt import Pelt, look, noise, pelt, smooth
 from workshop import toy
 
 INNER = hide("#c89484", 0.6)
@@ -541,119 +542,182 @@ def squirrel_helper() -> Model:
 # --- the lion and the mouse ----------------------------------------------------------------------
 
 
-def _lion(name: str, look: tuple[str, str], open_: float = 20, shut: float = 0, teeth: float = 0.026) -> Build:
-    gold, pale, mane, dark = coat("#b88444", 0.02), coat("#dcc4a0", 0.024), coat("#8c5428", 0.17), coat("#5c3418", 0.16)
-    b = sitter(name, gold, high=0.5, plump=1.12, front=(0.062, 0.046), size=0.056, chest=1.16, wide=1.12, yaw=20)
-    m, c = b.m, b.c
-    head(b, (0, 0.72, 0.14), 6, (0.112, 0.1, 0.112), (0.204, 0.038, 0.064, 0.048), gold, snout=gold, wide=1.36, cheek=0.056, brow=0.026, neck=((0, 0.48, 0.05), 0.12, 0.1), k=0.045)
-    jaw(b, (0, -0.074, 0.03), (0, -0.09, 0.156), (0.042, 0.032), pale, wide=1.14, open_=open_, shut=shut, teeth=teeth)
-    lips(b, -0.078, 0.06, 0.07, smile=0.32, split=0.03, thick=0.005)
-    if max(open_, shut) > 14:
-        fangs(b, 0.034, -0.078, 0.168, 0.038)
-    to = np.linalg.inv(b.tilt)
-    c.patch(lambda p: d_ball(((p - b.skull) @ to.T) * vec((1, 1, 1)), (0, -0.072, 0.17), (0.084, 0.042, 0.066)), pale, on="head")
-    nosepad(b, (0, -0.018, 0), (0.031, 0.0215, 0.02), Mat("#7c4a40", rough=0.32, fuzz=0, stuff="leather"))
-    ear(b, (0.082, 0.078, -0.006), 0.058, 0.04, gold, coat("#d8c4a4", 0.02), shape="round", tilt=30, turn_=14, lean=0, cup=1.4, hair=0.8, thick=0.014)
-    whiskers(b, (0.05, -0.056, 0.14), 0.12, count=6)
-    eyes(b, 0.053, 0.02, 0.0215, side=16, iris="#b8842c", pupil=20, ring=62, lid=gold, look=look)
-    # The mane grows out of a collar of skin behind the face, and hangs down over the shoulders.
-    ruff = m.bone("mane", tuple(b.on_head(0, 0, -0.03)), "head")
-    h = m.clay(k=0.05, detail=110, tris=3600, joint=0.02)
-    mid = b.on_head(0, -0.01, -0.06)
-    h.ball(ruff, tuple(mid), (0.152, 0.15, 0.09), mane)
-    h.ball(ruff, tuple(b.on_head(0, 0.07, -0.02)), (0.09, 0.055, 0.07), mane)
-    bib = m.bone("bib", (0, 0.58, 0.02), "body")
-    h.limb(bib, (0, 0.6, 0.0), (0, 0.45, 0.06), 0.15, 0.11, dark, k=0.06)
-    h.patch(lambda p: 0.128 - np.hypot(p[:, 0], p[:, 1] - mid[1]) + 0.02 * noise(p, 12, 2), dark, on=ruff)
-    h.cut(lambda p: d_ball(p, tuple(b.on_head(0, -0.01, 0.1)), (0.102, 0.1, 0.13)), 0.012)
-    m.comb(ruff, lambda p: (p - mid) * vec((1, 1, 0.3)) + vec((0, -0.075, -0.06)))
-    m.comb(bib, (0, -1, 0.05))
-    tuft = coat("#4c2a14", 0.07)
-    t = tail(b, [(0, 0.07, -0.22), (0.18, 0.04, -0.3), (0.34, 0.05, -0.16), (0.36, 0.09, 0.0)], [0.026, 0.021, 0.018], gold)
-    m.clays[-1].ball(t[1], (0.36, 0.1, 0.03), (0.03, 0.034, 0.042), tuft, k=0.01)
-    return b
+#: What a scene can move on a lion, and which of the real bones go with it.
+LION_BONES = [
+    ("body", ""), ("torso", "Coluna|root"), ("neck", "Pescoco1|Pescoco2"), ("neck.head", "Pescoco3|Cabeca"), ("head.jaw", "Maxilar"), ("head.earL", r"Orelha\.L"), ("head.earR", r"Orelha\.R"),
+    ("armL", r"(Clavicula|Braco)\.L"), ("armL.elbowL", r"(Antebraco|Mao\d)\.L"), ("armR", r"(Clavicula|Braco)\.R"), ("armR.elbowR", r"(Antebraco|Mao\d)\.R"),
+    ("legL", r"Femur\.L"), ("legL.kneeL", r"(Canela|Metatarso|Pe)\.L"), ("legR", r"Femur\.R"), ("legR.kneeR", r"(Canela|Metatarso|Pe)\.R"),
+    ("tail1", "Rabo[1-4](_|$)"), ("tail1.tail2", "Rabo"),
+]
+
+
+def _lion(name: str, found: str, looks: tuple[str, str], yaw: float = 50) -> tuple[Model, Pelt]:
+    """After the lioness by Pebegou. The mane is his own."""
+    m = Model(name, yaw=yaw)
+    p = pelt(m, found, LION_BONES, coat("#b88444", 0.012), pivots={"armL": r"Braco\.L", "armR": r"Braco\.R", "torso": "Coluna2", "head": "Pescoco3"})
+    whisker = (np.abs(p.rgb * 255 - vec((211, 205, 200))) < 1.5).all(axis=1)
+    p.grade((1.42, 1.34, 1.16), 0.98)
+    head, face = p.at("Cabeca"), p.pull("Cabeca|Maxilar|Orelha")
+    nose = p.v[(~whisker) & (face > 0.5)]
+    nose = nose[nose[:, 2].argmax()]
+    ahead = unit(nose - head)
+    along = (p.v - head) @ ahead / np.linalg.norm(nose - head)  # 0 at the back of the skull, 1 at the nose.
+    ears = p.pull("Orelha")
+    # The mane: from just behind the face, over the neck and shoulders, and down the chest.
+    chest = p.at("Pescoco1")
+    front = np.clip(1 - np.linalg.norm((p.v - (chest + vec((0, -0.16, 0.06)))) * vec((1, 0.8, 1)), axis=1) / 0.27, 0, 1)
+    mane = np.clip(p.pull("Pescoco") + smooth(front, 0, 0.4) + face * smooth(-along, -0.26, 0.02), 0, 1) * (1 - ears) * (1 - p.pull("Braco|Antebraco|Mao") * 0.85)
+    mane[whisker] = 0
+    inner = np.clip(p.pull("Cabeca|Maxilar"), 0, 1)
+    p.long = np.where(mane > 0.02, 0.012 + mane * (0.185 - 0.105 * inner), p.long)
+    p.v = p.v + p.n * (mane * (0.055 - 0.02 * inner))[:, None]
+    away = unit((p.v - (head + chest) / 2) * vec((1, 1, 0.2)))
+    p.lie = np.where(mane[:, None] > 0.05, away * 0.55 + vec((0, -0.5, -0.42)), p.lie)
+    p.tint(mane * 0.85, "#94683a").tint(smooth(mane, 0.3, 1) * smooth(noise(p.v, 5, 3) * 0.12 - (p.v[:, 1] - head[1]) * 1.3 - along * 0.5, 0.02, 0.5), "#36241a", 0.9)
+    under = np.clip(-p.n[:, 1], 0, 1) * p.pull("Coluna|Femur")
+    p.long += under * 0.02
+    tuft = p.pull("Rabo(9|10)")
+    p.long += tuft * 0.06
+    p.v += p.n * (tuft * 0.014)[:, None]
+    p.tint(tuft, "#2c1a10")
+    p.long[ears > 0.5] = 0.02
+    p.bare(whisker, Mat("#e8e2d8", rough=0.4, fuzz=0))
+    mouth = (p.rgb[:, 0] > p.rgb[:, 1] * 1.62) & (face > 0.5) & (along > 0.4) & (mane < 0.1)
+    p.bare(mouth, Mat("#ffffff", rough=0.28, fuzz=0, stuff="leather"))
+    pad = np.linalg.norm((p.v - nose + ahead * 0.012) * vec((0.75, 1, 1)), axis=1) < 0.026
+    p.tint(pad, "#4c2c26", 0.8).bare(pad, Mat("#ffffff", rough=0.34, fuzz=0, stuff="leather"))
+    look(m, p, iris="#b07a24", pupil=17, ring=58, size=1.12, side=30, up=6, lid=Mat("#8a6438", rough=0.7, fuzz=0.2, stuff="skin"), looks=looks)
+    m.traits["quad"] = 1
+    return m, p
 
 
 @toy
 def lion_sleep() -> Model:
-    b = _lion("lion-sleep", ("shut", "shut"), 9, 0, 0)
-    m = b.m
-    for which, side in (("a", 6), ("b", -6)):
-        curl(m, which, side=side, drop=0.44, ahead=0.16)
-        m.pose(which, torso=dict(s=(1.2, 0.68 if which == "b" else 0.6, 1.25)), bib=dict(t=(0, -0.31, 0.02), s=(1.1, 0.62, 1.1)))
+    m, _ = _lion("lion-sleep", "lion-sleep", ("shut", "shut"), 46)
+    m.pose("b", torso=dict(s=(1.02, 1.03, 1.0)), head=(-3, 0, 3))
     return m
 
 
 @toy
 def lion_roar() -> Model:
-    b = _lion("lion-roar", ("cross", "cross"), 34)
-    b.m.pose("a", head=(6, 0, 0))
-    b.m.pose("b", head=(-14, 0, 0), mane=dict(s=(1.12, 1.12, 1.1)), body=dict(s=(1.03, 1.05, 1.03)), armR=(-40, 0, -20))
-    return b.m
+    m, _ = _lion("lion-roar", "lion-roar", ("cross", "cross"), 44)
+    m.pose("a", jaw=(-20, 0, 0), head=(4, 0, 0))
+    m.pose("b", neck=(-8, 0, 0), head=(-10, 0, 0), jaw=(8, 0, 0))
+    return m
 
 
 @toy
 def lion_laugh() -> Model:
-    b = _lion("lion-laugh", ("soft", "shut"), 24, 6)
-    b.m.pose("b", head=(-14, 0, 8), armL=(-46, 0, -16), armR=(-46, 0, 16), body=(0, 0, -4))
-    return b.m
+    m, _ = _lion("lion-laugh", "lion-sit", ("soft", "shut"), 34)
+    m.pose("b", neck=(-8, 0, 0), head=(-12, 0, 6), jaw=(22, 0, 0))
+    return m
 
 
 @toy
 def lion_net() -> Model:
-    b = _lion("lion-net", ("sad", "worry"), 14)
-    m = b.m
+    m, p = _lion("lion-net", "lion-lie", ("sad", "worry"), 46)
     rope = Mat("#a08858", rough=0.95, fuzz=0.1, stuff="thatch")
-    net = m.bone("net", (0, 1.02, 0), "body")
-
-    def drape(a: float, t: float) -> tuple[float, float, float]:
-        r = 0.08 + 0.46 * t**0.62 + 0.02 * math.sin(a * 5 + t * 4)
-        y = 1.12 - 1.11 * t**1.8
-        return math.sin(a) * r * 1.02, max(y, 0.012), math.cos(a) * r + 0.03
-
-    n = 18
-    for way in (-1, 1):
-        for i in range(n):
-            a0 = i * 2 * math.pi / n
-            m.solid(net, rope, rod([drape(a0 + way * t * 1.35, t) for t in np.linspace(0, 1, 11)], 0.0068, 5, 18))
-    m.solid(net, rope, rod([drape(a, 1.0) for a in np.linspace(0, 2 * math.pi, 25)], 0.0125, 8, 60))
+    net = m.bone("net", (0, 0.5, 0), "body")
+    # The net lies over him: a cloth that has fallen as far as his back lets it.
+    n = 34
+    gx, gz = np.meshgrid(np.linspace(-0.62, 0.62, n), np.linspace(-1.02, 1.06, n), indexing="ij")
+    high = np.zeros_like(gx)
+    body = p.v[p.pull("Rabo") < 0.3]
+    for a in range(n):
+        for b in range(n):
+            d = np.hypot(body[:, 0] - gx[a, b], body[:, 2] - gz[a, b])
+            high[a, b] = max(0.0, float((body[:, 1] - d * 1.15).max()))
+    high = np.maximum(high + 0.045, 0.014)
+    at = lambda a, b: (float(gx[a, b]), float(high[a, b]), float(gz[a, b]))  # noqa: E731
+    for way in (1, -1):
+        for k in range(-n, 2 * n, 3):
+            line = [at(a, k + way * a) for a in range(n) if 0 <= k + way * a < n]
+            if len(line) > 3:
+                m.solid(net, rope, rod(line[:: 2 if len(line) > 6 else 1], 0.0062, 5, max(6, len(line))))
+    edge = [at(a, 0) for a in range(0, n, 3)] + [at(n - 1, b) for b in range(0, n, 3)] + [at(a, n - 1) for a in range(n - 1, -1, -3)] + [at(0, b) for b in range(n - 1, -1, -3)]
+    m.solid(net, rope, rod(edge, 0.011, 7, 90))
     m.pose("a", head=(8, 0, -4))
-    m.pose("b", head=(-6, 0, 8), armR=(-34, 0, -14), net=dict(s=(1.03, 1.02, 1.03)))
+    m.pose("b", head=(-6, 0, 8), jaw=(12, 0, 0), net=dict(s=(1.02, 1.03, 1.02)))
     return m
 
 
-def _grey_mouse(name: str, look: tuple[str, str]) -> Build:
-    grey, pink = coat("#7c7672", 0.024), hide("#cc9c8c", 0.55)
-    b = upright(name, grey, under=coat("#d4ccc0", 0.024), head_y=0.76, plump=1.0, shoulders=0.08, arm_r=(0.028, 0.017), leg_r=(0.052, 0.02), hand=pink, foot=pink, size=0.028, foot_size=0.028, foot_long=1.9, claws=None)
-    mousey(b, grey, look, (0, 0.755, 0.03), ((0, 0.6, 0), 0.064, 0.05), big=1.12)
-    tail(b, [(0, 0.34, -0.08), (0.1, 0.12, -0.24), (0.26, 0.03, -0.32), (0.4, 0.09, -0.26), (0.46, 0.2, -0.22)], [0.0155, 0.012, 0.0095, 0.0075, 0.003], hide("#c09080", 0.55), steps=26)
-    scarf(b.m, 0.65, 0.062, WOOLLEN)
-    return b
+#: The bones of an animal whose skeleton the studio made: see the chains in studio/beasts.py.
+OUR_BONES = [
+    ("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("armL", "armL$"), ("armL.elbowL", "armL"), ("armR", "armR$"), ("armR.elbowR", "armR"),
+    ("legL", "legL$"), ("legL.kneeL", "legL"), ("legR", "legR$"), ("legR.kneeR", "legR"), ("tail1", "tail2?$"), ("tail1.tail2", "tail"),
+]
+
+
+def _grey_mouse(name: str, found: str, looks: tuple[str, str], yaw: float, scale: float = 1.0, on: tuple[Model, str, Vec] | None = None) -> tuple[Model, Pelt]:
+    """A house mouse, after the laboratory mouse by Just8, which had no coat. It can sit `on` somebody else's bone."""
+    if on:
+        m, seat, at = on
+        p = pelt(m, found, [(f"{seat}.pal", "")], coat("#75624e", 0.02 * scale), scale=scale)
+        p.shift(at)
+        m.bone("pal", at, seat)
+    else:
+        m = Model(name, yaw=yaw)
+        m.traits["quad"] = 1
+        p = pelt(m, found, OUR_BONES, coat("#75624e", 0.02 * scale), scale=scale)
+    holder, tag = ("pal", "P") if on else ("head", "")
+    skin = p.rgb.copy()
+    bare = smooth((skin[:, 0] - skin[:, 1]) / (skin[:, 0] + 1e-6), 0.185, 0.235)
+    # What was its belly, whichever way up it is sitting.
+    tone = 0.9 + 0.2 * noise(p.v / scale, 18, 3)[:, None]
+    under = smooth(_below(p), -0.1, 0.65)
+    grey = np.array(Mat("#6c5a48").rgb) * tone
+    pale = np.array(Mat("#b4a48c").rgb) * tone
+    fur = grey * (1 - under[:, None]) + pale * under[:, None]
+    p.rgb = fur * (1 - bare[:, None]) + skin * vec((0.86, 0.74, 0.7)) * bare[:, None]
+    p.long *= (1 - bare) * (1 - 0.55 * p.pull("head"))
+    p.bare(bare > 0.6, Mat("#ffffff", rough=0.5, fuzz=0.3, stuff="skin"))
+    dark = (skin.max(axis=1) < 0.35) & (p.pull("head") > 0.5)
+    p.long[dark] = 0
+    look(m, p, iris="#0c0806", white="#0c0806", pupil=60, ring=70, size=1.0, side=52, up=10, deep=0.25, lid=Mat("#5a4a3c", rough=0.7, fuzz=0.2, stuff="skin"), looks=looks, bone=holder, tag=tag)
+    # Whiskers.
+    face = p.v[p.pull("head") > 0.5]
+    nose = face[face[:, 2].argmax()]
+    hair = Mat("#d8d0c4", rough=0.4, fuzz=0)
+    r = np.random.default_rng(5)
+    for s in (1, -1):
+        for i in range(8):
+            a = nose + vec((s * 0.045, 0.02 - 0.012 * (i % 3), -0.1 - 0.012 * i)) * scale
+            way = unit(vec((s, r.uniform(-0.35, 0.4), r.uniform(-0.5, 0.25))))
+            b = a + way * r.uniform(0.2, 0.34) * scale
+            m.solid(holder, hair, rod([a, (a + b) / 2 + vec((0, 0.02 * scale, 0)), b], [0.0032 * scale, 0.002 * scale, 0.0006 * scale], 4, 6))
+    return m, p
+
+
+def _below(p: Pelt) -> np.ndarray:
+    """How much of each point faces the ground when the animal is on all fours, from -1 to 1."""
+    spine = p.at("neck") - p.at("hips")
+    down = np.cross(unit(spine), vec((1, 0, 0)))
+    down = down if down[1] < 0 or spine[1] > abs(spine[2]) else -down
+    if spine[1] > abs(spine[2]):  # Sitting up, its belly faces forwards.
+        down = down if down[2] > 0 else -down
+    return p.n @ unit(down)
 
 
 @toy
 def mouse_run() -> Model:
-    b = _grey_mouse("mouse-run", ("open", "wide"))
-    m = b.m
-    m.yaw = 60
-    m.pose("a", body=(20, 0, 0), head=(-14, 0, 0), legL=(-46, 0, 0), legR=(40, 0, 0), armL=(44, 0, 10), armR=(-56, 0, -10))
-    m.pose("b", body=dict(t=(0, 0.05, 0)), armL=(0, 0, 88), armR=(0, 0, -88), legL=(-30, 0, 0), legR=(30, 0, 0), head=(-10, 0, 0))
+    m, _ = _grey_mouse("mouse-run", "mouse-run", ("open", "wide"), 58)
+    m.pose("a", armL=(16, 0, 0), armR=(-14, 0, 0), legL=(-12, 0, 0), legR=(14, 0, 0))
+    m.pose("b", body=dict(t=(0, 0.04, 0)), armL=(-22, 0, 0), armR=(18, 0, 0), legL=(20, 0, 0), legR=(-18, 0, 0), head=(-8, 0, 0))
     m.traits["runs"] = 1
     return m
 
 
 @toy
 def mouse_plead() -> Model:
-    b = _grey_mouse("mouse-plead", ("worry", "wide"))
-    b.m.pose("a", armL=(-92, 0, -42), armR=(-92, 0, 42), head=(-10, 0, 5))
-    b.m.pose("b", armL=(0, 0, 88), armR=(-30, 0, 20), head=(-8, 0, -6))
-    return b.m
+    m, _ = _grey_mouse("mouse-plead", "mouse-beg", ("worry", "wide"), 38)
+    m.pose("a", armL=(-8, -26, 0), armR=(-8, 26, 0), head=(-6, 0, 5))
+    m.pose("b", armL=(-46, -8, 0), armR=(-30, 8, 0), head=(-12, 0, -6))
+    return m
 
 
 @toy
 def mouse_nibble() -> Model:
-    b = _grey_mouse("mouse-nibble", ("soft", "wide"))
-    m = b.m
+    m, _ = _grey_mouse("mouse-nibble", "mouse-beg", ("soft", "wide"), 30)
     rope = Mat("#a08858", rough=0.95, fuzz=0.1, stuff="thatch")
     whole, cut_ = m.bone("rope", (0, 0.62, 0.2), "root"), m.bone("ends", (0, 0.62, 0.2), "root")
 
@@ -676,61 +740,38 @@ def mouse_nibble() -> Model:
             m.solid(cut_, rope, rod([at, vec(at) + d * r.uniform(0.02, 0.055)], [0.0022, 0.0006], 4, 2))
     m.only("a", whole)
     m.only("b", cut_)
-    m.pose("a", armL=(-86, 0, -20), armR=(-92, 0, 34), head=(4, 8, 0))
-    m.pose("b", armL=(0, 0, 88), armR=(0, 0, -88), head=(-8, 0, 0))
+    m.pose("a", armL=(-4, -20, 0), armR=(-14, 26, 0), head=(6, 8, 0))
+    m.pose("b", armL=(-50, 0, 20), armR=(-50, 0, -20), head=(-10, 0, 0))
     return m
 
 
 @toy
 def lion_friends() -> Model:
-    b = _lion("lion-friends", ("soft", "open"), 16)
-    m = b.m
+    m, lion = _lion("lion-friends", "lion-lie", ("soft", "open"), 46)
     # The mouse sits between his ears.
-    grey, pink = coat("#7c7672", 0.014), hide("#cc9c8c", 0.55)
-    pal = m.bone("pal", (0, 0.88, 0.08), "head")
-    c = m.clay(k=0.02, detail=110, tris=3200, joint=0.012)
-    c.ball(pal, (0, 0.935, 0.06), (0.05, 0.054, 0.052), grey)
-    c.ball(pal, (0, 0.985, 0.075), (0.036, 0.04, 0.034), grey)
-    small = Build(m, c, vec((0, 1.035, 0.095)), turn((8, 0, 0)))
-    c.ball(pal, (0, 1.035, 0.095), (0.036, 0.034, 0.042), grey, (8, 0, 0))
-    c.limb(pal, small.on_head(0, -0.004, 0.02), small.on_head(0, -0.011, 0.066), 0.024, 0.0085, grey)
-    m.comb(pal, (0, -0.5, -1))
-    for s, t in LR:
-        at = small.on_head(s * 0.032, 0.036, -0.016)
-        m.solid(pal, hide("#b88c7c", 0.6), sphere((0.029, 0.029, 0.0035), 20).moved(at, (0, s * 20, s * -20)))
-        m.solid(pal, hide("#cc9c8c", 0.55), sphere((0.024, 0.024, 0.003), 18).moved(at + vec((0, 0, 0.0025)), (0, s * 20, s * -20)))
-        a = m.bone(f"paw{t}", (s * 0.03, 0.99, 0.085), pal)
-        m.solid(a, pink, rod([(s * 0.03, 0.985, 0.095), (s * 0.045, 0.96, 0.125)], [0.0085, 0.0062], 8, 4), sphere((0.0085, 0.0062, 0.0105), 10).moved((s * 0.046, 0.956, 0.131)))
-        e = small.on_head(s * 0.0195, 0.008, 0.03)
-        m.solid(pal, Mat("#0c0806", rough=0.05, fuzz=0), sphere(0.0092, 14).moved(e))
-        m.solid(pal, GLINT, sphere(0.0018, 6).moved(e + vec((-0.002, 0.004, 0.0085))))
-    m.solid(pal, PINK_NOSE, sphere((0.0062, 0.005, 0.005), 10).moved(small.on_head(0, -0.007, 0.074)))
-    s_ = m.clay(k=0.004, detail=60, tris=620, joint=0.01)
-    s_.ring(pal, (0, 1.0, 0.082), 0.034, 0.0105, WOOLLEN, rot=(12, 0, 0))
-    m.pose("b", armL=(-60, 0, 26), armR=(-60, 0, -26), head=(-6, 0, 0), pawL=(0, 0, 60), pawR=(0, 0, -60))
+    top = lion.v[(np.abs(lion.v[:, 0]) < 0.04) & (lion.pull("Cabeca|Pescoco3") > 0.5)]
+    top = top[top[:, 1].argmax()]
+    _grey_mouse("", "mouse-beg", ("open", "soft"), 0, 0.3, on=(m, "head", vec((0, top[1] + 0.02, top[2]))))
+    lion.long *= 1 - 0.75 * np.clip(1 - np.linalg.norm(lion.v - top, axis=1) / 0.16, 0, 1)
+    m.pose("b", head=(-6, 0, 4), jaw=(14, 0, 0), pal=(0, 24, 0))
     return m
 
 
 @toy
 def meerkat() -> Model:
-    tan, dark = coat("#a88254", 0.022), coat("#4c382a", 0.018)
-    b = upright("meerkat", tan, under=coat("#d4c0a0", 0.024), head_y=0.82, plump=0.8, shoulders=0.062, arm_r=(0.026, 0.017), leg_r=(0.044, 0.02), size=0.026, foot_size=0.026, foot_long=1.7)
-    m, c = b.m, b.c
-    c.limb("torso", (0, 0.42, 0), (0, 0.68, 0.0), 0.082, 0.058, tan)
-    head(b, (0, 0.83, 0.025), 6, (0.058, 0.055, 0.064), (0.122, 0.022, 0.034, 0.0165), tan, wide=1.12, cheek=0.026, neck=((0, 0.64, 0), 0.054, 0.045), k=0.03)
-    jaw(b, (0, -0.036, 0.02), (0, -0.041, 0.09), (0.0195, 0.0115), coat("#d4c0a0", 0.018), open_=18)
-    lips(b, -0.033, 0.024, 0.05, smile=0.3)
-    nosepad(b, (0, -0.014, 0), (0.0125, 0.0095, 0.0095))
-    for s in (-1, 1):
-        c.patch(lambda p, s=s: d_ball(p, tuple(b.on_head(s * 0.032, 0.008, 0.045)), (0.0235, 0.0195, 0.04)) + 0.002 * noise(p, 60, 2), dark, on="head")
-    c.patch(lambda p: np.maximum(np.maximum(np.abs(((p[:, 1] + 0.02 * noise(p, 9, 3)) / 0.05) % 1 - 0.5) * 0.05 - 0.0055, p[:, 2] + 0.02), 0.4 - p[:, 1]), dark, on="torso")
-    ear(b, (0.05, 0.012, -0.018), 0.036, 0.021, dark, None, shape="round", tilt=62, turn_=10, lean=0, cup=0.8, hair=0.6, thick=0.0075)
-    tail(b, [(0, 0.34, -0.06), (0.04, 0.16, -0.15), (0.14, 0.03, -0.24), (0.3, 0.02, -0.26)], [0.026, 0.0195, 0.015, 0.0075], [tan, tan, tan, dark])
-    eyes(b, 0.029, 0.009, 0.0145, side=22, iris="#3c2414", white="#24160c", pupil=34, ring=72, lid=dark, look=("open", "wide"))
-    for s, t in LR:
-        m.pose("a", **{f"arm{t}": (-34, 0, s * -30)})
-        m.pose("b", **{f"arm{t}": dict(r=(-128, 0, s * -30), t=(0, 0.03, 0.02))})
-    m.pose("b", head=(12, 0, 0), body=dict(s=(1.02, 0.94, 1.02)))
+    """After the meerkat by zawboo."""
+    m = Model("meerkat", yaw=24)
+    p = pelt(m, "meerkat", OUR_BONES, coat("#a88254", 0.014))
+    p.grade((1.45, 1.36, 1.26), 0.94)
+    flesh = np.isin(p.part, (2, 3, 4, 5, 6))
+    p.long *= 1 - 0.55 * p.pull("head") - 0.4 * p.pull("[13]$|leg.4")
+    p.bare(flesh, Mat("#ffffff", rough=0.3, fuzz=0, stuff="leather"))
+    p.long[p.part == 0] = 0
+    head_ = p.pull("head") > 0.5
+    tip = p.v[head_][p.v[head_][:, 2].argmax()]
+    p.bare(np.linalg.norm(p.v - tip, axis=1) < 0.018, Mat("#ffffff", rough=0.3, fuzz=0, stuff="leather"))
+    look(m, p, iris="#4a2810", white="#160e08", pupil=36, ring=70, size=1.02, side=38, up=6, lid=Mat("#241a14", rough=0.6, fuzz=0.2, stuff="skin"), looks=("open", "wide"))
+    m.pose("b", armL=(-34, 0, 14), armR=(-34, 0, -14), head=(10, 0, 0))
     return m
 
 

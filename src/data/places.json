@@ -19,6 +19,32 @@
   "sky": 0.85,
   "print": "page"
  },
+ "fire-4": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    7.72,
+    5.13,
+    2.51
+   ],
+   "colour": "#fff6e9",
+   "power": 3.43
+  },
+  "sky": 0.85,
+  "night": 0,
+  "print": "place"
+ },
  "lion-1": {
   "pitch": 10,
   "far": 12.4,

@@ -74,7 +74,7 @@ def ladder(p):
 
 @place('bus-4')
 def hurry(p):
-    p.sky('golden_gate_hills', look=0.72, ev=.95, sun=2.8); street(p, ['h-nivelles9', 'h-troyes4', 'h-nivelles8', 'h-brussels', 'h-dijon1', 'h-troyes3'], ['h-troyes3', 'h-brussels', 'h-nivelles2', 'h-nivelles8', 'h-troyes6'], gap=(-2.4, 4.0), seed=6, church=-38)
+    p.sky('golden_gate_hills', look=0.3, ev=.95, sun=2.8, colour=(1, .94, .82)); street(p, ['h-nivelles9', 'h-troyes4', 'h-nivelles8', 'h-brussels', 'h-dijon1', 'h-troyes3'], ['h-troyes3', 'h-brussels', 'h-nivelles2', 'h-nivelles8', 'h-troyes6'], gap=(-2.4, 4.0), seed=6, church=-38)
 
 @place('fire-2')
 def make_way(p):

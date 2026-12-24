@@ -1,0 +1,319 @@
+"""Turns a real animal, modelled or scanned from life, into something a storybook can move: python3 studio/tame.py lion <model.glb>
+
+It poses the animal's own skeleton, keeps as many triangles as a page can afford, looks up the colour of the coat at every
+point, and remembers which bones each point follows. The result is studio/found/<name>.npz. The animals stand on the floor,
+one unit tall, looking towards +z, with their left at +x, like everything else in the studio. `studio/beasts.py` lists them.
+Give the person who made the animal their credit in THIRD-PARTY.md."""
+from __future__ import annotations
+
+import math
+import re
+import sys
+from dataclasses import replace
+from pathlib import Path
+
+import bpy
+import bmesh  # isort: skip  (it comes with Blender, which has to be there first)
+import numpy as np
+from mathutils import Matrix, Quaternion, Vector
+from mathutils.bvhtree import BVHTree
+
+from beasts import BEASTS, Beast
+
+HERE = Path(__file__).resolve().parent
+#: From Blender (x, y away from the reader, z up) to the studio (x, y up, z towards the reader).
+FLIP = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], dtype=np.float32)
+
+
+def rigged(spec: Beast):
+    """Gives an animal without a skeleton one of its own, and joins its skin to it."""
+    scene = bpy.context.scene
+    skins = [o for o in scene.objects if o.type == "MESH" and (not spec.keep or re.search(spec.keep, o.name)) and not (spec.drop and re.search(spec.drop, o.name))]
+    corners = np.array([o.matrix_world @ v.co for o in skins for v in o.data.vertices]) @ np.array(upright(spec).to_3x3()).T
+    low, high = corners.min(axis=0), corners.max(axis=0)
+    fit = Matrix.Scale(1 / (high[2] - low[2]), 4) @ Matrix.Translation((-(low[0] + high[0]) / 2, -(low[1] + high[1]) / 2, -low[2])) @ upright(spec)
+    for o in skins:
+        o.data = o.data.copy()
+        o.data.transform(fit @ o.matrix_world)
+        o.parent, o.matrix_world = None, Matrix()
+        # A skin that is split along the seams of its picture would come apart there.
+        whole = bmesh.new()
+        whole.from_mesh(o.data)
+        bmesh.ops.remove_doubles(whole, verts=whole.verts, dist=1e-4)
+        whole.to_mesh(o.data)
+        whole.free()
+    rig = bpy.data.objects.new("rig", bpy.data.armatures.new("rig"))
+    scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for chain, joints in spec.bones:
+        for side, s in (("L", 1), ("R", -1)) if "*" in chain else (("", 1),):
+            name, _, parent = chain.replace("*", side).partition("<")
+            before = rig.data.edit_bones.get(parent) if parent else None
+            for i, (a, b) in enumerate(zip(joints, joints[1:])):
+                bone = rig.data.edit_bones.new(name + (str(i + 1) if i else ""))
+                bone.head, bone.tail = ((s * p[0], -p[2], p[1]) for p in (a, b))
+                bone.parent, before = before, bone
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for o in scene.objects:
+        o.select_set(o in skins or o == rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    # What the heat did not reach (teeth, tongues, whiskers) goes with the nearest bone.
+    ends = [(b.name, np.array(b.head_local), np.array(b.tail_local)) for b in rig.data.bones]
+    for o in skins:
+        lost = [v for v in o.data.vertices if sum(g.weight for g in v.groups) < 0.01]
+        print(f"{o.name}: {len(lost)} of {len(o.data.vertices)} points found no bone by themselves")
+        for v in lost:
+            p = np.array(v.co)
+            far = [np.linalg.norm(p - a - (b - a) * np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)) for _, a, b in ends]
+            name = ends[int(np.argmin(far))][0]
+            (o.vertex_groups.get(name) or o.vertex_groups.new(name=name)).add([v.index], 1, "REPLACE")
+    bpy.context.view_layer.update()
+    return rig
+
+
+def upright(spec: Beast) -> Matrix:
+    return Matrix.Rotation(math.radians(spec.tip), 4, "X") @ Matrix.Rotation(math.radians(spec.turn), 4, "Z")
+
+
+def bend(rig, spec: Beast) -> None:
+    """Turns the bones, in the order they are written. Angles are degrees about the animal's own left, up and forwards."""
+    way = upright(spec).to_3x3().inverted()
+    axes = [way @ Vector(a) for a in ((1, 0, 0), (0, 0, 1), (0, -1, 0))]
+    frame = rig.matrix_world.to_3x3().normalized()
+    for name, turns in spec.pose:
+        pb = next((b for b in rig.pose.bones if re.fullmatch(name + r"(_\d+)?", b.name)), None)
+        if not pb:
+            sys.exit(f"There is no bone called {name}.")
+        q = Quaternion()
+        for axis, angle in zip(axes, turns):
+            q = Quaternion(frame.inverted() @ axis, math.radians(angle)) @ q
+        head = pb.matrix.translation.copy()
+        pb.matrix = Matrix.Translation(head) @ q.to_matrix().to_4x4() @ Matrix.Translation(-head) @ pb.matrix
+        bpy.context.view_layer.update()
+
+
+def islands(mesh) -> list[list[int]]:
+    """The separate pieces of a mesh."""
+    root = list(range(len(mesh.vertices)))
+
+    def find(i: int) -> int:
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+
+    # Points in the same place count as joined, wherever the picture of the skin has its seams.
+    seen: dict[tuple, int] = {}
+    for i, p in enumerate(mesh.vertices):
+        root[find(i)] = find(seen.setdefault(tuple(round(c, 4) for c in p.co), i))
+    for e in mesh.edges:
+        root[find(e.vertices[0])] = find(e.vertices[1])
+    out: dict[int, list[int]] = {}
+    for i in range(len(root)):
+        out.setdefault(find(i), []).append(i)
+    return list(out.values())
+
+
+class Paint:
+    """The colours of a material, blurred a little, so that one point stands for the patch of coat around it."""
+
+    def __init__(self, material, size: int) -> None:
+        self.image, self.flat = None, np.array([0.5, 0.5, 0.5], dtype=np.float32)
+        node = next((n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if material and material.use_nodes else None
+        if not node:
+            return
+        self.flat = np.array(node.inputs["Base Color"].default_value[:3], dtype=np.float32) ** (1 / 2.2)
+        seen, todo = set(), [node.inputs["Base Color"]]
+        while todo:
+            for link in todo.pop().links:
+                n = link.from_node
+                if n.type == "TEX_IMAGE" and n.image:
+                    self.image = self.load(n.image, size)
+                    return
+                if n not in seen:
+                    seen.add(n)
+                    todo += list(n.inputs)
+
+    @staticmethod
+    def load(image, size: int) -> np.ndarray:
+        w, h = image.size
+        px = np.empty(w * h * 4, dtype=np.float32)
+        image.pixels.foreach_get(px)
+        px = px.reshape(h, w, 4)[..., :3]
+        f = max(1, w // size)
+        return px[: h // f * f, : w // f * f].reshape(h // f, f, w // f, f, 3).mean(axis=(1, 3))
+
+    def at(self, u: float, v: float) -> np.ndarray:
+        if self.image is None:
+            return self.flat
+        h, w, _ = self.image.shape
+        return self.image[int((v % 1) * h) % h, int((u % 1) * w) % w]
+
+
+def main() -> None:
+    name, source = sys.argv[1:3]
+    spec = BEASTS[name]
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=source)
+    scene = bpy.context.scene
+    rig = next((o for o in scene.objects if o.type == "ARMATURE"), None)
+    if rig and spec.still:
+        rig.animation_data_clear()
+        for pb in rig.pose.bones:
+            pb.matrix_basis = Matrix()
+    elif rig:
+        scene.frame_set(spec.frame)
+        kept = {pb.name: pb.matrix_basis.copy() for pb in rig.pose.bones}
+        rig.animation_data_clear()
+        for pb in rig.pose.bones:
+            pb.matrix_basis = kept[pb.name]
+    if spec.bones:
+        rig = rigged(spec)
+        spec = replace(spec, turn=0, tip=0)
+    bpy.context.view_layer.update()
+    if rig:
+        bend(rig, spec)
+    graph = bpy.context.evaluated_depsgraph_get()
+    turn = upright(spec)
+
+    # The whole animal as one lot of triangles, with the colour and the bones of every corner.
+    points, normals, colours, faces, bones, parts = [], [], [], [], [], []
+    names = [b.name for b in rig.data.bones] if rig else []
+    order = {n: i for i, n in enumerate(names)}
+    first = 0
+    paints: dict[str, Paint] = {}
+    for o in [o for o in scene.objects if o.type == "MESH" and (not spec.keep or re.search(spec.keep, o.name)) and not (spec.drop and re.search(spec.drop, o.name))]:
+        whole = o.evaluated_get(graph).to_mesh()
+        whole.transform(turn @ o.matrix_world)
+        whole.calc_loop_triangles()
+        uv = whole.uv_layers.active
+        v = np.array([p.co for p in whole.vertices], dtype=np.float32)
+        weight = np.zeros((len(v), max(1, len(names))), dtype=np.float32)
+        if names:
+            called = [g.name for g in o.vertex_groups]
+            for i, p in enumerate(o.data.vertices):
+                for g in p.groups:
+                    if called[g.group] in order:
+                        weight[i, order[called[g.group]]] += g.weight
+        total, count = np.zeros((len(v), 3), dtype=np.float32), np.zeros(len(v), dtype=np.float32)
+        for t in whole.loop_triangles:
+            material = o.material_slots[t.material_index].material if o.material_slots else None
+            key = material.name if material else ""
+            if key not in paints:
+                paints[key] = Paint(material, spec.detail)
+            for corner, at in zip(t.loops, t.vertices):
+                total[at] += paints[key].at(*(uv.data[corner].uv if uv else (0, 0)))
+                count[at] += 1
+        points.append(v)
+        colours.append(total / np.maximum(count, 1)[:, None])
+        bones.append(weight)
+        faces.append(np.array([t.vertices for t in whole.loop_triangles], dtype=np.int64) + first)
+        parts.append(np.full(len(v), len(parts)))
+        first += len(v)
+        print("part", len(parts) - 1, o.name, len(whole.loop_triangles))
+    v, rgb, w, f = np.concatenate(points), np.concatenate(colours), np.concatenate(bones), np.concatenate(faces)
+    low, high = v.min(axis=0), v.max(axis=0)
+    if spec.floor:  # Whatever it stands on in the museum is left behind.
+        keep = v[:, 2] > low[2] + spec.floor * (high[2] - low[2])
+        f = f[keep[f].all(axis=1)]
+        low, high = v[np.unique(f)].min(axis=0), v[np.unique(f)].max(axis=0)
+    trailing = w[:, [i for i, n in enumerate(names) if re.search(spec.tail, n)]].sum(axis=1) if spec.tail else np.zeros(len(v))
+    if spec.tail:
+        low[2] = v[trailing < 0.2][:, 2].min()
+        thick = 0.012 * (high[2] - low[2])
+        near = np.clip((low[2] + thick * 3 - v[:, 2]) / (thick * 3), 0, None)
+        v[:, 2] = np.where((trailing > 0.2) & (near > 0), low[2] + thick * 3 * np.exp(-near), v[:, 2])
+    size = high[2] - low[2]
+    # In the middle of its body, wherever its tail is.
+    seen = v[np.unique(f)]
+    middle = np.array([np.median(seen[:, 0]), np.percentile(seen[:, 1], (4, 96)).mean(), low[2]], dtype=np.float32)
+    v = (v - middle) / size
+
+    # Fewer triangles, spent where the shape needs them.
+    mesh = bpy.data.meshes.new("all")
+    mesh.from_pydata(v.tolist(), [], f.tolist())
+    o = bpy.data.objects.new("all", mesh)
+    scene.collection.objects.link(o)
+    bpy.context.view_layer.objects.active = o
+    weld = o.modifiers.new("weld", "WELD")
+    weld.merge_threshold = 0.0004
+    less = o.modifiers.new("less", "DECIMATE")
+    graph = bpy.context.evaluated_depsgraph_get()
+    less.ratio = 1
+    graph.update()
+    whole = o.evaluated_get(graph).to_mesh()
+    whole.calc_loop_triangles()
+    less.ratio = min(1, spec.tris / len(whole.loop_triangles))
+    graph.update()
+    thin = o.evaluated_get(graph).to_mesh()
+    thin.calc_loop_triangles()
+    nv = np.array([p.co for p in thin.vertices], dtype=np.float32)
+    nf = np.array([t.vertices for t in thin.loop_triangles], dtype=np.int64)
+
+    # Everything else is looked up on the real animal, at the nearest place on its skin.
+    tree = BVHTree.FromPolygons(v.tolist(), f.tolist())
+    normal, colour, weight, part = np.zeros_like(nv), np.zeros_like(nv), np.zeros((len(nv), w.shape[1]), dtype=np.float32), np.zeros(len(nv), dtype=np.uint8)
+    whose = np.concatenate(parts)
+    face_n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    smooth = np.zeros_like(v)
+    for k in range(3):
+        np.add.at(smooth, f[:, k], face_n)
+    # Points that were split along the seams of the pictures belong together.
+    _, same = np.unique(np.round(v / 0.0004).astype(np.int64), axis=0, return_inverse=True)
+    pooled = np.zeros((same.max() + 1, 3), dtype=np.float32)
+    np.add.at(pooled, same.ravel(), smooth)
+    smooth = pooled[same.ravel()]
+    smooth /= np.linalg.norm(smooth, axis=1, keepdims=True) + 1e-9
+    for i, p in enumerate(nv):
+        at, _, face, _ = tree.find_nearest(Vector(p))
+        a, b, c = (v[f[face, k]] for k in range(3))
+        n = np.cross(b - a, c - a)
+        area = n @ n + 1e-20
+        q = np.array(at) - a
+        share_c = np.cross(b - a, q) @ n / area
+        share_b = np.cross(q, c - a) @ n / area
+        s = np.clip(np.array([1 - share_b - share_c, share_b, share_c], dtype=np.float32), 0, 1)
+        s /= s.sum()
+        colour[i], weight[i], normal[i] = s @ rgb[f[face]], s @ w[f[face]], s @ smooth[f[face]]
+        if np.linalg.norm(normal[i]) < 0.3:  # On a sharp edge the two sides cancel out.
+            normal[i] = n / math.sqrt(area)
+        part[i] = whose[f[face, 0]]
+    normal /= np.linalg.norm(normal, axis=1, keepdims=True) + 1e-9
+    weight /= weight.sum(axis=1, keepdims=True) + 1e-9
+    pick = np.argsort(-weight, axis=1)[:, :6]
+    top = np.take_along_axis(weight, pick, axis=1)
+    joints = np.zeros((len(names), 6), dtype=np.float32)
+    stand = lambda p: FLIP @ ((np.array(turn @ rig.matrix_world @ p) - middle) / size)  # noqa: E731
+    for i, n in enumerate(names):
+        pb = rig.pose.bones[n]
+        joints[i, :3] = stand(pb.head)
+        # Which way it points: at the next bone, or on from the one before.
+        young = [stand(c.head) for c in pb.children]
+        way = np.mean(young, axis=0) - joints[i, :3] if young else joints[i, :3] - stand(pb.parent.head) if pb.parent else np.array([0, 0, 1])
+        joints[i, 3:] = way / (np.linalg.norm(way) + 1e-9) * (-1 if spec.against and re.search(spec.against, n) else 1)
+    eyes = []
+    for o in [o for o in scene.objects if o.type == "MESH" and spec.eyes and re.search(spec.eyes, o.name) and (not spec.keep or re.search(spec.keep, o.name))]:
+        whole = o.evaluated_get(graph).to_mesh()
+        whole.transform(turn @ o.matrix_world)
+        for island in islands(whole):
+            p = np.array([whole.vertices[i].co for i in island])
+            a, b = p.min(axis=0), p.max(axis=0)
+            eyes.append([*(FLIP @ (((a + b) / 2 - middle) / size)), (b - a).max() / 2 / size])
+    if spec.eye:
+        x, y, z, r, holder = spec.eye
+        pb = rig.pose.bones[holder]
+        moved = pb.matrix @ pb.bone.matrix_local.inverted()
+        eyes = [[*stand(moved @ Vector((s * x, -z, y))), r / size] for s in (1, -1)]
+    eyes = sorted(eyes, key=lambda e: -e[3])[:2]
+    eyes = np.array(sorted(eyes, key=lambda e: -e[0]), dtype=np.float32).reshape(-1, 4)
+    out = HERE / "found" / f"{name}.npz"
+    np.savez_compressed(
+        out, v=(nv @ FLIP.T).astype(np.float32), n=np.round(normal @ FLIP.T * 127).astype(np.int8), f=nf.astype(np.uint16 if len(nv) < 65536 else np.uint32),
+        rgb=np.round(np.clip(colour, 0, 1) * 255).astype(np.uint8), part=part, pick=pick.astype(np.uint8), top=np.round(top * 255).astype(np.uint8), names=np.array(names), joints=joints, eyes=eyes,
+    )
+    print(f"{name}: {len(nf)} of {len(f)} triangles, {len(nv)} points, {len(eyes)} eyes, {out.stat().st_size // 1024} KB, size {np.round((high - low) / size, 2)}")
+
+
+main()

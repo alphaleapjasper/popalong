@@ -226,6 +226,9 @@ def bake(model: Model) -> Baked:
     order = {name: i for i, name in enumerate(model.bones)}
     parts, blocks = [], []
     coming_and_going = model.hidden["a"] | model.hidden["b"]
+    for pelt in model.pelts:
+        parts.append(pelt.bake(model, order))
+        blocks.append(True)
     for clay in model.clays:
         parts.append(_bake_clay(model, clay, order))
         blocks.append(clay.lumps[0].pieces[0][0] not in coming_and_going)

@@ -11,7 +11,7 @@ def at(x, y, z): return Vector((x, -z, y))
 def start():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
-    sc.render.engine = 'CYCLES'; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 6; sc.cycles.diffuse_bounces = 3; sc.cycles.transparent_max_bounces = 12
+    sc.render.engine = 'CYCLES'; sc.cycles.use_denoising = True; sc.cycles.max_bounces = 6; sc.cycles.diffuse_bounces = 3; sc.cycles.transparent_max_bounces = 8
     sc.cycles.use_adaptive_sampling = True; sc.cycles.adaptive_threshold = 0.03; sc.cycles.sample_clamp_indirect = 6; sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
     sc.render.use_persistent_data = True; sc.view_settings.view_transform = 'AgX'
     return sc
@@ -208,7 +208,7 @@ class Spot:
     """Where a recipe is being followed. The ground is at 0, and the page is at `top`."""
     def __init__(self, name):
         n = int(name.split('-')[1]); self.name = name; self.top = round(max(0.13 + 0.042 * (5 - n), 0.136 if n == 1 else 0.13 + 0.042 * (n - 1)) + 0.004, 3)
-        self.dice = random.Random(sum(ord(c) * (i + 3) for i, c in enumerate(name))); self.exposure = 0.95; self.night = 0; self.haze = [0.74, 0.81, 0.88]; self.mist = 62; self.thick = 0.2; self.clear_to = 13; self.samples = 22; self.lens = 0.015; self.cols = {}
+        self.dice = random.Random(sum(ord(c) * (i + 3) for i, c in enumerate(name))); self.exposure = 0.95; self.night = 0; self.haze = [0.74, 0.81, 0.88]; self.mist = 62; self.thick = 0.2; self.clear_to = 13; self.samples = 10; self.lens = 0.003; self.cols = {}
         self.lamp = (-5.6, 6.6, 4.1); self.sun_colour = '#ffe9cc'; self.sun_power = 0; self.photo_sun = 2.6
     def sky(self, photo, look, res='8k', ev=0.95, sun=1.5, colour=(1, .93, .82), photo_sun=2.6, strength=1.0, high=None):
         """`look` is which part of the photograph is behind the book, from 0 at its left edge to 1 at its right."""

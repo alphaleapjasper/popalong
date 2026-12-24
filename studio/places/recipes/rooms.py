@@ -32,7 +32,7 @@ def playground(p):
 
 @place('feel-3')
 def playroom(p):
-    room(p, (.46, .56, .5), 'wood_floor', (.72, .88, 1), rug=(1.0, .72, .55)); p.exposure, p.sun_power, p.sun_colour = 1.1, 2.4, '#fff0d8'
+    room(p, (.46, .56, .5), 'wood_floor', (.72, .88, 1), rug=(.42, 1.5, 1.35)); p.exposure, p.sun_power, p.sun_colour = 1.1, 2.4, '#fff0d8'
     for thing, x, z, tall, turn in (('wooden_bookshelf_worn', 3.6, -4.6, 3.2, 0), ('painted_wooden_chair_01', -6.3, -3.6, 1.6, 30), ('round_wooden_table_01', 6.7, -2.6, 1.3, 0), ('wicker_basket_01', 5.2, -3.6, .6, 40), ('wicker_basket_02', -5.0, -3.8, .55, 10), ('rubber_duck_toy', 6.6, -2.4, .3, 200), ('football', -4.4, -2.5, .36, 0), ('Ukulele_01', 7.6, -4.4, 1.3, 20), ('carved_wooden_elephant', 3.2, -4.4, .4, 0)): p.put(thing, x, z, tall=tall, turn=turn, alive_=False)
     for i, c in enumerate(((.55, .06, .04), (.06, .2, .5), (.75, .5, .06), (.08, .36, .14), (.55, .06, .04), (.06, .2, .5))): x, z = -5.6 + (i % 3) * .34 + (i // 3) * .17, -2.2; slab(x, x + .3, z, z + .3, .3 + (i // 3) * .3, paint(f'block{i}', c, .55), .3, .02)
 

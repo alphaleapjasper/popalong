@@ -175,7 +175,8 @@ const PAINT = /* glsl */ `
   #endif
   float blur = max(fwidth(past) * 0.8, 1e-4 + 0.16 * hide.more.z);
   float beyond = smoothstep(-blur, blur, past);
-  vec3 paint = mix(vBase.rgb, vOver.rgb, beyond);
+  // On a triangle smaller than a pixel, paint is guessed from outside it, and can come out brighter than the sun.
+  vec3 paint = clamp(mix(vBase.rgb, vOver.rgb, beyond), 0.0, 1.0);
   #ifndef BY_HAND
     if (beyond > 0.5 && vKind.y != vKind.x) hide = hideOf(vKind.y, at, out_, stepX, stepY);
   #endif
@@ -215,7 +216,7 @@ void RE_Direct_Living(const in IncidentLight directLight, const in vec3 geometry
 export const FINISH = /* glsl */ `
 #include <aomap_fragment>
 {
-  float open = vBase.a * mix(1.0, smoothstep(-0.15, 0.62, hide.high), 0.55);
+  float open = saturate(vBase.a) * mix(1.0, smoothstep(-0.15, 0.62, hide.high), 0.55);
   // Light bouncing in a crease picks up the colour of what it bounces off, instead of going grey.
   vec3 a = 2.0404 * clayColour - 0.3324;
   vec3 b = -4.7951 * clayColour + 0.6417;
@@ -355,7 +356,7 @@ export function toyMaterial({ grain: size = 1, instanced = false, rise = { value
     shader.vertexShader = `${head}\n${instanced ? 'flat varying vec2 vYaw;' : ''}\n${shader.vertexShader}`.replace('#include <begin_vertex>', body);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = vSurf.g * ${drawing.byHand ? '0.2' : '1.0'};`)
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += clayColour * vSurf.b * uGlow * (vSurf.b < 0.5 ? 3.2 * uNight * vSurf.b : 1.25);');
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += clayColour * vSurf.b * uGlow * (vSurf.b < 0.5 ? 3.2 * uNight * vSurf.b : 1.25) * step(0.02, vSurf.b);');
   };
   material.customProgramCacheKey = () => `toy-${instanced ? 'many' : 'one'}`;
   return material;

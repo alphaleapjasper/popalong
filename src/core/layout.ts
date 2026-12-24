@@ -97,7 +97,7 @@ export function fitView(points: readonly Vec3[], lens: Lens, clear: ClearMargins
 }
 
 /** Share of the window's width that an open book may fill in a real place, so that there is some of the place to see. */
-const ROOM = 0.8;
+const ROOM = 0.64;
 
 /**
  * For a camera that has to stay where the place was photographed: zooms until the book fits, and shifts the lens so that

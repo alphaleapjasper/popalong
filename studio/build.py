@@ -63,7 +63,7 @@ def build(name: str) -> tuple[str, dict, float]:
     (RAW / f"{name}.glb").write_bytes(bake.to_glb(model, mesh))
     (RAW / "small" / f"{name}.glb").write_bytes(bake.to_glb(model, bake.thinned(mesh)))
     kind = "prop" if len(model.bones) == 1 else "toy"
-    return name, {"kind": kind, "yaw": model.yaw, **bake.measure(model, mesh)}, time.time() - start
+    return name, {"kind": kind, "yaw": model.yaw, **({"long": True} if "quad" in model.traits else {}), **bake.measure(model, mesh)}, time.time() - start
 
 
 def main() -> None:

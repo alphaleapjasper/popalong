@@ -38,7 +38,8 @@ describe('making a toy the right size', () => {
   });
 
   it('never lets anyone sprawl across the page', () => {
-    for (const { art, h } of puppets) expect(fitToy(art, h).width, art).toBeLessThanOrEqual(h * 1.5 + 0.001);
+    // Real animals on all fours may be longer than they are tall, but never longer than one page of the two.
+    for (const { art, h } of puppets) expect(fitToy(art, h).width, art).toBeLessThanOrEqual((factsOf(art).long ? 3 : h * 1.5) + 0.001);
   });
 
   it('puts feet on the ground, and leaves moles in it', () => {

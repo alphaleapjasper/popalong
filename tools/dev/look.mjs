@@ -64,7 +64,7 @@ for (const shot of shots) {
     stage.lamp.shadow.map?.dispose();
     stage.lamp.shadow.map = null;
     stage.setSharpness();
-    if (window.popalong.scene === 'reading') stage.lens.tilt = 1;
+    if (window.popalong.scene === 'reading') stage.lens.tilt = stage.place ? 0 : 1;
     stage.render(0);
     const url = stage.renderer.domElement.toDataURL('image/png');
     window.sharpness = 0.12;
