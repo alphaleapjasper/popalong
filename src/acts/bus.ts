@@ -28,15 +28,45 @@ function* ride(c: Cast, bus: Player, bunny: Player, trip: readonly Vector3[]): S
   c.hearts(bunny.at(1), 4);
 }
 
+/** Down the road, out of sight, and back in from the other end. The street goes on past the edge of the book. */
+function* roundTheBlock(c: Cast, me: Player): Script {
+  const { home } = me;
+  const far = c.wide + 6.4;
+  const lane = (x: number): Vector3 => new Vector3(x, 0, home.z);
+  yield* me.drive([lane(home.x + 1.6), lane(far * 0.6), lane(far)], 3.5, (t) => t * t * (1.62 - 0.62 * t));
+  me.put(lane(-far));
+  yield* wait(0.5);
+  c.sound('bus', 0.4);
+  yield* me.drive([lane(-far * 0.5), lane(home.x - 1.2), home], 3.7, (t) => 1 - (1 - t) ** 1.9);
+  // It rocks on its springs when it has stopped.
+  yield* wait(0.9);
+}
+
 export const bus: readonly PageActs[] = [
   {
     bus: act(['bunny'], function* (c, me) {
       const bunny = c.who('bunny');
+      if (c.world.place) {
+        bunny.look(me.at(0.6));
+        yield* all(me.squish(0.25, 0.5), after(0.25, () => c.sound('bus', 0.7)));
+        yield* all(roundTheBlock(c, me), bunny.wave(1.4, 'armR'));
+        return;
+      }
       yield* all(me.go(c.spot(-0.34, 0.4), { gait: 'roll', speed: 2 }), bunny.wave(0.6));
       yield* ride(c, me, bunny, [c.spot(-0.5, 0.14), c.spot(0, 0.04), c.spot(0.5, 0.2), c.spot(0.5, 0.5)]);
     }),
     bunny: act(['bus'], function* (c, me) {
       const vehicle = c.who('bus');
+      if (c.world.place) {
+        me.look(vehicle.at(0.6));
+        yield* me.wave(0.9, 'armR');
+        yield* me.go(new Vector3(me.home.x + 1.75, me.home.y, me.home.z - 0.1), { gait: 'lope', speed: 1.7 });
+        c.sound('bus', 0.5);
+        yield* all(vehicle.squish(0.3, 0.6), me.nod(2, 0.7, 14));
+        yield* me.go(me.home, { gait: 'lope', speed: 1.7 });
+        yield* me.front(0.45);
+        return;
+      }
       yield* me.wave(0.5);
       yield* me.go(above(vehicle.feet, 0, -vehicle.wide * 0.55, 0.45), { gait: 'hop', speed: 2.1 });
       yield* ride(c, vehicle, me, [c.spot(0.48, 0.5), c.spot(0.5, 0.16), c.spot(0, 0.04), c.spot(-0.45, 0.2), c.spot(-0.3, 0.5)]);
@@ -44,6 +74,16 @@ export const bus: readonly PageActs[] = [
     // Red means stop. Green means go!
     light: act(['bus'], function* (c, me) {
       const vehicle = c.who('bus');
+      if (c.world.place) {
+        for (let i = 0; i < 2; i += 1) {
+          me.pose(i ? 'b' : 'a');
+          c.sound('tap-light', 0.4);
+          yield* wait(0.45);
+        }
+        yield* roundTheBlock(c, vehicle);
+        me.pose('a');
+        return;
+      }
       yield* vehicle.lean(-8, 0, 0.2);
       yield* all(vehicle.lean(0, 0, 0.3), vehicle.squish(0.1, 0.4));
       yield* times(3, function* () {

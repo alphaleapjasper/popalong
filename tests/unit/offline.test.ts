@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bookFiles, libraryFiles } from '../../src/app/offline';
-import { coverFile, modelFile, setModels, surfaceFile } from '../../src/data/files';
+import { coverFile, modelFile, PLACE_PARTS, placeFile, setModels, surfaceFile } from '../../src/data/files';
 import { findBook, LIBRARY } from '../../src/data/library';
 
 describe('saving the books for offline reading', () => {
@@ -33,6 +33,11 @@ describe('saving the books for offline reading', () => {
 
   it('includes the surfaces that everything is made of', () => {
     expect(bookFiles(findBook('coco')!)).toEqual(expect.arrayContaining(['fur', 'bark', 'cloth'].map((name) => surfaceFile(name))));
+  });
+
+  it('includes the real places round the pages, except on phones, which do not show them', () => {
+    expect(bookFiles(findBook('bus')!, 'full')).toEqual(expect.arrayContaining(PLACE_PARTS.map((part) => placeFile('bus-1', part))));
+    expect(bookFiles(findBook('bus')!, 'small').some((file) => file.includes('/places/'))).toBe(false);
   });
 
   it('includes the cover', () => {

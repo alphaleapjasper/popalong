@@ -183,3 +183,35 @@ for (const [look, what] of Object.entries({ 0: 'everything', 1: 'a softer pictur
     expect(seen.played).toBe(90);
     expect(Math.min(...seen.tones)).toBeGreaterThan(25);
   });
+
+test('the street on the page runs on past the edge of the book, and the bus goes down it and comes back', async ({ page }, { project }) => {
+  test.skip(project.name !== 'laptop', 'Real places are for wide screens.');
+  await page.goto('./?look=2#bus');
+  await expect.poll(async () => { const { scene, ready, open } = await snapshot(page); return scene === 'reading' && ready && open > 0.99; }, { timeout: 90_000 }).toBe(true);
+  const trip = await page.evaluate(async () => {
+    interface Backstage {
+      step(dt: number): void;
+      loop: { stop(): void };
+      stage: { render(took: number): void; place: unknown };
+      open: { book: { spread(page: number): { place: unknown; format: { pageWidth: number }; puppets: { def: { id: string }; home: { x: number }; stage: { position: { x: number } } }[] } | null }; reader: { tap(id: string): void; show: { isPlaying: boolean } | null } };
+    }
+    const app = (window as never as { studio: Backstage }).studio;
+    app.loop.stop();
+    for (let i = 0; i < 60; i += 1) app.step(1 / 30);
+    const world = app.open.book.spread(1);
+    const bus = world?.puppets.find((p) => p.def.id === 'bus');
+    if (!world?.place || !bus) return null;
+    app.open.reader.tap('bus');
+    let [furthest, nearest] = [0, 0];
+    for (let i = 0; app.open.reader.show?.isPlaying && i < 500; i += 1) {
+      app.step(1 / 30);
+      if (i % 40 === 0) app.stage.render(0);
+      const x = bus.home.x + bus.stage.position.x;
+      [furthest, nearest] = [Math.max(furthest, x), Math.min(nearest, x)];
+    }
+    return { furthest: furthest / world.format.pageWidth, nearest: nearest / world.format.pageWidth, home: Math.abs(bus.stage.position.x) };
+  });
+  expect(trip!.furthest).toBeGreaterThan(2);
+  expect(trip!.nearest).toBeLessThan(-2);
+  expect(trip!.home).toBeLessThan(0.05);
+});

@@ -344,6 +344,7 @@ export class App {
     this.audio.hush();
     const showing = this.visit?.id ?? (this.hud.scrolled > 0 ? this.shelf?.nearest : undefined);
     this.open = null;
+    this.stage.visit(null);
     this.travelling = null;
     this.sparkles.clear();
     try {
@@ -508,6 +509,7 @@ export class App {
     this.visit = null;
     this.gestures.cancel();
     this.audio.hush();
+    this.stage.visit(null);
     this.hud.hideReader();
     this.stage.setMoodBetween(SHELF_MOOD, BEDTIME_MOOD, this.shelf?.day ?? 0);
     void this.audio.playMusic('music-shelf');
@@ -611,6 +613,7 @@ export class App {
         if (!stillHere()) return;
         this.stir();
         this.hud.clearNote();
+        this.stage.visit(open.book.spread(page)?.place ?? null);
         open.book.forgetFarFrom(page);
         for (const near of [page + 1, page - 1]) open.book.prepareSpread(near).catch(ignore);
       },

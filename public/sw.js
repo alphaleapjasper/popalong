@@ -1,6 +1,6 @@
 // Keeps the books readable without a connection. Anything seen once is kept, and refreshed quietly
 // in the background the next time there is a connection.
-const SHELF = 'popalong-v7';
+const SHELF = 'popalong-v8';
 
 self.addEventListener('install', () => self.skipWaiting());
 

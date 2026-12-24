@@ -224,6 +224,8 @@ export const FINISH = /* glsl */ `
   reflectedLight.indirectDiffuse *= crease;
   reflectedLight.indirectSpecular *= open * open;
   reflectedLight.directDiffuse *= mix(vec3(1.0), crease, 0.35);
+  // A rivet in the sun may glint, but not twinkle like a star.
+  reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.5));
   // The down on fur, felt and moss catches the light round the edges.
   float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
   reflectedLight.indirectDiffuse += uRim * clayColour * edge * saturate(normal.y * 0.5 + 0.6) * open * vSurf.a * 0.55;

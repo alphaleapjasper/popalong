@@ -134,6 +134,25 @@ pages, and saves the timing that lights up each word as it is read. It stops wit
 
 For exact word timings, join the finished clips, transcribe the recording, and run `tools/align_words.py`.
 
+## Real places
+
+A page can be set in a real place instead of on the table. So far that is the first page of *Beep Beep, Big Red Bus!*, on wide
+screens. The place is built from scans and photographs of real things, drawn once with film-quality light, and shown as a
+picture that knows how far away everything in it is (`src/scene/Place.ts`). Only the book, the characters and their shadows are
+drawn live, and they are lit by the same place. Such a page is about a quarter of the work of an ordinary one.
+
+```bash
+python3 studio/places/fetch.py hdri:golden_gate_hills:8k texture:asphalt_02:2k model:tree_small_02:1k   # the lists are in town.py
+python3 studio/places/town.py                                   # builds the place, about a minute
+python3 studio/places/plates.py town shots around 1             # its light; then the same for "page", and for "place" (20 minutes)
+python3 studio/places/develop.py shots public/places/bus-1      # a little haze and contrast, and small files
+python3 studio/find.py bus-regent model.glb                     # takes a real model apart, for studio/cast/found.py to paint
+node tools/dev/film.mjs frames bus:1:bus --port=5203            # films a scene, to check how it moves
+```
+
+Vehicles sit on springs and steer (`src/core/chassis.ts`): they dip when they brake, lean out of corners, and never squash or hop.
+Everything that is made from other people's work is listed in [THIRD-PARTY.md](THIRD-PARTY.md).
+
 ## How it stays quick
 
 - Each character is one mesh with one material, face and all. Repeated scenery is drawn in one go.

@@ -22,9 +22,9 @@ export const busBook: BookDef = {
       scenery: 'bus-1',
       mood: MOODS.townMorning,
       puppets: [
-        { id: 'bus', art: 'bus', name: 'Big red bus', x: 0.08, z: 0.42, h: 1.7, move: 'drive', sound: 'bus', word: 'Beep, beep!' },
-        { id: 'bunny', art: 'bunny-traveller', name: 'Bunny with a suitcase', x: -0.72, z: 0.72, h: 1.1, move: 'hop', sound: 'bunny-hello', word: 'Hello!' },
-        { id: 'light', art: 'traffic-light', name: 'Traffic light', x: 0.76, z: 0.7, h: 1.35, move: 'wiggle', sound: 'traffic-light', word: 'Go!' },
+        { id: 'bus', art: 'bus', name: 'Big red bus', x: 0.1, z: -0.14, h: 1.62, move: 'drive', sound: 'bus', word: 'Beep, beep!' },
+        { id: 'bunny', art: 'bunny-traveller', name: 'Bunny with a suitcase', x: -0.72, z: 0.82, h: 1.05, move: 'hop', sound: 'bunny-hello', word: 'Hello!' },
+        { id: 'light', art: 'traffic-light', name: 'Traffic light', x: 0.8, z: 0.84, h: 1.2, move: 'wiggle', sound: 'traffic-light', word: 'Go!' },
       ],
     },
     {

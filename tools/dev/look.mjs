@@ -26,6 +26,7 @@ for (const shot of shots) {
     tab.on('pageerror', (e) => problems.push(e.message));
     await tab.goto(`http://localhost:${flag('port', '5199')}/?look=3${book === 'shelf' ? '' : `#${book}`}`);
     await tab.waitForFunction(() => window.studio?.stage, null, { timeout: 60000 });
+    await tab.waitForFunction(() => !window.studio.dressing, null, { timeout: 60000 });
     if (book === 'shelf') await tab.waitForSelector('html.ready', { state: 'attached', timeout: 90000 });
     else await tab.waitForFunction(() => window.popalong.scene === 'reading' && window.popalong.ready, null, { timeout: 90000 });
     open = book;

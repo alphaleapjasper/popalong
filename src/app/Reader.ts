@@ -244,7 +244,8 @@ export class Reader {
 
   private sprinkle(puppet: Actor, big: boolean): void {
     const { calm, sparkles, stage } = this.parts;
-    if (calm) return;
+    // Nothing flies out of real things.
+    if (calm || this.book.spread(this.page)?.place) return;
     const { id, theme } = this.book.def;
     const kinds = SPARKLES[id];
     const colours = kinds.includes('drop') ? [...WATER_COLOURS, ...theme.letters] : theme.letters;
@@ -270,14 +271,14 @@ export class Reader {
     for (const puppet of this.book.spread(this.page)?.puppets ?? []) puppet.lookAt(at);
     if (calm) return;
     stage.pat(at, 1);
-    sparkles.burst(at, SPARKLES[this.book.def.id], this.book.def.theme.letters, 8, 0.55);
+    if (!this.book.spread(this.page)?.place) sparkles.burst(at, SPARKLES[this.book.def.id], this.book.def.theme.letters, 8, 0.55);
   }
 
   /** After a quiet moment, something nobody has tapped yet gives a little wave. */
   private hint(): void {
     this.quietFor = HINT_AFTER - 4.5;
     const spread = this.book.spread(this.page);
-    const waiting = spread?.puppets.filter((p) => !this.play.found.includes(p.def.id) && !p.isBusy) ?? [];
+    const waiting = spread?.puppets.filter((p) => !this.play.found.includes(p.def.id) && !p.isBusy && (!spread.place || p.isAlive)) ?? [];
     waiting[Math.floor(Math.random() * waiting.length)]?.beckon();
     for (const puppet of spread?.puppets ?? []) puppet.lookAt(null);
   }

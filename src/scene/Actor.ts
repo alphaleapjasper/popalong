@@ -1,5 +1,6 @@
 import { Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Raycaster, Vector2, Vector3, type Camera, type CanvasTexture, type MeshStandardMaterial } from 'three';
 import type { BookFormat } from '../core/layout';
+import { Chassis } from '../core/chassis';
 import { MOVE_SECONDS, poseAt, REST, type Pose } from '../core/moves';
 import type { PickTarget } from '../core/pick';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
@@ -67,6 +68,8 @@ export class Actor {
   readonly home: Vector3;
   private readonly phase = Math.random() * Math.PI * 2;
   private readonly delay: number;
+  /** Vehicles do not squash or hop. They sit on springs, and turn by steering. */
+  readonly chassis: Chassis | null;
   readonly lift: number;
   /** Only Coco has paint of its own, because Coco changes colour. */
   private dye: MeshStandardMaterial | null = null;
@@ -94,6 +97,7 @@ export class Actor {
     this.yaw = factsOf(def.art).yaw * (def.flip ? -1 : 1) * RADIANS;
     this.facing = this.yaw;
     this.resting = def.startsTapped ? 'b' : 'a';
+    this.chassis = toy.has('drives') ? new Chassis((toy.trait('axles') || 0.6) * this.fit.scale) : null;
     toy.strike(this.resting, true);
     toy.airborne = this.lift > 0;
     toy.root.scale.setScalar(this.fit.scale);
@@ -153,6 +157,11 @@ export class Actor {
   /** Busy, waving, or still on the way home. */
   get isMoving(): boolean {
     return this.isBusy || this.beckoning > 0 || this.part?.state === 'off';
+  }
+
+  /** Whether it has a will of its own, so that it may wave. A traffic light does not. */
+  get isAlive(): boolean {
+    return this.toy.hasPart('head') && !this.chassis;
   }
 
   /** Joins a scene. */
@@ -282,8 +291,9 @@ export class Actor {
     if (part) {
       stage.rotation.x += part.pitch;
       stage.rotation.z += part.roll;
-      const wide = part.size * (1 + part.squash * 0.6);
-      stage.scale.multiply(new Vector3(wide, part.size * (1 - part.squash), wide));
+      const squash = this.chassis ? 0 : part.squash;
+      const wide = part.size * (1 + squash * 0.6);
+      stage.scale.multiply(new Vector3(wide, part.size * (1 - squash), wide));
       if (part.pivot) {
         const middle = new Vector3(0, part.pivot * this.fit.height * part.size, 0);
         stage.position.add(middle).sub(middle.applyEuler(stage.rotation));
@@ -292,10 +302,25 @@ export class Actor {
       speed = dt > 0 ? (part.offset.x - this.wasOff.x) / dt : 0;
       this.wasOff.copy(part.offset);
       walking = part.walks ? clamp(moved * 1.1) : 0;
-      this.toy.update(dt, time, { rolling: moved * 0.55, walking, gaze: this.gaze, liveliness: stillness }, speed);
+      this.toy.update(dt, time, { rolling: this.driven(dt, part) ?? moved * 0.55, walking, gaze: this.gaze, liveliness: stillness }, speed);
     } else this.toy.update(dt, time, { rolling: Math.abs(speed) * 0.55, walking, gaze: this.gaze, liveliness: stillness }, speed);
     this.castBlob(x, ground, pose, size * away);
     if (this.dye) this.dye.color.lerp(this.dyeGoal, 1 - Math.exp(-7 * dt));
+  }
+
+  /** Lets a vehicle settle on its springs, and follow the ground under both its axles. Returns how fast its wheels go round. */
+  private driven(dt: number, part: Part): number | null {
+    const { chassis, toy, home, stage } = this;
+    if (!chassis) return null;
+    const [x, z] = [home.x + part.offset.x, home.z + part.offset.z];
+    chassis.update(dt, { x, z, heading: part.heading, push: part.squash });
+    toy.ride = chassis;
+    const half = ((toy.trait('axles') || 0.6) * this.fit.scale) / 2;
+    const under = (way: number): number => this.groundAt(x + Math.sin(part.heading) * half * way, z + Math.cos(part.heading) * half * way);
+    const [ahead, behind] = [under(1), under(-1)];
+    stage.rotation.x += Math.atan2(behind - ahead, half * 2);
+    stage.position.y += (ahead + behind) / 2 - this.groundAt(x, z);
+    return dt > 0 ? chassis.covered / dt / (Math.PI * 2 * (toy.trait('wheel') || 0.1) * this.fit.scale) : 0;
   }
 
   /** Turns to face the way it is going, then back towards the reader. */

@@ -12,7 +12,7 @@ import { boardGeometry, pageGeometry, pageMaterial, pageShadow, showWholePicture
 import { World } from './World';
 
 const PAGE_THICKNESS = 0.042;
-const BOARD_THICKNESS = 0.13;
+export const BOARD_THICKNESS = 0.13;
 const BOARD_OVERHANG = 0.1;
 /** Width over height of the cover pictures. */
 export const COVER_ASPECT = 0.84;

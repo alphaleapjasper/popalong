@@ -9,6 +9,7 @@ import {
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
+  PMREMGenerator,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
@@ -19,8 +20,9 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
+  type WebGLRenderTarget,
 } from 'three';
-import { fitView, spreadPoints, type BookFormat, type ClearMargins } from '../core/layout';
+import { fitView, spreadPoints, zoomView, type BookFormat, type ClearMargins } from '../core/layout';
 import { Pace, PLAINEST, type Finery } from '../core/pace';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import type { LightMood } from '../data/types';
@@ -28,6 +30,7 @@ import { furThickness, furUniforms } from './Fur';
 import { applyGrade } from './grade';
 import { Lens } from './Lens';
 import { drawing, madeOf, toyMaterial, toyUniforms } from './matter';
+import type { Place } from './Place';
 import { Sky } from './sky';
 import { Strain } from './strain';
 
@@ -234,6 +237,10 @@ export class Stage {
   private quake = 0;
   private seat = { distance: 10, pitch: 0.5 };
   private frames = 0;
+  /** The real place the book is open in, if there is one, and the light in it. */
+  private place: { readonly place: Place; readonly light: WebGLRenderTarget } | null = null;
+  private shape: { readonly format: BookFormat; readonly clear: ClearMargins } | null = null;
+  private fov = FOV;
 
   constructor(canvas: HTMLCanvasElement, mood: LightMood) {
     const { chip, film } = whatIsThere();
@@ -321,22 +328,54 @@ export class Stage {
   resize(width: number, height: number, format: BookFormat, clear: ClearMargins): void {
     this.width = width;
     this.height = height;
-    this.setSharpness();
+    this.shape = { format, clear };
     const aspect = width / height;
-    const view = fitView(spreadPoints(format), { fov: FOV, pitch: format.pitch, aspect }, clear);
+    const { place } = this.place ?? {};
+    let view: { distance: number; shiftY: number };
+    if (place) {
+      const { pitch, far, frame } = place.def;
+      const zoom = zoomView(spreadPoints({ ...format, sceneryHeight: 1.7 }), { pitch: (pitch * Math.PI) / 180, aspect, far }, clear, frame);
+      this.fov = zoom.fov;
+      view = { distance: far, shiftY: zoom.shiftY };
+      this.seat = { distance: far, pitch: (pitch * Math.PI) / 180 };
+    } else {
+      this.fov = FOV;
+      view = fitView(spreadPoints(format), { fov: FOV, pitch: format.pitch, aspect }, clear);
+      this.seat = { distance: view.distance, pitch: format.pitch };
+    }
     this.lensShift = view.shiftY;
-    this.seat = { distance: view.distance, pitch: format.pitch };
+    this.camera.fov = this.fov;
+    this.setSharpness();
     this.camera.aspect = aspect;
     this.lights.material.uniforms.uAspect!.value = aspect;
     this.camera.setViewOffset(width, height, 0, (view.shiftY * height) / 2, width, height);
     this.camera.updateProjectionMatrix();
     this.roaming = 0;
     this.placeCamera();
-    this.lens.focus.x = view.distance - 0.35;
+    // Out in the open everything is a long way off, and the lens has less to throw out of focus.
+    if (place) this.lens.focus.set(view.distance, 6, 3.4, 0.0045);
+    else this.lens.focus.set(view.distance - 0.35, 1.75, 1.95, 0.34);
     // The country begins where the table ends.
     this.backcloth.material.uniforms.uEdge!.value = new Vector3(0, 0, -TABLE_BACK).project(this.camera).y;
-    furUniforms.uPixel.value = (2 * Math.tan((FOV * Math.PI) / 360)) / (height * this.renderer.getPixelRatio());
+    furUniforms.uPixel.value = (2 * Math.tan((this.fov * Math.PI) / 360)) / (height * this.renderer.getPixelRatio());
     this.backcloth.material.uniforms.uShape!.value.set(Math.min(1.25, Math.max(0.7, aspect * 0.8)), 1);
+  }
+
+  /** Opens the book in a real place, or back on the table. */
+  visit(place: Place | null): void {
+    if (place === (this.place?.place ?? null)) return;
+    this.place?.place.root.removeFromParent();
+    this.place?.light.dispose();
+    this.place = null;
+    if (place) {
+      const maker = new PMREMGenerator(this.renderer);
+      this.place = { place, light: maker.fromEquirectangular(place.around) };
+      maker.dispose();
+      this.scene.add(place.root);
+    }
+    for (const thing of [this.table, this.backcloth, this.lights]) thing.visible = !place;
+    this.dressSet();
+    if (this.shape) this.resize(this.width, this.height, this.shape.format, this.shape.clear);
   }
 
   private setSharpness(): void {
@@ -346,12 +385,12 @@ export class Stage {
     this.renderer.setSize(this.width, this.height, false);
     this.lens.resize();
     furThickness.value = FUR[this.finery];
-    furUniforms.uPixel.value = (2 * Math.tan((FOV * Math.PI) / 360)) / (this.height * this.renderer.getPixelRatio());
+    furUniforms.uPixel.value = (2 * Math.tan((this.fov * Math.PI) / 360)) / (this.height * this.renderer.getPixelRatio());
   }
 
   /** Height in pixels of something one unit tall, one unit away. Sizes the motes in the air. */
   get pixelsPerUnit(): number {
-    return (this.height * this.renderer.getPixelRatio()) / (2 * Math.tan((FOV * Math.PI) / 360));
+    return (this.height * this.renderer.getPixelRatio()) / (2 * Math.tan((this.fov * Math.PI) / 360));
   }
 
   /** Leans in for a moment, when something delightful happens. */
@@ -398,8 +437,10 @@ export class Stage {
 
   private placeCamera(): void {
     const { distance, pitch } = this.seat;
-    const side = this.swung[0] * SWING.side * this.roaming;
-    const up = clamp(pitch + this.swung[1] * SWING.up * this.roaming, 0.2, 1.3);
+    // A place looks right from where it was photographed, so there the reader only leans a little.
+    const share = this.place ? 0.26 : 1;
+    const side = this.swung[0] * SWING.side * this.roaming * share;
+    const up = clamp(pitch + this.swung[1] * SWING.up * this.roaming * share, this.place ? 0.12 : 0.2, 1.3);
     const far = distance * (1 - clamp(this.push.at, -0.05, 0.09));
     this.camera.position.set(Math.sin(side) * Math.cos(up) * far, Math.sin(up) * far, Math.cos(side) * Math.cos(up) * far);
     this.camera.lookAt(0, 0, 0);
@@ -441,6 +482,17 @@ export class Stage {
   }
 
   private applyMood(): void {
+    if (this.place) {
+      const { sun, sky } = this.place.place.def;
+      this.scene.environment = this.place.light.texture;
+      this.scene.environmentIntensity = sky;
+      this.hemisphere.intensity = 0;
+      this.lamp.color.set(sun.colour);
+      this.lamp.intensity = sun.power;
+      toyUniforms.uNight.value = 0;
+      toyUniforms.uRim.value.setScalar(0.12);
+      return;
+    }
     const { room, sky, ground, key, ambient, keyPower } = this.mood;
     const night = smoothstep(0.2, 0.05, room.r * 0.2126 + room.g * 0.7152 + room.b * 0.0722);
     toyUniforms.uNight.value = night;

@@ -42,6 +42,8 @@ const GAITS = {
   trot: { long: 0.4, lift: 0.06, roll: 0.02, pitch: 0.05, give: 0.03 },
   gallop: { long: 0.8, lift: 0.16, roll: 0, pitch: 0.17, give: 0.05 },
   hop: { long: 0.46, lift: 0.26, roll: 0, pitch: 0.08, give: 0.13 },
+  /** The way a real rabbit goes: low and long, off both hind feet at once. */
+  lope: { long: 0.5, lift: 0.15, roll: 0, pitch: 0, give: 0.03 },
   stomp: { long: 0.52, lift: 0.08, roll: 0.08, pitch: 0, give: 0.07 },
   sneak: { long: 0.3, lift: 0.015, roll: 0.03, pitch: 0, give: 0 },
   scuttle: { long: 0.16, lift: 0.03, roll: 0.05, pitch: 0, give: 0 },
@@ -237,8 +239,9 @@ export class Player {
 
   /** Waves hello with an arm or a wing. */
   *wave(seconds = 1.1, arm = this.toy.hasPart('armL') ? 'armL' : 'wingL'): Script {
-    yield* this.bend(arm, [0, 0, 118], 0.22);
-    yield* this.swing(arm, [0, 0, 26], 3, seconds);
+    const way = arm.endsWith('R') ? -1 : 1;
+    yield* this.bend(arm, [0, 0, 118 * way], 0.32);
+    yield* this.swing(arm, [0, 0, 20], 2.5, seconds);
     yield* this.bend(arm, [0, 0, 0], 0.25);
   }
 
@@ -322,6 +325,8 @@ export class Player {
   }
 
   *bounce(count = 2, high = 0.3, seconds = 0.42): Script {
+    // A bus does not hop for joy. It rocks on its springs.
+    if (this.actor.chassis) return yield* this.squish(0.5, 0.5 + count * 0.2);
     for (let i = 0; i < count; i += 1) yield* this.jump({ high, seconds, quick: i > 0 });
   }
 
@@ -354,6 +359,7 @@ export class Player {
       at.y = ground(at) + clear[0] + (clear[1] - clear[0]) * t + abs(sin(phase)) * way.lift * big * near;
       this.put(at);
       if (faces) part.heading = swung(part.heading, heading, 1 - Math.exp(-11 * dt));
+      if (gait === 'lope') this.leap(phase % PI, near);
       part.roll = sin(phase) * way.roll * near;
       part.pitch = sin(phase * 2) * way.pitch * near;
       part.squash = way.give ? max(0, cos(phase * 2)) * way.give * near : 0;
@@ -362,6 +368,18 @@ export class Player {
       if (gait === 'stomp') this.c.thud(this.feet, 0.35);
     }, curve);
     part.roll = part.pitch = part.squash = 0;
+    if (gait === 'lope') this.leap(PI / 2, 0);
+  }
+
+  /** Hind legs push off together and reach forward to land, the body follows, and the ears come last. `phase` runs from 0 to PI in one leap. */
+  private leap(phase: number, near: number): void {
+    const rising = cos(phase) * near;
+    this.part.walks = near === 0;
+    this.part.pitch = -rising * 0.2 + near * 0.12;
+    for (const [part, much] of [['legL', 0.85], ['legR', 0.85], ['armL', -0.5], ['armR', -0.5], ['head', 0.16], ['earL', cos(phase - 0.7) * 0.5], ['earR', cos(phase - 0.55) * 0.5], ['tail1', -0.4]] as const) {
+      if (!this.toy.hasPart(part)) continue;
+      this.toy.limb(part).turn.x = part.startsWith('ear') ? much * near : rising * much;
+    }
   }
 
   /** Goes round through several places without stopping. */
@@ -394,6 +412,20 @@ export class Player {
       if (gait === 'stomp') this.c.thud(this.feet, 0.35);
     }, curve);
     part.roll = part.pitch = part.squash = 0;
+  }
+
+  /** Drives through several places like a real vehicle: it only ever goes where it is pointing. `speeds` is how hard it goes, from 0 to 1, at each share of the way. */
+  *drive(places: readonly Vector3[], seconds: number, curve: Curve = curves.smooth, along?: (t: number, dt: number) => void): Script {
+    const path = new CatmullRomCurve3([this.feet, ...places], false, 'centripetal');
+    const { part, actor } = this;
+    yield* over(seconds, (t, dt) => {
+      const at = path.getPointAt(min(1, t));
+      const going = path.getTangentAt(min(1, t));
+      at.y = actor.groundAt(at.x, at.z);
+      this.put(at);
+      part.heading = atan2(going.x, going.z);
+      along?.(t, dt);
+    }, curve);
   }
 
   /** Back to their own place, facing the reader. */

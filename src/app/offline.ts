@@ -1,8 +1,9 @@
 import { bookcaseModels } from '../data/bookcase';
 import { LIBRARY } from '../data/library';
 import { NOISES } from '../data/noises';
-import { coverFile, fileSize, modelFile, spreadModels, surfaceFile, type FileSize } from '../data/files';
-import surfaces from '../data/surfaces.json';
+import { coverFile, fileSize, modelFile, PLACE_PARTS, placeFile, spreadModels, surfaceFile, type FileSize } from '../data/files';
+import { PLACES } from '../data/places';
+import { pictured } from '../scene/surfaces';
 import type { BookDef } from '../data/types';
 import voices from '../data/voice.json';
 
@@ -13,7 +14,7 @@ const unique = (files: readonly string[]): string[] => [...new Set(files)];
 function sharedFiles(size: FileSize): string[] {
   const words = Object.keys(voices).filter((name) => /^(word|say)-/.test(name));
   const effects = ['music-shelf', 'page-turn', 'pop', 'tap', 'whoosh', 'found-all', 'cheer'];
-  return [...surfaces.map(({ name }) => surfaceFile(name, size)), ...bookcaseModels().map((name) => modelFile(name, size)), ...[...words, ...effects].map(sound)];
+  return [...pictured.map((name) => surfaceFile(name, size)), ...bookcaseModels().map((name) => modelFile(name, size)), ...[...words, ...effects].map(sound)];
 }
 
 /** Everything one book needs to be read without a connection. */
@@ -24,6 +25,8 @@ export function bookFiles(book: BookDef, size: FileSize = fileSize()): string[] 
     coverFile(book.cover, size),
     coverFile(`${book.cover}-tall`, size),
     ...book.spreads.flatMap(spreadModels).map((name) => modelFile(name, size)),
+    // Phones do not show the real places yet.
+    ...(size === 'full' ? book.spreads.filter(({ scenery }) => scenery in PLACES).flatMap(({ scenery }) => PLACE_PARTS.map((part) => placeFile(scenery, part))) : []),
     ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound), ...NOISES[book.id]].map(sound),
     ...sharedFiles(size),
   ]);
