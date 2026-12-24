@@ -55,7 +55,7 @@ for (const shot of shots) {
     await pass(1.5);
     if (tap) { app.open.reader.tap(tap); await pass(after); }
   }, { book, page: shot.includes(':') ? page : book === 'shelf' ? '0' : '1', tap: flag('tap'), after: Number(flag('after', '1.2')) });
-  const picture = await tab.evaluate(({ look, dpr }) => {
+  const picture = await tab.evaluate(({ look, dpr, alone }) => {
     const { stage } = window.studio;
     stage.pace.current = look;
     stage.pace.note = stage.pace.weigh = () => false;
@@ -65,13 +65,24 @@ for (const shot of shots) {
     stage.lamp.shadow.map = null;
     stage.setSharpness();
     if (window.popalong.scene === 'reading') stage.lens.tilt = stage.place ? 0 : 1;
+    // Only the first landscape with the sun in front of it, lower down. For the app's icon.
+    if (alone) {
+      const { wall, friends, ruler } = window.studio.shelf;
+      const sun = friends.find(({ def }) => def.art === 'sun-awake').root;
+      for (const { group } of wall.bands) {
+        group.visible = group === sun.parent;
+        for (const thing of group.children) thing.visible = thing === group.children[0] || thing === sun;
+      }
+      sun.position.y -= 0.17 * window.innerHeight * ruler.unit;
+      sun.position.x += 0.15 * window.innerWidth * ruler.unit;
+    }
     stage.render(0);
     const url = stage.renderer.domElement.toDataURL('image/png');
     window.sharpness = 0.12;
     stage.pace.current = 3;
     stage.setSharpness();
     return { url, triangles: stage.renderer.info.render.triangles };
-  }, { look: Number(flag('look', '0')), dpr: Number(flag('dpr', '1')) });
+  }, { look: Number(flag('look', '0')), dpr: Number(flag('dpr', '1')), alone: rest.includes('--alone') });
   const name = `${out}/${book}-${page}${width < height ? '-tall' : ''}${flag('tap') ? `-${flag('tap')}` : ''}.png`;
   writeFileSync(name, Buffer.from(picture.url.split(',')[1], 'base64'));
   console.log(name, `${((Date.now() - began) / 1000).toFixed(0)}s`, problems.length ? [...new Set(problems)].slice(0, 4) : 'clean');
