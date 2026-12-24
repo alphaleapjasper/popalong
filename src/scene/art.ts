@@ -5,7 +5,8 @@ import { openModel, type Model } from './models';
 
 const PATIENCE_MS = 9000;
 const RETRY_AFTER_MS = [500, 1800];
-const isCover = (name: string): boolean => name.startsWith('cover-');
+/** Covers, and the landscapes behind the bookcase. */
+const isCover = (name: string): boolean => /^(cover|vista)-/.test(name);
 const fileOf = (name: string): string => (isCover(name) ? coverFile(name) : modelFile(name));
 
 async function download(name: string): Promise<Blob> {

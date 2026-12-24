@@ -26,9 +26,12 @@ COVERS = {
     'coco': ('coco-1', [('coco-rainbow', 0.0, 0.75, 1.24, 44, 'a', 0.36), ('log', 0.0, 0.72, 0.5, 4, 'a'), ('frog-green', -0.8, 1.75, 0.4, 30, 'a'), ('butterfly', 0.78, 1.15, 0.42, -24, 'a', 1.3)]),
     'dino': ('dino-1', [('trex', 0.15, -0.7, 1.62, 20, 'b'), ('triceratops', -0.5, 1.45, 0.7, 34, 'a')]),
     'space': ('space-4', [('astronaut-bounce', -0.42, 0.9, 1.35, 24, 'b', 0.1), ('moon-buggy', 0.62, -0.4, 0.95, -30, 'a')]),
-    'sea': ('sea-2', [('whale', 0.1, -2.6, 0.72, 46, 'a', 1.5), ('turtle', -0.36, 1.1, 0.46, 40, 'a', 0.46), ('fish', 0.62, 1.5, 0.24, -56, 'a', 0.42), ('fish', 0.88, 1.0, 0.22, -48, 'a', 0.75), ('starfish', 0.3, 1.9, 0.2, 10, 'a')]),
+    'sea': ('sea-2', [('whale', 0.12, -2.6, 0.66, 46, 'a', 1.08), ('turtle', -0.36, 1.2, 0.42, 40, 'a', 0.34), ('fish', 0.62, 1.5, 0.24, -56, 'a', 0.42), ('fish', 0.88, 1.0, 0.22, -48, 'a', 0.75), ('starfish', 0.3, 1.9, 0.2, 10, 'a')]),
     'feel': ('feel-5', [('elephant-happy', -0.12, -0.5, 1.5, 34, 'a'), ('tiger-angry', 0.84, 1.2, 0.8, -20, 'a'), ('penguin-sad', -0.84, 1.4, 0.66, 22, 'b'), ('bunny-scared', 0.12, 1.85, 0.42, 34, 'b')]),
 }
+
+#: Covers that let in more light than their page does.
+BRIGHTER = {'night': 0.5, 'wind': 0.25}
 
 class Outdoors(Spot):
     """The place of a page, with no book in it. What grew on the page grows on the ground."""
@@ -86,7 +89,7 @@ def shoot_cover(book, quick):
     eye.location = (0, -8.2, 1.7); eye.rotation_euler = (Vector((0, 0, 1.12)) - eye.location).to_track_quat('-Z', 'Y').to_euler()
     c.dof.use_dof, c.dof.focus_distance, c.dof.aperture_fstop = True, 7.6, 1.1
     k = 0.42 if quick else 1.0; r.resolution_x, r.resolution_y = (int(v * k) for v in SIZE); sc.cycles.samples = 16 if quick else 40; sc.cycles.adaptive_threshold = 0.08 if quick else 0.05
-    sc.cycles_curves.shape = 'RIBBONS'; sc.view_settings.look = 'AgX - Punchy'; sc.view_settings.exposure = p.exposure; sc.view_layers[0].use_pass_z = True
+    sc.cycles_curves.shape = 'RIBBONS'; sc.view_settings.look = 'AgX - Punchy'; sc.view_settings.exposure = p.exposure + BRIGHTER.get(book, 0); sc.view_layers[0].use_pass_z = True
     part = next((a[7:] for a in sys.argv if a.startswith('--part=')), None)
     if part: r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_min_y, r.border_max_x, r.border_max_y = (float(v) for v in part.split(','))
     out = HOME / '.built/covers'; out.mkdir(parents=True, exist_ok=True); stem = str(out / book)

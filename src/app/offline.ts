@@ -1,4 +1,4 @@
-import { bookcaseModels } from '../data/bookcase';
+import { bookcaseModels, bookcaseVistas } from '../data/bookcase';
 import { LIBRARY } from '../data/library';
 import { NOISES } from '../data/noises';
 import { coverFile, fileSize, modelFile, placeFiles, spreadModels, surfaceFile, type FileSize } from '../data/files';
@@ -13,7 +13,7 @@ const unique = (files: readonly string[]): string[] => [...new Set(files)];
 function sharedFiles(size: FileSize): string[] {
   const words = Object.keys(voices).filter((name) => /^(word|say)-/.test(name));
   const effects = ['music-shelf', 'page-turn', 'pop', 'tap', 'whoosh', 'found-all', 'cheer'];
-  return [...pictured.map((name) => surfaceFile(name, size)), ...bookcaseModels().map((name) => modelFile(name, size)), ...[...words, ...effects].map(sound)];
+  return [...pictured.map((name) => surfaceFile(name, size)), ...bookcaseVistas().map((name) => coverFile(name, size)), ...bookcaseModels().map((name) => modelFile(name, size)), ...[...words, ...effects].map(sound)];
 }
 
 /** Everything one book needs to be read without a connection. */

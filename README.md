@@ -121,6 +121,7 @@ A GLB made in Blender or any other program works too, if it uses the same bone n
 npm run photos -- lion    # photographs the lion's cover (--try for a quick look, in studio/places/.built/covers)
 npm run covers -- lion    # adds the title. Leave out the name to do all of them
 npm run icon              # the picture for phones and tabs
+python3 studio/places/vista.py morning    # the landscape behind a shelf of the bookcase, one for every time of day
 ```
 
 `studio/places/cover.py` stands the characters in one of the book's own places, without the book, and path traces them in Cycles
@@ -137,16 +138,17 @@ For exact word timings, join the finished clips, transcribe the recording, and r
 
 ## Real places
 
-On wide screens every page is set in a real place instead of on the table. The place is built from scans and photographs of real
+Every page is set in a real place instead of on the table. The place is built from scans and photographs of real
 things, drawn once with film-quality light, and shown as a picture that knows how far away everything in it is
 (`src/scene/Place.ts`). Only the book, the characters and their shadows are drawn live, and they are lit by the same place. Such
-a page is less than half the work of an ordinary one. Upright phones show the pages on the table.
+a page is less than half the work of an ordinary one. Upright phones and tablets have pictures of their own (`--tall`).
 
 ```bash
 python3 studio/places/make.py lion-1 --try      # a quick look at a place, in studio/places/.built/try
 python3 studio/places/develop.py lion-1 --proof # the same, with its haze and contrast
 python3 studio/places/make.py lion-1            # the whole thing, about five minutes
 python3 studio/places/develop.py lion-1         # small files for the app, in public/places and src/data/places.json
+python3 studio/places/make.py lion-1 --tall && python3 studio/places/develop.py lion-1-tall    # the same for upright screens
 ```
 
 The recipes are in `studio/places/recipes`, one short function for every page. The very first place, the town square of the red bus,

@@ -32,7 +32,7 @@ const HORIZON = 52;
 /** How dark a shadow is that falls on the picture. */
 const SHADE = 0.6;
 
-async function photograph(url: string): Promise<Texture> {
+async function pictureOf(url: string): Promise<Texture> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${response.status} for ${url}`);
   const texture = new Texture(await createImageBitmap(await response.blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
@@ -80,6 +80,27 @@ function relief({ pitch, far, frame, grid: [across, down] }: PlaceDef, depths: U
   return geometry;
 }
 
+/** Shows a photograph just as it was developed, whatever the camera of the app does to everything else. `fades` takes how solid it is from the points. */
+export function photograph(picture: Texture, fades = false): ShaderMaterial {
+  return new ShaderMaterial({
+    side: DoubleSide,
+    transparent: fades,
+    depthWrite: !fades,
+    uniforms: { uPicture: { value: picture } },
+    vertexShader: `varying vec2 vUv; ${fades ? 'attribute float solid; varying float vSolid;' : ''} void main() { vUv = uv; ${fades ? 'vSolid = solid;' : ''} gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uPicture;
+      varying vec2 vUv;
+      ${fades ? 'varying float vSolid;' : ''}
+      ${UNGRADE}
+      void main() {
+        gl_FragColor = vec4(ungraded(texture2D(uPicture, vUv).rgb), ${fades ? 'smoothstep(0.0, 1.0, vSolid)' : '1.0'});
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 /** A real place all round the book. It was drawn beforehand, light and all, so showing it costs next to nothing. */
 export class Place {
   readonly root = new Group();
@@ -96,23 +117,7 @@ export class Place {
     this.page = page;
     this.picture = picture;
     this.around = around;
-    this.view = new Mesh(
-      relief(def, depths),
-      new ShaderMaterial({
-        side: DoubleSide,
-        uniforms: { uPicture: { value: picture }, uShown: { value: 0 } },
-        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: /* glsl */ `
-          uniform sampler2D uPicture;
-          varying vec2 vUv;
-          ${UNGRADE}
-          void main() {
-            gl_FragColor = vec4(ungraded(texture2D(uPicture, vUv).rgb), 1.0);
-            #include <tonemapping_fragment>
-            #include <colorspace_fragment>
-          }`,
-      }),
-    );
+    this.view = new Mesh(relief(def, depths), photograph(picture));
     this.view.frustumCulled = false;
     this.view.renderOrder = 1;
     // Everything else in the picture has its shadows already. Only whatever is alive still needs one.
@@ -128,8 +133,8 @@ export class Place {
     if (!def) throw new Error(`Nobody has been to "${name}".`);
     const file = (part: PlacePart): string => placeFile(name, part);
     const [picture, page, around, depths] = await Promise.all([
-      photograph(file('place.webp')),
-      def.print === 'page' ? photograph(file('page.webp')) : null,
+      pictureOf(file('place.webp')),
+      def.print === 'page' ? pictureOf(file('page.webp')) : null,
       new HDRLoader().loadAsync(file('around.hdr')) as Promise<DataTexture>,
       fetch(file('depth.bin')).then(async (response) => {
         if (!response.ok) throw new Error(`${response.status} for the depths of ${name}`);

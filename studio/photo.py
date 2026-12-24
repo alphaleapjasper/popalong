@@ -1,9 +1,7 @@
-"""Turns the models into Blender's own meshes, surfaces and hair, for the pictures that are path traced: python3 studio/photo.py [--draft].
+"""Turns the models into Blender's own meshes, surfaces and hair, for the pictures that are path traced by studio/places/cover.py.
 
-On its own it makes the app icon. `studio/places/cover.py` uses it for the covers. How it is done, with procedural surfaces, hair
-curves, a real lens and a film response, follows Squirrel View by Zambrini (see THIRD-PARTY.md).
-
-Needs the models from studio/build.py first.
+How it is done, with procedural surfaces, hair curves, a real lens and a film response, follows Squirrel View by Zambrini (see
+THIRD-PARTY.md). Needs the models from studio/build.py first.
 """
 from __future__ import annotations
 
@@ -11,26 +9,21 @@ import json
 import math
 import struct
 import sys
-import tempfile
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
 import bpy
 import numpy as np
-from mathutils import Vector
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
-from clay import noise, turn  # noqa: E402
+from clay import turn  # noqa: E402
 
 KINDS = json.loads((ROOT / "src/data/surfaces.json").read_text())
 NUMBER = {k["name"]: i for i, k in enumerate(KINDS)}
 HAIR_MOST = 0.25
-#: The whole picture is for tall books. Wide ones use the lower part of it, and leave out some of the sky.
-SIZE = (1000, 1686)
-WIDE = 1190
 F = np.float32
 
 
@@ -374,257 +367,7 @@ def coat_of(name: str, s: Shape, thick: float, most: int) -> bpy.types.Curves | 
     return curves
 
 
-# --- the set -------------------------------------------------------------------------------------
-
-
-@dataclass
-class Light:
-    """The time of day."""
-
-    #: How high the sun is, and which way it comes from: 0 is from behind the camera, and 90 from the left.
-    high: float = 34
-    round_: float = 58
-    power: float = 3.4
-    colour: str = "#ffe9cc"
-    sky: float = 0.32
-    #: Colour of the air at the horizon and overhead, for what the camera sees.
-    air: str = "#cfdde4"
-    top: str = "#4f86b8"
-    night: bool = False
-    exposure: float = 0.0
-
-
-MORNING = Light(25, 50, 6.6, "#ffcf98", 0.19, "#fbd8a4", "#4c88c4", exposure=0.15)
-NIGHT = Light(40, 42, 3.4, "#b0c8f4", 0.05, "#34507c", "#070c20", True, 0.9)
-SPACE = Light(30, 58, 6.0, "#fff6ea", 0.012, "#04050a", "#010104", True, 0.0)
-
-
-@dataclass
-class Land:
-    surface: str = "turf"
-    colours: tuple[str, str] = ("#5c7034", "#7c7c44")
-    grass: tuple[str, ...] | None = ("#4c6c28", "#64802f", "#7c8c3c", "#5c7430")
-    tall: tuple[float, float] = (0.05, 0.14)
-    roll: float = 1.0
-    wet: bool = False
-
-
-MEADOW = Land()
-
-
-class Studio:
-    def __init__(self, light: Light, land: Land, draft: bool, size: tuple[int, int] = SIZE, view: float = 23.4, seed: int = 1) -> None:
-        for made in (read, picture):
-            made.cache_clear()
-        bpy.ops.wm.read_factory_settings(use_empty=True)
-        self.scene = bpy.context.scene
-        self.light, self.land, self.draft = light, land, draft
-        self.shapes: dict[tuple[str, str], tuple] = {}
-        NIGHT_NOW[0] = light.night
-        self.dice = np.random.default_rng(seed)
-        scene = self.scene
-        scene.render.engine = "CYCLES"
-        c = scene.cycles
-        c.device, c.samples, c.use_adaptive_sampling, c.adaptive_threshold = "CPU", 20 if draft else 32, True, 0.05
-        c.use_denoising, c.denoiser, c.denoising_input_passes = True, "OPENIMAGEDENOISE", "RGB_ALBEDO_NORMAL"
-        c.max_bounces, c.transparent_max_bounces, c.transmission_bounces = 6, 12, 4
-        c.caustics_reflective = c.caustics_refractive = False
-        c.sample_clamp_indirect = 6
-        scene.cycles_curves.shape = "RIBBONS"
-        scene.render.resolution_x, scene.render.resolution_y = size
-        scene.render.resolution_percentage = 34 if draft else 84
-        scene.view_settings.view_transform = "AgX"
-        scene.view_settings.look = "AgX - Medium High Contrast"
-        scene.view_settings.exposure = light.exposure
-        self._sky()
-        self._camera(size, view)
-        self._ground()
-
-    def _sky(self) -> None:
-        light = self.light
-        world = bpy.data.worlds.new("sky")
-        world.use_nodes = True
-        self.scene.world = world
-        t = Nodes(world.node_tree)
-        az = math.radians(-light.round_ - 90)
-        real = t.add("ShaderNodeTexSky", sky_type="MULTIPLE_SCATTERING", sun_disc=False, sun_elevation=math.radians(light.high), sun_rotation=math.radians(light.round_ + 180), altitude=100)
-        lit = t.add("ShaderNodeBackground", {0: real.outputs[0], 1: light.sky}) if not light.night else t.add("ShaderNodeBackground", {0: rgb(light.air), 1: 1.1 if light is NIGHT else 0.06})
-        up = t.add("ShaderNodeSeparateXYZ", {0: t.add("ShaderNodeTexCoord").outputs["Generated"]}).outputs[2]
-        ramp = t.add("ShaderNodeValToRGB", {0: up})
-        ramp.color_ramp.interpolation = "EASE"
-        ramp.color_ramp.elements[0].position, ramp.color_ramp.elements[1].position = 0.0, 0.34
-        ramp.color_ramp.elements[0].color, ramp.color_ramp.elements[1].color = rgb(light.air), rgb(light.top)
-        colour = ramp.outputs[0]
-        if light.night:  # Stars.
-            cells = t.add("ShaderNodeTexVoronoi", {"Scale": 130.0, "Randomness": 1.0})
-            spark = t.maths("MULTIPLY", t.maths("LESS_THAN", cells.outputs["Distance"], 0.055), t.maths("POWER", t.add("ShaderNodeSeparateColor", {0: cells.outputs["Color"]}).outputs[0], 5.0))
-            star = t.add("ShaderNodeCombineColor", {0: t.maths("MULTIPLY", spark, 7.0), 1: t.maths("MULTIPLY", spark, 7.4), 2: t.maths("MULTIPLY", spark, 8.0)})
-            colour = t.mix(1.0, colour, star.outputs[0], "ADD")
-        seen = t.add("ShaderNodeBackground", {0: colour, 1: 1.3 if not light.night else 0.9})
-        both = t.add("ShaderNodeMixShader", {0: t.add("ShaderNodeLightPath").outputs["Is Camera Ray"], 1: lit, 2: seen})
-        t.put(world.node_tree.nodes["World Output"].inputs[0], both)
-        sun = bpy.data.lights.new("sun", "SUN")
-        sun.energy, sun.angle, sun.color = light.power, math.radians(1.4 if not light.night else 3), rgb(light.colour)[:3]
-        thing = bpy.data.objects.new("sun", sun)
-        high = math.radians(light.high)
-        way = Vector((math.cos(az) * math.cos(high), math.sin(az) * math.cos(high), math.sin(high)))
-        thing.rotation_euler = way.to_track_quat("Z", "Y").to_euler()
-        self.scene.collection.objects.link(thing)
-
-    def _camera(self, size: tuple[int, int], view: float) -> None:
-        lens = bpy.data.cameras.new("camera")
-        lens.sensor_fit = "VERTICAL"
-        # `view` is what a wide cover sees, from top to bottom. A tall one sees the same, and more sky above it.
-        extra = size[1] / WIDE if size == SIZE else 1
-        lens.angle_y = 2 * math.atan(math.tan(math.radians(view / 2)) * extra)
-        lens.shift_y = (size[1] - WIDE) / 2 / size[1] if size == SIZE else 0
-        self.camera = bpy.data.objects.new("camera", lens)
-        self.scene.collection.objects.link(self.camera)
-        self.camera.location = (0, -8.2, 1.7)
-        self.look((0, 0, 1.12), 7.75, 0.75)
-        self.scene.camera = self.camera
-
-    def look(self, at: tuple[float, float, float], focus: float, stop: float) -> None:
-        aim = Vector(at) - self.camera.location
-        self.camera.rotation_euler = aim.to_track_quat("-Z", "Y").to_euler()
-        dof = self.camera.data.dof
-        dof.use_dof, dof.focus_distance, dof.aperture_fstop = True, focus, stop
-
-    def height(self, x: np.ndarray, y: np.ndarray) -> np.ndarray:
-        """The lie of the land: flat where the cast stands, and rolling away behind them."""
-        far = np.maximum(0, y - 1.0)
-        p = np.stack([x, 0 * x, y], axis=1).astype(F)
-        z = 0.02 * noise(p, 1.6, 3, 3) + self.land.roll * np.minimum(1, far / 9) * (1.5 * noise(p, 0.16, 5, 3) + 0.4) * 0.9
-        return z - 0.0006 * far**2 * (1 - 0.4 * self.land.roll)
-
-    def _ground(self) -> None:
-        land, light = self.land, self.light
-        steps = 260
-        u = np.linspace(-1, 1, steps + 1)
-        x, y = np.meshgrid(np.sign(u) * np.abs(u) ** 1.7 * 46, -7.5 + np.linspace(0, 1, steps + 1) ** 2 * 110, indexing="ij")
-        x, y = x.ravel(), y.ravel()
-        z = self.height(x, y)
-        i, j = np.meshgrid(np.arange(steps), np.arange(steps), indexing="ij")
-        a = (i * (steps + 1) + j).ravel()
-        mesh = bpy.data.meshes.new("ground")
-        mesh.from_pydata(np.stack([x, y, z], axis=1).tolist(), [], np.stack([a, a + steps + 1, a + steps + 2, a + 1], axis=1).tolist())
-        mesh.shade_smooth()
-        m = bpy.data.materials.new("ground")
-        m.use_nodes = True
-        t = Nodes(m.node_tree)
-        skin = m.node_tree.nodes["Principled BSDF"]
-        where = t.add("ShaderNodeTexCoord").outputs["Object"]
-        patch = t.add("ShaderNodeTexNoise", {"Vector": where, "Scale": 0.5, "Detail": 6.0}).outputs[0]
-        colour = t.mix(t.add("ShaderNodeMapRange", {0: patch, 1: 0.35, 2: 0.65}).outputs[0], rgb(land.colours[0]), rgb(land.colours[1]))
-        if land.wet:  # Open water: small waves on bigger ones.
-            colour = t.mix(1.0, colour, (0.7, 0.8, 0.85, 1), "MULTIPLY")
-            skin.inputs["Roughness"].default_value, skin.inputs["IOR"].default_value = 0.06, 1.33
-            swell = [t.maths("MULTIPLY", t.add("ShaderNodeTexNoise", {"Vector": where, "Scale": s, "Detail": 4.0, "Distortion": 0.6}).outputs[0], p) for s, p in ((0.9, 1.0), (3.4, 0.34), (11.0, 0.1))]
-            t.put(skin.inputs["Normal"], t.add("ShaderNodeBump", {"Strength": 1.0, "Distance": 0.22, "Height": t.maths("ADD", t.maths("ADD", swell[0], swell[1]), swell[2])}))
-        else:
-            size = {"asphalt": 0.9, "regolith": 0.55}.get(land.surface, 0.8)
-            look = t.add("ShaderNodeSeparateColor", {0: t.add("ShaderNodeTexImage", {0: t.add("ShaderNodeVectorMath", {0: where, 1: (size, size, 0)}, operation="MULTIPLY").outputs[0]}, image=picture(land.surface)).outputs[0]})
-            tone = t.maths("MULTIPLY", look.outputs[0], 2.0)
-            colour = t.mix(1.0, colour, t.add("ShaderNodeCombineColor", {0: tone, 1: tone, 2: tone}).outputs[0], "MULTIPLY")
-            skin.inputs["Roughness"].default_value = 0.92
-            t.put(skin.inputs["Normal"], t.add("ShaderNodeBump", {"Strength": 0.9, "Distance": 0.05, "Height": look.outputs[1]}))
-        t.put(skin.inputs["Base Color"], colour)
-        # Far away, the air takes over.
-        haze = t.maths("SUBTRACT", 1.0, t.maths("EXPONENT", t.maths("MULTIPLY", t.maths("MAXIMUM", t.maths("SUBTRACT", t.add("ShaderNodeCameraData").outputs["View Distance"], 14.0), 0.0), -0.017)))
-        if light is not SPACE:
-            t.put(m.node_tree.nodes["Material Output"].inputs[0], t.add("ShaderNodeMixShader", {0: haze, 1: skin, 2: t.add("ShaderNodeEmission", {0: rgb(light.air), 1: 0.95 if not light.night else 0.5})}))
-        mesh.materials.append(m)
-        self.scene.collection.objects.link(bpy.data.objects.new("ground", mesh))
-
-    def shape(self, name: str, pose: str, hero: bool) -> tuple:
-        key = (name, pose)
-        if key not in self.shapes:
-            s = read(name, pose)
-            mesh = mesh_of(f"{name}-{pose}", s)
-            thick, most = ((90000, 150000) if hero else (36000, 40000))
-            if self.draft:
-                thick, most = thick * 0.4, most // 3
-            self.shapes[key] = (mesh, coat_of(f"{name}-{pose}-hair", s, thick, most), mesh["low"], mesh["tall"])
-        return self.shapes[key]
-
-    def put(self, name: str, x: float, near: float, tall: float, yaw: float = 0, pose: str = "a", lift: float = 0, tilt: float = 0, hero: bool = False) -> None:
-        """Stands a model on the set. `near` is how far it is towards the camera."""
-        mesh, hair, low, height = self.shape(name, pose, hero)
-        k = tall / height
-        z = lift + float(self.height(np.array([x], F), np.array([-near], F))[0]) - (max(low, 0) * k if low > 0 or lift else 0)
-        for thing_ in (mesh, hair):
-            if thing_ is None:
-                continue
-            thing = bpy.data.objects.new(name, thing_)
-            thing.scale = (k, k, k)
-            thing.location = (x, -near, z)
-            thing.rotation_euler = (0, math.radians(tilt), math.radians(yaw))
-            self.scene.collection.objects.link(thing)
-
-    def lawn(self, clear: list[tuple[float, float, float]], dense: float = 1.0) -> None:
-        """Real blades of grass, tens of thousands of them, shorter round everybody's feet."""
-        land = self.land
-        if not land.grass:
-            return
-        g = self.dice
-        count = int((60000 if not self.draft else 26000) * dense)
-        y = -5.2 + 11 * g.random(count) ** 1.25
-        x = g.uniform(-1, 1, count) * (1.5 + 0.34 * (y + 6.0))
-        patch = noise(np.stack([x, 0 * x, y], axis=1).astype(F), 1.3, 9, 3)
-        keep = g.random(count) < 0.72 + 1.2 * patch
-        x, y, patch = x[keep], y[keep], patch[keep]
-        n = len(x)
-        room = np.ones(n)
-        for cx, near, r in clear:
-            room = np.minimum(room, 0.3 + 0.7 * np.clip((np.hypot(x - cx, y + near) - r * 0.35) / (r * 0.8), 0, 1))
-        tall = g.uniform(*land.tall, n) * (1 + 0.8 * patch) * room
-        turn_, face = g.uniform(0, 2 * math.pi, n), g.uniform(0, math.pi, n)
-        lean = g.uniform(0.15, 0.8, n) * tall
-        wide = g.uniform(0.0028, 0.0062, n)
-        z = self.height(x, y)
-        rows, joints = [], 5
-        for q in range(joints):
-            up = q / (joints - 1)
-            w = wide * (1 - up**2.2)
-            for s in (-1, 1):
-                rows.append(np.stack([x + np.cos(turn_) * lean * up**1.8 + np.cos(face) * w * s, y + np.sin(turn_) * lean * up**1.8 + np.sin(face) * w * s, z - 0.006 + tall * (up - 0.24 * up**2.6 * lean / np.maximum(tall, 1e-4))], axis=1))
-        v = np.stack(rows, axis=1).reshape(-1, 3)
-        k = joints * 2
-        faces = np.array([(q * 2, q * 2 + 1, q * 2 + 3, q * 2 + 2) for q in range(joints - 1)])
-        f = (np.arange(n)[:, None, None] * k + faces[None]).reshape(-1, 4)
-        hue = np.array([rgb(h)[:3] for h in land.grass])[g.integers(0, len(land.grass), n)] * g.uniform(0.7, 1.3, (n, 1))
-        dead = g.random(n) < 0.07
-        hue[dead] = np.array(rgb("#b09c60")[:3])
-        up = np.repeat(np.linspace(0, 1, joints), 2)[None, :, None]
-        paint = np.ones((n * k, 4), F)
-        paint[:, :3] = (hue[:, None] * (0.45 + 0.75 * up)).reshape(-1, 3)
-        mesh = bpy.data.meshes.new("lawn")
-        mesh.from_pydata(v.tolist(), [], f.tolist())
-        mesh.attributes.new("shade", "FLOAT_COLOR", "POINT").data.foreach_set("color", paint.ravel())
-        mesh.shade_smooth()
-        m = bpy.data.materials.new("blades")
-        m.use_nodes = True
-        t = Nodes(m.node_tree)
-        skin = m.node_tree.nodes["Principled BSDF"]
-        shade = attribute(t, "shade").outputs["Color"]
-        t.put(skin.inputs["Base Color"], shade)
-        skin.inputs["Roughness"].default_value = 0.42
-        soak = t.add("ShaderNodeBsdfTranslucent", {"Color": t.mix(1.0, shade, (1.0, 1.0, 0.5, 1), "MULTIPLY")})
-        t.put(m.node_tree.nodes["Material Output"].inputs[0], t.add("ShaderNodeMixShader", {0: 0.42, 1: skin, 2: soak}))
-        mesh.materials.append(m)
-        self.scene.collection.objects.link(bpy.data.objects.new("lawn", mesh))
-
-    def woods(self, names: tuple[str, ...], count: int, tall: tuple[float, float] = (2.4, 4.4)) -> None:
-        """Trees along the hills, out of focus."""
-        g = self.dice
-        for i in range(count):
-            y = 9 + 34 * g.random() ** 1.4
-            self.put(names[i % len(names)], float(g.uniform(-1, 1) * (3 + y * 0.42)), -float(y), float(g.uniform(*tall)), float(g.uniform(0, 360)))
-
-    def shoot(self, to: Path) -> None:
-        self.scene.render.filepath = str(to)
-        self.scene.render.image_settings.file_format = "PNG"
-        bpy.ops.render.render(write_still=True)
+# --- the picture ---------------------------------------------------------------------------------
 
 
 def develop(shot: Path) -> "Image.Image":  # noqa: F821
@@ -645,31 +388,3 @@ def develop(shot: Path) -> "Image.Image":  # noqa: F821
     grey = a @ np.array([0.2126, 0.7152, 0.0722], F)
     a = grey[..., None] + (a - grey[..., None]) * 1.1
     return Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
-
-
-# --- the icon -----------------------------------------------------------------------------------
-
-
-def make_icon(draft: bool) -> None:
-    """The picture for phones and tabs: the rooster's sun, coming up out of a meadow."""
-    from PIL import Image
-
-    s = Studio(MORNING, MEADOW, draft, (640, 640), 15.5)
-    s.look((0, 0, 0.98), 7.9, 0.8)
-    s.put("sun-awake", 0, 0.0, 1.62, 0, "a", 0.16, hero=True)
-    s.lawn([(0, 0.4, 0.4)])
-    for name, x, near, tall in (("daisy", -0.72, 0.9, 0.3), ("poppy", 0.76, 0.95, 0.32), ("daisy", 0.5, 1.2, 0.24), ("poppy", -0.95, 0.6, 0.3), ("daisy", 0.98, 0.5, 0.28)):
-        s.put(name, x, near, tall, x * 90)
-    s.woods(("tree-round", "tree-oak"), 24)
-    shot = Path(tempfile.gettempdir()) / "popalong-icon.png"
-    s.shoot(shot)
-    icon = develop(shot)
-    if draft:
-        return icon.save(HERE / ".raw/photos/icon.webp")
-    for size in (512, 192, 180):
-        icon.resize((size, size), Image.LANCZOS).save(ROOT / f"public/icon-{size}.png", optimize=True)
-    print("icon", flush=True)
-
-
-if __name__ == "__main__":
-    make_icon("--draft" in sys.argv)

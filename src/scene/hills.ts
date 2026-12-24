@@ -78,10 +78,10 @@ export interface Range {
   readonly detail: number;
 }
 
-export const landOf = (ground: SetDef['ground']): Land => LANDS[ground] ?? GRASSY;
+const landOf = (ground: SetDef['ground']): Land => LANDS[ground] ?? GRASSY;
 
 /** A line of hills: worn slopes with woods on them, fading into the air the further off they are. */
-export function hillRange({ land, halfWidth, tall, thick, at, seed, rolls, tree, air: airColour, haze, light = '#ffffff', detail }: Range): BufferGeometry {
+function hillRange({ land, halfWidth, tall, thick, at, seed, rolls, tree, air: airColour, haze, light = '#ffffff', detail }: Range): BufferGeometry {
   const width = halfWidth;
   const air = painted(airColour);
   const glow = painted(light);
