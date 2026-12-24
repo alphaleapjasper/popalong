@@ -542,3 +542,140 @@ def horse() -> Model:
     m.pose("a", neck=(4, 0, 0))
     m.pose("b", neck=(-14, 0, 0), head=(-14, 0, 0), tail1=(-14, 10, 0))
     return m
+
+
+# --- small things, and the sea -------------------------------------------------------------------
+
+
+@toy
+def butterfly() -> Model:
+    """A monarch, scanned by the library of Virginia Tech from one in its collection."""
+    m = Model("butterfly", yaw=0)
+    p = pelt(m, "butterfly", [("body", ""), ("torso", "trunk"), ("head", "front"), ("wingL", "left"), ("wingR", "right")], Mat("#ffffff", rough=0.7, fuzz=0.35, stuff="leaf"), bones={"trunk": (0, 0.45, 0), "front": (0, 0.58, 0), "left": (0.03, 0.5, 0), "right": (-0.03, 0.5, 0)})
+    slim = np.abs(p.v[:, 0]) < 0.045 + 0.03 * (np.abs(p.v[:, 1] - 0.5) < 0.12)
+    p.belong("left", ~slim & (p.v[:, 0] > 0)).belong("right", ~slim & (p.v[:, 0] < 0)).belong("front", slim & (p.v[:, 1] > 0.575))
+    p.grade((1.06, 0.9, 0.72), 1.3)
+    p.long = np.where(slim, 0.012, 0)
+    for s in (1, -1):
+        m.solid("head", Mat("#1a1412", rough=0.5, fuzz=0), rod([(s * 0.012, 0.61, 0.0), (s * 0.05, 0.72, 0.03), (s * 0.1, 0.8, 0.045)], [0.0035, 0.003, 0.0065], 6, 9))
+    m.pose("a", wingL=(0, 22, 0), wingR=(0, -22, 0))
+    m.pose("b", wingL=(0, -34, 8), wingR=(0, 34, -8))
+    m.traits["flutters"] = 9
+    return m
+
+
+@toy
+def turtle() -> Model:
+    """A hawksbill, scanned by the Auckland Museum from a real one."""
+    m = Model("turtle", yaw=48)
+    groups = [("body", ""), ("torso", "hips"), ("neck", "neck"), ("neck.head", "head"), ("armL", "armL"), ("armR", "armR"), ("legL", "legL"), ("legR", "legR")]
+    p = pelt(m, "turtle", groups, Mat("#ffffff", rough=0.42, fuzz=0, stuff="leather"), scale=0.42)
+    p.grade((2.1, 1.75, 1.25), 0.95)
+    p.bare(p.pull("neck|head|arm|leg") > 0.5, Mat("#ffffff", rough=0.4, fuzz=0, stuff="scales"))
+    # Flippers for swimming with: the real one had folded them away.
+    skin_ = Mat("#6c5a3c", rough=0.4, fuzz=0, stuff="scales")
+    for s, t in LR:
+        flip = m.clay(k=0.02, detail=90, tris=1800, joint=0.02)
+        a = vec((s * 0.3, 0.09, 0.36))
+        flip.slab(f"arm{t}", tuple(a + vec((s * 0.24, -0.02, -0.1))), blob([(-0.26, 0.05), (-0.05, 0.11), (0.2, 0.03), (0.34, -0.1), (0.3, -0.15), (0.1, -0.07), (-0.1, -0.06), (-0.26, -0.06)]) * vec((s, 1, 1))[:2], 0.012, skin_, rot=(-84, 0, s * -8), puff=0.02)
+        flip.weather(0.004, 26, 3, 3, True)
+    mine = p.v[p.pull("head") > 0.5]
+    nose = mine[mine[:, 2].argmax()]
+    spots = [p.v[np.argmin(np.linalg.norm(p.v - (nose + vec((s * 0.055, 0.005, -0.075))), axis=1))] for s in (1, -1)]
+    look(m, p, iris="#1c1410", white="#1c1410", pupil=50, ring=80, lid=hide("#4c4030", 0.5), at=[(*q, 0.017) for q in spots], ways=[(1, 0.15, 0.4), (-1, 0.15, 0.4)], looks=("open", "soft"))
+    m.pose("b", neck=(-8, 0, 0), head=(-6, 0, 6), armL=(0, 0, 34), armR=(0, 0, -34), body=(-8, 0, 0))
+    m.traits["quad"] = 1
+    m.traits["swims"] = 1
+    return m
+
+
+@toy
+def crab() -> Model:
+    """After the scan of a real one shared by nebulousflynn. The eyes on stalks are new."""
+    m = Model("crab", yaw=14)
+    p = pelt(m, "crab", [("body", ""), ("torso", "shell"), ("head", "face"), ("armL", "left"), ("armR", "right")], Mat("#ffffff", rough=0.34, fuzz=0, stuff="leather"), scale=0.62, bones={"shell": (0, 0.42, 0), "face": (0, 0.46, 0.1), "left": (0.24, 0.44, 0.1), "right": (-0.24, 0.44, 0.1)})
+    claws_ = p.v[:, 2] > 0.13
+    p.belong("left", claws_ & (p.v[:, 0] > 0.0)).belong("right", claws_ & (p.v[:, 0] <= 0.0))
+    p.grade((1.02, 0.62, 0.42), 1.25)
+    p.tint(smooth(p.n[:, 1], 0.2, 0.9) * (np.abs(p.v[:, 0]) < 0.32) * ~claws_, "#8c2c18", 0.6)
+    for s, t in LR:  # Eyes on stalks.
+        stalk = m.bone(f"ear{t}", (s * 0.07, 0.46, 0.13), "body")
+        m.solid(stalk, Mat("#a84c28", rough=0.4, fuzz=0, stuff="leather"), rod([(s * 0.07, 0.44, 0.12), (s * 0.085, 0.55, 0.15)], [0.017, 0.013], 9, 4))
+        m.solid(stalk, Mat("#0c0a08", rough=0.05, fuzz=0), sphere((0.024, 0.028, 0.024), 18).moved((s * 0.087, 0.57, 0.155)))
+        m.solid(stalk, GLINT, sphere(0.004, 6).moved((s * 0.087 - 0.007, 0.582, 0.175)))
+    m.pose("b", armL=(-18, -14, 0), armR=(-26, 14, 0), body=dict(t=(0, 0.03, 0)))
+    m.traits["blinks"] = []
+    m.traits["quad"] = 1
+    return m
+
+
+@toy
+def seahorse() -> Model:
+    """Scanned by rigsters from a real one."""
+    m = Model("seahorse", yaw=-62)
+    p = pelt(m, "seahorse", [("body", ""), ("torso", "trunk"), ("head", "front"), ("tail1", "curl")], Mat("#ffffff", rough=0.5, fuzz=0, stuff="scales"), bones={"trunk": (0, 0.55, 0), "front": (0, 0.8, 0), "curl": (0, 0.42, 0)})
+    p.belong("front", p.v[:, 1] > 0.8).belong("curl", p.v[:, 1] < 0.42)
+    for k in range(len(p.v)):  # Soft joints.
+        y = p.v[k, 1]
+        if 0.74 < y < 0.86:
+            t = (y - 0.74) / 0.12
+            p.weight[k] = [1 - t, t, 0]
+        elif 0.34 < y < 0.5:
+            t = (0.5 - y) / 0.16
+            p.weight[k] = [1 - t, 0, t]
+    green = p.rgb[:, 1] > p.rgb[:, 0]
+    p.tint(green * 1.0, "#b8843c")
+    p.grade((1.12, 0.8, 0.44), 1.2)
+    p.tint(smooth(noise(p.v, 16, 3), 0.05, 0.35), "#c05c1c", 0.5)
+    m.traits["swims"] = 1
+    m.pose("b", head=(0, 0, 10), tail1=(0, 0, -18))
+    return m
+
+
+# --- dinosaurs -----------------------------------------------------------------------------------
+
+DINO_BONES = [
+    ("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("head.jaw", "jaw"), ("armL", "armL"), ("armR", "armR"),
+    ("legL", "legL$"), ("legL.kneeL", "legL"), ("legR", "legR$"), ("legR.kneeR", "legR"), ("tail1", "tail2?$"), ("tail1.tail2", "tail"),
+]
+
+
+def _on_skin(p: Pelt, x: float, y: float, z: float, r: float) -> list[tuple[float, float, float, float]]:
+    """A pair of eyes, put on the skin nearest to where they should be."""
+    return [(*p.v[np.argmin(np.linalg.norm(p.v - vec((s * x, y, z)), axis=1))], r) for s in (1, -1)]
+
+
+@toy
+def trex() -> Model:
+    """After the Tyrannosaurus by PAndras."""
+    m = Model("trex", yaw=48)
+    p = pelt(m, "trex", DINO_BONES, Mat("#ffffff", rough=0.56, fuzz=0, stuff="scales"))
+    m.traits["quad"] = 1
+    p.grade((1.5, 1.4, 1.2), 1.06)
+    p.tint(smooth(p.n[:, 1], 0.1, 0.8) * smooth(noise(p.v * vec((1, 0.5, 1)), 6, 4), -0.02, 0.25) * (1 - p.pull("jaw")), "#3c3020", 0.62)
+    bony = (p.rgb.min(axis=1) > 0.62) & (p.pull("head|jaw") > 0.5)
+    pink = (p.rgb[:, 0] > p.rgb[:, 1] * 1.45) & (p.pull("head|jaw") > 0.5) & (p.v[:, 1] < 0.74)
+    p.bare(bony, IVORY).bare(pink, Mat("#ffffff", rough=0.24, fuzz=0, stuff="leather"))
+    look(m, p, iris="#d09a20", pupil=15, ring=66, lid=Mat("#4c3c28", rough=0.5, fuzz=0, stuff="scales"), rim=Mat("#2c2014", rough=0.5, fuzz=0), at=_on_skin(p, 0.08, 0.815, 1.12, 0.021), ways=[(1, 0.05, 0.55), (-1, 0.05, 0.55)], looks=("open", "cross"), deep=0.15)
+    m.pose("a", jaw=(-20, 0, 0), neck=(4, 0, 0))
+    m.pose("b", neck=(-12, 0, 0), head=(-10, 0, 0), jaw=(4, 0, 0), armL=(-16, 0, 14), armR=(-16, 0, -14), tail1=(0, 14, 0), tail2=(0, 12, 0))
+    return m
+
+
+@toy
+def stegosaurus() -> Model:
+    """After the Stegosaurus by PAndras."""
+    m = Model("stegosaurus", yaw=54)
+    groups = [("legFL", "armL$"), ("legFL.kneeFL", "armL"), ("legFR", "armR$"), ("legFR.kneeFR", "armR"), ("legBL", "legL$"), ("legBL.kneeBL", "legL"), ("legBR", "legR$"), ("legBR.kneeBR", "legR")]
+    p = pelt(m, "stegosaurus", [g for g in DINO_BONES if g[0].split(".")[-1] not in ("armL", "armR", "legL", "legR", "kneeL", "kneeR", "jaw")] + groups, Mat("#ffffff", rough=0.6, fuzz=0, stuff="scales"))
+    m.traits["quad"] = 1
+    plate = smooth(p.rgb[:, 0] - p.rgb[:, 1], 0.02, 0.09) * (p.v[:, 1] > 0.5)
+    first = p.rgb.copy()
+    light = np.clip((first @ vec((0.35, 0.4, 0.25))) / 0.2, 0.55, 1.5)[:, None]
+    p.rgb = np.array(Mat("#6c6a44").rgb, dtype=F) * light * (0.94 + 0.3 * noise(p.v, 10, 3))[:, None]
+    p.tint(smooth(-p.n[:, 1], -0.1, 0.7) * (1 - plate), "#a89c6c", 0.75).tint(smooth(noise(p.v * vec((1, 0.5, 1)), 7, 6), 0.05, 0.3) * smooth(p.n[:, 1], -0.2, 0.5) * (1 - plate), "#3c3c24", 0.6)
+    p.tint(plate, "#a4552c", 0.95).tint(plate * smooth(noise(p.v, 12, 2), -0.05, 0.25), "#6c2c18", 0.6)
+    p.bare(plate > 0.5, Mat("#ffffff", rough=0.5, fuzz=0, stuff="leather"))
+    look(m, p, iris="#c08a2c", pupil=18, ring=66, lid=Mat("#4c4a30", rough=0.5, fuzz=0, stuff="scales"), rim=Mat("#24200f", rough=0.5, fuzz=0), at=_on_skin(p, 0.07, 0.44, 0.945, 0.0155), ways=[(1, 0.05, 0.4), (-1, 0.05, 0.4)], looks=("open", "soft"), deep=0.15)
+    m.pose("b", neck=(-12, 0, 0), head=(-8, 0, 6), tail1=(0, 28, 0), tail2=(-8, 26, 0))
+    return m

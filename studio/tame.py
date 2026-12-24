@@ -132,6 +132,8 @@ class Paint:
         self.image, self.flat = None, np.array([0.5, 0.5, 0.5], dtype=np.float32)
         node = next((n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if material and material.use_nodes else None
         if not node:
+            if material and material.node_tree and (picture := next((n for n in material.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None)):
+                self.image = self.load(picture.image, size)
             return
         self.flat = np.array(node.inputs["Base Color"].default_value[:3], dtype=np.float32) ** (1 / 2.2)
         seen, todo = set(), [node.inputs["Base Color"]]
@@ -289,9 +291,22 @@ def main() -> None:
     size, middle = fitted(v[seen], trailing[seen])
     v = (v - middle) / size
 
-    # Fewer triangles, spent where the shape needs them.
+    # Every point's own way out. Points that were split along the seams of the pictures belong together.
+    whose = np.concatenate(parts)
+    face_n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    smooth = np.zeros_like(v)
+    for k in range(3):
+        np.add.at(smooth, f[:, k], face_n)
+    _, same = np.unique(np.round(v / 0.0004).astype(np.int64), axis=0, return_inverse=True)
+    pooled = np.zeros((same.max() + 1, 3), dtype=np.float32)
+    np.add.at(pooled, same.ravel(), smooth)
+    smooth = pooled[same.ravel()]
+    smooth /= np.linalg.norm(smooth, axis=1, keepdims=True) + 1e-9
+
+    # Fewer triangles, spent where the shape needs them, and the pattern of the coat.
+    raised = v + smooth * (rgb @ np.array([0.3, 0.6, 0.1], dtype=np.float32))[:, None] * spec.relief if spec.relief else v
     mesh = bpy.data.meshes.new("all")
-    mesh.from_pydata(v.tolist(), [], f.tolist())
+    mesh.from_pydata(raised.tolist(), [], f.tolist())
     o = bpy.data.objects.new("all", mesh)
     scene.collection.objects.link(o)
     bpy.context.view_layer.objects.active = o
@@ -311,22 +326,11 @@ def main() -> None:
     nf = np.array([t.vertices for t in thin.loop_triangles], dtype=np.int64)
 
     # Everything else is looked up on the real animal, at the nearest place on its skin.
-    tree = BVHTree.FromPolygons(v.tolist(), f.tolist())
+    tree = BVHTree.FromPolygons(raised.tolist(), f.tolist())
     normal, colour, weight, part = np.zeros_like(nv), np.zeros_like(nv), np.zeros((len(nv), w.shape[1]), dtype=np.float32), np.zeros(len(nv), dtype=np.uint8)
-    whose = np.concatenate(parts)
-    face_n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
-    smooth = np.zeros_like(v)
-    for k in range(3):
-        np.add.at(smooth, f[:, k], face_n)
-    # Points that were split along the seams of the pictures belong together.
-    _, same = np.unique(np.round(v / 0.0004).astype(np.int64), axis=0, return_inverse=True)
-    pooled = np.zeros((same.max() + 1, 3), dtype=np.float32)
-    np.add.at(pooled, same.ravel(), smooth)
-    smooth = pooled[same.ravel()]
-    smooth /= np.linalg.norm(smooth, axis=1, keepdims=True) + 1e-9
     for i, p in enumerate(nv):
         at, _, face, _ = tree.find_nearest(Vector(p))
-        a, b, c = (v[f[face, k]] for k in range(3))
+        a, b, c = (raised[f[face, k]] for k in range(3))
         n = np.cross(b - a, c - a)
         area = n @ n + 1e-20
         q = np.array(at) - a
@@ -338,6 +342,8 @@ def main() -> None:
         if np.linalg.norm(normal[i]) < 0.3:  # On a sharp edge the two sides cancel out.
             normal[i] = n / math.sqrt(area)
         part[i] = whose[f[face, 0]]
+        if spec.relief:  # Laid flat again.
+            nv[i] = s @ v[f[face]]
     normal /= np.linalg.norm(normal, axis=1, keepdims=True) + 1e-9
     weight /= weight.sum(axis=1, keepdims=True) + 1e-9
     pick = np.argsort(-weight, axis=1)[:, :6]

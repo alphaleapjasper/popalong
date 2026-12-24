@@ -20,7 +20,7 @@ export const feelBook: BookDef = {
       puppets: [
         { id: 'elephant', art: 'elephant-happy', name: 'Happy elephant', x: -0.16, z: 0.5, h: 1.6, move: 'hop', sound: 'elephant', word: 'Tra-la-la!', say: 'name-happy' },
         { id: 'ball', art: 'ball', name: 'Beach ball', x: 0.52, z: 0.7, h: 1.0, move: 'hop', sound: 'bounce', word: 'Boing!' },
-        { id: 'butterfly', art: 'butterfly', name: 'Orange butterfly', x: -0.62, z: 0.3, h: 0.8, lift: 0.9, move: 'fly', sound: 'butterfly', word: 'Flutter!' },
+        { id: 'butterfly', art: 'butterfly', name: 'Orange butterfly', x: -0.62, z: 0.3, h: 0.45, lift: 0.9, move: 'fly', sound: 'butterfly', word: 'Flutter!' },
       ],
     },
     {

@@ -434,12 +434,15 @@ def _lion(name: str, found: str, looks: tuple[str, str], yaw: float = 50) -> tup
     ears = p.pull("Orelha")
     # The mane: from just behind the face, over the neck and shoulders, and down the chest.
     chest = p.at("Pescoco1")
-    front = np.clip(1 - np.linalg.norm((p.v - (chest + vec((0, -0.16, 0.06)))) * vec((1, 0.8, 1)), axis=1) / 0.27, 0, 1)
+    # Lying down he is drawn larger than standing up, and so is every hair.
+    k = float(np.linalg.norm(p.eyes[0, :3] - p.eyes[1, :3])) / 0.096
+    sits = found == "lion-sit"
+    front = np.clip(1 - np.linalg.norm((p.v - (chest + vec((0, -0.13 if sits else -0.16, 0.06)) * k)) * vec((1, 0.8, 1)), axis=1) / ((0.2 if sits else 0.27) * k), 0, 1)
     mane = np.clip(p.pull("Pescoco") + smooth(front, 0, 0.4) + face * smooth(-along, -0.26, 0.02), 0, 1) * (1 - ears) * (1 - p.pull("Braco|Antebraco|Mao") * 0.85)
     mane[whisker] = 0
     inner = np.clip(p.pull("Cabeca|Maxilar"), 0, 1)
-    p.long = np.where(mane > 0.02, 0.012 + mane * (0.185 - 0.105 * inner), p.long)
-    p.v = p.v + p.n * (mane * (0.055 - 0.02 * inner))[:, None]
+    p.long = np.where(mane > 0.02, 0.012 + mane * (0.185 - 0.105 * inner) * k * (0.72 if sits else 1), p.long)
+    p.v = p.v + p.n * (mane * (0.055 - 0.02 * inner) * k)[:, None]
     away = unit((p.v - (head + chest) / 2) * vec((1, 1, 0.2)))
     p.lie = np.where(mane[:, None] > 0.05, away * 0.55 + vec((0, -0.5, -0.42)), p.lie)
     p.tint(mane * 0.85, "#94683a").tint(smooth(mane, 0.3, 1) * smooth(noise(p.v, 5, 3) * 0.12 - (p.v[:, 1] - head[1]) * 1.3 - along * 0.5, 0.02, 0.5), "#36241a", 0.9)

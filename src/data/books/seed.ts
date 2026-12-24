@@ -65,7 +65,7 @@ export const seedBook: BookDef = {
         { id: 'sunflower', art: 'sunflower', name: 'Yellow sunflower', x: 0.18, z: 0.34, h: 2.15, move: 'wiggle', sound: 'sunflower', word: 'Ta-da!', say: 'name-flower' },
         { id: 'gardener', art: 'gardener-seeds', name: 'Girl with seeds', x: -0.46, z: 0.58, h: 1.4, move: 'hop', sound: 'seeds', word: 'New seeds!', say: 'name-seeds' },
         { id: 'bee', art: 'bee', name: 'Bee', x: 0.62, z: 0.5, h: 0.7, lift: 0.75, flip: true, move: 'fly', sound: 'bee', word: 'Bzzz!' },
-        { id: 'bird', art: 'bluebird', name: 'Blue bird', x: 0.66, z: 0.82, h: 0.75, flip: true, move: 'hop', sound: 'bluebird', word: 'Tweet!' },
+        { id: 'bird', art: 'bluebird', name: 'Blue bird', x: 0.66, z: 0.82, h: 0.5, flip: true, move: 'hop', sound: 'bluebird', word: 'Tweet!' },
       ],
     },
   ],

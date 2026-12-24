@@ -28,6 +28,8 @@ class Beast:
     tail: str = ""
     #: How many points across the picture of the coat is made before it is looked at.
     detail: int = 1024
+    #: How far bright parts of the coat are raised while it is made simpler, so that a pattern on a flat skin is not lost.
+    relief: float = 0
     #: The objects that are its eyes: only their places are kept, for the studio's own eyes, which can blink.
     eyes: str = ""
     #: How many points each eyeball has, when they are loose pieces of the same object as the skin.
@@ -120,6 +122,21 @@ FLAMINGO = dict(against="hips|neck|head", drop="", bones=(
 ))
 
 BEASTS: dict[str, Beast] = {
+    "trex": Beast(tris=15000, detail=2048, relief=0.03, tail="tail", against="hips|spine|neck|head|jaw", bones=(
+        ("hips", ((0, 0.78, -0.3), (0, 0.78, 0.1))), ("spine<hips", ((0, 0.78, 0.1), (0, 0.74, 0.55))), ("neck<spine", ((0, 0.74, 0.65), (0, 0.8, 0.9))), ("head<neck", ((0, 0.82, 0.98), (0, 0.8, 1.42))), ("jaw<head", ((0, 0.7, 1.06), (0, 0.52, 1.34))),
+        ("tail<hips", ((0, 0.76, -0.4), (0, 0.8, -0.75), (0, 0.86, -1.1), (0, 0.95, -1.46))), ("arm*<spine", ((0.15, 0.62, 0.7), (0.17, 0.53, 0.82))),
+        ("legL<hips", ((0.2, 0.66, 0.0), (0.24, 0.48, 0.2), (0.24, 0.2, 0.17), (0.26, 0.03, 0.4))), ("legR<hips", ((-0.2, 0.66, -0.02), (-0.22, 0.42, 0.05), (-0.24, 0.22, -0.16), (-0.26, 0.03, 0.04))),
+    )),
+    "stegosaurus": Beast(tris=14000, detail=2048, relief=0.02, tail="tail", against="hips|neck|head", bones=(
+        ("hips", ((0, 0.55, -0.25), (0, 0.52, 0.3))), ("neck<hips", ((0, 0.42, 0.55), (0, 0.42, 0.84))), ("head<neck", ((0, 0.42, 0.9), (0, 0.36, 1.12))), ("tail<hips", ((0, 0.5, -0.45), (0, 0.5, -0.8), (0, 0.52, -1.15))),
+        ("arm*<hips", ((0.18, 0.36, 0.32), (0.2, 0.15, 0.28), (0.2, 0.02, 0.36))), ("leg*<hips", ((0.18, 0.4, -0.12), (0.2, 0.18, -0.17), (0.2, 0.02, -0.1))),
+    )),
+    "butterfly": Beast(tris=14000, detail=2048, relief=0.05),
+    "turtle": Beast(tris=13000, keep=r"Object_[234]$", detail=2048, relief=0.05, against="hips|neck|head", bones=(
+        ("hips", ((0, 0.4, -1.2), (0, 0.42, 0.8))), ("neck<hips", ((0, 0.45, 0.95), (0, 0.6, 1.3))), ("head<neck", ((0, 0.76, 1.46), (0.02, 0.86, 1.76))),
+        ("arm*<hips", ((0.86, 0.2, 0.86), (1.08, 0.14, 0.2))), ("leg*<hips", ((0.6, 0.3, -1.3), (0.76, 0.28, -1.58))),
+    )),
+    "crab": Beast(tris=9000, tip=9, relief=0.02), "seahorse": Beast(tris=9000, detail=2048, relief=0.02), "starfish": Beast(tris=5000, relief=0.03),
     "horse": Beast(tris=9500, keep="Horse", detail=2048, tail="tail", against="hips|spine|neck|head", bones=(
         ("hips", ((0, 0.68, -0.42), (0, 0.68, -0.1))), ("spine<hips", ((0, 0.66, -0.1), (0, 0.66, 0.2))), ("neck<spine", ((-0.01, 0.68, 0.24), (-0.02, 0.84, 0.42))), ("head<neck", ((-0.02, 0.91, 0.47), (-0.02, 0.73, 0.62))),
         ("armL<spine", ((0.07, 0.55, 0.19), (0.08, 0.26, 0.2), (0.09, 0.12, 0.05), (0.09, 0.06, 0))), ("armR<spine", ((-0.08, 0.55, 0.2), (-0.08, 0.3, 0.14), (-0.06, 0.1, 0.18), (-0.05, 0.02, 0.23))),

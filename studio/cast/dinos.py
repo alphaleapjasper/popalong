@@ -94,15 +94,6 @@ def _theropod(name: str, skin: Mat, dark: Mat, pale: Mat, *, small: bool = False
 
 
 @toy
-def trex() -> Model:
-    skin, dark, pale = scaly("#6c6638", 0.46), scaly("#33301c", 0.46), scaly("#b8a874", 0.5)
-    b = _theropod("trex", skin, dark, pale, open_=27)
-    _spine(b.c, b.m, 0.12, -0.66, 26, 0.026, dark)
-    b.m.pose("b", head=(-16, 0, 0), armL=(-20, 0, 24), armR=(-20, 0, -24), legR=(-20, 0, 0), tail1=(0, 16, 0), tail2=(0, 14, 0))
-    return b.m
-
-
-@toy
 def baby_rex() -> Model:
     """A chick of a tyrannosaur, still in its down."""
     down, dark, pale = coat("#7c6a40", 0.03), coat("#3c321f", 0.03), coat("#c8b88c", 0.028)
@@ -362,58 +353,6 @@ def brachiosaurus() -> Model:
     m.only("b", twig)
     m.pose("a", neck=(10, 0, 0))
     m.pose("b", neck=(-14, 0, 0), head=(8, 0, 0), tail1=(0, 18, 0), tail2=(0, 18, 0))
-    return m
-
-
-@toy
-def stegosaurus() -> Model:
-    skin, dark, pale = scaly("#6a6c40", 0.55), scaly("#3a3c22", 0.55), scaly("#b8aa78", 0.55)
-    b = quad("stegosaurus", skin, high=0.5, long=0.18, chest=(0.13, 0.135, 0.15), rump=(0.15, 0.17, 0.19), stance=(0.7, 0.68), front=(0.066, 0.05, 0.04, 0.04), back=(0.088, 0.058, 0.044, 0.044), foot="round", size=0.049, yaw=56, belly=0.03, tris=9000, detail=170)
-    m, c = b.m, b.c
-    c.exact = False
-    head(b, (0, 0.33, 0.47), 14, (0.052, 0.05, 0.07), (0.15, 0.022, 0.044, 0.026), skin, wide=1.05, neck=((0, 0.36, 0.22), 0.1, 0.05))
-    c.patch(lambda p: 0.112 - ((p - b.skull) @ b.tilt)[:, 2], horn("#4c4434", 0.4), on="head")
-    lips(b, -0.034, 0.05, 0.02, smile=0.25, mat=Mat("#24241a", rough=0.5, fuzz=0), thick=0.003)
-    tail(b, [(0, 0.38, -0.3), (0, 0.34, -0.48), (0, 0.32, -0.64), (0, 0.38, -0.78)], [0.12, 0.068, 0.038, 0.014], skin, apart=False, steps=18, k=0.08)
-    c.weather(0.0075, 15, 3, 3, True)
-    lift = _above([(-0.78, 0.38), (-0.48, 0.34), (-0.2, 0.33), (0.2, 0.34), (0.47, 0.33)])
-    c.patch(lambda p: 0.06 - lift(p) + 0.1 * noise(p, 7, 4), dark, on=("torso", "tail1", "tail2"))
-    c.patch(lambda p: lift(p) + 0.09 + 0.03 * noise(p, 8, 3), pale, on=("torso", "tail1"))
-    horny, rust, bone_ = Mat("#a05a30", rough=0.55, fuzz=0, stuff="leather"), Mat("#6c2c18", rough=0.55, fuzz=0, stuff="leather"), horn("#d4c4a0", 0.4)
-    kite = blob([(-0.2, -0.12), (-0.5, 0.42), (-0.24, 0.8), (0, 1.0), (0.3, 0.72), (0.46, 0.36), (0.2, -0.12), (0, -0.2)], 26)
-    for i, (z, size) in enumerate(((0.36, 0.055), (0.3, 0.075), (0.235, 0.1), (0.16, 0.13), (0.075, 0.165), (-0.015, 0.19), (-0.11, 0.195), (-0.205, 0.175), (-0.295, 0.14), (-0.375, 0.108), (-0.45, 0.08), (-0.52, 0.06))):
-        s = 1 if i % 2 else -1  # Two rows, taking turns.
-        p, n = c.hit((s * 0.026, 1.2, z), (0, -1, 0))
-        bone = "head" if z > 0.3 else "tail1" if z < -0.34 else "torso"
-        bone = "tail2" if z < -0.46 else bone
-        plate = m.clay(k=0.004, detail=72, tris=900, joint=0.006)
-        plate.exact = False
-        lean = math.degrees(math.atan2(n[2], n[1]))
-        rot = (0, 90, 0)
-        way = turn((lean * 0.9, 0, 0)) @ turn((0, 0, -s * 9)) @ turn(rot)
-        plate.slab(bone, tuple(p - n * 0.012), kite * size * 1.12, 0.0075, horny, angles(way), soft=0.006, puff=0.035)
-        plate.bumps.append(lambda q, p=p, way=way, size=size: 0.0035 * np.sin(np.arctan2(((q - p) @ way)[:, 0], ((q - p) @ way)[:, 1] + size * 0.3) * 34))
-        plate.weather(0.006, 24, i, 3, True)
-        plate.patch(lambda q, p=p, size=size: np.linalg.norm(q - p, axis=1) - size * 0.52 + 0.05 * size * 10 * noise(q, 16, 3) * 0.6, rust)
-        plate.patch(lambda q, p=p, way=way, size=size: -d_outline(((q - p) @ way)[:, :2], kite * size * 1.12) - 0.007, bone_)
-    for s in (-1, 1):  # The thagomizer.
-        for z, q in ((-0.66, 0.13), (-0.735, 0.115)):
-            p, _ = c.hit((s * 0.3, 0.33 + (0.02 if z > -0.7 else 0.04), z), (-s, 0, 0))
-            tusk(m, "tail2", [p - vec((s * 0.012, 0, 0)), p + vec((s * q * 0.55, q * 0.32, -q * 0.12)), p + vec((s * q * 0.95, q * 0.78, -q * 0.32))], 0.0165, bone_, root=0.62, tip=1.1, rings_=4)
-    for t in ("FL", "FR", "BL", "BR"):
-        s = 1 if t[1] == "L" else -1
-        _nails(m, f"leg{t}", (s * (0.13 * 0.7 if t[0] == "F" else 0.15 * 0.68), 0, 0.155 if t[0] == "F" else -0.182), 0.047)
-    r = np.random.default_rng(4)
-    for i in range(70):  # Chain mail under the throat.
-        a, q = r.uniform(-0.9, 0.9), r.uniform(0.0, 1.0)
-        mid = vec((0, 0.36, 0.24)) * (1 - q) + vec(b.skull) * q
-        try:
-            p, n = c.hit(mid + vec((math.sin(a), -math.cos(a), 0)) * 0.4, (-math.sin(a), math.cos(a), 0))
-        except ValueError:
-            continue
-        m.solid("head" if p[2] > 0.27 else "torso", pale, sphere((0.0065, 0.0065, 0.0035), 6).moved(p, facing(n)))
-    eyes(b, 0.045 * 0.42 - 0.016 * 0.9, 0.014, 0.0135, side=65, iris="#a8741c", white="#2c2014", pupil=32, ring=68, lid=skin, rim=dark, out=0.42, deep=0.4, look=("open", "wide"))
-    m.pose("b", head=(-10, 0, 6), tail1=(0, 34, 0), tail2=(-10, 30, 0))
     return m
 
 

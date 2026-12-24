@@ -24,7 +24,7 @@ export const cocoBook: BookDef = {
       puppets: [
         { id: 'coco', art: 'coco', name: 'Coco the chameleon', x: 0, z: 0.56, h: 1.5, move: 'wiggle', sound: 'coco', word: 'Hello!' },
         { id: 'frog', art: 'frog-green', name: 'Green frog', x: -0.64, z: 0.7, h: 1.0, move: 'hop', sound: 'frog', word: 'Green!', colour: 'green' },
-        { id: 'butterfly', art: 'butterfly', name: 'Orange butterfly', x: 0.6, z: 0.36, h: 0.95, lift: 0.85, move: 'fly', sound: 'butterfly', word: 'Orange!', colour: 'orange' },
+        { id: 'butterfly', art: 'butterfly', name: 'Orange butterfly', x: 0.6, z: 0.36, h: 0.62, lift: 0.85, move: 'fly', sound: 'butterfly', word: 'Orange!', colour: 'orange' },
       ],
     },
     {
@@ -59,7 +59,7 @@ export const cocoBook: BookDef = {
       puppets: [
         { id: 'coco', art: 'coco', name: 'Coco the chameleon', x: 0.08, z: 0.74, h: 1.35, move: 'wiggle', sound: 'coco', word: 'Hello!' },
         { id: 'flamingo', art: 'flamingo', name: 'Pink flamingo', x: -0.5, z: 0.44, h: 1.7, move: 'wiggle', sound: 'flamingo', word: 'Pink!', colour: 'pink' },
-        { id: 'bluebird', art: 'bluebird', name: 'Blue bird', x: 0.34, z: 0.22, h: 0.95, lift: 0.95, move: 'fly', sound: 'bluebird', word: 'Blue!', colour: 'blue' },
+        { id: 'bluebird', art: 'bluebird', name: 'Blue bird', x: 0.34, z: 0.22, h: 0.7, lift: 0.95, move: 'fly', sound: 'bluebird', word: 'Blue!', colour: 'blue' },
         { id: 'frog', art: 'frog-green', name: 'Green frog', x: 0.7, z: 0.66, h: 1.0, flip: true, move: 'hop', sound: 'frog', word: 'Green!', colour: 'green' },
       ],
     },

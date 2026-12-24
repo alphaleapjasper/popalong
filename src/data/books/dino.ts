@@ -18,7 +18,7 @@ export const dinoBook: BookDef = {
       scenery: 'dino-1',
       mood: MOODS.dinoDay,
       puppets: [
-        { id: 'trex', art: 'trex', name: 'T-rex', x: 0.4, z: 0.42, h: 1.95, move: 'stomp', sound: 'trex', word: 'ROAR!', say: 'name-trex' },
+        { id: 'trex', art: 'trex', name: 'T-rex', x: 0.4, z: 0.42, h: 1.7, move: 'stomp', sound: 'trex', word: 'ROAR!', say: 'name-trex' },
         { id: 'triceratops', art: 'triceratops', name: 'Triceratops', x: -0.46, z: 0.5, h: 1.35, move: 'stomp', sound: 'triceratops', word: 'Stomp!', say: 'name-triceratops' },
         { id: 'egg', art: 'dino-egg', name: 'Dinosaur egg', x: -0.02, z: 0.84, h: 0.8, move: 'wiggle', sound: 'egg', word: 'Crack!', say: 'name-egg' },
       ],
@@ -30,7 +30,7 @@ export const dinoBook: BookDef = {
       mood: MOODS.dinoTall,
       puppets: [
         { id: 'brachiosaurus', art: 'brachiosaurus', name: 'Brachiosaurus', x: -0.24, z: 0.36, h: 1.75, move: 'wiggle', sound: 'brachiosaurus', word: 'Munch!', say: 'name-brachiosaurus' },
-        { id: 'stegosaurus', art: 'stegosaurus', name: 'Stegosaurus', x: 0.54, z: 0.52, h: 1.25, move: 'wiggle', sound: 'stegosaurus', word: 'Swish!', say: 'name-stegosaurus' },
+        { id: 'stegosaurus', art: 'stegosaurus', name: 'Stegosaurus', x: 0.54, z: 0.52, h: 1.35, move: 'wiggle', sound: 'stegosaurus', word: 'Swish!', say: 'name-stegosaurus' },
         { id: 'baby', art: 'baby-trike', name: 'Baby Triceratops', x: 0.1, z: 0.84, h: 0.75, move: 'hop', sound: 'baby-dino', word: 'Hee hee!', say: 'name-baby' },
       ],
     },
@@ -62,10 +62,10 @@ export const dinoBook: BookDef = {
       scenery: 'dino-5',
       mood: MOODS.dinoEvening,
       puppets: [
-        { id: 'trex', art: 'trex', name: 'T-rex', x: -0.4, z: 0.44, h: 1.85, move: 'stomp', sound: 'trex', word: 'ROAR!', say: 'name-trex' },
+        { id: 'trex', art: 'trex', name: 'T-rex', x: -0.4, z: 0.44, h: 1.7, move: 'stomp', sound: 'trex', word: 'ROAR!', say: 'name-trex' },
         { id: 'baby', art: 'baby-rex', name: 'Baby T-rex', x: 0.14, z: 0.76, h: 0.95, stays: true, move: 'snuggle', sound: 'small-yawn', word: 'Night night' },
         { id: 'volcano', art: 'volcano', name: 'Volcano', x: 0.6, z: 0.16, h: 1.35, move: 'grow', sound: 'volcano', word: 'Rumble!', say: 'name-volcano' },
-        { id: 'stegosaurus', art: 'stegosaurus', name: 'Stegosaurus', x: 0.62, z: 0.7, h: 1.1, flip: true, move: 'wiggle', sound: 'stegosaurus', word: 'Goodnight!', say: 'name-stegosaurus' },
+        { id: 'stegosaurus', art: 'stegosaurus', name: 'Stegosaurus', x: 0.62, z: 0.7, h: 1.35, flip: true, move: 'wiggle', sound: 'stegosaurus', word: 'Goodnight!', say: 'name-stegosaurus' },
       ],
     },
   ],

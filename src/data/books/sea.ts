@@ -48,7 +48,7 @@ export const seaBook: BookDef = {
       scenery: 'sea-2',
       mood: MOODS.seaShallow,
       puppets: [
-        ...crowd({ art: 'turtle', name: 'Turtle', h: 1.15, move: 'swim', sound: 'turtle', word: 'Flip, flap!' }, [
+        ...crowd({ art: 'turtle', name: 'Turtle', h: 0.75, move: 'swim', sound: 'turtle', word: 'Flip, flap!' }, [
           [-0.45, 0.32, 0.75],
           [0.4, 0.58, 0.18, true],
         ]),
@@ -61,7 +61,7 @@ export const seaBook: BookDef = {
       scenery: 'sea-3',
       mood: MOODS.seaSand,
       puppets: [
-        ...crowd({ art: 'crab', name: 'Crab', h: 0.98, move: 'wiggle', sound: 'crab', word: 'Click, clack!' }, [
+        ...crowd({ art: 'crab', name: 'Crab', h: 0.6, move: 'wiggle', sound: 'crab', word: 'Click, clack!' }, [
           [-0.62, 0.52],
           [-0.12, 0.8],
           [0.42, 0.78],

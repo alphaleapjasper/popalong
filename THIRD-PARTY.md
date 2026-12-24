@@ -52,7 +52,12 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Horse Walk](https://sketchfab.com/3d-models/93b53ddcec414592842753d1819f3133) | Amitesh Nandan (creatureanimator) |
 | [Chicken](https://sketchfab.com/3d-models/98830a78e8c54354a7fbe5ca8346fbf9), who is also the rooster | pooiloui2 |
 | [Flamingo](https://sketchfab.com/3d-models/b363f8f4f7394ddb9d5b3a337f2f7fc7) | muppe5 |
-| [Great Horned Owl](https://sketchfab.com/3d-models/6e64e602bc7447afacdf63669128f367), [American Crow](https://sketchfab.com/3d-models/56e3d41fcab24b6699abf536419b7c47) and [Black-footed Penguin](https://sketchfab.com/3d-models/b10454cd501d4d7187842f471de153b7), scanned from real ones | cmp_innovation_studio |
+| [Great Horned Owl](https://sketchfab.com/3d-models/6e64e602bc7447afacdf63669128f367), [American Crow](https://sketchfab.com/3d-models/56e3d41fcab24b6699abf536419b7c47) and [Black-footed Penguin](https://sketchfab.com/3d-models/b10454cd501d4d7187842f471de153b7), scanned from real ones | Innovation Studio (cmp_innovation_studio) |
+| [Monarch Butterfly](https://sketchfab.com/3d-models/3a5fc9a496cb402297ffdb6700d2ab60), scanned from a real one | University Libraries at Virginia Tech |
+| [Hawksbill Sea Turtle](https://sketchfab.com/3d-models/b7294b6b1ad64cc6b624f1185be8523e), scanned from a real one | Auckland Museum |
+| [Segozancia Sp Male Crab](https://sketchfab.com/3d-models/fdebdabc9fa24f518d19d1240ccba7a0), scanned from a real one | Thomas Flynn (nebulousflynn) |
+| [Seahorse](https://sketchfab.com/3d-models/2651aa6a55944f34abdd12f29dcf99a2), scanned from a real one | Rigsters |
+| [TRex PD](https://sketchfab.com/3d-models/1c7266374504408891d386aad9289079) and [Stegosaurus](https://sketchfab.com/3d-models/b2545ed6031e49939b823b1c8435989e) | PAndras (PusztaiAndras) |
 | [Tortoise](https://sketchfab.com/3d-models/031b140380654dedb3b18e7cdd8c190c) | dalez92 |
 | [Ladybird](https://sketchfab.com/3d-models/9b46e54611c543f3aeeacd2580994c34) | suttonj94 |
 

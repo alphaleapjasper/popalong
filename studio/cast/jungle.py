@@ -196,37 +196,6 @@ def _wing(m: Model, bone: str, at: Vec, outline: np.ndarray, base: str, rim: str
     m.solid(bone, mat, Solid(v.astype(F), np.tile(vec((0, 0, 1)), (len(v), 1)), tri, np.clip(tone, 0, 1).astype(F)))
 
 
-@toy
-def butterfly() -> Model:
-    m = Model("butterfly", yaw=0)
-    body = m.bone("body", (0, 0.45, 0))
-    m.bone("torso", (0, 0.4, 0), body)
-    m.bone("head", (0, 0.58, 0), body)
-    c = m.clay(k=0.02, detail=90, tris=2600)
-    fluff, dark = coat("#4c3420", 0.026), coat("#241a14", 0.014)
-    c.ball("torso", (0, 0.5, 0.01), (0.034, 0.07, 0.034), fluff)
-    c.limb("torso", (0, 0.45, 0.005), (0, 0.24, -0.005), 0.025, 0.013, dark)
-    c.ball("head", (0, 0.592, 0.016), (0.03, 0.026, 0.028), dark, k=0.01)
-    c.weather(0.002, 40, 2, 2)
-    for s, t in LR:
-        w = m.bone(f"wing{t}", (s * 0.024, 0.5, -0.006), body)
-        up = blob([(0, 0.03), (0.12, 0.24), (0.32, 0.4), (0.45, 0.37), (0.44, 0.2), (0.36, 0.04), (0.18, -0.05), (0, -0.02)], 60) * vec((s, 1))
-        low = blob([(0, 0.03), (0.2, 0.0), (0.33, -0.05), (0.36, -0.2), (0.27, -0.33), (0.15, -0.35), (0.05, -0.2)], 56) * vec((s, 1))
-        dots = [(0.405 - 0.012 * abs(i - 3), 0.36 - i * 0.045, 0.0085) for i in range(7)] + [(0.33, 0.365, 0.013), (0.27, 0.335, 0.011)]
-        _wing(m, w, (s * 0.02, 0.5, -0.004), up, "#c8641a", "#1c1410", dots, (0, 0.01, 0), s)
-        dots2 = [(0.34 - 0.022 * max(0, i - 2) ** 1.25, -0.08 - i * 0.041, 0.0075) for i in range(7)]
-        _wing(m, w, (s * 0.018, 0.46, -0.012), low, "#cc7424", "#1c1410", dots2, (0, 0.0, 0), s)
-        m.solid("head", Mat("#1c1410", rough=0.5, fuzz=0), rod([(s * 0.008, 0.612, 0.02), (s * 0.05, 0.72, 0.03), (s * 0.095, 0.79, 0.026)], [0.0028, 0.0022, 0.0022], 6, 10), sphere((0.0055, 0.0105, 0.0055), 9).moved((s * 0.099, 0.797, 0.025), (0, 0, s * -30)))
-        m.solid("head", Mat("#241a14", rough=0.1, fuzz=0), sphere((0.0125, 0.016, 0.014), 14).moved((s * 0.021, 0.596, 0.032)))
-        m.solid("head", GLINT, sphere(0.0022, 6).moved((s * 0.021 - 0.003, 0.603, 0.0455)))
-        for i in range(3):
-            m.solid("torso", Mat("#1c1410", rough=0.5, fuzz=0), rod([(s * 0.012, 0.5 - i * 0.02, 0.035), (s * 0.05, 0.47 - i * 0.035, 0.07), (s * 0.055, 0.42 - i * 0.045, 0.062)], 0.0028, 5, 6))
-    m.pose("a", wingL=(0, 22, 0), wingR=(0, -22, 0))
-    m.pose("b", wingL=(0, -34, 8), wingR=(0, 34, -8))
-    m.traits["flutters"] = 9
-    return m
-
-
 # --- fruit, just as it grows ---------------------------------------------------------------------
 
 
