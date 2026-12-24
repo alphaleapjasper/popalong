@@ -106,10 +106,13 @@ def elephant_happy() -> Model:
     toes = np.array([p.v[(p.pull(q) > 0.5) & (p.v[:, 1] < 0.12)][:, [0, 2]].mean(axis=0) for q in ("armL", "armR", "legL", "legR")])
     crumbs = (p.v[:, 1] < 0.05) & (np.min([np.hypot(p.v[:, 0] - a, p.v[:, 2] - b) for a, b in toes], axis=0) > 0.095)
     p.f = p.f[~crumbs[p.f].any(axis=1)]  # What was left of the floor of the museum.
-    light = (p.rgb @ vec((0.35, 0.4, 0.25)))[:, None]
-    tusks = p.calm((p.rgb[:, 0] > 0.55) & (p.v[:, 2] > 0.46) & (p.v[:, 1] < 0.7) & (p.pull("head|trunk") > 0.4), 2)
+    ears = p.pull("ear") > 0.25
+    seen = p.rgb @ vec((0.35, 0.4, 0.25))
+    seen = np.where(ears, np.minimum(seen, 0.36 + 0.1 * noise(p.v, 14, 6)), seen)  # The lamps of the museum shine through their ragged edges.
+    light = seen[:, None].astype(F)
+    tusks = p.calm(~ears & (p.rgb[:, 0] > 0.55) & (p.v[:, 2] > 0.46) & (p.v[:, 1] < 0.7) & (p.pull("head|trunk") > 0.4), 2)
     grey = np.array(Mat("#8c8078").rgb) * (0.32 + 1.55 * light) / 0.98
-    p.rgb = np.where(tusks[:, None], p.rgb, grey * 0.8 + p.rgb * 0.2).astype(F)
+    p.rgb = np.where(tusks[:, None], p.rgb, np.where(ears[:, None], grey, grey * 0.8 + p.rgb * 0.2)).astype(F)
     p.tint(tusks * 1.0, "#e8dcc0", 0.5).bare(tusks, Mat("#ffffff", rough=0.34, fuzz=0, stuff="plain"))
     skin_ = hide("#6c625c", 0.7)
     eyes_ = [p.v[np.argmin(np.linalg.norm(p.v - vec(q), axis=1))] for q in ((0.13, 0.76, 0.5), (-0.09, 0.76, 0.5))]
