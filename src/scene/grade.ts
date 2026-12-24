@@ -7,7 +7,7 @@ import { ShaderChunk } from 'three';
 const FILM = /* glsl */ `
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 const float BLEND = 0.09;
-const float RICH = 1.13;
+const float RICH = 1.03;
 `;
 
 const GRADE = /* glsl */ `
@@ -24,7 +24,7 @@ vec3 CustomToneMapping(vec3 color) {
 /** Works backwards through the film, so that a finished photograph comes out just as it went in. */
 export const UNGRADE = /* glsl */ `
 vec3 ungraded(vec3 c) {
-  c = clamp(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 / 1.13), 0.0, 0.965);
+  c = clamp(mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 / 1.03), 0.0, 0.965);
   vec3 a = 2.43 * c - 2.51, b = 0.59 * c - 0.03;
   c = (-b - sqrt(max(b * b - 0.56 * a * c, 0.0))) / (2.0 * a);
   float grey = dot(c, vec3(0.2126, 0.7152, 0.0722));

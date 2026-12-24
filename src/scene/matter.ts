@@ -180,17 +180,21 @@ const PAINT = /* glsl */ `
   ${WEATHERED}
   // Things that shine by themselves would look washed out if they were lit as well.
   diffuseColor.rgb *= clayColour * (1.0 - 0.7 * vSurf.b * step(0.5, vSurf.b));
+  // By day you cannot see into a window. It is only a dark pane with the sky in it.
+  if (vSurf.b > 0.4 && vSurf.b < 0.5) diffuseColor.rgb *= 0.07 + 0.93 * uNight;
 }
 `;
 
 const RELIEF = /* glsl */ `
 #include <normal_fragment_maps>
 normal = normalize(normal - normalMatrix * hide.slope);
+diffuseColor.a = 1.0;
 if (hide.more.x > 0.8) {
   // Cloud: the edge is so thin that you can see through it, in more and more places.
   float thick = dot(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0), normalize(vViewPosition)) * 1.5 + (hide.high - 0.62) * 1.7;
   float dots = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-  if (thick < dots) discard;
+  diffuseColor.a = smoothstep(0.0, 1.0, thick + (dots - 0.5) * 0.3);
+  if (diffuseColor.a < 0.04) discard;
 }
 `;
 
@@ -338,7 +342,7 @@ function applyLife(shader: WebGLProgramParametersWithUniforms, rise: IUniform<nu
 
 /** The one material everything is made of. What it looks like is written on the points of each model by the sculptor. */
 export function toyMaterial({ grain: size = 1, instanced = false, rise = { value: 1 }, ...options }: ToyOptions = {}): MeshStandardMaterial {
-  const material = new MeshStandardMaterial({ side: DoubleSide, ...options });
+  const material = new MeshStandardMaterial({ side: DoubleSide, alphaToCoverage: true, ...options });
   material.onBeforeCompile = (shader) => {
     const head = VERTEX_HEAD.replace('#include <common>', '');
     applyMatter(shader, instanced ? PAINT.replace(WEATHERED, `clayColour *= vTint;\n${WEATHERED}`) : PAINT, instanced ? `${FRAGMENT_HEAD}\nvarying vec3 vTint;\nflat varying vec2 vYaw;` : FRAGMENT_HEAD);

@@ -1,6 +1,7 @@
 """Sculpts the models: python3 studio/build.py [name...] [--all]. Only what has changed is made again."""
 from __future__ import annotations
 
+import ast
 import hashlib
 import inspect
 import json
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor, as_completed
+from functools import cache
 from importlib import import_module
 from pathlib import Path
 
@@ -20,8 +22,6 @@ FOLDERS = ("cast", "props")
 RAW = HERE / ".raw"
 sys.path[:0] = [str(HERE), str(HERE / "cast"), str(HERE / "props")]
 KIT = "".join((HERE / f).read_text() for f in ("clay.py", "bake.py"))
-#: Helpers that a model depends on only if its file says so.
-HELPERS = {"kinds": HERE / "cast" / "kinds.py", "anatomy": HERE / "anatomy.py", "growth": HERE / "growth.py", "lettering": HERE / "lettering.py"}
 
 
 def load() -> dict:
@@ -33,12 +33,24 @@ def load() -> dict:
     return TOYS
 
 
+@cache
+def shared_part(file: Path) -> str:
+    """Everything in a file that is not itself a model, so that a change to a helper makes its models again."""
+    whole = file.read_text()
+    models = [n for n in ast.parse(whole).body if isinstance(n, ast.FunctionDef) and any(isinstance(d, ast.Name) and d.id == "toy" for d in n.decorator_list)]
+    lines = whole.splitlines()
+    for n in models:
+        first = min(d.lineno for d in n.decorator_list)
+        lines[first - 1 : n.end_lineno] = [""] * (n.end_lineno - first + 1)
+    text = "\n".join(lines)
+    # A file may lean on another one in the same way.
+    others = [HERE / folder / f"{n.module}.py" for n in ast.parse(whole).body if isinstance(n, ast.ImportFrom) and n.module for folder in ("", *FOLDERS)]
+    return text + "".join(shared_part(other) for other in dict.fromkeys(others) if other.exists() and other != file)
+
+
 def recipe(make) -> str:
-    """Changes whenever the model would. Shared helpers are part of every recipe in their file."""
-    whole = Path(inspect.getsourcefile(make)).read_text()
-    shared = whole.split("@toy")[0]
-    kinds = "".join(file.read_text() for word, file in HELPERS.items() if word in shared and file.exists())
-    return hashlib.sha1((KIT + shared + kinds + make.__name__ + inspect.getsource(make)).encode()).hexdigest()
+    """Changes whenever the model would."""
+    return hashlib.sha1((KIT + shared_part(Path(inspect.getsourcefile(make))) + make.__name__ + inspect.getsource(make)).encode()).hexdigest()
 
 
 def build(name: str) -> tuple[str, dict, float]:

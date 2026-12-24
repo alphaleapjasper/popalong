@@ -316,6 +316,8 @@ class Clay:
         self.patches: list[Patch] = []
         self.trims: list[Trim] = []
         self.bumps: list[Callable[[np.ndarray], np.ndarray]] = []
+        #: Whether to cut the mesh along every line of paint. Mottled things look the same without, and are much lighter.
+        self.exact = True
 
     # Adding clay
 
@@ -498,7 +500,7 @@ class Clay:
             v, f = fast_simplification.simplify(v.astype(F), f.astype(np.int32), target_count=self.tris, agg=4)
             v, f = np.asarray(v, dtype=F), np.asarray(f, dtype=np.int64)
         v = self.settle(v, cell)
-        for _ in range(8):  # Big flat sides start with big triangles, which take a few goes.
+        for _ in range(8 if self.exact else 0):  # Big flat sides start with big triangles, which take a few goes.
             v, f, done = self.sharpen(v, f, cell)
             if done:
                 break

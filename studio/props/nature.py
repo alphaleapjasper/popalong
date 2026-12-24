@@ -456,6 +456,7 @@ def _mushrooms(name: str, spots: Sequence[tuple[float, float, float, float]], ca
         c.ball(R, (x * 0.92, 0.0, z), (r * 0.4, r * 0.24, r * 0.4), stalk, k=0.02)
         c.disc(R, (x, h * 0.72, z), r * 0.34, r * 0.03, r * 0.025, stalk, k=0.012)
         c.ball(R, (x, h + r * 0.05, z), (r, r * 0.78, r), cap, k=0.003)
+        c.patch(lambda p, x=x, z=z, h=h, r=r: np.maximum(np.hypot(p[:, 0] - x, p[:, 2] - z) - r * 0.32, p[:, 1] - h - r * 0.1), stalk)
         c.cut(lambda p, x=x, z=z, h=h, r=r: np.maximum(d_ball(p, (x, h - r * 0.5, z), (r * 1.25, r * 0.66, r * 1.25)), r * 0.24 - np.hypot(p[:, 0] - x, p[:, 2] - z)), 0.006)
         a = np.linspace(0, 2 * np.pi, 41)[:-1]
         for s in a:  # Gills, like the pages of a book.
@@ -507,7 +508,7 @@ def lily_pad() -> Model:
 # --- stone, earth and water ----------------------------------------------------------------------
 
 
-def boulders(c: Clay, mats: Sequence[Mat], spots: Sequence[tuple[float, float, float, float]], seed: int = 0, tall: float = 0.8, k: float = 0.012, craggy: float = 0.3) -> None:
+def boulders(c: Clay, mats: Sequence[Mat], spots: Sequence[tuple[float, float, float, float]], seed: int = 0, tall: float = 0.8, k: float = 0.012, craggy: float = 0.3, heart: float = 0.0) -> None:
     """Broken stone: blocks with flat faces, worn round at the edges."""
     r = np.random.default_rng(seed + 11)
     for i, (x, y, z, big) in enumerate(spots):
@@ -522,6 +523,8 @@ def boulders(c: Clay, mats: Sequence[Mat], spots: Sequence[tuple[float, float, f
             return d * 0.9
 
         c._add([(R, mats[i % len(mats)], field)], k, at - big, at + big)
+        if heart:
+            c.ball(R, at, big * heart, mats[i % len(mats)], k=big * 0.3)
     big = max(s[3] for s in spots)
     c.weather(big * craggy * 0.3, 1.5 / big, seed, 5, True)
 
@@ -529,9 +532,9 @@ def boulders(c: Clay, mats: Sequence[Mat], spots: Sequence[tuple[float, float, f
 GREY, PALE_GREY, DARK_GREY = stone("#84807a"), stone("#9b968c"), stone("#6a665f")
 
 
-def _stones(name: str, mats: Sequence[Mat], spots: Sequence[tuple[float, float, float, float]], tris: int = 1400, seed: int = 0, moss: bool = False, tall: float = 0.8) -> Model:
+def _stones(name: str, mats: Sequence[Mat], spots: Sequence[tuple[float, float, float, float]], tris: int = 1400, seed: int = 0, moss: bool = False, tall: float = 0.8, heart: float = 0.0) -> Model:
     m, c = prop(name, 84, tris)
-    boulders(c, mats, spots, seed, tall)
+    boulders(c, mats, spots, seed, tall, heart=heart)
     c.cut(lambda p: p[:, 1], 0.008)
     if moss:  # It grows on the tops, where rain sits.
         c.patch(lambda p: 0.13 * max(s[3] for s in spots) * 6 - p[:, 1] - 0.1 * noise(p, 9, seed) - 0.02, mossy())
@@ -545,12 +548,12 @@ def rock() -> Model:
 
 @toy
 def rocks() -> Model:
-    return _stones("rocks", (GREY, PALE_GREY, DARK_GREY), [(0, 0.2, 0, 0.35), (0.34, 0.1, 0.08, 0.22), (-0.32, 0.1, 0.1, 0.21), (0.08, 0.04, 0.32, 0.14), (-0.06, 0.4, -0.05, 0.22)], 2600, 4)
+    return _stones("rocks", (GREY, PALE_GREY, DARK_GREY), [(0, 0.2, 0, 0.35), (0.34, 0.1, 0.08, 0.22), (-0.32, 0.1, 0.1, 0.21), (0.08, 0.04, 0.32, 0.14), (-0.06, 0.4, -0.05, 0.22)], 2600, 4, heart=0.6)
 
 
 @toy
 def rocks_red() -> Model:
-    return _stones("rocks-red", (stone("#a8683f"), stone("#94553a"), stone("#b87e54")), [(0, 0.22, 0, 0.36), (0.36, 0.12, 0.08, 0.24), (-0.34, 0.1, 0.1, 0.22), (0.0, 0.5, -0.05, 0.25), (0.1, 0.04, 0.32, 0.15)], 2600, 7)
+    return _stones("rocks-red", (stone("#a8683f"), stone("#94553a"), stone("#b87e54")), [(0, 0.22, 0, 0.36), (0.36, 0.12, 0.08, 0.24), (-0.34, 0.1, 0.1, 0.22), (0.0, 0.5, -0.05, 0.25), (0.1, 0.04, 0.32, 0.15)], 2600, 7, heart=0.7)
 
 
 @toy
@@ -578,7 +581,7 @@ def log() -> Model:
 
 def _cavern(name: str, mats: Sequence[Mat], moss: Mat, inside: str, seed: int) -> Model:
     m, c = prop(name, 124, 6500, 0.02)
-    boulders(c, mats, [(-0.62, 0.3, 0, 0.42), (0.62, 0.3, 0, 0.43), (-0.42, 0.74, 0, 0.4), (0.42, 0.74, 0, 0.41), (0, 0.97, -0.03, 0.42), (-0.95, 0.17, 0.05, 0.28), (0.96, 0.18, 0.05, 0.29), (0, 0.5, -0.42, 0.66), (0.72, 0.05, 0.36, 0.17), (-0.76, 0.04, 0.38, 0.14)], seed)
+    boulders(c, mats, [(-0.62, 0.3, 0, 0.42), (0.62, 0.3, 0, 0.43), (-0.42, 0.74, 0, 0.4), (0.42, 0.74, 0, 0.41), (0, 0.97, -0.03, 0.42), (-0.95, 0.17, 0.05, 0.28), (0.96, 0.18, 0.05, 0.29), (0, 0.5, -0.42, 0.66), (0.72, 0.05, 0.36, 0.17), (-0.76, 0.04, 0.38, 0.14)], seed, heart=0.86)
     c.cut(lambda p: np.minimum(d_ball(p, (0, 0.42, 0.25), (0.36, 0.38, 0.55)), d_box(p, (0, 0.15, 0.25), (0.36, 0.28, 0.5), 0.05)) + 0.03 * noise(p, 7, 1), 0.03)
     c.cut(lambda p: p[:, 1], 0.01)
     c.patch(lambda p: d_ball(p, (0, 0.38, 0.0), (0.36, 0.4, 0.4)), Mat(inside, rough=0.95, fuzz=0, stuff="soil"))
@@ -609,19 +612,29 @@ FOAM = Mat("#eef4f4", rough=0.7, fuzz=0.3, stuff="fleece")
 def waterfall() -> Model:
     m, c = prop("waterfall", 124, 6500, 0.02)
     wet = (stone("#625f5a"), stone("#545250"), stone("#75716a"))
-    boulders(c, wet, [(-0.58, 0.3, 0, 0.42), (0.58, 0.3, 0, 0.42), (-0.52, 0.85, -0.04, 0.4), (0.52, 0.85, -0.04, 0.4), (-0.5, 1.3, -0.1, 0.33), (0.5, 1.3, -0.1, 0.33), (0, 0.6, -0.34, 0.6), (0, 1.15, -0.34, 0.44), (-0.92, 0.2, 0.08, 0.29), (0.94, 0.2, 0.08, 0.3)], 5)
+    boulders(c, wet, [(-0.58, 0.3, 0, 0.42), (0.58, 0.3, 0, 0.42), (-0.52, 0.85, -0.04, 0.4), (0.52, 0.85, -0.04, 0.4), (-0.5, 1.3, -0.1, 0.33), (0.5, 1.3, -0.1, 0.33), (0, 0.6, -0.34, 0.6), (0, 1.15, -0.34, 0.44), (-0.92, 0.2, 0.08, 0.29), (0.94, 0.2, 0.08, 0.3)], 5, heart=0.86)
     c.cut(lambda p: p[:, 1], 0.01)
     c.patch(lambda p: 1.42 - p[:, 1] - 0.42 * np.abs(p[:, 0]) - 0.2 * noise(p, 5, 2), mossy())
-    # Strands of water, thick at the lip and torn to spray at the foot.
+    # A sheet of water: it slides over the lip in one piece, and falls apart into white threads.
     r = np.random.default_rng(12)
-    for i in range(70):
-        x = r.normal(0, 0.12)
-        out = r.uniform(0.02, 0.12)
-        path = [(x, 1.44, -0.14), (x, 1.43, 0.04), (x * 1.05, 1.2, 0.1 + out), (x * 1.12, 0.65, 0.16 + out * 1.3), (x * 1.2 + r.normal(0, 0.02), 0.03, 0.2 + out * 1.5)]
-        m.solid(R, FALL if i % 3 else FOAM, rod(path, [0.02, 0.016, 0.011, 0.011, 0.016], 5, 12).toned(r.uniform(0.85, 1.05)))
-    for i in range(46):
+    line = curve([(0, 1.44, -0.2), (0, 1.45, -0.02), (0, 1.36, 0.1), (0, 0.75, 0.24), (0, 0.02, 0.32)], 44)
+    for layer in range(3):
+        n = 56
+        x = np.linspace(-1, 1, n)
+        wide = 0.27 + 0.05 * np.linspace(0, 1, 45) ** 2 - 0.02 * layer
+        streak = noise(np.stack([x * 9, np.full(n, layer * 3.0), np.zeros(n)], axis=1), 1.7, 3 + layer, 3)
+        v = np.stack([line + np.stack([wide * q, np.zeros(45), 0.02 * layer + 0.05 * streak[i] * np.linspace(0.1, 1, 45) - 0.05 * q * q + 0.012 * np.sin(np.linspace(0, 9, 45) + i)], axis=1) for i, q in enumerate(x)]).reshape(-1, 3)
+        foam_ = np.clip(noise(np.stack([np.repeat(x * 11, 45), np.tile(np.linspace(0, 1.6, 45), n), np.full(n * 45, layer * 5.0)], axis=1), 1.3, 7, 4) * 1.5 + np.tile(np.linspace(-0.35, 0.95, 45), n), 0, 1)
+        f = np.array([(i * 45 + j, (i + 1) * 45 + j, i * 45 + j + 1) for i in range(n - 1) for j in range(44)] + [(i * 45 + j + 1, (i + 1) * 45 + j, (i + 1) * 45 + j + 1) for i in range(n - 1) for j in range(44)])
+        holes = np.array([layer > 0 and foam_[t[0]] < 0.32 for t in f])
+        tone = foam_[:, None] * vec((0.93, 0.97, 0.98)) + (1 - foam_[:, None]) * vec((0.3, 0.43, 0.46))
+        slope_ = np.zeros_like(v)
+        for i in range(3):
+            np.add.at(slope_, f[:, i], np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]))
+        m.solid(R, Mat("#ffffff", rough=0.2, fuzz=0), Solid(v.astype(F), unit(slope_ * np.sign(slope_[:, 2:3] + 1e-9)).astype(F), f[~holes], tone.astype(F)))
+    for i in range(110):
         a, q = r.uniform(0, 6.28), r.random() ** 0.5
-        m.solid(R, FOAM, sphere(r.uniform(0.02, 0.06), 7).moved((math.cos(a) * 0.34 * q, 0.02 + 0.03 * r.random(), 0.3 + math.sin(a) * 0.17 * q), None, (1, 0.6, 1)))
+        m.solid(R, FOAM, sphere(r.uniform(0.008, 0.034), 7).moved((math.cos(a) * 0.42 * q, 0.015 + 0.06 * r.random() ** 2, 0.36 + math.sin(a) * 0.17 * q), None, (1, 0.6, 1)))
     for i in range(22):
         x = r.uniform(0.35, 1.0) * r.choice([-1, 1])
         p, n = c.hit((x, 3, r.uniform(-0.15, 0.25)), (0, -1, 0))
@@ -635,7 +648,7 @@ def waterfall() -> Model:
 def cliff_white() -> Model:
     m, c = prop("cliff-white", 116, 5200, 0.02)
     chalk = (stone("#e4dcc8"), stone("#d4cab4"), stone("#ece6d6"))
-    boulders(c, chalk, [(0, 0.35, 0, 0.5), (0.5, 0.28, 0.02, 0.43), (-0.45, 0.42, 0, 0.47), (-0.2, 0.92, -0.05, 0.47), (0.3, 0.78, -0.05, 0.41), (-0.62, 0.92, -0.05, 0.39), (0.72, 0.05, 0.2, 0.18), (0.1, 0.04, 0.32, 0.14)], 6, 1.05)
+    boulders(c, chalk, [(0, 0.35, 0, 0.5), (0.5, 0.28, 0.02, 0.43), (-0.45, 0.42, 0, 0.47), (-0.2, 0.92, -0.05, 0.47), (0.3, 0.78, -0.05, 0.41), (-0.62, 0.92, -0.05, 0.39), (0.72, 0.05, 0.2, 0.18), (0.1, 0.04, 0.32, 0.14)], 6, 1.05, heart=0.95)
     c.weather(0.018, 3.2, 8, 3, True)
     c.cut(lambda p: p[:, 1], 0.01)
     turf = Mat("#6c8038", rough=0.95, fuzz=0.5, stuff="turf")
@@ -651,14 +664,26 @@ def cliff_white() -> Model:
 
 @toy
 def mountain() -> Model:
-    m, c = prop("mountain", 130, 7000, 0.08)
-    crag = (stone("#7c7f88"), stone("#8b8c92"), stone("#6d7079"))
-    for i, (x, z, h, r) in enumerate(((0, 0, 1.5, 0.78), (0.66, 0.05, 1.05, 0.56), (-0.63, 0.02, 1.15, 0.6), (0.3, 0.12, 1.05, 0.42), (-0.3, 0.14, 0.95, 0.4))):
-        c.limb(R, (x, 0, z), (x * 0.96, h, z), r, 0.02, crag[i % 3])
-    c.weather(0.13, 2.7, 4, 5, True)
+    m, c = prop("mountain", 150, 9000, 0.08)
+    crag = stone("#7c7f88")
+    peaks = ((0, 0, 1.52, 0.95), (0.66, 0.05, 1.08, 0.72), (-0.63, 0.02, 1.2, 0.76), (0.3, 0.14, 0.92, 0.62), (-0.32, 0.16, 0.86, 0.6), (1.02, 0.04, 0.6, 0.45), (-1.0, 0.04, 0.66, 0.46))
+
+    def massif(p: np.ndarray) -> np.ndarray:
+        high = np.full(len(p), -1.0)
+        for x, z, h, wide in peaks:
+            dx, dz = p[:, 0] - x, p[:, 2] - z
+            a, q = np.arctan2(dx, dz), np.hypot(dx, dz) / wide
+            spur = 0.13 * np.abs(np.sin(a * 2.5 + x * 7 + 2.2 * q)) + 0.07 * np.abs(np.sin(a * 6 + q * 5))
+            high = np.maximum(high, h * (1 - q * (0.82 + spur) - 0.12 * np.sin(np.clip(q, 0, 1) * 3.1)))
+        flat = p * vec((1, 0.25, 1))
+        high = high + 0.1 * noise(flat, 3.4, 4, 5, True) * np.clip(high + 0.25, 0, 1)
+        return (p[:, 1] - high) * 0.5
+
+    c._add([(R, crag, massif)], None, (-1.25, -0.02, -0.74), (1.25, 1.6, 0.76))
+    c.cut(lambda p: 0.7 - np.hypot(p[:, 0] * 0.56, p[:, 2]), 0.02)
     c.cut(lambda p: p[:, 1], 0.01)
     # Snow lies on the shoulders and slides off the steep faces.
-    c.patch(lambda p: 0.86 - p[:, 1] + 0.26 * noise(p, 5, 7, 3, True) + 0.14 * np.abs(p[:, 0]), Mat("#eef2f6", rough=0.7, fuzz=0.2, stuff="sand"))
+    c.patch(lambda p: 0.74 - p[:, 1] + 0.3 * noise(p * vec((1, 0.35, 1)), 7, 7, 3, True) + 0.1 * np.abs(p[:, 0]), Mat("#eef2f6", rough=0.7, fuzz=0.2, stuff="sand"))
     c.patch(lambda p: p[:, 1] - 0.26 - 0.15 * noise(p, 5, 9), Mat("#46583a", rough=0.95, fuzz=0.2, stuff="moss"))
     return m
 
@@ -720,8 +745,8 @@ def vapour(c: Clay, spots: Sequence[tuple[float, float, float, float]], mat: Mat
         c.ball(bone, (x, y, z), (big, big, big * 0.85), mat, k=big * 0.25)
         for _ in range(9):
             d = unit(r.normal(size=3) + vec((0, 0.45, 0.2)))
-            c.ball(bone, vec((x, y, z)) + d * big * 0.82, big * r.uniform(0.28, 0.46), mat, k=big * 0.12)
-    c.weather(0.045 * fine, 5.5, seed, 4)
+            c.ball(bone, vec((x, y, z)) + d * big * 0.82, big * r.uniform(0.3, 0.55), mat, k=big * 0.3)
+    c.weather(0.05 * fine, 7, seed, 5)
 
 
 @toy
@@ -811,8 +836,8 @@ def coral_tube() -> Model:
     for i, (x, z, h, r) in enumerate(((0, 0, 0.54, 0.085), (0.18, 0.04, 0.38, 0.07), (-0.17, 0.05, 0.42, 0.075), (0.07, 0.17, 0.27, 0.062), (-0.09, 0.18, 0.21, 0.055), (0.25, 0.15, 0.2, 0.045))):
         mat = reef(("#7c5c90", "#94709f")[i % 2])
         c.tube(R, [(x * 0.8, -0.04, z), (x * 1.2, h * 0.5, z * 1.1), (x * 1.5, h, z * 1.3)], [r * 0.62, r * 0.86, r], mat, 8)
-        c.cut(lambda p, x=x, z=z, h=h, r=r: d_limb(p, (x * 1.3, h * 0.45, z * 1.2), (x * 1.56, h + r, z * 1.34), r * 0.5, r * 0.76), 0.008)
-        c.patch(lambda p, x=x, z=z, h=h, r=r: d_limb(p, (x * 1.3, h * 0.4, z * 1.2), (x * 1.54, h + r * 0.6, z * 1.33), r * 0.56, r * 0.82), reef("#3c2a44"))
+        c.cut(lambda p, x=x, z=z, h=h, r=r: d_limb(p, (x * 1.4, h * 0.78, z * 1.24), (x * 1.56, h * 1.12 + r, z * 1.34), r * 0.5, r * 0.8), 0.008)
+        c.patch(lambda p, x=x, z=z, h=h, r=r: d_limb(p, (x * 1.4, h * 0.76, z * 1.24), (x * 1.54, h * 1.08 + r, z * 1.33), r * 0.56, r * 0.84), reef("#3c2a44"))
     c.weather(0.008, 13, 2, 3, True)
     return m
 
@@ -936,8 +961,10 @@ def shipwreck() -> Model:
     m.solid(R, rope, rod([at(0.1, 1.1, 0), at(0.42, 0.62, 0.1), at(0.78, 0.44, 0.14)], 0.006, 5, 10), rod([at(0.1, 1.1, 0), at(-0.2, 0.7, 0.12), at(-0.4, 0.7, 0.0)], 0.006, 5, 10))
     r = np.random.default_rng(3)
     for i in range(20):
-        d = vec((r.uniform(-0.75, 0.75), r.uniform(0.0, 0.3), 1.5))
-        p, n = c.hit(d, (0, 0, -1))
+        try:
+            p, n = c.hit((r.uniform(-0.7, 0.7), r.uniform(0.0, 0.3), 1.5), (0, 0, -1))
+        except ValueError:  # Past the end of the hull.
+            continue
         if i % 2:
             m.solid(R, leafy("#5c7038"), blades(scatter(5, 0.02, 0.02, i) + p, r.uniform(0.06, 0.15, 5), 0.006, 0.5, i, 3))
         else:
@@ -947,7 +974,7 @@ def shipwreck() -> Model:
 
 @toy
 def sea_rock() -> Model:
-    m = _stones("sea-rock", (stone("#5c6068"), stone("#4e525c"), stone("#6c6e72")), [(0, 0.35, 0, 0.55), (0.45, 0.2, 0.05, 0.36), (-0.45, 0.22, 0.05, 0.38), (0.05, 0.85, -0.05, 0.42), (-0.1, 1.24, -0.08, 0.29), (0.3, 0.6, 0.05, 0.3)], 5200, 12)
+    m = _stones("sea-rock", (stone("#5c6068"), stone("#4e525c"), stone("#6c6e72")), [(0, 0.35, 0, 0.55), (0.45, 0.2, 0.05, 0.36), (-0.45, 0.22, 0.05, 0.38), (0.05, 0.85, -0.05, 0.42), (-0.1, 1.24, -0.08, 0.29), (0.3, 0.6, 0.05, 0.3)], 5200, 12, heart=0.92)
     c = m.clays[0]
     c.patch(lambda p: 0.06 - 0.4 * noise(p, 4, 6), reef("#7c5a5c"))
     r = np.random.default_rng(8)
@@ -965,10 +992,10 @@ def sea_rock() -> Model:
 @toy
 def wave() -> Model:
     m, c = prop("wave", 120, 5200, 0.04)
-    sea = Mat("#1f6070", rough=0.06, fuzz=0)
+    sea = Mat("#1c4a54", rough=0.05, fuzz=0)
     c.tube(R, [(-0.7, 0, 0), (-0.35, 0.14, 0), (0.0, 0.42, 0), (0.28, 0.58, 0), (0.48, 0.46, 0), (0.42, 0.3, 0)], [0.1, 0.17, 0.2, 0.15, 0.08, 0.03], sea, 18)
     c.ball(R, (-0.1, 0.02, 0), (0.7, 0.16, 0.24), sea)
-    c.weather(0.02, 5, 3, 3, True)
+    c.weather(0.04, 5, 3, 4, True)
     c.cut(lambda p: p[:, 1], 0.01)
     c.patch(lambda p: 0.5 - p[:, 1] - 0.55 * p[:, 0] + 0.28 * noise(p, 7, 3, 3, True), Mat("#8ab4b4", rough=0.3, fuzz=0, stuff="plain"))
     r = np.random.default_rng(1)

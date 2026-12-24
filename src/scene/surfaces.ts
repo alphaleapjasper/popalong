@@ -110,7 +110,10 @@ Hide hideOf(float coded, vec3 p, vec3 n, vec3 dx, vec3 dy) {
   p = grainward(p, axis) * k.x;
   dx = grainward(dx, axis) * k.x;
   dy = grainward(dy, axis) * k.x;
-  vec3 w = abs(grainward(n, axis));
+  n = grainward(n, axis);
+  // One side is a clear winner nearly everywhere, or bricks would be seen double on a slope.
+  vec3 w = abs(n) * vec3(1.0, 1.2, 1.07);
+  w *= w;
   w *= w;
   w *= w;
   w /= w.x + w.y + w.z;
@@ -119,7 +122,17 @@ Hide hideOf(float coded, vec3 p, vec3 n, vec3 dx, vec3 dy) {
   vec3 slope = vec3(0.0);
   vec2 look = vec2(0.0);
   if (w.x > 0.0) { vec4 a = textureGrad(uSurfaces, vec3(p.zy, layer), dx.zy, dy.zy); slope += vec3(0.0, a.g * 2.0 - 1.0, 1.0 - a.r * 2.0) * w.x; look += a.ba * w.x; }
-  if (w.y > 0.0) { vec4 a = textureGrad(uSurfaces, vec3(p.xz, layer), dx.xz, dy.xz); slope += vec3(1.0 - a.r * 2.0, 0.0, a.g * 2.0 - 1.0) * w.y; look += a.ba * w.y; }
+  if (w.y > 0.0) {
+    // Tiles and thatch always run down the slope of a roof.
+    bool roof = kind == ${surfaceNumber('shingle')} || kind == ${surfaceNumber('thatch')};
+    bool across = roof && abs(n.x) > abs(n.z);
+    float down = roof ? -sign(across ? n.x : n.z) : 1.0;
+    vec2 turn = vec2(1.0, down);
+    vec4 a = across ? textureGrad(uSurfaces, vec3(p.zx * turn, layer), dx.zx * turn, dy.zx * turn) : textureGrad(uSurfaces, vec3(p.xz * turn, layer), dx.xz * turn, dy.xz * turn);
+    vec2 lean = vec2(1.0 - a.r * 2.0, (a.g * 2.0 - 1.0) * down);
+    slope += (across ? vec3(lean.y, 0.0, lean.x) : vec3(lean.x, 0.0, lean.y)) * w.y;
+    look += a.ba * w.y;
+  }
   if (w.z > 0.0) { vec4 a = textureGrad(uSurfaces, vec3(p.xy, layer), dx.xy, dy.xy); slope += vec3(1.0 - a.r * 2.0, a.g * 2.0 - 1.0, 0.0) * w.z; look += a.ba * w.z; }
   return Hide(grainward(slope, axis) * k.y, 1.0 + (look.x * 2.0 - 1.0) * k.z, look.y, k.w, uKindsMore[kind]);
 }

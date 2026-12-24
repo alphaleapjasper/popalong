@@ -171,7 +171,7 @@ def eyes(b: Build, x: float, y: float, r: float, *, side: float = 20, iris: str 
             down, slope = LIDS[name]
             if down or slope:
                 m.pose(which, **{top: angles(about(n, s * slope) @ about(axis, down * 82))})
-        c.trim(at, r * 1.6, 0.08, r * 2.6)
+        c.trim(at, r * 2.15, 0.05, r * 1.3)
 
 
 def ring_(big: float, small: float, seg: int, tube: int) -> Solid:
@@ -626,3 +626,49 @@ def beak(b: Build, long: float, high: float, wide: float, mat: Mat, *, y: float 
 def crow_out(m: Model, wings: float = 70, up: float = -16) -> None:
     """Calls out with its head up and its wings spread."""
     m.pose("b", head=(up, 0, 0), wingL=(-14, 0, wings), wingR=(-14, 0, -wings))
+
+
+def curl(m: Model, which: str = "b", side: float = 8, drop: float = 0.4, ahead: float = 0.15, flat: float = 0.56) -> None:
+    """Down on its tummy with its chin on its paws. For anybody made with `sitter`."""
+    m.pose(which, torso=dict(s=(1.16, flat, 1.22)), head=dict(t=(0, -drop, ahead), r=(12, 0, side)))
+    for s, t in LR:
+        m.pose(which, **{f"arm{t}": dict(t=(s * 0.03, -0.3, 0.05), r=(-76, s * 12, 0)), f"leg{t}": dict(t=(s * 0.02, -0.015, 0.02), r=(0, s * 14, 0))})
+        if f"ear{t}" in m.bones:
+            m.pose(which, **{f"ear{t}": (-8, 0, s * -14)})
+    if "tail1" in m.bones:
+        m.pose(which, tail1=(0, 58, -6), **({"tail2": (0, 50, 0)} if "tail2" in m.bones else {}))
+
+
+def spines(m: Model, bone: str, c: Clay, count: int, long: float, wide: float, mats: Sequence[Mat], where, seed: int = 1, lean: float = 0.7) -> None:
+    """Stiff quills, dark in the middle and pale at both ends. `where` says which places they may grow."""
+    r = np.random.default_rng(seed)
+    low, high = c.bounds()
+    mid, half = (low + high) / 2, (high - low) / 2
+    way = unit(r.normal(size=(count * 4, 3)))
+    try_ = mid + way * float(half.max()) * 1.7
+    at, n = [], []
+    for o, d in zip(try_, -way):
+        try:
+            p, q = c.hit(o, d)
+        except ValueError:
+            continue
+        if where(p):
+            at.append(p)
+            n.append(q)
+        if len(at) >= count:
+            break
+    p, q = np.asarray(at), np.asarray(n)
+    d = unit(q + vec((0, 0.1, -lean)) + r.normal(0, 0.16, q.shape))
+    x = unit(np.cross(d, vec((0.3, 1, 0.2))))
+    z = np.cross(d, x)
+    size = long * r.uniform(0.75, 1.15, len(p))
+    rows, tone, normals = [], [], []
+    for t, w, k in ((0, 1.0, 1.3), (0.3, 1.0, 0.42), (0.78, 0.7, 0.5), (1, 0.0, 1.8)):
+        for a in range(3):
+            o = x * math.cos(a * 2.094) + z * math.sin(a * 2.094)
+            rows.append(p + d * (size * t)[:, None] + o * wide * w)
+            normals.append(unit(o + d * 0.2))
+            tone.append(np.full((len(p), 3), k) * r.uniform(0.85, 1.15, (len(p), 1)))
+    v, n3, k3 = (np.stack(s, axis=1).reshape(-1, 3).astype(F) for s in (rows, normals, tone))
+    f = [(i * 3 + a, i * 3 + (a + 1) % 3, i * 3 + a + 3) for i in range(3) for a in range(3)] + [(i * 3 + (a + 1) % 3, i * 3 + (a + 1) % 3 + 3, i * 3 + a + 3) for i in range(3) for a in range(3)]
+    m.solid(bone, mats[0], Solid(v, n3, (np.asarray(f)[None] + (np.arange(len(p)) * 12)[:, None, None]).reshape(-1, 3), k3))

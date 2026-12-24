@@ -112,6 +112,7 @@ SHAPES: dict[str, tuple[np.ndarray, np.ndarray]] = {
     "round": (np.array([(0, 0, 0), (0.42, 0.3, 0.06), (0.34, 0.78, 0.05), (0, 1, -0.05), (-0.34, 0.78, 0.05), (-0.42, 0.3, 0.06)]), np.array([(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)])),
     "needle": (np.array([(-0.022, 0, 0), (0.022, 0, 0), (0, 1, 0)]), np.array([(0, 1, 2)])),
     "petal": (np.array([(0, 0, 0), (0.2, 0.3, 0.05), (0.27, 0.68, 0.0), (0.12, 0.97, -0.08), (-0.12, 0.97, -0.08), (-0.27, 0.68, 0.0), (-0.2, 0.3, 0.05), (0, 0.6, -0.05)]), np.array([(0, 1, 7), (1, 2, 7), (2, 3, 7), (3, 4, 7), (4, 5, 7), (5, 6, 7), (6, 0, 7)])),
+    "ray": (np.array([(0, 0, 0), (0.15, 0.22, 0.03), (0.19, 0.55, 0.0), (0.1, 0.85, -0.05), (0, 1, -0.1), (-0.1, 0.85, -0.05), (-0.19, 0.55, 0.0), (-0.15, 0.22, 0.03), (0, 0.5, -0.05)]), np.array([(0, 1, 8), (1, 2, 8), (2, 3, 8), (3, 4, 8), (4, 5, 8), (5, 6, 8), (6, 7, 8), (7, 0, 8)])),
     "oak": (np.array([(0, 0, 0), (0.1, 0.2, 0.02), (0.26, 0.34, 0.05), (0.15, 0.45, 0.02), (0.33, 0.62, 0.05), (0.18, 0.74, 0.02), (0.18, 0.9, 0.0), (0, 1, -0.06), (-0.18, 0.9, 0.0), (-0.18, 0.74, 0.02), (-0.33, 0.62, 0.05), (-0.15, 0.45, 0.02), (-0.26, 0.34, 0.05), (-0.1, 0.2, 0.02)]), np.array([(0, 1, 3), (1, 2, 3), (0, 3, 7), (3, 4, 5), (3, 5, 7), (5, 6, 7), (0, 7, 11), (7, 9, 11), (7, 8, 9), (9, 10, 11), (0, 11, 13), (11, 12, 13)])),
 }
 
@@ -266,3 +267,15 @@ def scatter(count: int, wide: float, deep: float, seed: int, y: float = 0.0) -> 
     r = np.random.default_rng(seed)
     a, q = r.uniform(0, 6.28, count), np.sqrt(r.random(count))
     return np.stack([np.cos(a) * q * wide, np.full(count, y), np.sin(a) * q * deep], axis=1).astype(F)
+
+
+def cluster(m: Model, at: Vec, high: float, r: float, mat: Mat, seed: int, bone: str = "root") -> None:
+    """A bunch of grapes, with bloom on their skins."""
+    g = np.random.default_rng(seed)
+    n = int(high / r * 5)
+    for i in range(n):
+        t = i / n
+        a, q = i * 2.4, high * 0.34 * math.sin(math.pi * min(1, 0.22 + 0.8 * (1 - t))) * (1 - 0.65 * t) + 0.002
+        p = vec(at) + vec((math.cos(a) * q, -t * high, math.sin(a) * q))
+        m.solid(bone, mat, sphere((r, r * 1.1, r), 10).moved(p).toned(g.uniform(0.75, 1.35)))
+    m.solid(bone, bark("#6c5a3c"), rod([vec(at) + vec((0, r * 3, 0)), at], r * 0.24, 6, 2))
