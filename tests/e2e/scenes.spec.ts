@@ -28,7 +28,8 @@ for (const [shape, viewport] of Object.entries(SHAPES))
       await page.setViewportSize(viewport);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      await page.goto(`./?look=0#${id}`);
+      // The plainest look, because a scene goes the same way in all of them. `speed.spec.ts` draws the others.
+      await page.goto(`./?look=3#${id}`);
       await page.waitForFunction(() => {
         const { scene, ready, open } = (window as never as { popalong: { scene: string; ready: boolean; open: number } }).popalong;
         return scene === 'reading' && ready && open > 0.99;

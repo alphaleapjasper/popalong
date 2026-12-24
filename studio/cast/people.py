@@ -180,7 +180,7 @@ def shepherd_sorry() -> Model:
     for side, s in (("L", 1), ("R", -1)):
         reach(b, "a", side, (s * 0.02, 0.5, 0.155))
         reach(b, "b", side, (s * 0.02, 0.52, 0.25))
-    m.pose("a", head=(20, 0, 0))
+    m.pose("a", head=(7, 0, 5))
     m.pose("b", head=(10, 0, -8))
     return m
 
@@ -472,7 +472,7 @@ def gardener_seeds() -> Model:
     m.only("a", heap)
     m.only("b", air)
     m.traits["spinseeds"] = "y"
-    m.pose("a", head=(14, 0, 0))
+    m.pose("a", head=(2, 0, -5))
     m.pose("b", head=(-10, 0, 6))
     return m
 

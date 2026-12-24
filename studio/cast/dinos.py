@@ -581,7 +581,7 @@ def plesiosaur() -> Model:
     for s in (-1, 1):
         m.solid("head", NOSE, sphere((0.0035, 0.004, 0.0035), 7).moved(c.hit(b.on_head(s * 0.012, 0.3, 0.095), -(b.tilt @ UP))[0]))
     eyes(b, 0.04 * 0.45 - 0.012 * 0.89, 0.014, 0.0155, side=63, iris="#c89c34", white="#1c2428", pupil=34, ring=68, lid=skin, rim=dark, out=0.42, deep=0.4, look=("open", "soft"))
-    _pool(m, 0.46, 0.4)
+    _pool(m, 0.38, 0.35)
     splash = m.bone("splash", (0, 0.1, 0))
     r = np.random.default_rng(3)
     for i in range(110):
@@ -602,7 +602,7 @@ def _pool(m: Model, rx: float, rz: float) -> None:
     p = np.stack([x, np.zeros_like(x), z], axis=2).reshape(-1, 3).astype(F)
     far = r[:, None] * np.ones_like(a)
     h = 0.006 * np.sin(far * 34) * (1 - far * 0.5) + 0.02 * noise(p, 8, 3).reshape(far.shape)
-    edge = np.clip((1 - far) / 0.16, 0, 1)
+    edge = np.clip((1 - far) / 0.55, 0, 1)
     y = 0.052 * edge * (2 - edge) + h * edge
     p = np.stack([x, y, z], axis=2)
     normal = unit(np.cross(np.gradient(p, axis=1), np.gradient(p, axis=0)) + vec((0, 1e-6, 0)))
@@ -610,11 +610,11 @@ def _pool(m: Model, rx: float, rz: float) -> None:
     i, j = np.meshgrid(np.arange(n), np.arange(k), indexing="ij")
     q = (i * (k + 1) + j).ravel()
     f = np.concatenate([np.stack([q, q + k + 1, q + 1], 1), np.stack([q + k + 1, q + k + 2, q + 1], 1)])
-    m.solid("root", Mat("#3c6470", rough=0.05, metal=0.1, fuzz=0), Solid(p.reshape(-1, 3).astype(F), normal.reshape(-1, 3).astype(F), f))
+    m.solid("root", Mat("#1d4c5c", rough=0.05, fuzz=0), Solid(p.reshape(-1, 3).astype(F), normal.reshape(-1, 3).astype(F), f))
     g = np.random.default_rng(8)
     for i in range(170):
-        b_, w, q = g.uniform(0, 6.283), 0.97 + g.normal(0, 0.028), g.uniform(0.003, 0.0105)
-        m.solid("root", FROTH, sphere((q * 1.4, q * 0.7, q * 1.2), 5).moved((math.sin(b_) * rx * w, 0.01 + 0.05 * max(0.0, 1 - w) * 6, math.cos(b_) * rz * w)))
+        b_, w, q = g.uniform(0, 6.283), 0.62 + g.normal(0, 0.07), g.uniform(0.0025, 0.008)
+        m.solid("root", FROTH, sphere((q * 1.4, q * 0.7, q * 1.2), 5).moved((math.sin(b_) * rx * w, 0.052 * min(1.0, (1 - w) / 0.55) + 0.004, math.cos(b_) * rz * w)))
 
 
 @toy

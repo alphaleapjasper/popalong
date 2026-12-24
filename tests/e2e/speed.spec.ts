@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { everybodyIsHere, expect, openBook, pageIsOpen, shelfIsReady, test, visit } from './helpers';
+import { everybodyIsHere, expect, openBook, pageIsOpen, shelfIsReady, snapshot, test, visit } from './helpers';
 
 const SUN = 'Wake Up, Sun!';
 
@@ -74,7 +74,7 @@ test('the bookcase opens before everything further down has arrived', async ({ p
   let release = (): void => undefined;
   const held = new Promise<void>((resolve) => (release = resolve));
   // The scenery at the very bottom.
-  await page.route('**/tree-pine.glb', async (route) => {
+  await page.route('**/tree-pine.glb*', async (route) => {
     await held;
     await route.continue();
   });
@@ -118,3 +118,22 @@ test('the scene comes back if the device takes the graphics chip away', async ({
     }, { timeout: 12_000 })
     .toBeLessThan(0.08);
 });
+
+for (const [look, what] of Object.entries({ 0: 'everything', 1: 'a softer picture with thinner fur', 2: 'no lens', 3: 'no fur, and plain shadows' }))
+  test(`draws a page with ${what}`, async ({ page }) => {
+    // Shepherds, sheep, grass and clouds: skin, wool, cloth, leaves and mist.
+    await page.goto(`./?look=${look}#wolf`);
+    await expect.poll(async () => (await snapshot(page)).scene, { timeout: 40_000 }).toBe('reading');
+    await expect.poll(async () => { const { ready, open } = await snapshot(page); return ready && open > 0.99; }, { timeout: 60_000 }).toBe(true);
+    // Any complaint from the graphics chip about a shader fails the test, and so does a picture with nothing on it.
+    const tones = await page.evaluate(() => {
+      const { stage } = (window as never as { studio: { stage: { render(dt: number): void; renderer: { domElement: HTMLCanvasElement } } } }).studio;
+      stage.render(0);
+      const small = Object.assign(document.createElement('canvas'), { width: 32, height: 20 });
+      const pen = small.getContext('2d')!;
+      pen.drawImage(stage.renderer.domElement, 0, 0, 32, 20);
+      const { data } = pen.getImageData(0, 0, 32, 20);
+      return new Set(Array.from({ length: 640 }, (_, i) => (data[i * 4]! >> 4) * 256 + (data[i * 4 + 1]! >> 4) * 16 + (data[i * 4 + 2]! >> 4))).size;
+    });
+    expect(tones).toBeGreaterThan(25);
+  });

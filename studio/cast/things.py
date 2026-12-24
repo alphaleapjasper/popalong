@@ -802,7 +802,7 @@ def coat_stand() -> Model:
         m.solid("body", beech, rod([vec((0, 0.14, -0.05)) + d * 0.02, vec((0, 0.1, -0.05)) + d * 0.09, vec((0, 0.02, -0.05)) + d * 0.17, vec((0, 0.012, -0.05)) + d * 0.21], [0.0145, 0.014, 0.0125, 0.01], 10, 16))
         m.solid("body", beech, rod([vec((0, 0.86, -0.05)) + d * 0.012, vec((0, 0.88, -0.05)) + d * 0.075, vec((0, 0.945, -0.05)) + d * 0.1, vec((0, 0.955, -0.05)) + d * 0.085], [0.0085, 0.0085, 0.0075, 0.01], 9, 14))
     # In the dark it looks like somebody. With the light on it is only a coat.
-    for bone, coat_, hat_, lit in (("dark", "#161a28", "#12141e", False), ("lit", "#a8642c", "#3c4c3c", True)):
+    for bone, coat_, hat_, lit in (("dark", "#45465e", "#3a3a50", False), ("lit", "#a8642c", "#3c4c3c", True)):
         b = m.bone(bone, (0, 0.5, 0), "body")
         wool_, felt = Mat(coat_, rough=1, fuzz=0.6 if lit else 0.1, stuff="cloth"), Mat(hat_, rough=1, fuzz=0.6 if lit else 0.1, stuff="cloth")
         c = m.clay(k=0.035, detail=130, tris=5200, joint=0.004)

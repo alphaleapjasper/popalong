@@ -36,8 +36,10 @@ const MOOD_SPEED = 2.4;
 const LAMP_OFFSET = new Vector3(-5.6, 6.6, 4.1);
 /** Share of the hairs drawn at each level of finery. */
 const FUR: Readonly<Record<Finery, number>> = { 0: 1, 1: 0.6, 2: 0.32, 3: 0 };
-/** The sky is photographed again when its light has changed by this much. */
-const SKY_STEP = 0.012;
+/** The sky is photographed again when its light has changed by this much. It is a lot of work, so not for every little change. */
+const SKY_STEP = 0.07;
+/** Once the light has come to rest, much less is enough. */
+const SKY_REST = 0.004;
 /** How far the camera swings round to look at the book from another side, in radians. */
 const SWING = { side: 0.15, up: 0.055 };
 /** Sharpest the picture is drawn, in screen pixels for each CSS pixel, and the most pixels in all, in millions, for each level of finery. */
@@ -439,18 +441,25 @@ export class Stage {
       return;
     }
     this.hemisphere.intensity = 0;
+    const atRest = !hasMoved(this.mood, this.target, SKY_REST);
+    if (this.developed && !hasMoved(this.developed, this.mood, atRest ? SKY_REST : SKY_STEP)) {
+      // Until the next photograph, the last one gets brighter or darker along with the light.
+      this.scene.environmentIntensity = (ambient * brightness(this.mood)) / brightness(this.developed);
+      return;
+    }
     this.scene.environmentIntensity = ambient;
-    if (this.developed && !hasMoved(this.developed, this.mood)) return;
     this.developed = { ...this.mood, room: room.clone(), sky: sky.clone(), ground: ground.clone(), key: key.clone() };
     this.scene.environment = this.sky.photograph({ zenith: sky, horizon: room, ground, sun: key.clone().multiplyScalar(keyPower), night });
   }
 }
 
 /** Whether the light has changed enough to see. */
-function hasMoved(from: MoodColours, to: MoodColours): boolean {
+function hasMoved(from: MoodColours, to: MoodColours, step: number): boolean {
   const far = (a: Color, b: Color): number => Math.max(Math.abs(a.r - b.r), Math.abs(a.g - b.g), Math.abs(a.b - b.b));
-  return Math.max(far(from.room, to.room), far(from.sky, to.sky), far(from.ground, to.ground), far(from.key, to.key), Math.abs(from.keyPower - to.keyPower) * 0.2) > SKY_STEP;
+  return Math.max(far(from.room, to.room), far(from.sky, to.sky), far(from.ground, to.ground), far(from.key, to.key), Math.abs(from.keyPower - to.keyPower) * 0.2) > step;
 }
+
+const brightness = ({ room, sky }: MoodColours): number => 0.02 + (room.r + sky.r) * 0.21 + (room.g + sky.g) * 0.72 + (room.b + sky.b) * 0.07;
 
 /** Asks, on a canvas of its own, whether there is a real graphics chip. It has to be known before the first real picture is set up. */
 function hasChip(): boolean {

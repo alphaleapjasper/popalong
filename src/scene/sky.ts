@@ -69,7 +69,7 @@ export class Sky {
     uniforms.uSun?.value.copy(sun);
     if (uniforms.uNight) uniforms.uNight.value = night;
     const before = this.made;
-    this.made = this.maker.fromScene(this.room, 0.012, 0.1, 30, { size: 128 });
+    this.made = this.maker.fromScene(this.room, 0, 0.1, 30, { size: 128 });
     before?.dispose();
     return this.made.texture;
   }
