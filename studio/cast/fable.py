@@ -148,34 +148,6 @@ def tortoise_win() -> Model:
 
 
 @toy
-def robin_flag() -> Model:
-    back, red, white = plume("#6c5a44", 0.028), plume("#b85420", 0.028), plume("#ddd4c4", 0.028)
-    b = bird("robin-flag", back, body=(0.155, 0.165, 0.19), body_at=(0, 0.35, 0), lean=36, breast=red, neck=(0.12, 0.105), head_at=(0, 0.6, 0.1), skull=0.112, wing=(quill("#5c4a34"), quill("#4c3c2a")), wing_long=0.34, legs=Mat("#7c5a3c", rough=0.6, fuzz=0, stuff="scales"), leg_r=0.0095, toe=0.075, thigh=white, cover=back)
-    m, c = b.m, b.c
-    c.patch(lambda p: p[:, 1] - 0.29 - 0.02 * noise(p, 14, 3) + 0.4 * np.clip(p[:, 2], -1, 0) + 0.1 * np.clip(-p[:, 2], 0, 1), white, on="torso")
-    c.patch(lambda p: d_ball(p, (0, 0.565, 0.2), (0.105, 0.1, 0.12)) + 0.008 * noise(p, 26, 3), red, on=("head", "torso"))
-    beak(b, 0.055, 0.0145, 0.016, horn("#3c3024", 0.36), y=-0.012, hook=0.3, open_=24)
-    t = m.bone("tail1", (0, 0.29, -0.18), "body")
-    u = np.linspace(-1, 1, 9)
-    feathers(m, t, np.stack([(q * 0.032, 0.28, -0.16) for q in u]), np.stack([(q * 0.2, 0.1, -1) for q in u]), np.full(9, 0.22), 0.021, [quill("#5c4a34")], np.tile(vec((0, 1, 0.1)), (9, 1)), 0.0)
-    eyes(b, 0.031, 0.018, 0.0205, side=58, iris="#140e0a", white="#140e0a", pupil=40, ring=80, lid=hide("#6c5a44", 0.6), look=("open", "wide"))
-    flag = m.bone("flag", (-0.2, 0.4, 0.05), "wingR")
-    m.solid(flag, timber("#a07848"), rod([(-0.235, 0.05, 0.1), (-0.235, 0.82, 0.1)], 0.0085, 9, 1))
-    n, k = 25, 13
-    u, t_ = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, k), indexing="ij")
-    x, y = -0.245 - 0.3 * u, 0.8 - 0.21 * t_ - 0.03 * u
-    z = 0.1 + 0.026 * np.sin(u * 7) * u**0.6
-    v = np.stack([x, y, z], axis=-1).reshape(-1, 3)
-    f = np.array([q for a in range(n - 1) for b_ in range(k - 1) for q in ((a * k + b_, (a + 1) * k + b_, a * k + b_ + 1), (a * k + b_ + 1, (a + 1) * k + b_, (a + 1) * k + b_ + 1))])
-    who = np.array([(a // 6 + b_ // 4) % 2 for a in range(n - 1) for b_ in range(k - 1) for _ in (0, 1)])
-    normal = unit(np.stack([0.18 * np.cos(u * 7), np.zeros_like(u), np.ones_like(u)], axis=-1).reshape(-1, 3)).astype(F)
-    m.solid(flag, fabric("#a42c24"), Solid(v.astype(F), normal, f[who == 1]))
-    m.solid(flag, fabric("#e4dccb"), Solid(v.astype(F), normal, f[who == 0]))
-    m.pose("b", wingL=(0, 0, 80), wingR=(0, 0, -88), flag=(0, 0, 88), head=(-12, 0, 0))
-    return m
-
-
-@toy
 def hedgehog_cheer() -> Model:
     b = prickly("hedgehog-cheer", True, ("open", "wide"))
     m = b.m

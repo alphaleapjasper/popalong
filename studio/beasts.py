@@ -77,6 +77,7 @@ FOLK = {
 #: The animals there.
 FARM = {"cow": "Cow_Brown_01", "sheep": "Sheep_White_01", "deer": "Deer_Roe_Tabby_01", "sparrow": "Bird_Sparrow_01", "porker": "Pig_Pink_01", "mallard": "Bird_Duck_Male_01"}
 
+BARN = dict(tris=14000, round=2, detail=2048, relief=0.02)
 LIONESS = dict(drop="Ico|Object_9|Object_10", eyes="Object_10", tail="Rabo", against="Pescoco|Cabeca|Maxilar|Coluna|root")
 #: The jaw is wide open in the model.
 SHUT, CALM = ("Maxilar", (-27, 0, 0)), ("Maxilar", (-24, 0, 0))
@@ -143,7 +144,12 @@ BEASTS: dict[str, Beast] = {
     "sailboat": Beast(tris=12000, turn=180, detail=2048, relief=0.01, hard=45),
     # People and farm animals from Microsoft's Rocketbox. They stand as they were made, with their arms out: studio/cast/folk.py poses them.
     **{who: Beast(tris=30000, round=2, detail=2048, relief=0.02, sees="[LR]Eye$") for who in FOLK},
-    **{who: Beast(tris=14000, round=2, detail=2048, relief=0.02) for who in FARM},
+    "cow": Beast(**BARN, eye=(0.074, 0.866, 0.645, 0.0175, "cow Head")),
+    "sheep": Beast(**BARN, eye=(0.071, 0.894, 0.457, 0.0135, "sheep Head")),
+    "deer": Beast(**BARN, eye=(0.066, 0.722, 0.722, 0.022, "roe_deer Head"), pose=both(("roe_deer Neck", (-42, 0, 0)), ("roe_deer * Clavicle", (42, 0, 0)), ("roe_deer Neck1", (-20, 0, 0)), ("roe_deer Neck2", (4, 0, 0)), ("roe_deer Head", (24, 0, 0)))),
+    "sparrow": Beast(**BARN, eye=(0.076, 0.9, 0.375, 0.026, "sparrow Head"), pose=(("sparrow Mouth", (-9, 0, 0)),)),
+    "porker": Beast(**BARN, eye=(0.108, 0.675, 0.712, 0.016, "pig Head"), pose=(("pig Xtra Mouth", (-12, 0, 0)),)),
+    "mallard": Beast(**BARN, eye=(0.042, 0.93, 0.355, 0.0125, "duck Head")),
     "digger": Beast(tris=26000, keep=r"Object_[234]$", detail=4096, relief=0.012),
     "dumptruck": Beast(tris=24000, turn=90, detail=4096, relief=0.012),
     "police-car": Beast(tris=30000, turn=90, drop="Anthena|Engine_bay|inner|Inner|Doorcard|SUSPENSION|suspension|Sweepers", detail=4096, relief=0.012, split=0.03, hard=38),
@@ -152,15 +158,6 @@ BEASTS: dict[str, Beast] = {
         ("hips", ((0, 0.34, -0.1), (0, 0.55, -0.1))), ("spine<hips", ((0, 0.55, -0.1), (0, 0.74, -0.07))), ("neck<spine", ((0, 0.77, -0.04), (0, 0.87, 0.02))), ("head<neck", ((0, 0.89, 0.03), (0, 0.92, 0.2))), ("jaw<head", ((0, 0.87, 0.08), (0, 0.82, 0.18))),
         ("arm*<spine", ((0.14, 0.71, -0.05), (0.3, 0.62, -0.06), (0.42, 0.53, 0.03), (0.44, 0.48, 0.06))), ("leg*<hips", ((0.09, 0.34, -0.06), (0.11, 0.18, -0.02), (0.11, 0.04, -0.08), (0.11, 0.02, 0.02))),
     ), pose=both(("jaw", (-36, 0, 0)), ("spine", (8, 0, 0)), ("head", (4, 0, 0)), ("arm*", (0, 0, -34)), ("arm*2", (-46, 0, -10)), ("arm*3", (16, 0, 0)), ("leg*", (-84, 0, 14)), ("leg*2", (74, 0, 0)), ("leg*3", (-46, 0, 0)))),
-    "duck": Beast(tris=9000, turn=-54, floor=0.078, slope=0.05, detail=2048, relief=0.02, against="hips|neck|head", bones=(
-        ("hips", ((0, 0.34, -0.16), (0, 0.48, 0.12))), ("neck<hips", ((0, 0.6, 0.16), (0, 0.74, 0.13), (0, 0.87, 0.11))), ("head<neck2", ((-0.01, 0.92, 0.18), (-0.05, 0.82, 0.38))), ("tail<hips", ((0, 0.2, -0.27), (0, 0.1, -0.38))),
-        ("wingL<hips", ((0.15, 0.5, -0.02), (0.1, 0.28, -0.28))), ("wingR<hips", ((-0.17, 0.5, -0.02), (-0.1, 0.28, -0.28))), ("legL<hips", ((0.08, 0.18, -0.06), (0.08, 0.08, -0.08))), ("legR<hips", ((-0.1, 0.18, -0.06), (-0.1, 0.08, -0.08))),
-    )),
-    "pig": Beast(tris=9500, turn=68, floor=0.205, detail=2048, against="hips|spine|neck|head", bones=(
-        ("hips", ((-0.02, 0.68, -0.36), (-0.02, 0.7, 0))), ("spine<hips", ((-0.02, 0.7, 0), (-0.02, 0.7, 0.18))), ("neck<spine", ((-0.02, 0.74, 0.22), (-0.03, 0.82, 0.33))), ("head<neck", ((-0.03, 0.86, 0.36), (-0.06, 0.76, 0.56))), ("tail<hips", ((0, 0.62, -0.48), (0, 0.66, -0.54))),
-        ("armL<spine", ((0.05, 0.54, 0.12), (0.05, 0.36, 0.09), (0.05, 0.21, 0.08))), ("armR<spine", ((-0.08, 0.54, 0.18), (-0.07, 0.4, 0.29), (-0.06, 0.26, 0.31))),
-        ("legL<hips", ((0.09, 0.56, -0.33), (0.1, 0.4, -0.45), (0.08, 0.21, -0.38))), ("legR<hips", ((-0.13, 0.56, -0.3), (-0.15, 0.4, -0.42), (-0.16, 0.2, -0.36))),
-    )),
     "trex": Beast(tris=15000, detail=2048, relief=0.03, tail="tail", against="hips|spine|neck|head|jaw", bones=(
         ("hips", ((0, 0.78, -0.3), (0, 0.78, 0.1))), ("spine<hips", ((0, 0.78, 0.1), (0, 0.74, 0.55))), ("neck<spine", ((0, 0.74, 0.65), (0, 0.8, 0.9))), ("head<neck", ((0, 0.82, 0.98), (0, 0.8, 1.42))), ("jaw<head", ((0, 0.7, 1.06), (0, 0.52, 1.34))),
         ("tail<hips", ((0, 0.76, -0.4), (0, 0.8, -0.75), (0, 0.86, -1.1), (0, 0.95, -1.46))), ("arm*<spine", ((0.15, 0.62, 0.7), (0.17, 0.53, 0.82))),

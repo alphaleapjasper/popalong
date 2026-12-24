@@ -141,34 +141,6 @@ def hedgehog() -> Model:
 
 
 @toy
-def deer() -> Model:
-    tan, white = coat("#94602f", 0.02), coat("#e8dac0", 0.024)
-    b = quad("deer", tan, high=0.6, long=0.215, chest=(0.1, 0.125, 0.115), rump=(0.11, 0.125, 0.13), waist=0.1, stance=(0.6, 0.6), front=(0.048, 0.03, 0.018, 0.0145), back=(0.07, 0.036, 0.0195, 0.015), foot="hoof", size=0.022, foot_mat=HOOF, yaw=40)
-    m, c = b.m, b.c
-    c.patch(lambda p: p[:, 1] - 0.375 - 0.02 * noise(p, 9, 3) + 0.4 * np.clip(np.abs(p[:, 0]) - 0.05, 0, 1), white, on="torso")
-    head(b, (0, 0.885, 0.36), 30, (0.054, 0.056, 0.066), (0.142, 0.026, 0.038, 0.022), tan, wide=1.1, neck=((0, 0.55, 0.2), 0.082, 0.045), k=0.036)
-    jaw(b, (0, -0.045, 0.02), (0, -0.05, 0.1), (0.024, 0.0145), white, open_=0)
-    lips(b, -0.04, 0.026, 0.06, smile=0.25)
-    nosepad(b, (0, -0.02, 0), (0.0165, 0.0125, 0.011))
-    c.patch(lambda p: d_ball(p, tuple(b.on_head(0, -0.055, 0.1)), (0.05, 0.026, 0.06)), white, on="head")
-    ear(b, (0.045, 0.034, -0.03), 0.145, 0.045, tan, hide("#d8b8a0", 0.6, 0.016), shape="leaf", tilt=54, turn_=20, lean=-6, cup=0.8, hair=0.8)
-    r = np.random.default_rng(5)
-    for s in (-1, 1):
-        for i in range(17):
-            z, y = -0.3 + i * 0.03 + r.normal(0, 0.012), 0.55 - 0.024 * (i % 4) + r.normal(0, 0.008)
-            c.spot((s * 0.1, y, z), (0.04, 0.0105, 0.0135), white, on=("torso", "legBL", "legBR"))
-        for y0 in (0.045,):
-            m.solid("head", horn("#6c4c34", 0.6), rod([b.on_head(s * 0.022, y0, -0.012), b.on_head(s * 0.027, y0 + 0.035, -0.02)], [0.009, 0.0065], 9, 3))
-    t = m.bone("tail1", (0, 0.55, -0.33), "body")
-    c.ball(t, (0, 0.52, -0.345), (0.022, 0.056, 0.02), white, (-12, 0, 0), k=0.014)
-    eyes(b, 0.042, 0.01, 0.0205, side=58, iris="#1c100a", white="#1c100a", pupil=38, ring=78, lid=tan, look=("open", "shut"))
-    m.pose("b", body=dict(t=(0, -0.36, 0)), head=dict(t=(0, -0.1, 0.02), r=(20, 0, 14)), earL=(0, 0, -20), earR=(0, 0, 20))
-    for s, t in LR:
-        m.pose("b", **{f"legF{t}": dict(r=(-86, s * 8, 0), t=(0, -0.0, 0.02)), f"legB{t}": dict(r=(-82, s * 26, 0), t=(s * 0.03, -0.0, 0))})
-    return m
-
-
-@toy
 def frog_sleepy() -> Model:
     from growth import bloom, petal
     from jungle import froggy

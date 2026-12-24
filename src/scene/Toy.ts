@@ -295,6 +295,8 @@ export class Toy {
     if (steps) this.stepOut(walking, spreadOf(steps.long));
     else this.walk(walking);
     this.habits(t, alive, tapped);
+    // Nobody can fly with folded wings.
+    if (this.airborne && this.traits.opens) for (const side of ['L', 'R']) this.named.get(`wing${side}`)?.bone.scale.setScalar(1);
     for (const { bone, name } of this.joints) {
       if (!name.startsWith('wheel')) continue;
       if (this.ride && name.startsWith('wheel0')) bone.rotateY(this.ride.steer);

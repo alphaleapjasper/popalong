@@ -331,6 +331,32 @@
   "night": 0,
   "print": "place"
  },
+ "hare-5": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    8.86,
+    1.5,
+    -3.38
+   ],
+   "colour": "#ffdbab",
+   "power": 4.04
+  },
+  "sky": 1.288,
+  "night": 0,
+  "print": "place"
+ },
  "lion-1": {
   "pitch": 10,
   "far": 12.4,

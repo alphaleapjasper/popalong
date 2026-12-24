@@ -418,18 +418,3 @@ def sunflower() -> Model:
 # --- birds of the river --------------------------------------------------------------------------
 
 
-@toy
-def bluebird() -> Model:
-    blue, rust, white = plume("#2c5ca4", 0.028), plume("#b8683c", 0.028), plume("#e4dcd0", 0.028)
-    b = bird("bluebird", blue, body=(0.15, 0.15, 0.21), body_at=(0, 0.32, -0.01), lean=34, breast=rust, neck=(0.115, 0.1), head_at=(0, 0.575, 0.115), skull=0.108, wing=(quill("#1f4484"), quill("#2c5ca4"), quill("#1c3464")), wing_long=0.38, legs=Mat("#3c3430", rough=0.6, fuzz=0, stuff="scales"), leg_r=0.0105, toe=0.075, thigh=white, cover=blue, yaw=44)
-    m = b.m
-    b.c.patch(lambda p: p[:, 1] - 0.235 - 0.02 * noise(p, 12, 3) + 0.35 * np.clip(p[:, 2], -1, 0), white, on="torso")
-    b.c.patch(lambda p: d_ball(p, (0, 0.5, 0.2), (0.07, 0.05, 0.08)) + 0.008 * noise(p, 26, 3), rust, on=("head", "torso"))
-    beak(b, 0.062, 0.018, 0.02, horn("#2c2824", 0.36), y=-0.01, hook=0.3, open_=26)
-    t = m.bone("tail1", (0, 0.27, -0.2), "body")
-    u = np.linspace(-1, 1, 9)
-    feathers(m, t, np.stack([(q * 0.035, 0.265, -0.18) for q in u]), np.stack([(q * 0.2, -0.3, -1) for q in u]), np.full(9, 0.26), 0.024, [quill("#1f4484"), quill("#2c5ca4")], np.tile(vec((0, 1, -0.2)), (9, 1)), 0.0)
-    eyes(b, 0.03, 0.012, 0.0205, side=58, iris="#140e0a", white="#140e0a", pupil=40, ring=80, lid=hide("#28508c", 0.6), look=("open", "wide"))
-    crow_out(m, 88)
-    m.traits["flutters"] = 7
-    return m

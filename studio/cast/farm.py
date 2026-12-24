@@ -5,37 +5,6 @@ from workshop import toy
 INNER = hide("#c89080", 0.6)
 
 
-@toy
-def cow() -> Model:
-    white, brown, pink = coat("#e8ddcc", 0.018), coat("#6c3a20", 0.018), Mat("#c49a88", rough=0.4, fuzz=0, stuff="skin")
-    b = quad("cow", white, high=0.7, long=0.3, chest=(0.17, 0.2, 0.17), rump=(0.165, 0.185, 0.17), belly=0.07, stance=(0.62, 0.62), front=(0.075, 0.054, 0.036, 0.031), back=(0.1, 0.062, 0.037, 0.031), foot="hoof", size=0.04, yaw=38)
-    m, c = b.m, b.c
-    head(b, (0, 0.78, 0.54), 34, (0.078, 0.078, 0.1), (0.235, 0.035, 0.062, 0.055), white, snout=white, wide=1.42, cheek=0.05, neck=((0, 0.6, 0.36), 0.115, 0.078))
-    c.ball("head", tuple(b.on_head(0, -0.035, 0.2)), (0.068, 0.05, 0.036), pink, (34, 0, 0), k=0.03)
-    c.trim(tuple(b.on_head(0, -0.035, 0.2)), 0.07, 0.0, 0.02)
-    jaw(b, (0, -0.075, 0.04), (0, -0.088, 0.175), (0.04, 0.034), white, wide=1.4, open_=15)
-    lips(b, -0.066, 0.075, 0.08, smile=0.2, mat=Mat("#5c3c34", rough=0.5, fuzz=0))
-    for s in (-1, 1):
-        p, n = c.hit(b.on_head(s * 0.034, -0.026, 1.2), -(b.tilt @ vec((0, 0, 1))))
-        m.solid("head", Mat("#5c3830", rough=0.4, fuzz=0), sphere((0.009, 0.014, 0.006), 10).moved(p, facing(n) @ turn((0, 0, s * 35))))
-        m.solid("head", horn("#cdbf9e", 0.42), rod([b.on_head(s * 0.058, 0.052, -0.045), b.on_head(s * 0.115, 0.075, -0.035), b.on_head(s * 0.135, 0.12, -0.0)], [0.02, 0.015, 0.003], 12, 9))
-        for z in (-0.18, -0.25):  # Teats.
-            m.solid("torso", pink, rod([(s * 0.032, 0.29, z), (s * 0.034, 0.25, z)], [0.012, 0.008], 8, 3))
-    c.ball("torso", (0, 0.345, -0.21), (0.085, 0.07, 0.09), pink, k=0.03)
-    c.trim((0, 0.33, -0.21), 0.09, 0.0, 0.02)
-    ear(b, (0.066, 0.034, -0.05), 0.12, 0.05, brown, INNER, shape="leaf", tilt=78, turn_=16, lean=0, hair=1.0)
-    t = tail(b, [(0, 0.66, -0.46), (0, 0.56, -0.52), (0, 0.32, -0.53)], [0.02, 0.013, 0.012], white)
-    m.clays[-1].ball(t[1], (0, 0.27, -0.53), (0.024, 0.06, 0.024), coat("#4c2a18", 0.05), k=0.01)
-    for at, r, on in (((0.15, 0.66, 0.02), (0.13, 0.11, 0.13), "torso"), ((-0.16, 0.6, -0.14), (0.12, 0.16, 0.17), "torso"), ((-0.13, 0.7, 0.24), (0.1, 0.1, 0.1), "torso"), ((0.15, 0.55, -0.36), (0.1, 0.17, 0.1), None), ((0.15, 0.5, 0.3), (0.08, 0.14, 0.09), None)):
-        c.patch(lambda p, at=at, r=r: d_ball(p, at, r) + 0.035 * noise(p, 9, 4), brown, on=on)
-    for s in (-1, 1):
-        c.patch(lambda p, s=s: d_ball(p, tuple(b.on_head(s * 0.085, 0.02, 0.0)), (0.062, 0.12, 0.13)) + 0.01 * noise(p, 14, 2), brown, on="head")
-    eyes(b, 0.062, 0.012, 0.0235, side=58, iris="#2a180e", pupil=34, lid=brown, look=("soft", "open"))
-    m.comb("head", lambda p: p - b.on_head(0, 0, 0.6))
-    m.pose("b", head=(-24, 0, 6), earL=(0, 0, 14), earR=(0, 0, -14), tail1=(0, 0, 24))
-    return m
-
-
 def _sheep(name: str, fleece: Mat, face: Mat, small: bool = False) -> Build:
     k = 0.8 if small else 1.0
     b = quad(name, face, high=0.6, long=0.21 * k, chest=(0.12, 0.13, 0.12), rump=(0.12, 0.13, 0.12), stance=(0.64, 0.64), front=(0.05, 0.036, 0.024, 0.02), back=(0.06, 0.04, 0.025, 0.02), foot="hoof", size=0.027, yaw=36)
@@ -58,20 +27,6 @@ def _sheep(name: str, fleece: Mat, face: Mat, small: bool = False) -> Build:
     del t
     eyes(b, 0.044, 0.014, 0.0172, side=52, iris="#5c4420" if not small else "#2c1c10", pupil=30, lid=face, look=("soft", "open"))
     return b
-
-
-@toy
-def sheep() -> Model:
-    b = _sheep("sheep", wool("#ddd0b4", 0.034), coat("#3a322c", 0.012))
-    b.m.pose("b", head=(-24, 0, 5), earL=(0, 0, 10), earR=(0, 0, -10), tail1=(0, 0, 20))
-    return b.m
-
-
-@toy
-def lamb() -> Model:
-    b = _sheep("lamb", wool("#efe6d4", 0.03), coat("#e6d8c4", 0.013), small=True)
-    b.m.pose("b", body=dict(r=(-16, 0, 0), t=(0, 0.06, 0)), legFL=(-46, 0, 0), legFR=(-30, 0, 0), legBL=(20, 0, 0), legBR=(20, 0, 0), head=(-8, 0, 8))
-    return b.m
 
 
 def moggy(name: str, ginger: Mat, dark: Mat, cream: Mat, iris: str, nose_: Mat, small: bool = False) -> Build:
@@ -150,14 +105,6 @@ def fluffy(name: str, down: Mat, *, bill: Mat, feet: Mat, webbed: bool = False, 
     return b
 
 
-@toy
-def chick() -> Model:
-    b = fluffy("chick", wool("#f2b848", 0.045), bill=horn("#c88a5c", 0.4), feet=Mat("#cf9458", rough=0.5, fuzz=0, stuff="scales"))
-    eyes(b, 0.026, 0.018, 0.0225, side=54, iris="#1c120c", pupil=40, lid=Mat("#c8a050", rough=0.8, stuff="skin"), look=("open", "wide"))
-    b.m.pose("b", head=(-14, 0, 0), wingL=(-10, 0, 74), wingR=(-10, 0, -74))
-    return b.m
-
-
 def _duck(name: str, white: Mat, wing: Mat, bill: Mat) -> Build:
     b = bird(name, white, body=(0.17, 0.155, 0.245), body_at=(0, 0.3, -0.02), lean=10, neck=(0.088, 0.058), head_at=(0, 0.72, 0.15), skull=0.074, wing=(wing,), wing_long=0.36, legs=Mat("#cf7a2c", rough=0.5, fuzz=0, stuff="scales"), leg_r=0.0145, toe=0.1, webbed=True, cover=white, stance=0.45)
     beak(b, 0.115, 0.021, 0.034, bill, y=-0.012, flat=0.75, hook=0.15, open_=22)
@@ -165,27 +112,6 @@ def _duck(name: str, white: Mat, wing: Mat, bill: Mat) -> Build:
     u = np.linspace(-1, 1, 9)
     feathers(b.m, t, np.stack([(q * 0.05, 0.35, -0.2) for q in u]), np.stack([(q * 0.4, 0.42, -0.9) for q in u]), 0.14 - 0.025 * np.abs(u), 0.024, [wing], np.tile(vec((0, 1, 0.3)), (9, 1)), -0.12)
     return b
-
-
-@toy
-def puddle_duck() -> Model:
-    b = fluffy("puddle-duck", wool("#e4bc58", 0.042), bill=horn("#b8783c", 0.36), feet=Mat("#b87838", rough=0.5, fuzz=0, stuff="scales"), webbed=True, flat=0.7, long=0.04)
-    m = b.m
-    # A sou'wester, dripping wet.
-    red = Mat("#b8281e", rough=0.16, fuzz=0, stuff="plain")
-    hat = m.clay(k=0.03, detail=76, tris=2000, joint=0.01)
-    hat.ball("head", (0, 0.795, 0.095), (0.152, 0.12, 0.152), red)
-    hat.disc("head", (0, 0.802, 0.08), 0.21, 0.008, 0.007, red, rot=(12, 0, 0), k=0.03)
-    hat.cut(lambda p: p[:, 1] - 0.79 + (p[:, 2] - 0.08) * 0.2, 0.004)
-    hat.cut(lambda p: d_ball(p, (0, 0.76, 0.095), (0.146, 0.125, 0.146)), 0.004)
-    b.c.trim((0, 0.86, 0.1), 0.16, 0.1, 0.03)
-    m.solid("root", Mat("#4c5c60", rough=0.04, fuzz=0), cylinder(0.36, 0.008, 0.008, 40).moved((0, 0.008, 0.02), None, (1, 1, 0.8)))
-    splash = m.bone("splash", (0, 0.02, 0))
-    drops(m, splash, [(math.sin(a) * 0.4, 0.13 + 0.09 * (i % 3), math.cos(a) * 0.3) for i, a in enumerate(np.linspace(0, 6.28, 22, endpoint=False))], 0.018)
-    m.only("b", splash)
-    eyes(b, 0.026, 0.01, 0.0205, side=54, iris="#1c120c", pupil=40, lid=Mat("#c8a050", rough=0.8, stuff="skin"), look=("open", "wide"))
-    m.pose("b", legL=(-34, 0, 0), body=dict(t=(0, 0.05, 0)), head=(-14, 0, 0), wingL=(-10, 0, 74), wingR=(-10, 0, -74))
-    return m
 
 
 # --- the sun -------------------------------------------------------------------------------------
