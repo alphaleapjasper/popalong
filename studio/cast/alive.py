@@ -306,19 +306,19 @@ def _house_cat(name: str, back: str, dark: str, pale: str, looks: tuple[str, str
     p, q = d.p, d.q
     centre = (p.eyes[0, :3] + p.eyes[1, :3]) / 2
     muzzle = smooth(q[:, 2], 0.05, 1.0) * d.face * (1 - d.ear)
-    p.shape(muzzle, centre + p.face @ vec((0, -0.02, 0)), (0.72, 0.72, 0.5), p.face)
+    p.shape(muzzle, centre + p.face @ vec((0, -0.02, 0)), (0.8, 0.8, 0.62), p.face)
     p.thin("Antebraco|Mao|Canela|Metatarso", 0.72)
     p.shape(p.pull("Coluna|root|Clavicula|Braco|Pescoco|Femur"), p.at("Coluna2"), (0.8, 1, 1))
     grown = 1.42 * young
     neck_ = p.at("Pescoco3")
     p.shape(d.face, neck_, (grown,) * 3)
     p.eyes[:, :3] = neck_ + (p.eyes[:, :3] - neck_) * grown
-    p.eyes[:, 3] *= grown * 1.42
-    p.seat(0.62)
+    p.eyes[:, 3] *= grown * 1.3
+    p.seat(0.34)
     d.nose = neck_ + (d.nose - neck_) * grown
     for side in "LR":
         at = neck_ + (p.at(rf"Orelha\.{side}") - neck_) * grown
-        p.shape(p.pull(rf"Orelha\.{side}"), at, (1.0, 1.62, 1.0), p.face)
+        p.shape(p.pull(rf"Orelha\.{side}"), at, (0.94, 1.28, 1.0), p.face)
     p.rgb = np.tile(np.array(Mat(back).rgb, dtype=F), (len(p.v), 1)) * (0.92 + 0.3 * d.grain)[:, None]
     p.tint(d.bands(9, thin=0.55, warp=0.3), dark, 0.92)
     white = np.clip(smooth(d.under, 0.3, 0.7) * p.pull("Coluna4|Pescoco|Clavicula|Coluna3") + d.feet + d.face * (1 - d.ear) * smooth(-np.hypot(q[:, 0] * 0.95, (q[:, 1] + 0.86) * 0.95), -0.6, -0.42) * (q[:, 2] > 0.0), 0, 1)
@@ -331,7 +331,7 @@ def _house_cat(name: str, back: str, dark: str, pale: str, looks: tuple[str, str
 @toy
 def cat() -> Model:
     """The ginger cat on the farm."""
-    m = _house_cat("cat", "#b87434", "#6c3410", "#efe6d8", ("open", "wide"), iris="#8c9c34", yaw=30).finish("#96a03c", ("open", "wide"), size=1.0, nose="#c08478", pupil=16)
+    m = _house_cat("cat", "#b87434", "#6c3410", "#efe6d8", ("open", "wide"), iris="#8c9c34", yaw=30).finish("#96a03c", ("open", "wide"), size=1.0, nose="#c08478", pupil=20, side=22)
     m.pose("b", head=(-6, 0, 10), armR=(-34, 0, 0), tail1=(0, 14, 0))
     return m
 
