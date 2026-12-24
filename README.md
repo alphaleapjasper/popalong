@@ -90,7 +90,8 @@ npx playwright test scenes --project laptop                      # plays every s
 
 ## Change the models
 
-Every character and prop is sculpted by a short Python function, then baked into a GLB. You need Python 3.13 and
+Every character and prop is made by a short Python function, then baked into a GLB. Some are sculpted, and others begin as
+something real (see [Real animals and people](#real-animals-and-people)). You need Python 3.13 and
 `pip install -r studio/requirements.txt`, which includes Blender.
 
 ```bash
@@ -136,22 +137,43 @@ For exact word timings, join the finished clips, transcribe the recording, and r
 
 ## Real places
 
-A page can be set in a real place instead of on the table. So far that is the first page of *Beep Beep, Big Red Bus!*, on wide
-screens. The place is built from scans and photographs of real things, drawn once with film-quality light, and shown as a
-picture that knows how far away everything in it is (`src/scene/Place.ts`). Only the book, the characters and their shadows are
-drawn live, and they are lit by the same place. Such a page is about a quarter of the work of an ordinary one.
+On wide screens every page is set in a real place instead of on the table. The place is built from scans and photographs of real
+things, drawn once with film-quality light, and shown as a picture that knows how far away everything in it is
+(`src/scene/Place.ts`). Only the book, the characters and their shadows are drawn live, and they are lit by the same place. Such
+a page is less than half the work of an ordinary one. Upright phones show the pages on the table.
 
 ```bash
-python3 studio/places/fetch.py hdri:golden_gate_hills:8k texture:asphalt_02:2k model:tree_small_02:1k   # the lists are in town.py
-python3 studio/places/town.py                                   # builds the place, about a minute
-python3 studio/places/plates.py town shots around 1             # its light; then the same for "page", and for "place" (20 minutes)
-python3 studio/places/develop.py shots public/places/bus-1      # a little haze and contrast, and small files
-python3 studio/find.py bus-regent model.glb                     # takes a real model apart, for studio/cast/found.py to paint
-node tools/dev/film.mjs frames bus:1:bus --port=5203            # films a scene, to check how it moves
+python3 studio/places/make.py lion-1 --try      # a quick look at a place, in studio/places/.built/try
+python3 studio/places/develop.py lion-1 --proof # the same, with its haze and contrast
+python3 studio/places/make.py lion-1            # the whole thing, about five minutes
+python3 studio/places/develop.py lion-1         # small files for the app, in public/places and src/data/places.json
 ```
 
-Vehicles sit on springs and steer (`src/core/chassis.ts`): they dip when they brake, lean out of corners, and never squash or hop.
-Everything that is made from other people's work is listed in [THIRD-PARTY.md](THIRD-PARTY.md).
+The recipes are in `studio/places/recipes`, one short function for every page. The very first place, the town square of the red bus,
+has scripts of its own: `studio/places/town.py` and `plates.py`. `studio/places/kit.py` has the skies, the ground, the
+grass, the water and everything else they are made of. The scans are fetched the first time they are needed.
+
+## Real animals and people
+
+Most of the characters began as something real: a scan of an animal in a museum, a model made by an artist who gives it away, or
+one of the people of Microsoft's Rocketbox.
+
+```bash
+python3 studio/tame.py frog model.glb           # poses it, makes it simpler and remembers its colours: studio/found/frog.npz
+npm run models -- frog-green                    # gives it a coat, living eyes and a few strong bones
+node tools/dev/film.mjs frames wolf:2:baker --port=5203   # films a scene, to check how somebody moves
+```
+
+- `studio/beasts.py` says how each of them stands, and gives a skeleton to those that came without one.
+- `studio/pelt.py` turns one into a character: paint, fur, bare skin, eyes. The characters are in `studio/cast`: `alive.py`,
+  `meadow.py`, `wild.py`, `folk.py` and part of `fable.py`.
+- People are posed by saying where their hands and feet go (`Folk.reach` and `Folk.step` in `studio/cast/folk.py`), so a hand
+  closes round a crook, a rung or a hose.
+- What is real does not squash, hop or turn somersaults, and paper stars and hearts stay out of real places
+  (`src/scene/Show.ts`). Legs bend, and feet stay where they are put down (`src/core/stride.ts`).
+- Vehicles sit on springs and steer (`src/core/chassis.ts`): they dip when they brake and lean out of corners.
+
+Use only work whose maker allows it, and write their name in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 ## How it stays quick
 

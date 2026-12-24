@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { above, act, after, all, call, curves, during, every, lap, over, snoring, solo, wait, type Cast, type Player, type Script } from './kit';
+import { above, act, after, all, call, curves, during, every, lap, over, snoring, solo, wait, within, type Cast, type Player, type Script } from './kit';
 import type { PageActs } from './index';
 
 const { sin, cos, PI, random } = Math;
@@ -62,7 +62,7 @@ export const dino: readonly PageActs[] = [
       }
       me.pose('b');
       yield* me.bend('head', [20, 0, 0], 0.2);
-      yield* during(me.go(above(trex.feet, 0, -trex.wide * 0.75, 0.25), { gait: 'gallop', speed: 3.6, curve: curves.in }), every(0.07, () => c.dust(me.at(0.02, -0.5), 2)));
+      yield* during(me.go(within(c, above(trex.feet, 0, -trex.wide * 0.75, 0.25)), { gait: 'gallop', speed: 3.6, curve: curves.in }), every(0.07, () => c.dust(me.at(0.02, -0.5), 2)));
       c.sound('bump', 0.8);
       c.thud(me.at(0.4, 0.5), 0.5);
       c.stars(trex.at(0.4, 0.2), 8);
@@ -231,7 +231,7 @@ export const dino: readonly PageActs[] = [
       yield* all(roar(c, me, 1.7, 0.6), after(0.5, shaken(stegosaurus, baby)));
       c.throw('star', new Vector3(0, c.sky * 0.9, -0.6), { colours: ['#fff6cf', '#ffffff'], count: 16, way: new Vector3(0, -0.2, 0.2), stray: 2.4, size: 1.2, life: 2, gravity: -0.4 });
       // Then a much smaller one, for the baby.
-      yield* me.go(above(baby.feet, 0, -baby.wide - me.wide * 0.4, 0.1), { gait: 'sneak', speed: 1 });
+      yield* me.go(within(c, above(baby.feet, 0, -baby.wide - me.wide * 0.4, 0.1)), { gait: 'sneak', speed: 1 });
       yield* me.face(baby, 0.25);
       yield* me.bend('head', [34, 0, 0], 0.45);
       c.hearts(baby.at(1), 5);

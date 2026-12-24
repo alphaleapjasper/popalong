@@ -24,7 +24,7 @@ export const busBook: BookDef = {
       puppets: [
         { id: 'bus', art: 'bus', name: 'Big red bus', x: 0.1, z: -0.14, h: 1.62, move: 'drive', sound: 'bus', word: 'Beep, beep!' },
         { id: 'bunny', art: 'bunny-traveller', name: 'Bunny with a suitcase', x: -0.72, z: 0.82, h: 0.62, move: 'hop', sound: 'bunny-hello', word: 'Hello!' },
-        { id: 'light', art: 'traffic-light', name: 'Traffic light', x: 0.8, z: 0.84, h: 1.2, move: 'wiggle', sound: 'traffic-light', word: 'Go!' },
+        { id: 'light', art: 'traffic-light', name: 'Traffic light', x: 0.8, z: 0.84, h: 0.92, move: 'wiggle', sound: 'traffic-light', word: 'Go!' },
       ],
     },
     {
