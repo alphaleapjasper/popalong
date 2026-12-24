@@ -163,8 +163,56 @@ class Paint:
         return self.image[int((v % 1) * h) % h, int((u % 1) * w) % w]
 
 
+def finer(spec: Beast) -> None:
+    """Cuts long edges in half until there are none, and the picture on them is cut the same way."""
+    mine = chosen(spec)
+    ends = np.array([o.matrix_world @ Vector(c) for o in mine for c in o.bound_box])
+    limit = spec.split * np.ptp(ends @ np.array(upright(spec).to_3x3()).T, axis=0)[2]
+    for o in mine:
+        mesh = bmesh.new()
+        mesh.from_mesh(o.data)
+        scale = o.matrix_world.to_scale().x
+        for _ in range(9):
+            bmesh.ops.triangulate(mesh, faces=mesh.faces)
+            long = [e for e in mesh.edges if e.calc_length() * scale > limit]
+            if not long:
+                break
+            bmesh.ops.subdivide_edges(mesh, edges=long, cuts=1)
+        o.data = o.data.copy()
+        mesh.to_mesh(o.data)
+        mesh.free()
+
+
+def creased(v: np.ndarray, f: np.ndarray, limit: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Which old point each new one is, the faces again, and the normals: a point on a sharp edge becomes one for each side."""
+    flat = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
+    way = flat / (np.linalg.norm(flat, axis=1, keepdims=True) + 1e-12)
+    around: list[list[tuple[int, int]]] = [[] for _ in v]
+    for i, tri in enumerate(f):
+        for k, at in enumerate(tri):
+            around[at].append((i, k))
+    old, out, normals = [], f.copy(), []
+    least = math.cos(math.radians(limit))
+    for at, corners in enumerate(around):
+        groups: list[list] = []
+        for i, k in sorted(corners, key=lambda c: -np.linalg.norm(flat[c[0]])):
+            for g in groups:
+                if g[0] @ way[i] / (np.linalg.norm(g[0]) + 1e-12) > least:
+                    g[0] = g[0] + flat[i]
+                    g[1].append((i, k))
+                    break
+            else:
+                groups.append([flat[i].copy(), [(i, k)]])
+        for total, members in groups:
+            for i, k in members:
+                out[i, k] = len(old)
+            old.append(at)
+            normals.append(total / (np.linalg.norm(total) + 1e-12))
+    return np.array(old), out, np.array(normals, dtype=np.float32)
+
+
 def chosen(spec: Beast) -> list:
-    return [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.name.startswith("Icosphere") and (not spec.keep or re.search(spec.keep, o.name)) and not (spec.drop and re.search(spec.drop, o.name))]
+    return [o for o in bpy.context.scene.objects if o.type == "MESH" and len(o.data.polygons) and not o.name.startswith("Icosphere") and (not spec.keep or re.search(spec.keep, o.name)) and not (spec.drop and re.search(spec.drop, o.name))]
 
 
 def rest(spec: Beast, turn: Matrix) -> tuple[np.ndarray, np.ndarray]:
@@ -218,6 +266,8 @@ def main() -> None:
         socket = holder, [inside @ Vector((p[0], -p[2], p[1])), inside @ Vector(((0 if spec.bones else 2 * middle[0]) - p[0], -p[2], p[1]))]
     if rig:
         bend(rig, spec)
+    if spec.split:
+        finer(spec)
     graph = bpy.context.evaluated_depsgraph_get()
     turn = upright(spec)
 
@@ -228,6 +278,7 @@ def main() -> None:
     first = 0
     paints: dict[str, Paint] = {}
     balls: list[list[float]] = []
+    stuff: list[str] = []
     for o in chosen(spec):
         whole = o.evaluated_get(graph).to_mesh()
         whole.transform(turn @ o.matrix_world)
@@ -270,6 +321,7 @@ def main() -> None:
         bones.append(weight)
         faces.append(tris + first)
         parts.append(np.full(len(v), len(parts)))
+        stuff.append(o.material_slots[0].material.name if o.material_slots and o.material_slots[0].material else "")
         first += len(v)
         print("part", len(parts) - 1, o.name, len(whole.loop_triangles))
     v, rgb, w, f = np.concatenate(points), np.concatenate(colours), np.concatenate(bones), np.concatenate(faces)
@@ -344,6 +396,9 @@ def main() -> None:
         part[i] = whose[f[face, 0]]
         if spec.relief:  # Laid flat again.
             nv[i] = s @ v[f[face]]
+    if spec.hard:
+        old, nf, normal = creased(nv, nf, spec.hard)
+        nv, colour, weight, part = nv[old], colour[old], weight[old], part[old]
     normal /= np.linalg.norm(normal, axis=1, keepdims=True) + 1e-9
     weight /= weight.sum(axis=1, keepdims=True) + 1e-9
     pick = np.argsort(-weight, axis=1)[:, :6]
@@ -373,7 +428,7 @@ def main() -> None:
     out = HERE / "found" / f"{name}.npz"
     np.savez_compressed(
         out, v=(nv @ FLIP.T).astype(np.float32), n=np.round(normal @ FLIP.T * 127).astype(np.int8), f=nf.astype(np.uint16 if len(nv) < 65536 else np.uint32),
-        rgb=np.round(np.clip(colour, 0, 1) * 255).astype(np.uint8), part=part, pick=pick.astype(np.uint8), top=np.round(top * 255).astype(np.uint8), names=np.array(names), joints=joints, eyes=eyes,
+        rgb=np.round(np.clip(colour, 0, 1) * 255).astype(np.uint8), part=part, pick=pick.astype(np.uint8), top=np.round(top * 255).astype(np.uint8), names=np.array(names), joints=joints, eyes=eyes, stuff=np.array(stuff),
     )
     print(f"{name}: {len(nf)} of {len(f)} triangles, {len(nv)} points, {len(eyes)} eyes, {out.stat().st_size // 1024} KB, size {np.round((high - low) / size, 2)}")
 

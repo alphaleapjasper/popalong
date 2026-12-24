@@ -30,6 +30,10 @@ class Beast:
     detail: int = 1024
     #: How far bright parts of the coat are raised while it is made simpler, so that a pattern on a flat skin is not lost.
     relief: float = 0
+    #: For machines with few corners and fine lettering: no edge may be longer than this share of its height before that.
+    split: float = 0
+    #: For machines: edges sharper than this stay sharp, in degrees.
+    hard: float = 0
     #: The objects that are its eyes: only their places are kept, for the studio's own eyes, which can blink.
     eyes: str = ""
     #: How many points each eyeball has, when they are loose pieces of the same object as the skin.
@@ -122,6 +126,10 @@ FLAMINGO = dict(against="hips|neck|head", drop="", bones=(
 ))
 
 BEASTS: dict[str, Beast] = {
+    "digger": Beast(tris=26000, keep=r"Object_[234]$", detail=4096, relief=0.012),
+    "dumptruck": Beast(tris=24000, turn=90, detail=4096, relief=0.012),
+    "police-car": Beast(tris=30000, turn=90, drop="Anthena|Engine_bay|inner|Inner|Doorcard|SUSPENSION|suspension|Sweepers", detail=4096, relief=0.012, split=0.03, hard=38),
+    "balloon": Beast(tris=16000, detail=2048, relief=0.03),
     "bear-sit": Beast(tris=10000, keep="BearLow", against="hips|spine|neck|head|jaw", eye=(0.031, 0.953, 0.125, 0.0105, "head"), bones=(
         ("hips", ((0, 0.34, -0.1), (0, 0.55, -0.1))), ("spine<hips", ((0, 0.55, -0.1), (0, 0.74, -0.07))), ("neck<spine", ((0, 0.77, -0.04), (0, 0.87, 0.02))), ("head<neck", ((0, 0.89, 0.03), (0, 0.92, 0.2))), ("jaw<head", ((0, 0.87, 0.08), (0, 0.82, 0.18))),
         ("arm*<spine", ((0.14, 0.71, -0.05), (0.3, 0.62, -0.06), (0.42, 0.53, 0.03), (0.44, 0.48, 0.06))), ("leg*<hips", ((0.09, 0.34, -0.06), (0.11, 0.18, -0.02), (0.11, 0.04, -0.08), (0.11, 0.02, 0.02))),

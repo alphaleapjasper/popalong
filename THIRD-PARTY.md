@@ -58,6 +58,13 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Segozancia Sp Male Crab](https://sketchfab.com/3d-models/fdebdabc9fa24f518d19d1240ccba7a0), scanned from a real one | Thomas Flynn (nebulousflynn) |
 | [Seahorse](https://sketchfab.com/3d-models/2651aa6a55944f34abdd12f29dcf99a2), scanned from a real one | Rigsters |
 | [TRex PD](https://sketchfab.com/3d-models/1c7266374504408891d386aad9289079) and [Stegosaurus](https://sketchfab.com/3d-models/b2545ed6031e49939b823b1c8435989e) | PAndras (PusztaiAndras) |
+| [Strong Bear](https://sketchfab.com/3d-models/1d1bb459a39a428282ce4cb46bdc3ed5) | Pebegou |
+| [Redhead Duck](https://sketchfab.com/3d-models/14f196c232d14b4d819c9377463169ff), scanned from a real one | Innovation Studio (cmp_innovation_studio) |
+| [Animal - 3D Scan - Pig](https://sketchfab.com/3d-models/93545b2c370c4152a4ada6471f84fb9d), scanned from a real one | 3DSKScans |
+| [Hyundai Excavator](https://sketchfab.com/3d-models/a805e66f565a412682ac8ce45ab9ac3e), scanned from a real one | thesidekick |
+| [Small Dump Truck](https://sketchfab.com/3d-models/ac775d1288e84833b3d1ed9fced5b228), scanned from a real one | leoskateman |
+| [80s Generic police car](https://sketchfab.com/3d-models/61766c1e6e1e4b2b803c174f33433a74) | Daniel Zhabotinsky |
+| [Hot Air Balloon](https://sketchfab.com/3d-models/a0fe31afa2274bd78a13bbbf06f30aaa) | volbergd |
 | [Tortoise](https://sketchfab.com/3d-models/031b140380654dedb3b18e7cdd8c190c) | dalez92 |
 | [Ladybird](https://sketchfab.com/3d-models/9b46e54611c543f3aeeacd2580994c34) | suttonj94 |
 

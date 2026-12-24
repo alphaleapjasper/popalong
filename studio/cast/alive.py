@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from fable import _below, _grey_mouse, _hare
+from found import CHROME, PANE, RUBBER, gloss
 from kinds import *  # noqa: F403
 from pelt import Pelt, look, noise, pelt, smooth
 from workshop import toy
@@ -771,4 +772,127 @@ def bear() -> Model:
     look(m, p, iris="#3c2010", pupil=36, ring=70, size=1.5, side=34, up=4, lid=hide("#3c2818", 0.6), looks=("half", "shut"))
     m.pose("a", neck=(6, 0, 0), head=(6, 0, 3))
     m.pose("b", neck=(12, 0, 0), head=(14, 0, 8), jaw=(16, 0, 0), armR=(-24, 0, 0))
+    return m
+
+
+# --- machines ------------------------------------------------------------------------------------
+
+
+def _machine(name: str, found: str, yaw: float, bones: dict[str, tuple[float, float, float]], groups: list[tuple[str, str]], paint: Mat, *, scale: float = 1.0) -> tuple[Model, Pelt]:
+    """Something with an engine, in stiff pieces."""
+    m = Model(name, yaw=yaw)
+    p = pelt(m, found, [("body", ""), ("torso", "shell"), *groups], paint, scale=scale, bones={"shell": (0, 0.4 * scale, 0)} | {k: tuple(c * scale for c in at) for k, at in bones.items()})
+    m.traits["quad"] = 1
+    return m, p
+
+
+def _wheels(m: Model, p: Pelt, axles: Sequence[float], high: float, r: float, inside: float, *, drives: bool = True, scale: float = 1.0) -> None:
+    """Hangs its wheels on axles of their own, so that they roll and steer."""
+    for i, z in enumerate(axles):
+        round_ = np.hypot(p.v[:, 1] - high * scale, p.v[:, 2] - z * scale) < r * 1.04 * scale
+        for s, t in LR:
+            p.belong(f"wheel{i}{t}", round_ & (s * p.v[:, 0] > inside * scale))
+    m.traits["axles"], m.traits["wheel"] = round((axles[0] - axles[1]) * scale, 3), round(r * scale, 3)
+    if drives:
+        m.traits["drives"] = 1
+
+
+@toy
+def digger() -> Model:
+    """A crawler excavator, after the scan of a real one by thesidekick."""
+    bones = {"tracks": (0, 0.2, -0.75), "boom": (0, 0.56, -0.42), "stick": (0, 0.92, 0.56), "scoop": (0, 0.32, 0.96)}
+    m, p = _machine("digger", "digger", 58, bones, [("arm1", "boom"), ("arm1.arm2", "stick"), ("arm2.arm3", "scoop")], Mat("#ffffff", rough=0.5, fuzz=0, stuff="plain"))
+    x, y, z = p.v.T
+    arm = (np.abs(x) < 0.19) & (z > -0.4) & (y > 0.3) & ~((x > 0.06) & (z < -0.3))
+    low = z > 0.5
+    p.belong("boom", arm & ~low).belong("stick", low).belong("scoop", (z > 0.88) & (y < 0.36))
+    p.belong("tracks", (y < 0.33) & (z < 0.3))
+    p.grade((1.2, 1.12, 1.02), 1.0)
+    orange = (p.rgb[:, 0] > p.rgb[:, 2] * 1.7) & (p.rgb[:, 0] > 0.3)
+    dark_words = arm & ~low & ~orange & (y > 0.76) & (y < 0.9) & (np.abs(x) > 0.045)  # Its maker's name.
+    p.tint(dark_words * 1.0, "#c8821c", 0.9)
+    glass_ = (x > 0.06) & (z > -0.86) & (z < -0.3) & (y > 0.44) & (y < 0.75) & ~orange
+    p.bare(orange, Mat("#ffffff", rough=0.36, fuzz=0, stuff="gloss")).bare(glass_, Mat("#ffffff", rough=0.12, fuzz=0, stuff="gloss"))
+    p.tint(glass_ * 1.0, "#1c2628", 0.6)
+    # It was standing on blocks. Now it stands on the ground, with its bucket held up.
+    p.shift((0, -0.112, 0.35))
+    for b in ("arm1", "arm2", "arm3", "torso"):
+        m.bones[b].at = m.bones[b].at + vec((0, -0.112, 0.35))
+    earth = m.bone("earth", tuple(m.bones["arm3"].at + vec((0, -0.12, 0.1))), "arm3")
+    clod = m.clay(k=0.03, detail=60, tris=700)
+    at = m.bones["arm3"].at
+    clod.ball(earth, tuple(at + vec((0, -0.06, 0.13))), (0.12, 0.06, 0.09), MUD).weather(0.02, 14, 3)
+    m.only("b", earth)
+    m.pose("a", arm1=(-7, 0, 0))
+    m.pose("b", arm1=(-22, 0, 0), arm2=(-24, 0, 0), arm3=(-34, 0, 0), body=(0, 5, 0))
+    return m
+
+
+@toy
+def dumptruck() -> Model:
+    """A site dumper, after the scan of a real one by leoskateman."""
+    bones = {"tub": (0, 0.43, 0.62)} | {f"wheel{i}{t}": (s * 0.34, 0.18, z) for i, z in enumerate((0.58, -0.37)) for s, t in LR}
+    m, p = _machine("dumptruck", "dumptruck", 52, bones, [("bed", "tub"), *((f"wheel{i}{t}", f"wheel{i}{t}") for i in (0, 1) for t in "LR")], Mat("#ffffff", rough=0.5, fuzz=0, stuff="plain"))
+    x, y, z = p.v.T
+    p.belong("tub", (z > -0.08) & (y > 0.42) & ~((z < 0.12) & (y < 0.5)))
+    _wheels(m, p, (0.58, -0.37), 0.18, 0.2, 0.25)
+    p.grade((1.16, 1.1, 1.0), 1.0)
+    yellow = (p.rgb[:, 0] > p.rgb[:, 2] * 1.7) & (p.rgb[:, 0] > 0.3)
+    p.bare(yellow, Mat("#ffffff", rough=0.38, fuzz=0, stuff="gloss"))
+    load, fall = m.bone("load", (0, 0.7, 0.45), "bed"), m.bone("fall", (0, 0.1, 1.15))
+    heap = m.clay(k=0.04, detail=70, tris=1200)
+    heap.ball(load, (0, 0.68, 0.42), (0.3, 0.14, 0.36), MUD).weather(0.03, 12, 4)
+    pile = m.clay(k=0.04, detail=70, tris=1200)
+    pile.ball(fall, (0, 0.02, 1.2), (0.36, 0.17, 0.26), MUD).weather(0.03, 12, 5)
+    m.only("a", load).only("b", fall)
+    m.pose("b", bed=(48, 0, 0), body=(2, 0, 0))
+    return m
+
+
+@toy
+def police_car() -> Model:
+    """After the police car by Daniel Zhabotinsky."""
+    k = 0.62
+    bones = {f"wheel{i}{t}": (s * 0.45, 0.19, z) for i, z in enumerate((0.92, -0.86)) for s, t in LR}
+    m, p = _machine("police-car", "police-car", 62, bones, [(f"wheel{i}{t}", f"wheel{i}{t}") for i in (0, 1) for t in "LR"], gloss("#ffffff", 0.2), scale=k)
+    x, y, z = (p.v / k).T
+    front, rear = (float(np.median(z[p.made("RIM") & (z * s > 0)])) for s in (1, -1))
+    for i, q in enumerate((front, rear)):
+        for t in "LR":
+            m.bones[f"wheel{i}{t}"].at = m.bones[f"wheel{i}{t}"].at * vec((1, 1, 0)) + vec((0, 0, q * k))
+    glass_, trim_, rim, lamps_, seats = p.made("GLASS"), p.made("BOTTOM"), p.made("RIM"), p.made("lights"), p.made("INTERIOR")
+    # The lettering was too fine to keep: the doors are plain white, and there is a blue stripe along them.
+    shell = p.made("Bodycolor")
+    white = shell & (p.rgb.min(axis=1) > 0.3) & (np.abs(x) > 0.36)
+    p.tint(white * 1.0, "#e8e8e6")
+    p.tint(white * (np.abs(y - 0.43) < 0.03), "#1c3c84")
+    black = shell & (p.rgb.max(axis=1) < 0.55) & ~white
+    p.tint(black * 1.0, "#101114", 0.94)
+    p.tint(glass_ * 1.0, "#10181a")
+    tyre = rim & (p.rgb.max(axis=1) < 0.34)
+    p.bare(trim_, Mat("#ffffff", rough=0.34, metal=0.3, fuzz=0, stuff="gloss")).bare(rim & ~tyre, Mat("#ffffff", rough=0.24, metal=0.85, fuzz=0, stuff="gloss")).bare(tyre, RUBBER)
+    p.bare(glass_, PANE).bare(seats, Mat("#ffffff", rough=0.8, fuzz=0, stuff="cloth")).bare(lamps_, Mat("#ffffff", rough=0.12, fuzz=0, stuff="gloss"))
+    beacon = lamps_ & (y > 0.86)
+    p.tint(beacon * (x > 0.0), "#c0140c").tint(beacon * (x <= 0.0), "#1440c8")
+    p.bare(beacon, Mat("#ffffff", rough=0.12, glow=0.55, fuzz=0, stuff="gloss"))
+    _wheels(m, p, (front, rear), 0.19, 0.2, 0.33, scale=k)
+    m.pose("b", body=dict(t=(0, 0.012, 0), r=(-2, 0, 0)))
+    m.traits["flashes"] = 1
+    return m
+
+
+@toy
+def balloon() -> Model:
+    """A hot air balloon, after the one by volbergd."""
+    m = Model("balloon", yaw=0)
+    p = pelt(m, "balloon", [("body", ""), ("torso", "bag"), ("head", "basket")], Mat("#ffffff", rough=0.62, fuzz=0.1, stuff="cloth"), bones={"bag": (0, 0.62, 0), "basket": (0, 0.08, 0)})
+    basket_ = p.v[:, 1] < 0.17
+    p.belong("basket", basket_)
+    p.bare(basket_, Mat("#ffffff", rough=0.85, fuzz=0, stuff="thatch"))
+    p.grade((0.96, 0.92, 0.88), 1.2)
+    fire_ = m.bone("fire", (0, 0.17, 0), "body")
+    m.solid(fire_, Mat("#ffb040", rough=0.9, glow=1.0, fuzz=0), lathe([(0.0, 0.155), (0.013, 0.17), (0.017, 0.195), (0.009, 0.225), (0.0, 0.25)], 14, 60))
+    m.only("b", fire_)
+    m.pose("b", torso=dict(s=(1.03, 1.03, 1.03)))
+    m.traits["floats"] = 1
     return m

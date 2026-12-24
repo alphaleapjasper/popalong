@@ -39,6 +39,8 @@ class Pelt:
     weight: np.ndarray
     #: The bones a scene can move: a name, and which of the animal's own bones go with it.
     groups: list[tuple[str, str]] = field(default_factory=list)
+    #: What each part of a machine was made of, by the name its maker gave it.
+    stuff: list[str] = field(default_factory=list)
     #: Which way the head is turned: its own left, up and forwards.
     face: np.ndarray = field(default_factory=lambda: np.eye(3, dtype=F))
 
@@ -87,6 +89,10 @@ class Pelt:
         d = (self.v - vec(at)) @ q
         self.v = self.v + (np.clip(where, 0, 1)[:, None] * (d * (vec(size) - 1)) @ q.T).astype(F)
         return self
+
+    def made(self, pattern: str) -> np.ndarray:
+        """Which points belong to parts whose maker called their material this."""
+        return np.isin(self.part, [i for i, n in enumerate(self.stuff) if re.search(pattern, n)])
 
     def pull(self, pattern: str) -> np.ndarray:
         """How much each point belongs to the animal's own bones with these names, from 0 to 1."""
@@ -174,6 +180,7 @@ def pelt(m: Model, found: str, groups: Sequence[tuple[str, str]], coat: Mat, *, 
     eyes = z["eyes"] * scale
     lie = weight @ joints[:, 3:]
     p = Pelt(found, v, n, z["f"].astype(np.int64), z["rgb"].astype(F) / 255, np.full(len(v), coat.hair, dtype=F), lie, np.zeros(len(v), dtype=np.int64), [coat], z["part"], eyes, names, joints, weight)
+    p.stuff = [str(q) for q in z["stuff"]] if "stuff" in z else []
     for name, pattern in groups:
         parent, _, own = name.rpartition(".")
         own = own or name
