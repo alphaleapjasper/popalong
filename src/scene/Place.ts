@@ -15,10 +15,12 @@ import {
   SRGBColorSpace,
   Texture,
   Vector3,
+  Vector4,
   type DataTexture,
+  type IUniform,
 } from 'three';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
-import { placeFile } from '../data/files';
+import { placeFile, type PlacePart } from '../data/files';
 import { PLACES, type PlaceDef } from '../data/places';
 import { UNGRADE } from './grade';
 import { CURL, curlUniforms, type Curl } from './matter';
@@ -44,11 +46,16 @@ async function photograph(url: string): Promise<Texture> {
   return texture;
 }
 
-/** Puts every point of the picture back where it was when it was taken, so that things pass in front of each other as the reader looks round. */
-function relief({ pitch, far, frame, grid: [across, down] }: PlaceDef, depths: Uint16Array): BufferGeometry {
+/** Where the camera stood, and which way it looked. */
+function standpoint(pitch: number, far: number): Matrix4 {
   const lean = (pitch * Math.PI) / 180;
   const eye = new Vector3(0, Math.sin(lean) * far, Math.cos(lean) * far);
-  const seen = new Matrix4().lookAt(eye, new Vector3(), new Vector3(0, 1, 0)).setPosition(eye);
+  return new Matrix4().lookAt(eye, new Vector3(), new Vector3(0, 1, 0)).setPosition(eye);
+}
+
+/** Puts every point of the picture back where it was when it was taken, so that things pass in front of each other as the reader looks round. */
+function relief({ pitch, far, frame, grid: [across, down] }: PlaceDef, depths: Uint16Array): BufferGeometry {
+  const seen = standpoint(pitch, far);
   const points = new Float32Array(across * down * 3);
   const uvs = new Float32Array(across * down * 2);
   const at = new Vector3();
@@ -81,13 +88,15 @@ export class Place {
   readonly def: PlaceDef;
   /** The light from all round, for whatever stands in it. */
   readonly around: DataTexture;
-  /** What is printed on the pages of the book. */
-  readonly page: Texture;
+  /** What is printed on the pages of the book, if it is not part of the picture. */
+  readonly page: Texture | null;
+  readonly picture: Texture;
   private readonly view: Mesh<BufferGeometry, ShaderMaterial>;
 
-  private constructor(def: PlaceDef, picture: Texture, page: Texture, around: DataTexture, depths: Uint16Array) {
+  private constructor(def: PlaceDef, picture: Texture, page: Texture | null, around: DataTexture, depths: Uint16Array) {
     this.def = def;
     this.page = page;
+    this.picture = picture;
     this.around = around;
     this.view = new Mesh(
       relief(def, depths),
@@ -122,11 +131,12 @@ export class Place {
   static async visit(scenery: string): Promise<Place> {
     const def = PLACES[scenery];
     if (!def) throw new Error(`Nobody has been to "${scenery}".`);
+    const file = (part: PlacePart): string => placeFile(scenery, part);
     const [picture, page, around, depths] = await Promise.all([
-      photograph(placeFile(scenery, 'place.webp')),
-      photograph(placeFile(scenery, 'page.webp')),
-      new HDRLoader().loadAsync(placeFile(scenery, 'around.hdr')) as Promise<DataTexture>,
-      fetch(placeFile(scenery, 'depth.bin')).then(async (response) => {
+      photograph(file('place.webp')),
+      def.print === 'page' ? photograph(file('page.webp')) : null,
+      new HDRLoader().loadAsync(file('around.hdr')) as Promise<DataTexture>,
+      fetch(file('depth.bin')).then(async (response) => {
         if (!response.ok) throw new Error(`${response.status} for the depths of ${scenery}`);
         return new Uint16Array(await response.arrayBuffer());
       }),
@@ -135,7 +145,7 @@ export class Place {
   }
 
   get textures(): readonly Texture[] {
-    return [this.view.material.uniforms.uPicture?.value as Texture, this.page];
+    return this.page ? [this.picture, this.page] : [this.picture];
   }
 
   dispose(): void {
@@ -149,18 +159,26 @@ export class Place {
   }
 }
 
-/** A page with the ground of a place printed on it, which curls like any other. `left` and `right` each show their half. */
-export function printedPage(picture: Texture, side: 'left' | 'right', curl: Curl): MeshBasicMaterial {
-  const material = new MeshBasicMaterial({ map: picture });
+/**
+ * A page with the ground of a place printed on it, which curls like any other. If the page is part of the picture of the
+ * place, it shows just what the camera saw there, so that the grass on it seems to stand up.
+ */
+export function printedPage({ def, page, picture }: Place, side: 'left' | 'right', curl: Curl, height: number): MeshBasicMaterial {
+  const { left, right, bottom, top } = def.frame;
+  const material = new MeshBasicMaterial({ map: page ?? picture });
+  const own: Record<string, IUniform> = { uEye: { value: standpoint(def.pitch, def.far).invert() }, uFrame: { value: new Vector4(left, bottom, right - left, top - bottom) }, uHigh: { value: height } };
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, curlUniforms(curl));
+    Object.assign(shader.uniforms, curlUniforms(curl), own);
+    const across = side === 'left' ? '-abs(position.x)' : 'abs(position.x)';
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${CURL}`)
+      .replace('#include <common>', `#include <common>\n${CURL}\nuniform mat4 uEye;\nuniform float uHigh;\nvarying vec3 vTaken;`)
       .replace('#include <begin_vertex>', 'vec3 transformed = curled(position);')
-      .replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = vec2(0.5 + ${side === 'left' ? '-' : ''}0.5 * abs(position.x) / uPageWidth, uv.y);`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${UNGRADE}`).replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb = ungraded(diffuseColor.rgb);');
+      .replace('#include <uv_vertex>', page ? `#include <uv_vertex>\nvMapUv = vec2(0.5 + 0.5 * ${across} / uPageWidth, uv.y);` : `#include <uv_vertex>\nvec3 lying = (uEye * vec4(${across}, uHigh, position.z, 1.0)).xyz;\nvTaken = vec3(lying.xy, -lying.z);`);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\n${UNGRADE}\nuniform vec4 uFrame;\nvarying vec3 vTaken;`)
+      .replace('#include <map_fragment>', page ? '#include <map_fragment>\ndiffuseColor.rgb = ungraded(diffuseColor.rgb);' : 'diffuseColor.rgb = ungraded(texture2D(map, (vTaken.xy / vTaken.z - uFrame.xy) / uFrame.zw).rgb);');
   };
-  material.customProgramCacheKey = () => `printed-${side}`;
+  material.customProgramCacheKey = () => `printed-${side}-${def.print}`;
   return material;
 }
 

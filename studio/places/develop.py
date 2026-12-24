@@ -1,38 +1,63 @@
-"""Turns the pictures of a place into what the app needs: python3 studio/places/develop.py <from-dir> public/places/<page>"""
-import sys, os, json
+"""Turns the pictures of a place into what the app needs: python3 studio/places/develop.py lion-1 [--try]
+
+Reads studio/places/.built/<page>, writes public/places/<page>, and enters the page in src/data/places.json."""
+import json, math, os, sys
 import numpy as np, OpenEXR
-from PIL import Image, ImageFilter
-src, to = sys.argv[1:3]; os.makedirs(to, exist_ok=True)
+from PIL import Image
+from scipy.ndimage import gaussian_filter
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
 GRID = (288, 166); NEAREST = 2
-def exr(path):
-    f = OpenEXR.File(path); c = f.channels(); return c
-def grade(im, depth=None):
+
+def grade(im, depth=None, haze_=(.74, .81, .88), mist=62.0, life=1.0, thick=0.62, clear_to=13):
     """A little more life than the camera gives: haze far away, deeper shade, warmer light."""
     x = np.asarray(im, dtype=np.float32) / 255
     if depth is not None:
-        far = np.clip(depth, 0, 140); haze = (1 - np.exp(-np.maximum(far - 13, 0) / 62)) * 0.62 * (depth < 1500)
-        from scipy.ndimage import gaussian_filter; haze = gaussian_filter(haze.astype(np.float32), 1.2)
-        x = x * (1 - haze[..., None]) + np.array([.74, .81, .88], dtype=np.float32) * haze[..., None]
+        haze = gaussian_filter(((1 - np.exp(-np.maximum(np.clip(depth, 0, 140) - clear_to, 0) / mist)) * thick * (depth < 1500)).astype(np.float32), 1.2)
+        x = x * (1 - haze[..., None]) + np.array(haze_, dtype=np.float32) * haze[..., None]
     lum = (x @ np.array([.2126, .7152, .0722], dtype=np.float32))[..., None]
-    x = lum + (x - lum) * 1.16
-    x = np.clip(x, 0, 1); x = x + 0.55 * (x * x * (3 - 2 * x) - x) + 0.028 * np.sin(np.pi * x)
+    x = lum + (x - lum) * (1 + 0.16 * life)
+    x = np.clip(x, 0, 1); x = x + 0.5 * life * (x * x * (3 - 2 * x) - x) + 0.028 * np.sin(np.pi * x)
     warm = np.clip((lum - 0.35) * 1.8, 0, 1); x = x * (1 + warm * np.array([.035, .008, -.04], dtype=np.float32)) * (1 + (1 - warm) * np.array([-.02, 0, .03], dtype=np.float32))
     return Image.fromarray((np.clip(x, 0, 1) * 255 + 0.5).astype(np.uint8))
-z = next(v.pixels for part in OpenEXR.File(f'{src}/place.exr', separate_channels=True).parts for k, v in part.channels.items() if k.endswith('Depth.Z')).astype(np.float32)
-print(z.shape, z.min(), np.median(z))
-im = grade(Image.open(f'{src}/place.png').convert('RGB'), z); im.save(f'{to}/place.webp', quality=88, method=6)
-h, w = z.shape; ys = np.clip(np.round(np.linspace(0, h - 1, GRID[1])).astype(int), 0, h - 1); xs = np.clip(np.round(np.linspace(0, w - 1, GRID[0])).astype(int), 0, w - 1)
-# Under the book there is only a dark box, so the ground is drawn straight across.
-near = np.clip(z, NEAREST, 1e4)[np.ix_(ys, xs)]
-(np.clip(NEAREST / near, 0, 1) * 65535).astype('<u2').tofile(f'{to}/depth.bin')
-if os.path.exists(f'{src}/page.png'): grade(Image.open(f'{src}/page.png').convert('RGB')).save(f'{to}/page.webp', quality=90, method=6)
-else: Image.new('RGB', (64, 38), (90, 90, 90)).save(f'{to}/page.webp')
-if os.path.exists(f'{src}/around.hdr'):
-    # Half the size will do for light and reflections. The sun is a lamp of its own, so what is left of it here is dimmed.
+
+def flattened(z, spec):
+    """How far away everything is, but with the book left out: the app draws that itself, and people have to stand on it."""
+    h, w = z.shape; f = spec['frame']; lean = math.radians(spec['pitch']); far = spec['far']; top = spec['top']
+    ys = np.clip(np.round(np.linspace(0, h - 1, GRID[1])).astype(int), 0, h - 1); xs = np.clip(np.round(np.linspace(0, w - 1, GRID[0])).astype(int), 0, w - 1)
+    near = np.clip(z, NEAREST, 1e4)[np.ix_(ys, xs)]
+    tx, ty = np.meshgrid(np.linspace(f['left'], f['right'], GRID[0]), np.linspace(f['top'], f['bottom'], GRID[1]))
+    # Slopes in the room for each step away from the camera, which looks down a little.
+    down, deep = ty * math.cos(lean) - math.sin(lean), -(ty * math.sin(lean) + math.cos(lean)); ey, ez = math.sin(lean) * far, math.cos(lean) * far
+    high = ey + down * near
+    for level, wide, long, sunk in ((0.0, 3.3, 2.05, 0.02), (top, 3.03, 1.79, 0.035)):
+        with np.errstate(divide='ignore', invalid='ignore'): t = np.where(down < -1e-4, (level - sunk - ey) / down, 1e9)
+        x, zz = tx * t, ez + deep * t
+        inside = (np.abs(x) < wide) & (np.abs(zz) < long) & (high < top + (0.42 if level else 0.06)); near = np.where(inside, t, near)
+    return near
+
+def light(path, to, across=256):
+    """The view all round, small, for light and reflections. The sun is a lamp of its own, so what is left of it here is dimmed."""
     import OpenImageIO as oiio
-    x = oiio.ImageBuf(f'{src}/around.hdr').get_pixels(oiio.FLOAT)[..., :3]; x = np.minimum(x, 14)
-    x = (x[::2, ::2] + x[1::2, ::2] + x[::2, 1::2] + x[1::2, 1::2]) / 4; h, w = x.shape[:2]
+    x = np.minimum(oiio.ImageBuf(path).get_pixels(oiio.FLOAT)[..., :3], 14); k = x.shape[1] // across
+    x = x[: x.shape[0] // k * k, : across * k].reshape(x.shape[0] // k, k, across, k, 3).mean((1, 3)); h, w = x.shape[:2]
     most = np.maximum(x.max(-1), 1e-9); m, e = np.frexp(most)
     rgbe = np.dstack([np.clip(x * (m * 256 / most)[..., None], 0, 255), np.where(most < 1e-6, 0, e + 128)]).astype(np.uint8)
-    open(f'{to}/around.hdr', 'wb').write(f'#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {h} +X {w}\n'.encode() + rgbe.tobytes())
-print({f: os.path.getsize(f'{to}/{f}') // 1024 for f in os.listdir(to)})
+    open(to, 'wb').write(f'#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {h} +X {w}\n'.encode() + rgbe.tobytes())
+
+def develop(name, quick):
+    src = f'{HERE}/.built/{"try" if quick else name}'; stem = f'{src}/{name if quick else "place"}'; to = f'{ROOT}/public/places/{name}'; os.makedirs(to, exist_ok=True)
+    spec = json.load(open(f'{stem}.json'))
+    z = next(v.pixels for part in OpenEXR.File(f'{stem}.exr', separate_channels=True).parts for k, v in part.channels.items() if k.endswith('Depth.Z')).astype(np.float32)
+    grade(Image.open(f'{stem}.png').convert('RGB'), z, spec['haze'], spec['mist'], thick=spec.get('thick', 0.62), clear_to=spec.get('clear_to', 13)).save(f'{to}/place.webp', quality=80, method=6)
+    (np.clip(NEAREST / flattened(z, spec), 0, 1) * 65535).astype('<u2').tofile(f'{to}/depth.bin')
+    if os.path.exists(f'{src}/around.hdr') and not quick: light(f'{src}/around.hdr', f'{to}/around.hdr')
+    book = f'{ROOT}/src/data/places.json'; known = json.load(open(book)); known[name] = {k: spec[k] for k in ('pitch', 'far', 'frame', 'grid', 'sun', 'sky', 'night', 'print')}
+    json.dump(dict(sorted(known.items())), open(book, 'w'), indent=1)
+    print(name, {f: os.path.getsize(f'{to}/{f}') // 1024 for f in sorted(os.listdir(to))})
+
+def proof(name):
+    """A test picture, developed like a finished one, to look at."""
+    stem = f'{HERE}/.built/try/{name}'; spec = json.load(open(f'{stem}.json')); z = next(v.pixels for part in OpenEXR.File(f'{stem}.exr', separate_channels=True).parts for k, v in part.channels.items() if k.endswith('Depth.Z')).astype(np.float32)
+    grade(Image.open(f'{stem}.png').convert('RGB'), z, spec['haze'], spec['mist'], thick=spec.get('thick', 0.62), clear_to=spec.get('clear_to', 13)).save(f'{stem}.jpg', quality=92)
+
+for n in [a for a in sys.argv[1:] if not a.startswith('--')]: proof(n) if '--proof' in sys.argv else develop(n, '--try' in sys.argv)

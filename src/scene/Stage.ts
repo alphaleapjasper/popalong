@@ -241,6 +241,8 @@ export class Stage {
   private place: { readonly place: Place; readonly light: WebGLRenderTarget } | null = null;
   private shape: { readonly format: BookFormat; readonly clear: ClearMargins } | null = null;
   private fov = FOV;
+  /** Where the lamp stands, seen from whatever it lights. */
+  private lampStands = LAMP_OFFSET;
 
   constructor(canvas: HTMLCanvasElement, mood: LightMood) {
     const { chip, film } = whatIsThere();
@@ -304,7 +306,7 @@ export class Stage {
   /** Moves the lamp so its shadows are sharpest around a point. The light always falls the same way. */
   aimLamp(at: Vector3): void {
     this.lamp.target.position.copy(at);
-    this.lamp.position.copy(at).add(LAMP_OFFSET);
+    this.lamp.position.copy(at).add(this.lampStands);
   }
 
   setMood(mood: LightMood): void {
@@ -352,9 +354,7 @@ export class Stage {
     this.camera.updateProjectionMatrix();
     this.roaming = 0;
     this.placeCamera();
-    // Out in the open everything is a long way off, and the lens has less to throw out of focus.
-    if (place) this.lens.focus.set(view.distance, 6, 3.4, 0.0045);
-    else this.lens.focus.set(view.distance - 0.35, 1.75, 1.95, 0.34);
+    this.lens.focus.x = view.distance - 0.35;
     // The country begins where the table ends.
     this.backcloth.material.uniforms.uEdge!.value = new Vector3(0, 0, -TABLE_BACK).project(this.camera).y;
     furUniforms.uPixel.value = (2 * Math.tan((this.fov * Math.PI) / 360)) / (height * this.renderer.getPixelRatio());
@@ -364,6 +364,7 @@ export class Stage {
   /** Opens the book in a real place, or back on the table. */
   visit(place: Place | null): void {
     if (place === (this.place?.place ?? null)) return;
+    if (this.roaming > 0.01 || place) this.lens.linger();
     this.place?.place.root.removeFromParent();
     this.place?.light.dispose();
     this.place = null;
@@ -374,6 +375,8 @@ export class Stage {
       this.scene.add(place.root);
     }
     for (const thing of [this.table, this.backcloth, this.lights]) thing.visible = !place;
+    const { at } = place?.def.sun ?? {};
+    this.lampStands = at ? new Vector3(...at) : LAMP_OFFSET;
     this.dressSet();
     if (this.shape) this.resize(this.width, this.height, this.shape.format, this.shape.clear);
   }
@@ -427,7 +430,9 @@ export class Stage {
     toyUniforms.uBreeze.value = this.calm ? 0 : 1;
     toyUniforms.uTouch.value.z += dt;
     this.roaming = this.calm ? 0 : ease(this.roaming, this.freedom, 2.2, dt);
-    this.lens.tilt = ease(this.lens.tilt, this.freedom, 3, dt);
+    this.lens.pass(dt);
+    // Whatever is out of focus in a real place was so when it was photographed.
+    this.lens.tilt = this.place ? 0 : ease(this.lens.tilt, this.freedom, 3, dt);
     this.push = pull(this.push, 0, 5, 0.7, dt);
     this.quake *= Math.exp(-5.5 * dt);
     const drift = [Math.sin(time * 0.23) * 0.22, Math.sin(time * 0.31 + 1) * 0.2] as const;
@@ -483,14 +488,14 @@ export class Stage {
 
   private applyMood(): void {
     if (this.place) {
-      const { sun, sky } = this.place.place.def;
+      const { sun, sky, night } = this.place.place.def;
       this.scene.environment = this.place.light.texture;
       this.scene.environmentIntensity = sky;
       this.hemisphere.intensity = 0;
       this.lamp.color.set(sun.colour);
       this.lamp.intensity = sun.power;
-      toyUniforms.uNight.value = 0;
-      toyUniforms.uRim.value.setScalar(0.12);
+      toyUniforms.uNight.value = night ?? 0;
+      toyUniforms.uRim.value.setScalar(0.12 * sky);
       return;
     }
     const { room, sky, ground, key, ambient, keyPower } = this.mood;

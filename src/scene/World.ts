@@ -24,7 +24,7 @@ import type { SpreadDef } from '../data/types';
 import { Actor, type ActorParts } from './Actor';
 import type { ArtFolder, ArtLoader } from './art';
 import { pageShade, Place, printedPage } from './Place';
-import { BOARD_THICKNESS } from './Book';
+import { BOARD_THICKNESS, PAGE_THICKNESS } from './Book';
 import { pageGeometry, pageMaterial } from './paper';
 import { drawing, flatPage, propShadow, retire, toyMaterial, type Curl } from './matter';
 import { sowGrass } from './grass';
@@ -80,6 +80,12 @@ interface Placed extends PropSpot {
 interface Bent {
   readonly bend: number;
   readonly twist: number;
+}
+
+/** How high the open pages lie above the table: whichever side has the taller pile. The same sum is in studio/places/kit.py. */
+function topOf(scenery: string): number {
+  const page = Number(scenery.split('-')[1]);
+  return Math.max(BOARD_THICKNESS + PAGE_THICKNESS * (5 - page), page > 1 ? BOARD_THICKNESS + PAGE_THICKNESS * (page - 1) : 0) + 0.004;
 }
 
 /** How deep the pages are under a photographed one. */
@@ -207,6 +213,7 @@ export class World {
     const land: Mesh[] = [];
     const open = isWater(set.ground);
     if (place) {
+      const pageTop = topOf(def.scenery);
       const sheet = pageGeometry(format.pageWidth, format.pageDepth, 0);
       for (const geometry of [sheet.back, sheet.edge]) geometry.dispose();
       keep(sheet.front);
@@ -218,7 +225,7 @@ export class World {
       piles.left.scale(-1, 1, 1).getIndex()?.array.reverse();
       left.getAttribute('normal').array.fill(0).forEach((_, i, list) => void (i % 3 === 1 && (list[i] = 1)));
       for (const side of ['left', 'right'] as const) {
-        const print = new Mesh(side === 'left' ? left : sheet.front, keep(printedPage(place.page, side, curls[side])));
+        const print = new Mesh(side === 'left' ? left : sheet.front, keep(printedPage(place, side, curls[side], pageTop)));
         const shade = new Mesh(side === 'left' ? left : sheet.front, keep(pageShade()));
         shade.receiveShadow = true;
         shade.position.y = 0.006;

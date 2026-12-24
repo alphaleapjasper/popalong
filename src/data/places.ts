@@ -9,9 +9,14 @@ export interface PlaceDef {
   readonly frame: { readonly left: number; readonly right: number; readonly bottom: number; readonly top: number };
   /** How many points across and down its depth is known for. */
   readonly grid: readonly [across: number, down: number];
-  readonly sun: { readonly colour: string; readonly power: number };
+  /** `at` is where the sun or the moon stands, seen from the middle of the page. */
+  readonly sun: { readonly at?: readonly [number, number, number]; readonly colour: string; readonly power: number };
   /** How bright the light from all round is. */
   readonly sky: number;
+  /** 0 by day, 1 at night. */
+  readonly night?: number;
+  /** What is printed on the page: a picture of its own, taken from above, or its part of the picture of the place. */
+  readonly print: 'page' | 'place';
 }
 
 export const PLACES = table as unknown as Readonly<Record<string, PlaceDef>>;

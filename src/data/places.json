@@ -1,21 +1,48 @@
 {
-  "bus-1": {
-    "pitch": 10,
-    "far": 12.4,
-    "frame": {
-      "left": -0.66,
-      "right": 0.66,
-      "bottom": -0.26,
-      "top": 0.5
-    },
-    "grid": [
-      288,
-      166
-    ],
-    "sun": {
-      "colour": "#ffe9cc",
-      "power": 3.3
-    },
-    "sky": 0.85
-  }
+ "bus-1": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "colour": "#ffe9cc",
+   "power": 3.3
+  },
+  "sky": 0.85,
+  "print": "page"
+ },
+ "lion-1": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    8.43,
+    3.53,
+    -2.94
+   ],
+   "colour": "#ffeed3",
+   "power": 4.69
+  },
+  "sky": 1.122,
+  "night": 0,
+  "print": "place"
+ }
 }

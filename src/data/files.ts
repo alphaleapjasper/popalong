@@ -1,3 +1,4 @@
+import { PLACES } from './places';
 import { SETS } from './sets';
 import type { SpreadDef } from './types';
 
@@ -30,9 +31,17 @@ export const modelFile = (name: string, size: FileSize = fileSize()): string => 
 /** A material such as bark or brick. Phones get them half the size. */
 export const surfaceFile = (name: string, size: FileSize = fileSize()): string => `./surfaces/${size}/${name}.webp${edition}`;
 
-/** A real place round a page: its picture, what is printed on the page, how far away everything is, and the light. */
-export const PLACE_PARTS = ['place.webp', 'page.webp', 'depth.bin', 'around.hdr'] as const;
-export const placeFile = (scenery: string, part: (typeof PLACE_PARTS)[number]): string => `./places/${scenery}/${part}${edition}`;
+/** A real place round a page: its picture, how far away everything in it is, the light, and what is printed on the page, unless that is part of the picture. */
+export type PlacePart = 'place.webp' | 'depth.bin' | 'around.hdr' | 'page.webp';
+export const placeFile = (scenery: string, part: PlacePart): string => `./places/${scenery}/${part}${edition}`;
+
+/** Every file of a real place, or none if the page has none. */
+export function placeFiles(scenery: string): string[] {
+  const place = PLACES[scenery];
+  if (!place) return [];
+  const parts: PlacePart[] = ['place.webp', 'depth.bin', 'around.hdr', ...(place.print === 'page' ? (['page.webp'] as const) : [])];
+  return parts.map((part) => placeFile(scenery, part));
+}
 
 /** Every model on the scenery of a page. */
 export function setModels(scenery: string): string[] {

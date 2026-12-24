@@ -1,8 +1,7 @@
 import { bookcaseModels } from '../data/bookcase';
 import { LIBRARY } from '../data/library';
 import { NOISES } from '../data/noises';
-import { coverFile, fileSize, modelFile, PLACE_PARTS, placeFile, spreadModels, surfaceFile, type FileSize } from '../data/files';
-import { PLACES } from '../data/places';
+import { coverFile, fileSize, modelFile, placeFiles, spreadModels, surfaceFile, type FileSize } from '../data/files';
 import { pictured } from '../scene/surfaces';
 import type { BookDef } from '../data/types';
 import voices from '../data/voice.json';
@@ -26,7 +25,7 @@ export function bookFiles(book: BookDef, size: FileSize = fileSize()): string[] 
     coverFile(`${book.cover}-tall`, size),
     ...book.spreads.flatMap(spreadModels).map((name) => modelFile(name, size)),
     // Phones do not show the real places yet.
-    ...(size === 'full' ? book.spreads.filter(({ scenery }) => scenery in PLACES).flatMap(({ scenery }) => PLACE_PARTS.map((part) => placeFile(scenery, part))) : []),
+    ...(size === 'full' ? book.spreads.flatMap(({ scenery }) => placeFiles(scenery)) : []),
     ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound), ...NOISES[book.id]].map(sound),
     ...sharedFiles(size),
   ]);
