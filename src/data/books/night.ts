@@ -54,7 +54,7 @@ export const nightBook: BookDef = {
       mood: MOODS.forestEvening,
       moodAfter: MOODS.forestNight,
       puppets: [
-        sleeper({ id: 'bear', art: 'bear', name: 'Bear', x: -0.3, z: 0.42, h: 1.8, sound: 'bear', word: 'Yaaawn' }),
+        sleeper({ id: 'bear', art: 'bear', name: 'Bear', x: -0.3, z: 0.42, h: 1.7, sound: 'bear', word: 'Yaaawn' }),
         sleeper({ id: 'raccoon', art: 'raccoon', name: 'Raccoon', x: 0.54, z: 0.52, h: 1.2, sound: 'raccoon', word: 'Night night' }),
         sleeper({ id: 'squirrel', art: 'squirrel', name: 'Squirrel', x: 0.2, z: 0.82, h: 0.95, sound: 'squirrel', word: 'Snooze' }),
       ],
@@ -79,7 +79,7 @@ export const nightBook: BookDef = {
       puppets: [
         { id: 'moon', art: 'moon', name: 'Sleeping moon', x: 0.46, z: 0.03, h: 1.22, lift: 1.06, startsTapped: true, move: 'wiggle', sound: 'moon', word: 'Shhh' },
         { id: 'owl', art: 'owl', name: 'Sleeping owl', x: -0.7, z: 0.3, h: 1.3, startsTapped: true, stays: true, move: 'snuggle', sound: 'chime-1', word: 'Zzz' },
-        { id: 'bear', art: 'bear', name: 'Sleeping bear', x: -0.18, z: 0.5, h: 1.45, startsTapped: true, stays: true, move: 'snuggle', sound: 'chime-2', word: 'Zzz' },
+        { id: 'bear', art: 'bear', name: 'Sleeping bear', x: -0.18, z: 0.5, h: 1.7, startsTapped: true, stays: true, move: 'snuggle', sound: 'chime-2', word: 'Zzz' },
         { id: 'rabbit', art: 'rabbit', name: 'Sleeping bunny', x: 0.36, z: 0.66, h: 0.72, startsTapped: true, stays: true, move: 'snuggle', sound: 'chime-3', word: 'Zzz' },
         { id: 'fox', art: 'fox', name: 'Sleeping fox', x: 0.74, z: 0.54, h: 1.1, startsTapped: true, stays: true, move: 'snuggle', sound: 'chime-4', word: 'Zzz' },
         { id: 'mouse', art: 'mouse', name: 'Sleeping mouse', x: -0.56, z: 0.84, h: 0.55, startsTapped: true, stays: true, move: 'snuggle', sound: 'chime-5', word: 'Zzz' },

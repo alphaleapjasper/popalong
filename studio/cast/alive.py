@@ -679,3 +679,96 @@ def stegosaurus() -> Model:
     look(m, p, iris="#c08a2c", pupil=18, ring=66, lid=Mat("#4c4a30", rough=0.5, fuzz=0, stuff="scales"), rim=Mat("#24200f", rough=0.5, fuzz=0), at=_on_skin(p, 0.07, 0.44, 0.945, 0.0155), ways=[(1, 0.05, 0.4), (-1, 0.05, 0.4)], looks=("open", "soft"), deep=0.15)
     m.pose("b", neck=(-12, 0, 0), head=(-8, 0, 6), tail1=(0, 28, 0), tail2=(-8, 26, 0))
     return m
+
+
+# --- more of the farm and the wood ---------------------------------------------------------------
+
+FOUR_BONES = [("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("legFL", "armL$"), ("legFL.kneeFL", "armL"), ("legFR", "armR$"), ("legFR.kneeFR", "armR"), ("legBL", "legL$"), ("legBL.kneeBL", "legL"), ("legBR", "legR$"), ("legBR.kneeBR", "legR"), ("tail1", "tail")]
+
+
+@toy
+def pig() -> Model:
+    """A piglet, after the scan of a real one by 3DSKScans. That one was wild and striped; on a farm they are pink."""
+    m = Model("pig", yaw=50)
+    p = pelt(m, "pig", FOUR_BONES, hide("#dc9c8c", 0.55, 0.009))
+    m.traits["quad"] = 1
+    light = (p.rgb @ vec((0.35, 0.4, 0.25)))
+    dark = light < 0.16
+    p.rgb = np.array(Mat("#d8988a").rgb, dtype=F) * (0.86 + 0.42 * np.clip(light, 0, 0.6))[:, None] * (0.97 + 0.1 * noise(p.v, 8, 3))[:, None]
+    mine = p.v[p.pull("head") > 0.5]
+    nose = mine[mine[:, 2].argmax()]
+    snout = smooth(-np.linalg.norm(p.v - nose, axis=1), -0.1, -0.05)
+    p.tint(snout, "#c47c74", 0.85).tint((p.v[:, 1] < 0.045) * 1.0, "#5c4238", 0.85)
+    nostrils = dark & (np.linalg.norm(p.v - nose, axis=1) < 0.06) & (p.n[:, 2] > 0.6)
+    p.long = np.where(snout > 0.4, 0, 0.009)
+    p.bare(snout > 0.5, Mat("#ffffff", rough=0.4, fuzz=0, stuff="leather"))
+    p.tint(nostrils * 0.6, "#7c4440")
+    k = 1 / 0.795
+    eyes_ = [p.v[np.argmin(np.linalg.norm(p.v - vec((x, (y - 0.205) * k, z)), axis=1))] for x, y, z in ((0.115, 0.862, 0.56), (-0.125, 0.862, 0.56))]
+    look(m, p, iris="#4c3020", pupil=34, ring=70, lid=hide("#c88478", 0.5), rim=hide("#8c5048", 0.5), at=[(*e, 0.021) for e in eyes_], ways=[(0.9, 0.1, 0.7), (-0.9, 0.1, 0.7)], looks=("open", "wide"), deep=0.1)
+    m.pose("a", neck=(4, 0, 0))
+    m.pose("b", neck=(-10, 0, 0), head=(-10, 0, 6), tail1=(0, 30, 0))
+    return m
+
+
+@toy
+def duck() -> Model:
+    """A mallard in a drake's best colours. The body is a real duck of another kind, scanned by the Innovation Studio."""
+    m, p = _bird("duck", "duck", 48, plume("#8c8478", 0.01))
+    first = p.rgb.copy()
+    light = (first @ vec((0.35, 0.4, 0.25)))[:, None]
+    q = p.v[:, 1]
+    bill = (first[:, 2] > first[:, 0] * 1.04) & (light[:, 0] > 0.42) & (p.pull("head|neck") > 0.5) | (np.linalg.norm(p.v - p.v[(p.pull("head") > 0.5)][p.v[p.pull("head") > 0.5][:, 2].argmax()], axis=1) < 0.05)
+    red = (first[:, 0] > first[:, 2] * 1.32) & (q > 0.68) & ~bill
+    black = (light[:, 0] < 0.3) & (q > 0.36) & (p.v[:, 2] > -0.02) & ~red & ~bill
+    p.rgb[red] = np.array(Mat("#0c3c26").rgb) * (0.7 + 1.1 * light[red])
+    p.rgb[black] = np.array(Mat("#4c2616").rgb) * (0.7 + 1.6 * light[black])
+    ring_y = q[red].min() if red.any() else 0.68
+    p.tint(smooth(-np.abs(q - ring_y - 0.012), -0.03, -0.014) * (p.v[:, 2] > -0.05) * ~bill, "#efeae0")
+    p.rgb[bill] = np.array(Mat("#c89c28").rgb) * (0.75 + 0.5 * light[bill])
+    legs = p.pull("leg") > 0.5
+    p.rgb[legs] = np.array(Mat("#c8641c").rgb)
+    p.bare(bill, Mat("#ffffff", rough=0.34, fuzz=0)).bare(legs, Mat("#ffffff", rough=0.5, fuzz=0, stuff="scales")).bare(red, Mat("#ffffff", rough=0.34, metal=0.2, fuzz=0.2, stuff="feather"))
+    p.long = np.where(red, 0.006, p.long)
+    foot = Mat("#c8641c", rough=0.5, fuzz=0, stuff="scales")
+    for s, t in LR:  # Its stand had hidden its webbed feet.
+        a = p.v[p.pull(f"leg{t}") > 0.5]
+        a = a[a[:, 1].argmin()] * vec((1, 0, 1)) + vec((0, 0.008, 0))
+        toes = [a + vec((math.sin(w) * 0.13, 0.002, math.cos(w) * 0.13)) for w in (-0.55, 0.0, 0.55)]
+        for toe in toes:
+            m.solid(f"leg{t}", foot, rod([a + vec((0, 0.012, 0)), toe], [0.013, 0.006], 7, 3))
+        web = np.array([a, *toes], dtype=F)
+        m.solid(f"leg{t}", foot, Solid(np.concatenate([web, web - vec((0, 0.004, 0))]), np.concatenate([np.tile(vec((0, 1, 0)), (4, 1)), np.tile(vec((0, -1, 0)), (4, 1))]).astype(F), np.array([(0, 1, 2), (0, 2, 3), (4, 6, 5), (4, 7, 6)])))
+    k = 1 / 0.922
+    look(m, p, iris="#1c120c", white="#1c120c", pupil=46, ring=76, lid=hide("#14301f", 0.5), at=[(*p.v[np.argmin(np.linalg.norm(p.v - vec((x, (0.94 - 0.078) * k, z * k)), axis=1))], 0.0145) for x, z in ((0.05, 0.25), (-0.085, 0.25))], ways=[(1, 0.05, 0.3), (-1, 0.05, 0.1)], looks=("open", "soft"), deep=0.1)
+    m.pose("b", neck=(-10, 0, 0), head=(-10, 0, 0), wingL=(0, 0, 34), wingR=(0, 0, -34), tail1=(-14, 0, 0))
+    m.traits["walks"] = 1
+    return m
+
+
+@toy
+def bear() -> Model:
+    """A brown bear, sitting down for the night. After the bear by Pebegou."""
+    m = Model("bear", yaw=22)
+    groups = [("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("head.jaw", "jaw"), ("armL", "armL$"), ("armL.elbowL", "armL"), ("armR", "armR$"), ("armR.elbowR", "armR"), ("legL", "legL$"), ("legL.kneeL", "legL"), ("legR", "legR$"), ("legR.kneeR", "legR")]
+    p = pelt(m, "bear-sit", groups, coat("#5c3c24", 0.055))
+    first = p.rgb.copy()
+    grain = noise(p.v, 20, 3)
+    p.rgb = np.array(Mat("#64401f").rgb, dtype=F) * (0.86 + 0.5 * grain)[:, None]
+    p.tint(smooth(p.v[:, 1], 0.35, 0.8) * smooth(grain, -0.05, 0.3), "#9c6c3c", 0.6).tint(p.pull("arm|leg") * 0.8, "#3c2616", 0.7)
+    mine = p.v[p.pull("head") > 0.5]
+    nose = mine[mine[:, 2].argmax()]
+    near = np.linalg.norm(p.v - nose, axis=1)
+    muzzle = smooth(-near, -0.16, -0.07) * p.pull("head|jaw")
+    p.tint(muzzle, "#a88458", 0.8)
+    inside = (first[:, 0] > first[:, 1] * 1.5) & (p.pull("head|jaw") > 0.5)
+    teeth = (first.min(axis=1) > 0.5) & (p.pull("head|jaw") > 0.5)
+    p.long = 0.055 - 0.034 * p.pull("head|jaw") - 0.03 * muzzle - 0.02 * p.pull("[234]$")
+    p.rgb[inside] = first[inside]
+    p.bare(inside, Mat("#ffffff", rough=0.3, fuzz=0, stuff="leather")).bare(teeth, IVORY)
+    p.tint(near < 0.032, "#17110f").bare(near < 0.03, Mat("#ffffff", rough=0.3, fuzz=0, stuff="leather"))
+    p.seat(0.5)
+    look(m, p, iris="#3c2010", pupil=36, ring=70, size=1.5, side=34, up=4, lid=hide("#3c2818", 0.6), looks=("half", "shut"))
+    m.pose("a", neck=(6, 0, 0), head=(6, 0, 3))
+    m.pose("b", neck=(12, 0, 0), head=(14, 0, 8), jaw=(16, 0, 0), armR=(-24, 0, 0))
+    return m

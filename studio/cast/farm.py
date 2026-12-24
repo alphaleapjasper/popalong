@@ -36,26 +36,6 @@ def cow() -> Model:
     return m
 
 
-@toy
-def pig() -> Model:
-    skin, pink = hide("#d8a494", 0.55, 0.012), Mat("#c88478", rough=0.42, fuzz=0, stuff="skin")
-    b = quad("pig", skin, high=0.6, long=0.24, chest=(0.17, 0.19, 0.17), rump=(0.185, 0.2, 0.18), belly=0.05, sag=0.02, stance=(0.62, 0.58), front=(0.07, 0.052, 0.04, 0.034), back=(0.095, 0.06, 0.04, 0.034), foot="hoof", size=0.036, foot_mat=horn("#7c6458", 0.55), yaw=34)
-    m, c = b.m, b.c
-    head(b, (0, 0.5, 0.42), 22, (0.108, 0.108, 0.112), (0.205, 0.028, 0.085, 0.047), skin, wide=1.12, cheek=0.07, neck=((0, 0.45, 0.26), 0.15, 0.11), k=0.05)
-    e = b.on_head(0, -0.028, 0.196)
-    c.disc("head", tuple(e), 0.053, 0.019, 0.012, pink, rot=tuple(angles(b.tilt @ turn((90, 0, 0)))), k=0.016)
-    for s in (-1, 1):
-        p, n = c.hit(b.on_head(s * 0.019, -0.026, 1.2), -(b.tilt @ vec((0, 0, 1))))
-        m.solid("head", Mat("#5c2c28", rough=0.5, fuzz=0), sphere((0.0088, 0.0125, 0.005), 10).moved(p, facing(n)))
-    jaw(b, (0, -0.08, 0.03), (0, -0.082, 0.135), (0.046, 0.03), skin, wide=1.2, open_=20)
-    lips(b, -0.068, 0.066, 0.06, smile=0.5, mat=Mat("#8c4c44", rough=0.5, fuzz=0))
-    ear(b, (0.066, 0.075, -0.03), 0.145, 0.066, skin, INNER, shape="pointed", tilt=26, turn_=26, lean=42, cup=0.8, hair=0.6)
-    tail(b, [(0, 0.5, -0.4), (0.028, 0.53, -0.44), (0.0, 0.565, -0.45), (-0.03, 0.535, -0.455), (0.0, 0.5, -0.475), (0.028, 0.52, -0.5)], [0.017, 0.014, 0.012, 0.011, 0.01, 0.006], skin, steps=22)
-    eyes(b, 0.068, 0.036, 0.0185, side=34, iris="#4c3220", white="#cdbcac", pupil=26, ring=52, lid=skin, rim=Mat("#6c3c34", rough=0.5, fuzz=0), look=("soft", "open"))
-    m.pose("b", head=(-20, 0, -7), earL=(0, 0, -16), earR=(0, 0, 16))
-    return m
-
-
 def _sheep(name: str, fleece: Mat, face: Mat, small: bool = False) -> Build:
     k = 0.8 if small else 1.0
     b = quad(name, face, high=0.6, long=0.21 * k, chest=(0.12, 0.13, 0.12), rump=(0.12, 0.13, 0.12), stance=(0.64, 0.64), front=(0.05, 0.036, 0.024, 0.02), back=(0.06, 0.04, 0.025, 0.02), foot="hoof", size=0.027, yaw=36)
@@ -185,14 +165,6 @@ def _duck(name: str, white: Mat, wing: Mat, bill: Mat) -> Build:
     u = np.linspace(-1, 1, 9)
     feathers(b.m, t, np.stack([(q * 0.05, 0.35, -0.2) for q in u]), np.stack([(q * 0.4, 0.42, -0.9) for q in u]), 0.14 - 0.025 * np.abs(u), 0.024, [wing], np.tile(vec((0, 1, 0.3)), (9, 1)), -0.12)
     return b
-
-
-@toy
-def duck() -> Model:
-    b = _duck("duck", plume("#eeeae0", 0.022), quill("#e6e2d8"), horn("#d08a34", 0.34))
-    eyes(b, 0.006, 0.014, 0.0145, side=64, iris="#1c1814", pupil=40, lid=Mat("#e6e0d4", rough=0.7, stuff="skin"), look=("open", "wide"))
-    crow_out(b.m, 72)
-    return b.m
 
 
 @toy

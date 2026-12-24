@@ -29,20 +29,6 @@ def bunny(name: str, fur_: Mat, belly: Mat, look: tuple[str, str], *, iris: str 
 
 
 @toy
-def bear() -> Model:
-    brown, light = coat("#5c3a22", 0.055), coat("#a07c54", 0.04)
-    b = sitter("bear", brown, high=0.52, plump=1.24, front=(0.07, 0.052), size=0.058, chest=1.3, wide=1.25, haunch=1.12)
-    head(b, (0, 0.735, 0.12), 8, (0.122, 0.108, 0.112), (0.192, 0.042, 0.062, 0.042), brown, snout=light, wide=1.2, cheek=0.058, brow=0.03, neck=((0, 0.5, 0.04), 0.12, 0.1))
-    jaw(b, (0, -0.07, 0.03), (0, -0.082, 0.148), (0.038, 0.028), light, open_=0, wide=1.1)
-    lips(b, -0.07, 0.052, 0.07, smile=0.3, split=0.02)
-    nosepad(b, (0, -0.02, 0), (0.0285, 0.0205, 0.02))
-    ear(b, (0.082, 0.072, -0.02), 0.066, 0.042, brown, coat("#7c5a3c", 0.02), shape="round", tilt=24, turn_=14, lean=0, cup=1.4, hair=0.7, thick=0.017)
-    eyes(b, 0.046, 0.018, 0.0165, side=16, iris="#2c180c", pupil=34, lid=brown, look=("open", "shut"))
-    curl(b.m, drop=0.42, ahead=0.16, flat=0.62)
-    return b.m
-
-
-@toy
 def raccoon() -> Model:
     grey, dark, pale = coat("#807a72", 0.05), coat("#28221f", 0.03), coat("#ded6c8", 0.034)
     b = sitter("raccoon", grey, under=pale, high=0.46, plump=1.08, front=(0.044, 0.029), paw_mat=dark, size=0.037)
