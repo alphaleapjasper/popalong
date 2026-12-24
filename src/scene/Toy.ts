@@ -1,6 +1,7 @@
 import { Bone, Box3, Euler, Group, Quaternion, Skeleton, SkinnedMesh, Vector3, type Material, type Object3D } from 'three';
 import { furFor } from './Fur';
 import { glassFor } from './Glass';
+import { haloFor } from './Halo';
 import { mistFor } from './Puffs';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import { armAt, dipAt, HALF_ROUND, spreadOf, stepAt } from '../core/stride';
@@ -96,6 +97,7 @@ export class Toy {
   readonly aims = new Map<string, Aim>();
   private readonly joints: readonly Joint[];
   private readonly named = new Map<string, Joint>();
+  private readonly halo: ReturnType<typeof haloFor>;
   private readonly phase = Math.random() * 10;
   private readonly traits: Readonly<Record<string, unknown>>;
   /** 0 is the resting pose, 1 the tapped one. It overshoots both. */
@@ -153,6 +155,11 @@ export class Toy {
     if (mist) this.root.add(mist);
     const glass = glassFor(model, this.mesh);
     if (glass) this.root.add(glass);
+    this.halo = haloFor(this.traits.halo);
+    if (this.halo) {
+      (this.named.get('body')?.bone ?? this.root).add(this.halo);
+      this.mesh.castShadow = false;
+    }
   }
 
   has(trait: string): boolean {
@@ -399,6 +406,7 @@ export class Toy {
 
   dispose(): void {
     this.mesh.skeleton.dispose();
+    this.halo?.material.dispose();
     this.root.removeFromParent();
   }
 }

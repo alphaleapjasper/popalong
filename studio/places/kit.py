@@ -47,6 +47,17 @@ def bring(path, name=None):
         for o in here.collections[0].objects: o.matrix_world = o.matrix_basis.copy()
         return here.collections[0]
     col = unpack(path, name); os.makedirs(os.path.dirname(kept), exist_ok=True); bpy.data.libraries.write(kept, {col}, path_remap='ABSOLUTE'); return col
+#: What is cut out of a model before it is used: whole objects by name, and boxes (low corner, high corner) of anything in them.
+#: A shop's sign and its drinks machine carry a company's name, and that has no business in a children's book.
+LEFT_OUT = {'barn2': (['polySurface52'], [((15.8, -6.85, 4.0), (18.1, -6.6, 4.85)), ((16.1, -7.4, 0.8), (17.0, -6.6, 2.62))])}
+def cut_out(objects, name):
+    names, boxes = LEFT_OUT.get(name, ([], []))
+    for o in objects:
+        if any(o.name.startswith(n) for n in names): o.data.clear_geometry(); continue
+        for low, high in boxes:
+            import bmesh
+            b = bmesh.new(); b.from_mesh(o.data); inside = lambda f: all(all(l <= c <= h for l, c, h in zip(low, o.matrix_world @ v.co, high)) for v in f.verts)
+            bmesh.ops.delete(b, geom=[f for f in b.faces if inside(f)], context='FACES'); b.to_mesh(o.data); b.free()
 def unpack(path, name):
     sc = bpy.context.scene; before = set(sc.objects); bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in sc.objects if o not in before]
@@ -56,6 +67,7 @@ def unpack(path, name):
         m = o.matrix_world.copy(); o.parent = None; o.matrix_world = m
     for o in new:
         if o.type != 'MESH': bpy.data.objects.remove(o)
+    cut_out(meshes, name)
     col = bpy.data.collections.new(name or os.path.basename(os.path.dirname(path)))
     for o in meshes:
         for c in list(o.users_collection): c.objects.unlink(o)

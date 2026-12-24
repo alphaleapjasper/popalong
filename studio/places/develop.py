@@ -68,4 +68,5 @@ def proof(name):
     stem = f'{HERE}/.built/try/{name}'; spec = json.load(open(f'{stem}.json')); z = next(v.pixels for part in OpenEXR.File(f'{stem}.exr', separate_channels=True).parts for k, v in part.channels.items() if k.endswith('Depth.Z')).astype(np.float32)
     grade(Image.open(f'{stem}.png').convert('RGB'), z, spec['haze'], spec['mist'], thick=spec.get('thick', 0.62), clear_to=spec.get('clear_to', 13)).save(f'{stem}.jpg', quality=92)
 
-for n in [a for a in sys.argv[1:] if not a.startswith('--')]: proof(n) if '--proof' in sys.argv else develop(n, '--try' in sys.argv)
+if __name__ == '__main__':
+    for n in [a for a in sys.argv[1:] if not a.startswith('--')]: proof(n) if '--proof' in sys.argv else develop(n, '--try' in sys.argv)

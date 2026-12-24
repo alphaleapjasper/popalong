@@ -182,7 +182,8 @@ def picture(name: str) -> bpy.types.Image:
     """The tint and the height of a surface, side by side in one picture."""
     from PIL import Image
 
-    sheet = np.asarray(Image.open(ROOT / f"public/surfaces/full/{name}.webp").convert("L"), dtype=F) / 255
+    file = ROOT / f"public/surfaces/full/{name}.webp"
+    sheet = np.asarray(Image.open(file).convert("L"), dtype=F) / 255 if file.exists() else np.full((8, 8), 0.5, F)
     k = sheet.shape[0] // 2
     out = np.ones((k, k, 4), F)
     out[..., 0], out[..., 1] = sheet[k:, :k], sheet[k:, k:]

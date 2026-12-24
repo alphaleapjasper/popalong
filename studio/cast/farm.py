@@ -121,7 +121,7 @@ DUSK = Mat("#c84810", rough=0.8, glow=0.6, fuzz=0, stuff="ember")
 
 
 def _sunny(name: str, low: bool = False) -> Build:
-    """A star seen close up: a boiling surface with a face in it, and its burning breath all round. `low` is how it looks before it is up."""
+    """A star seen close up: a boiling surface with a face in it. `low` is how it looks before it is up."""
     m = Model(name, yaw=0)
     body = m.bone("body", (0, 0.5, 0))
     m.bone("head", (0, 0.5, 0), body)
@@ -134,15 +134,8 @@ def _sunny(name: str, low: bool = False) -> Build:
         c.ball("head", (s * 0.15, 0.43, 0.21), (0.09, 0.07, 0.055), skin, k=0.09)
         c.ball("head", (s * 0.11, 0.575, 0.243), (0.075, 0.022, 0.036), skin, k=0.05)
     c.bumps.append(lambda p: 0.0035 * np.abs(noise(p, 26, 5, 2)))
-    ray = m.bone("spinrays", (0, 0.5, -0.03), body)
-    g = np.random.default_rng(4)
-    breath = m.clay(k=0.03, detail=70, tris=2600, joint=0.02)
-    for ring_, (far, size, hex) in enumerate(((0.285, 0.05, "#e85c10"), (0.325, 0.03, "#cc3806"))):
-        for i in range(30):
-            a = (i + 0.5 * ring_ + g.uniform(-0.3, 0.3)) * 2 * math.pi / 30
-            reach_ = far + g.uniform(-0.02, 0.03 + 0.03 * ring_)
-            breath.ball(ray, (math.sin(a) * reach_, 0.5 + math.cos(a) * reach_, -0.09 - 0.02 * ring_), size, Mat(hex, rough=1, glow=0.72, fuzz=0, stuff="vapour", hair=0.05 - 0.014 * ring_), k=0.01)
-    m.traits["spinrays"] = "z"
+    # Its burning breath is light, not something solid: src/scene/Halo.ts draws it.
+    m.traits["halo"] = dict(at=(0, 0, 0), wide=0.312, hot=0.0 if low else 1.0)
     m.traits["floats"] = 1
     return b
 

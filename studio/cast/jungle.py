@@ -12,7 +12,7 @@ def _coco(name: str, skin: Mat, pale: Mat, dark: Mat, rainbow: bool = False) -> 
     body = m.bone("body", (0, 0.36, 0))
     torso = m.bone("torso", (0, 0.36, 0), body)
     m.bone("head", (0, 0.5, 0.18), body)
-    c = m.clay(k=0.05, detail=160, tris=11000, joint=0.022)
+    c = m.clay(k=0.05, detail=190, tris=17000, joint=0.022)
     b = Build(m, c)
     # Tall and narrow, like a leaf on edge.
     c.ball(torso, (0, 0.43, -0.04), (0.092, 0.165, 0.25), skin)
@@ -52,15 +52,24 @@ def _coco(name: str, skin: Mat, pale: Mat, dark: Mat, rainbow: bool = False) -> 
     t1 = m.bone("tail1", (0, 0.42, -0.24), body)
     t2 = m.bone("tail2", (0, 0.29, -0.45), t1)
     c.tube([t1, t1, t2, t2, t2], spiral, [0.068, 0.05, 0.036, 0.028, 0.02, 0.014, 0.009], skin, 60, k=0.03)
+    fine = lambda p, seed, size: noise(p, size, seed, 2)  # noqa: E731
     if rainbow:
-        for i, hexed in enumerate(("#c8741c", "#c8a828", "#4c8c34", "#2c6c94", "#64448c"), 1):  # Bands from nose to tail.
-            c.patch(lambda p, i=i: p[:, 2] - (0.3 - i * 0.15) - 0.25 * (p[:, 1] - 0.4) + 0.03 * noise(p, 9, i), scaly(hexed, 0.46), on=(torso, "legFL", "legFR", "legBL", "legBR", t1, t2))
-        c.patch(lambda p: 0.36 - p[:, 2] + (p[:, 1] - 0.55) * 0.5 + 0.02 * noise(p, 14, 2), scaly("#c8741c", 0.46), on="head")
+        # A panther chameleon at its proudest. Its colours run into each other in blots and freckles, never in lines.
+        bands = ("#b4561a", "#b8962a", "#3f7a30", "#1d7480", "#28508c", "#5c3a80")
+        along = lambda p: np.where(p[:, 1] < 0.3, p[:, 2] * 0.6, p[:, 2]) - 0.25 * (p[:, 1] - 0.4) + 0.05 * fine(p, 4, 8) + 0.035 * fine(p, 9, 26) + 0.02 * fine(p, 12, 60)  # noqa: E731
+        for i, hexed in enumerate(bands, 1):
+            c.blush(lambda p, i=i: along(p) - (0.31 - i * 0.135), hexed, 0.96, 0.05)
+        c.blush(lambda p: 0.34 - p[:, 2] + (p[:, 1] - 0.55) * 0.5 + 0.03 * fine(p, 2, 14), "#b8641c", 0.8, 0.06)
+        for k, (hexed, size) in enumerate((("#7c1c14", 34), ("#e0c060", 46), ("#1c6070", 38), ("#e8dcb0", 60))):  # Freckles of every colour.
+            c.blush(lambda p, k=k, size=size: 0.34 - fine(p, 30 + k, size) + 0.5 * np.maximum(0, np.abs(p[:, 2]) - 0.32), hexed, 0.62, 0.2)
     else:
-        for i in range(5):
-            c.patch(lambda p, i=i: np.abs(((p[:, 2] + 0.35 * (p[:, 1] - 0.4) + 0.03 * noise(p, 8, 3)) / 0.105) % 1 - 0.5) * 0.105 - 0.013 + 0.02 * noise(p, 13, 5), dark, on=(torso, t1))
-        for s in (-1, 1):
-            c.patch(lambda p, s=s: d_limb(p, (s * 0.1, 0.49, 0.16), (s * 0.1, 0.46, -0.18), 0.012, 0.009) + 0.008 * noise(p, 26, 4), pale, on=torso)
+        c.blush(lambda p: 0.5 * (p[:, 1] - 0.36) + 0.03 * fine(p, 3, 10), "#ffffff", 0.45, 0.09)
+        for i in range(2):  # Bars down the flanks, broken up and uneven.
+            c.blush(lambda p, i=i: np.abs(((p[:, 2] + 0.35 * (p[:, 1] - 0.4) + 0.05 * fine(p, 3 + i, 9)) / 0.105) % 1 - 0.5) * 0.105 - 0.024 + 0.04 * fine(p, 5 + i, 24), "#5c564c", 0.72, 0.03)
+        for k, (hexed, size) in enumerate((("#5c564c", 40), ("#ffffff", 52), ("#6c6458", 74))):
+            c.blush(lambda p, k=k, size=size: 0.3 - fine(p, 40 + k, size), hexed, 0.55, 0.2)
+    for s in (-1, 1):  # A pale line along each side.
+        c.blush(lambda p, s=s: d_limb(p, (s * 0.1, 0.49, 0.16), (s * 0.1, 0.46, -0.18), 0.012, 0.009) + 0.012 * fine(p, 4, 30), "#f0e8d0", 0.7, 0.02)
     lips(b, -0.034, 0.06, -0.02, smile=0.3, mat=Mat("#4c4438", rough=0.5, fuzz=0), thick=0.0034)
     # Each eye is a cone of skin with only the pupil showing, and looks wherever it likes.
     for s, t in LR:
@@ -68,9 +77,9 @@ def _coco(name: str, skin: Mat, pale: Mat, dark: Mat, rainbow: bool = False) -> 
         p = b.on_head(s * 0.058, 0.026, 0.045)
         e = m.bone(f"eye{t}", tuple(p), "head")
         f = facing(way)
-        m.solid(e, replace(skin, stuff="scales"), sphere(0.05, 26).moved(p))
+        m.solid(e, skin, sphere(0.05, 26).moved(p))
         for k in range(4):
-            m.solid(e, dark if not rainbow else scaly("#c8a828", 0.46), ring(0.044 - 0.0085 * k, 0.0042, 28, 6, "z").moved(p + way * (0.026 + 0.0085 * k), f))
+            m.solid(e, dark if not rainbow else _hide("#b89c3c"), ring(0.044 - 0.0085 * k, 0.0042, 28, 6, "z").moved(p + way * (0.026 + 0.0085 * k), f))
         m.solid(e, _iris(), sphere(0.0165, 18).moved(p + way * 0.0405))
         m.solid(e, Mat("#0c0a08", rough=0.04, fuzz=0), sphere((0.0094, 0.0094, 0.004), 14).moved(p + way * 0.0555, f))
         m.solid(e, GLINT, sphere(0.0024, 6).moved(p + way * 0.0592 + f @ vec((-0.003, 0.004, 0)), f))
@@ -88,6 +97,11 @@ def _coco(name: str, skin: Mat, pale: Mat, dark: Mat, rainbow: bool = False) -> 
     return m
 
 
+def _hide(hexed: str) -> Mat:
+    """Skin of tiny beads, not of plates."""
+    return Mat(hexed, rough=0.5, fuzz=0, stuff="leather")
+
+
 def _iris() -> Mat:
     return Mat("#a87424", rough=0.06, fuzz=0)
 
@@ -95,12 +109,12 @@ def _iris() -> Mat:
 @toy
 def coco() -> Model:
     """Pale all over, because the app dyes this one whatever colour is wanted."""
-    return _coco("coco", scaly("#ece6da", 0.46), scaly("#fcf8f0", 0.46), scaly("#a8a094", 0.46))
+    return _coco("coco", _hide("#dcd6ca"), _hide("#f4f0e8"), _hide("#a8a094"))
 
 
 @toy
 def coco_rainbow() -> Model:
-    return _coco("coco-rainbow", scaly("#a82c20", 0.46), scaly("#e4d0a0", 0.46), scaly("#6c2018", 0.46), rainbow=True)
+    return _coco("coco-rainbow", _hide("#982a1c"), _hide("#dccc9c"), _hide("#6c2018"), rainbow=True)
 
 
 def froggy(name: str, green: Mat, pale: Mat, dark: Mat, look: tuple[str, str]) -> Build:
