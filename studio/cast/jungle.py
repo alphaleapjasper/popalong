@@ -450,64 +450,6 @@ def sunflower() -> Model:
 
 
 @toy
-def flamingo() -> Model:
-    m = Model("flamingo", yaw=52)
-    body = m.bone("body", (0, 0.5, 0))
-    torso = m.bone("torso", (0, 0.5, 0), body)
-    neck = m.bone("neck", (0, 0.54, 0.1), body)
-    m.bone("head", (0, 0.89, 0.16), neck)
-    pink, deep = plume("#e0948c", 0.032), quill("#d0605c")
-    c = m.clay(k=0.05, detail=150, tris=6400, joint=0.018)
-    b = Build(m, c, vec((0, 0.925, 0.175)), turn((34, 0, 0)))
-    way = turn((-18, 0, 0))
-    c.ball(torso, (0, 0.53, -0.03), (0.088, 0.1, 0.17), pink, (-18, 0, 0))
-    c.ball(torso, (0, 0.5, -0.17), (0.05, 0.05, 0.09), pink, k=0.06)
-    c.tube([neck, neck, neck, "head"], [(0, 0.545, 0.09), (0, 0.57, 0.2), (0, 0.67, 0.225), (0, 0.76, 0.15), (0, 0.87, 0.1), (0, 0.935, 0.13), (0, 0.925, 0.175)], [0.052, 0.034, 0.0265, 0.0235, 0.0225, 0.026, 0.03], pink, 32, k=0.03)
-    c.ball("head", (0, 0.925, 0.175), (0.033, 0.036, 0.045), pink, (34, 0, 0), k=0.02)
-    m.comb(torso, tuple(way @ vec((0, -0.1, -1))))
-    for bone in (neck, "head"):
-        m.comb(bone, (0, -1, 0.1))
-    c.trim((0, 0.925, 0.19), 0.06, 0.4, 0.03)
-    for s, t in LR:
-        w = m.bone(f"wing{t}", (s * 0.072, 0.575, 0.06), body)
-        pad = m.clay(k=0.02, detail=60, tris=800, joint=0.01)
-        pad.ball(w, (s * 0.084, 0.545, 0.0), (0.019, 0.066, 0.1), pink, (-18, s * -5, s * 6))
-        u = np.linspace(0, 1, 12)
-        starts = np.stack([(s * (0.092 + 0.004 * q), 0.59 - 0.1 * q, 0.02 - 0.05 * q) for q in u])
-        dirs = np.stack([(s * -0.05, -0.36 - 0.3 * q, -1) for q in u])
-        feathers(m, w, starts, dirs, 0.26 - 0.1 * u, 0.0225, [deep, quill("#e08880")], np.tile(vec((s, 0.35, 0)), (12, 1)), 0.05, seed=3)
-        feathers(m, w, starts + vec((s * 0.006, 0.006, 0.02)), dirs, 0.13 - 0.04 * u, 0.02, [quill("#e09a90")], np.tile(vec((s, 0.4, 0)), (12, 1)), 0.05, seed=5)
-        # The first few feathers are black, and only show when it flies.
-        feathers(m, w, starts[:4] - vec((s * 0.006, 0.01, 0.02)), dirs[:4], np.full(4, 0.27), 0.021, [quill("#1c1818")], np.tile(vec((s, 0.35, 0)), (4, 1)), 0.05, seed=7)
-        g = m.bone(f"leg{t}", (s * 0.036, 0.46, -0.02), body)
-        shin = Mat("#c87c78", rough=0.55, fuzz=0, stuff="scales")
-        c.limb(g, (s * 0.034, 0.47, -0.02), (s * 0.036, 0.4, -0.022), 0.034, 0.012, pink, k=0.03)
-        m.solid(g, shin, rod([(s * 0.036, 0.42, -0.022), (s * 0.036, 0.235, -0.034), (s * 0.036, 0.225, -0.034), (s * 0.036, 0.015, 0.0)], [0.0095, 0.0085, 0.0085, 0.0075], 10, 12, smooth=False), sphere((0.0145, 0.018, 0.0145), 12).moved((s * 0.036, 0.229, -0.034)))
-        tips = []
-        for deg in (-34, 0, 34):
-            a = math.radians(deg)
-            tip = vec((s * 0.036 + math.sin(a) * 0.075, 0.006, math.cos(a) * 0.075))
-            tips.append(tip)
-            m.solid(g, shin, rod([(s * 0.036, 0.012, 0), tip], [0.0072, 0.004], 7, 3))
-        for p, q in zip(tips, tips[1:]):
-            m.solid(g, shin, Solid(np.stack([vec((s * 0.036, 0.009, 0)), p, (p + q) / 2 * 0.95, q]).astype(F), np.tile(UP, (4, 1)).astype(F), np.array([(0, 1, 2), (0, 2, 3)])))
-    # The bill bends down in the middle, for sieving mud upside down.
-    for half, s, far in (("beakU", 1, 1.0), ("beakD", -1, 0.94)):
-        bone = m.bone(half, tuple(b.on_head(0, 0, 0.03)), "head")
-        q = m.clay(k=0.004, detail=80, tris=900, joint=0.004)
-        path = [tuple(b.on_head(0, y, z)) for y, z in ((0.0, 0.03), (0.004, 0.07), (-0.014, 0.105 * far), (-0.05, 0.12 * far), (-0.082, 0.116 * far))]
-        q.tube(bone, path, [0.024, 0.021, 0.018, 0.0125, 0.005], horn("#e4c8b4", 0.36), 14)
-        q.patch(lambda p: b.on_head(0, -0.032, 0.1)[1] - 0.0 - p[:, 1] < 0 if False else p[:, 1] - b.on_head(0, -0.02, 0.1)[1], horn("#1c1a1c", 0.3))
-        line = lambda p: ((p - b.skull) @ np.linalg.inv(b.tilt).T)  # noqa: E731
-        seam = lambda p: line(p)[:, 1] + 0.004 + 0.55 * np.clip(line(p)[:, 2] - 0.075, 0, 1) * 1.6  # noqa: E731
-        q.cut((lambda p: seam(p)) if s > 0 else (lambda p: -seam(p)), 0.001)
-    eyes(b, 0.02, 0.008, 0.0105, side=72, iris="#e0b43c", white="#e0b43c", pupil=30, ring=74, lid=hide("#d89088", 0.6), rim=Mat("#6c3c38", rough=0.5, fuzz=0), look=("open", "wide"))
-    m.pose("a", legR=dict(r=(-4, 0, 0)))
-    m.pose("b", wingL=(0, 0, 92), wingR=(0, 0, -92), neck=(-10, 0, 0), beakD=(12, 0, 0), legR=(-46, 0, 0))
-    return m
-
-
-@toy
 def bluebird() -> Model:
     blue, rust, white = plume("#2c5ca4", 0.028), plume("#b8683c", 0.028), plume("#e4dcd0", 0.028)
     b = bird("bluebird", blue, body=(0.15, 0.15, 0.21), body_at=(0, 0.32, -0.01), lean=34, breast=rust, neck=(0.115, 0.1), head_at=(0, 0.575, 0.115), skull=0.108, wing=(quill("#1f4484"), quill("#2c5ca4"), quill("#1c3464")), wing_long=0.38, legs=Mat("#3c3430", rough=0.6, fuzz=0, stuff="scales"), leg_r=0.0105, toe=0.075, thigh=white, cover=blue, yaw=44)

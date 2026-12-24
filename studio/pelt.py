@@ -62,6 +62,15 @@ class Pelt:
         w = np.stack([self.pull(b) for b in bones], axis=1)
         return w @ np.linspace(0, 1, len(bones)) / np.maximum(w.sum(axis=1), 1e-6)
 
+    def seat(self, out: float = 0.5) -> "Pelt":
+        """Puts the eyes back on the face after it has been reshaped, with this much of each showing."""
+        for e in self.eyes:
+            d = (self.v - e[:3]) @ self.face
+            here = d[(np.hypot(d[:, 0], d[:, 1]) < e[3] * 1.05) & (np.abs(d[:, 2]) < e[3] * 5)]
+            if len(here):
+                e[:3] += self.face[:, 2] * (np.percentile(here[:, 2], 70) - e[3] * (1 - out))
+        return self
+
     def thin(self, pattern: str, size: float) -> "Pelt":
         """Makes a limb or a tail thicker or thinner, round its own bones."""
         for i, n in enumerate(self.names):
@@ -175,14 +184,16 @@ def pelt(m: Model, found: str, groups: Sequence[tuple[str, str]], coat: Mat, *, 
     return p
 
 
-def look(m: Model, p: Pelt, *, iris: str, pupil: float = 24, ring: float = 60, size: float = 1.0, side: float = 40, up: float = 4, deep: float = 0.0, lid: Mat | None = None, rim: Mat = DARK_SKIN, looks: tuple[str, str] = ("open", "open"), bone: str = "head", white: str = "#1c120c", at: Sequence[Sequence[float]] | None = None, tag: str = "", socket: bool = False) -> None:
+def look(m: Model, p: Pelt, *, iris: str, pupil: float = 24, ring: float = 60, size: float = 1.0, side: float = 40, up: float = 4, deep: float = 0.0, lid: Mat | None = None, rim: Mat = DARK_SKIN, looks: tuple[str, str] = ("open", "open"), bone: str = "head", white: str = "#1c120c", at: Sequence[Sequence[float]] | None = None, tag: str = "", socket: bool = False, ways: Sequence[Sequence[float]] | None = None) -> None:
     """Living eyes, where the animal had its own. They face the way the head does, turned `side` degrees outwards. An animal with real eyelids has a `socket`."""
     lids: dict[str, list[float]] = m.traits.setdefault("lids", {})  # type: ignore[assignment]
-    for (x, y, z, r), s, t in zip(p.eyes if at is None else at, (1, -1), "LR"):
+    for i, ((x, y, z, r), s, t) in enumerate(zip(p.eyes if at is None else at, (1, -1), "LR")):
         r = r * size
         a = np.radians(s * side)
         way = unit(p.face @ unit(vec((np.sin(a), np.tan(np.radians(up)), np.cos(a)))))
         here = vec((x, y, z)) - way * deep * r
+        way = way if ways is None else unit(vec(ways[i]))
+        here = here if ways is None else vec((x, y, z)) - way * deep * r
         frame = facing(way)
         eye = m.bone(f"eye{t}{tag}", here, bone)
         m.solid(eye, EYEBALL, _eyeball(r, iris, white, pupil, ring).moved(here, frame))

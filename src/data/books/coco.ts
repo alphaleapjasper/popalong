@@ -58,7 +58,7 @@ export const cocoBook: BookDef = {
       mood: MOODS.jungleRiver,
       puppets: [
         { id: 'coco', art: 'coco', name: 'Coco the chameleon', x: 0.08, z: 0.74, h: 1.35, move: 'wiggle', sound: 'coco', word: 'Hello!' },
-        { id: 'flamingo', art: 'flamingo', name: 'Pink flamingo', x: -0.5, z: 0.44, h: 1.9, move: 'wiggle', sound: 'flamingo', word: 'Pink!', colour: 'pink' },
+        { id: 'flamingo', art: 'flamingo', name: 'Pink flamingo', x: -0.5, z: 0.44, h: 1.7, move: 'wiggle', sound: 'flamingo', word: 'Pink!', colour: 'pink' },
         { id: 'bluebird', art: 'bluebird', name: 'Blue bird', x: 0.34, z: 0.22, h: 0.95, lift: 0.95, move: 'fly', sound: 'bluebird', word: 'Blue!', colour: 'blue' },
         { id: 'frog', art: 'frog-green', name: 'Green frog', x: 0.7, z: 0.66, h: 1.0, flip: true, move: 'hop', sound: 'frog', word: 'Green!', colour: 'green' },
       ],

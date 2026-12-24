@@ -50,7 +50,9 @@ def shared_part(file: Path) -> str:
 
 def recipe(make) -> str:
     """Changes whenever the model would."""
-    return hashlib.sha1((KIT + shared_part(Path(inspect.getsourcefile(make))) + make.__name__ + inspect.getsource(make)).encode()).hexdigest()
+    text = inspect.getsource(make)
+    found = "".join(hashlib.sha1(f.read_bytes()).hexdigest() for f in sorted((HERE / "found").glob("*.npz")) if f'"{f.stem}"' in text)
+    return hashlib.sha1((KIT + shared_part(Path(inspect.getsourcefile(make))) + make.__name__ + text + found).encode()).hexdigest()
 
 
 def build(name: str) -> tuple[str, dict, float]:

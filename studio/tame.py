@@ -69,8 +69,15 @@ def rigged(spec: Beast):
         for v in lost:
             p = np.array(v.co)
             far = [np.linalg.norm(p - a - (b - a) * np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)) for _, a, b in ends]
-            name = ends[int(np.argmin(far))][0]
-            (o.vertex_groups.get(name) or o.vertex_groups.new(name=name)).add([v.index], 1, "REPLACE")
+            if len(lost) < len(o.data.vertices) * 0.5:
+                share = {int(np.argmin(far)): 1.0}
+            else:  # A scan has too many holes for the heat to spread, so every point follows the bones around it, the nearest most.
+                near = 1 / (np.array(far) ** 2 + 2e-4) ** 2.5
+                pick = np.argsort(-near)[:4]
+                share = {int(k): float(near[k] / near[pick].sum()) for k in pick}
+            for k, much in share.items():
+                if much > 0.02:
+                    (o.vertex_groups.get(ends[k][0]) or o.vertex_groups.new(name=ends[k][0])).add([v.index], much, "REPLACE")
     bpy.context.view_layer.update()
     return rig
 
@@ -266,8 +273,11 @@ def main() -> None:
     v, rgb, w, f = np.concatenate(points), np.concatenate(colours), np.concatenate(bones), np.concatenate(faces)
     low, high = v.min(axis=0), v.max(axis=0)
     if spec.floor:  # Whatever it stands on in the museum is left behind.
-        keep = v[:, 2] > low[2] + spec.floor * (high[2] - low[2])
+        keep = v[:, 2] > low[2] + spec.floor * (high[2] - low[2]) - spec.slope * (v[:, 1] - (low[1] + high[1]) / 2)
         f = f[keep[f].all(axis=1)]
+        used, f = np.unique(f, return_inverse=True)
+        f = f.reshape(-1, 3)
+        v, rgb, w, parts = v[used], rgb[used], w[used], [np.concatenate(parts)[used]]
         low, high = v[np.unique(f)].min(axis=0), v[np.unique(f)].max(axis=0)
     trailing = w[:, [i for i, n in enumerate(names) if spec.tail and re.search(spec.tail, n)]].sum(axis=1)
     if spec.tail:

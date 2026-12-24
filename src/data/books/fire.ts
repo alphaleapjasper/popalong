@@ -53,7 +53,7 @@ export const fireBook: BookDef = {
       puppets: [
         { id: 'ladder', art: 'ladder-truck', name: 'Ladder truck', x: 0.2, z: 0.46, h: 1.35, move: 'wiggle', sound: 'ladder', word: 'Up, up, up!', say: 'name-ladder' },
         { id: 'climber', art: 'firefighter-climb', name: 'Firefighter climbing', x: 0.7, z: 0.62, h: 1.45, move: 'hop', sound: 'boots', word: 'Nearly there!', say: 'name-firefighter' },
-        { id: 'kitten', art: 'kitten', perch: 'cat-branch', name: 'Kitten in a tree', x: -0.52, z: 0.1, h: 0.95, lift: 1.3, glued: true, move: 'hop', sound: 'cat', word: 'Meow!' },
+        { id: 'kitten', art: 'kitten', perch: 'cat-branch', name: 'Kitten in a tree', x: -0.52, z: 0.1, h: 0.8, lift: 1.3, glued: true, move: 'hop', sound: 'cat', word: 'Meow!' },
       ],
     },
     {

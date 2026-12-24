@@ -29,14 +29,6 @@ def bunny(name: str, fur_: Mat, belly: Mat, look: tuple[str, str], *, iris: str 
 
 
 @toy
-def rabbit() -> Model:
-    b = bunny("rabbit", coat("#9c8c7c", 0.036), coat("#e4dccc", 0.036), ("open", "shut"))
-    curl(b.m, drop=0.31, ahead=0.13, flat=0.68)
-    b.m.pose("b", earL=(-64, 0, -10), earR=(-64, 0, 10))
-    return b.m
-
-
-@toy
 def bear() -> Model:
     brown, light = coat("#5c3a22", 0.055), coat("#a07c54", 0.04)
     b = sitter("bear", brown, high=0.52, plump=1.24, front=(0.07, 0.052), size=0.058, chest=1.3, wide=1.25, haunch=1.12)
@@ -120,16 +112,6 @@ def mousey(b: Build, fur_: Mat, look: tuple[str, str], at: Vec, neck: tuple, dow
     eyes(b, 0.039 * big, 0.013, 0.0198 * big, side=42, iris="#140c08", white="#140c08", pupil=40, ring=80, lid=fur_, look=look)
 
 
-@toy
-def mouse() -> Model:
-    brown = coat("#7c5c42", 0.026)
-    b = sitter("mouse", brown, under=coat("#d8ccb8", 0.026), high=0.38, plump=0.96, front=(0.03, 0.017), paw_mat=hide("#cc9c8c", 0.55), size=0.026, haunch=1.0, chest=0.86, claws=None)
-    mousey(b, brown, ("open", "shut"), (0, 0.53, 0.12), ((0, 0.37, 0.04), 0.072, 0.056))
-    tail(b, [(0, 0.05, -0.22), (0.18, 0.02, -0.3), (0.34, 0.022, -0.16), (0.36, 0.03, 0.08), (0.26, 0.03, 0.2)], [0.017, 0.0135, 0.0105, 0.008, 0.003], hide("#c09080", 0.55), steps=24)
-    curl(b.m, drop=0.29, ahead=0.12, flat=0.66)
-    return b.m
-
-
 def prickly(name: str, standing: bool, look: tuple[str, str]) -> Build:
     face, belly = coat("#94765a", 0.02), coat("#c4aa88", 0.032)
     if standing:
@@ -170,29 +152,6 @@ def hedgehog() -> Model:
     b = prickly("hedgehog", False, ("open", "shut"))
     curl(b.m, drop=0.27, ahead=0.12, flat=0.72)
     return b.m
-
-
-@toy
-def owl() -> Model:
-    brown, pale, dark = plume("#7c5c3c", 0.034), plume("#c4a478", 0.034), quill("#5c4028")
-    b = bird("owl", brown, body=(0.185, 0.24, 0.185), body_at=(0, 0.36, -0.02), lean=66, breast=pale, neck=(0.13, 0.12), head_at=(0, 0.71, 0.03), skull=0.145, wing=(dark, quill("#6c4c30"), quill("#8c6c48")), wing_long=0.44, legs=Mat("#8c7448", rough=0.6, fuzz=0, stuff="scales"), leg_r=0.017, toe=0.07, thigh=pale, cover=brown, stance=0.42, yaw=16)
-    m, c = b.m, b.c
-    for s in (-1, 1):  # The face is two shallow dishes that gather sound.
-        c.disc("head", (s * 0.062, 0.715, 0.13), 0.082, 0.018, 0.012, coat("#cdb088", 0.024), rot=(82, 0, s * -20), k=0.014)
-        c.patch(lambda p, s=s: np.abs(d_ball(p * vec((1, 1, 0)), (s * 0.062, 0.715, 0), (0.084, 0.09, 1))) - 0.0075, coat("#4c341e", 0.018), on="head")
-    r = np.random.default_rng(4)
-    for i in range(70):  # Streaks on the breast.
-        x, y = r.uniform(-0.14, 0.14), r.uniform(0.17, 0.54)
-        c.patch(lambda p, x=x, y=y: np.maximum(d_ball(p, (x, y, 0.2), (0.0065, 0.026, 0.3)), 0.02 - p[:, 2]), plume("#5c4028", 0.034), on="torso")
-    ear(b, (0.082, 0.1, 0.0), 0.12, 0.034, coat("#5c4028", 0.05), None, shape="pointed", tilt=30, turn_=10, lean=-4, cup=0.6, hair=1, thick=0.014)
-    beak(b, 0.036, 0.034, 0.02, horn("#4c4438", 0.4), y=-0.022, hook=1.5, open_=0)
-    m.solid("beakU", horn("#4c4438", 0.36), rod([(0, 0.695, 0.17), (0, 0.67, 0.19), (0, 0.635, 0.178)], [0.014, 0.0135, 0.003], 10, 8))
-    t = m.bone("tail1", (0, 0.2, -0.16), "body")
-    u = np.linspace(-1, 1, 9)
-    feathers(m, t, np.stack([(q * 0.05, 0.22, -0.15) for q in u]), np.stack([(q * 0.16, -1, -0.42) for q in u]), np.full(9, 0.24), 0.028, [dark, quill("#8c6c48")], np.tile(vec((0, 0.3, -1)), (9, 1)), 0.05)
-    eyes(b, 0.06, 0.012, 0.042, side=8, iris="#d88a18", white="#d88a18", pupil=24, ring=72, lid=coat("#8c6a46", 0.0), rim=Mat("#1c1410", rough=0.5, fuzz=0), look=("open", "shut"), out=0.44)
-    m.pose("b", head=dict(t=(0, -0.04, 0.02), r=(12, 0, 6)), torso=dict(s=(1.05, 0.94, 1.04)), wingL=dict(r=(-8, 0, -4), t=(-0.02, -0.02, 0.03)), wingR=dict(r=(-8, 0, 4), t=(0.02, -0.02, 0.03)))
-    return m
 
 
 @toy

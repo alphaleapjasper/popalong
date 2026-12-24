@@ -32,7 +32,7 @@ export const grapesBook: BookDef = {
       puppets: [
         { id: 'fox', art: 'fox-jump', name: 'Fox jumping', x: -0.06, z: 0.56, h: 1.55, move: 'hop', sound: 'jump', word: 'Hup!' },
         { id: 'grapes', art: 'grape-bunch', name: 'Bunch of grapes', x: 0.1, z: 0.06, h: 1.05, lift: 1.45, glued: true, move: 'swing', sound: 'grapes', word: 'Too high!' },
-        { id: 'crow', art: 'crow', name: 'Crow', x: 0.66, z: 0.56, h: 1.05, flip: true, move: 'hop', sound: 'crow', word: 'Caw, caw!' },
+        { id: 'crow', art: 'crow', name: 'Crow', x: 0.66, z: 0.56, h: 0.85, flip: true, move: 'hop', sound: 'crow', word: 'Caw, caw!' },
       ],
     },
     {
@@ -44,7 +44,7 @@ export const grapesBook: BookDef = {
       puppets: [
         { id: 'fox', art: 'fox-fall', name: 'Fox falling down', x: -0.24, z: 0.62, h: 0.85, move: 'hop', sound: 'bump', word: 'Bump!' },
         { id: 'grapes', art: 'grape-bunch', name: 'Bunch of grapes', x: 0.3, z: 0.06, h: 1.05, lift: 1.4, glued: true, move: 'swing', sound: 'grapes', word: 'Missed!' },
-        { id: 'crow', art: 'crow', name: 'Crow', x: 0.64, z: 0.54, h: 1.05, flip: true, move: 'hop', sound: 'crow', word: 'Ha ha!' },
+        { id: 'crow', art: 'crow', name: 'Crow', x: 0.64, z: 0.54, h: 0.85, flip: true, move: 'hop', sound: 'crow', word: 'Ha ha!' },
       ],
     },
     {
@@ -55,7 +55,7 @@ export const grapesBook: BookDef = {
       puppets: [
         { id: 'fox', art: 'fox-cross', name: 'Cross fox', x: -0.22, z: 0.6, h: 1.15, move: 'wiggle', sound: 'hmph', word: 'Hmph!' },
         { id: 'grapes', art: 'grape-bunch', name: 'Bunch of grapes', x: 0.36, z: 0.06, h: 1.05, lift: 1.4, glued: true, move: 'swing', sound: 'grapes', word: 'Sour?' },
-        { id: 'crow', art: 'crow', name: 'Crow', x: 0.64, z: 0.56, h: 1.05, flip: true, move: 'wiggle', sound: 'crow', word: 'Really?' },
+        { id: 'crow', art: 'crow', name: 'Crow', x: 0.64, z: 0.56, h: 0.85, flip: true, move: 'wiggle', sound: 'crow', word: 'Really?' },
       ],
     },
     {
@@ -67,7 +67,7 @@ export const grapesBook: BookDef = {
       puppets: [
         { id: 'squirrel', art: 'squirrel-helper', name: 'Squirrel with grapes', x: 0.36, z: 0.1, h: 1.1, lift: 1.15, glued: true, move: 'wiggle', sound: 'squirrel', word: 'Here you are!' },
         { id: 'fox', art: 'fox-happy', name: 'Happy fox', x: -0.1, z: 0.6, h: 1.35, move: 'hop', sound: 'munch', word: 'So sweet!' },
-        { id: 'crow', art: 'crow', name: 'Crow', x: -0.66, z: 0.56, h: 1.0, move: 'hop', sound: 'crow', word: 'Share?' },
+        { id: 'crow', art: 'crow', name: 'Crow', x: -0.66, z: 0.56, h: 0.85, move: 'hop', sound: 'crow', word: 'Share?' },
         { id: 'bee', art: 'bee', name: 'Bee', x: 0.66, z: 0.68, h: 0.68, lift: 0.4, flip: true, move: 'fly', sound: 'bee', word: 'Bzzz!' },
       ],
     },

@@ -1,6 +1,7 @@
 """Real animals: bodies modelled or scanned from life by other people (see studio/beasts.py), with coats grown in the studio."""
 from __future__ import annotations
 
+from fable import _below, _grey_mouse, _hare
 from kinds import *  # noqa: F403
 from pelt import Pelt, look, noise, pelt, smooth
 from workshop import toy
@@ -225,4 +226,319 @@ def dog() -> Model:
     m = d.finish("#5c3416", ("open", "wide"))
     m.pose("a", jaw=(6, 0, 0))
     m.pose("b", jaw=(20, 0, 0), neck=(-8, 0, 0), head=(-6, 0, 0), tail1=(0, 18, 0))
+    return m
+
+
+# --- cats ----------------------------------------------------------------------------------------
+
+LION_BONES = [
+    ("body", ""), ("torso", "Coluna|root"), ("neck", "Pescoco1|Pescoco2"), ("neck.head", "Pescoco3|Cabeca"), ("head.jaw", "Maxilar"), ("head.earL", r"Orelha\.L"), ("head.earR", r"Orelha\.R"),
+    ("armL", r"(Clavicula|Braco)\.L"), ("armL.elbowL", r"(Antebraco|Mao\d)\.L"), ("armR", r"(Clavicula|Braco)\.R"), ("armR.elbowR", r"(Antebraco|Mao\d)\.R"),
+    ("legL", r"Femur\.L"), ("legL.kneeL", r"(Canela|Metatarso|Pe)\.L"), ("legR", r"Femur\.R"), ("legR.kneeR", r"(Canela|Metatarso|Pe)\.R"),
+    ("tail1", "Rabo[1-4](_|$)"), ("tail1.tail2", "Rabo"),
+]
+LION_PIVOTS = {"armL": r"Braco\.L", "armR": r"Braco\.R", "torso": "Coluna2", "head": "Pescoco3"}
+
+
+class Cat:
+    """A lioness, made into one of her cousins."""
+
+    def __init__(self, name: str, found: str, yaw: float, hair: Mat) -> None:
+        self.m = Model(name, yaw=yaw)
+        self.p = p = pelt(self.m, found, LION_BONES, hair, pivots=LION_PIVOTS)
+        self.m.traits["quad"] = 1
+        self.old = p.rgb.copy()
+        self.whisker = (np.abs(p.rgb * 255 - vec((211, 205, 200))) < 1.5).all(axis=1)
+        self.face, self.ear = p.pull("Cabeca|Maxilar|Orelha"), p.pull("Orelha")
+        mine = p.v[(~self.whisker) & (self.face > 0.5)]
+        self.nose = mine[mine[:, 2].argmax()]
+        self.q = p.turned("Cabeca", nose=self.nose)
+        self.feet, self.shins = p.pull(r"Mao\d|Pe\."), p.pull("Antebraco|Canela|Metatarso")
+        self.tail = p.pull("Rabo")
+        self.tip = p.along([f"Rabo{i}(_|$)" for i in range(1, 11)]) * self.tail
+        spine = unit(p.at("Pescoco1") - p.at("Coluna2"))
+        down = np.cross(spine, vec((1, 0, 0)))
+        self.under = p.n @ (down if down[1] < 0 or down[2] > 0.5 else -down)
+        self.grain = noise(p.v, 24, 3)
+        #: How far along its body, from its hips to its shoulders.
+        a, b = p.at("Coluna1"), p.at("Coluna4")
+        self.length = (p.v - a) @ (b - a) / ((b - a) @ (b - a))
+        self.mouth = (self.old[:, 0] > self.old[:, 1] * 1.62) & (self.face > 0.5) & (self.q[:, 2] > 0.2)
+
+    def finish(self, iris: str, looks: tuple[str, str], *, size: float = 1.12, nose: str = "#7c4a40", side: float = 28, pupil: float = 18) -> Model:
+        m, p = self.m, self.p
+        p.bare(self.whisker, Mat("#e8e2d8", rough=0.4, fuzz=0))
+        p.rgb[self.whisker] = np.array(Mat("#e8e2d8").rgb)
+        p.rgb[self.mouth] = self.old[self.mouth]
+        p.bare(self.mouth, Mat("#ffffff", rough=0.28, fuzz=0, stuff="leather"))
+        pad = np.linalg.norm((p.v - self.tip_of_nose()) * vec((0.75, 1, 1)), axis=1) < 0.024
+        p.tint(pad, nose).bare(pad, Mat("#ffffff", rough=0.34, fuzz=0, stuff="leather"))
+        look(m, p, iris=iris, pupil=pupil, ring=60, size=size, side=side, up=6, lid=Mat("#3c2c20", rough=0.7, fuzz=0.2, stuff="skin"), looks=looks)
+        return m
+
+    def tip_of_nose(self) -> np.ndarray:
+        mine = self.p.v[(~self.whisker) & (self.face > 0.5)]
+        return mine[((mine - self.p.at("Cabeca")) @ self.p.face[:, 2]).argmax()]
+
+    def bands(self, count: float, *, warp: float = 0.6, thin: float = 0.42, legs: float = 9.0) -> np.ndarray:
+        """Stripes: down its flanks, round its legs and its tail, and across its forehead."""
+        p = self.p
+        wander = warp * noise(p.v * vec((1, 0.4, 1)), 4, 5) + 0.09 * noise(p.v, 14, 2)
+        ring = lambda t: np.abs(((t % 1) + 1) % 1 - 0.5) * 2  # noqa: E731
+        flank = smooth(ring(self.length * count + wander * 2.2), 1 - thin, 1 - thin * 0.45)
+        # Every stripe tapers off towards the belly.
+        flank *= smooth(-self.under + 0.3 * noise(p.v, 7, 3), -0.8, -0.35)
+        leg = smooth(ring(p.v[:, 1] * legs + wander), 0.62, 0.86) * smooth(np.abs(p.n[:, 0]), 0.2, 0.6)
+        tail = smooth(ring(self.tip * 7 + 0.2), 0.45, 0.62)
+        q = self.q
+        brow = smooth(ring(q[:, 1] * 2.6 + 1.3 * np.abs(q[:, 0]) + wander * 0.5), 0.56, 0.8) * (q[:, 1] > 0.3) * smooth(q[:, 2], -1.6, -0.2)
+        cheek = smooth(ring(np.abs(q[:, 0]) * 1.7 - q[:, 1] * 0.9 + wander * 0.4), 0.62, 0.84) * (np.abs(q[:, 0]) > 0.75) * (q[:, 1] < 0.3)
+        body = p.pull("Coluna|root|Pescoco|Clavicula|Braco|Femur")
+        return np.clip(body * flank + (self.shins + 0.5 * p.pull("Femur|Braco")) * leg + self.tail * tail + self.face * (1 - self.ear) * np.maximum(brow, cheek), 0, 1)
+
+
+def _house_cat(name: str, back: str, dark: str, pale: str, looks: tuple[str, str], *, iris: str, yaw: float, young: float = 1.0) -> Cat:
+    """A cat is a small lioness with a round face, great big eyes and tall ears."""
+    d = Cat(name, "cat-sit", yaw, coat(back, 0.026))
+    p, q = d.p, d.q
+    centre = (p.eyes[0, :3] + p.eyes[1, :3]) / 2
+    muzzle = smooth(q[:, 2], 0.05, 1.0) * d.face * (1 - d.ear)
+    p.shape(muzzle, centre + p.face @ vec((0, -0.02, 0)), (0.72, 0.72, 0.5), p.face)
+    p.thin("Antebraco|Mao|Canela|Metatarso", 0.72)
+    p.shape(p.pull("Coluna|root|Clavicula|Braco|Pescoco|Femur"), p.at("Coluna2"), (0.8, 1, 1))
+    grown = 1.42 * young
+    neck_ = p.at("Pescoco3")
+    p.shape(d.face, neck_, (grown,) * 3)
+    p.eyes[:, :3] = neck_ + (p.eyes[:, :3] - neck_) * grown
+    p.eyes[:, 3] *= grown * 1.42
+    p.seat(0.62)
+    d.nose = neck_ + (d.nose - neck_) * grown
+    for side in "LR":
+        at = neck_ + (p.at(rf"Orelha\.{side}") - neck_) * grown
+        p.shape(p.pull(rf"Orelha\.{side}"), at, (1.0, 1.62, 1.0), p.face)
+    p.rgb = np.tile(np.array(Mat(back).rgb, dtype=F), (len(p.v), 1)) * (0.92 + 0.3 * d.grain)[:, None]
+    p.tint(d.bands(9, thin=0.55, warp=0.3), dark, 0.92)
+    white = np.clip(smooth(d.under, 0.3, 0.7) * p.pull("Coluna4|Pescoco|Clavicula|Coluna3") + d.feet + d.face * (1 - d.ear) * smooth(-np.hypot(q[:, 0] * 0.95, (q[:, 1] + 0.86) * 0.95), -0.6, -0.42) * (q[:, 2] > 0.0), 0, 1)
+    p.tint(white, pale).tint(d.ear * smooth(p.n @ p.face[:, 2], 0.3, 0.7), "#d0a090", 0.7)
+    p.long = 0.028 - 0.018 * d.face - 0.012 * d.shins - 0.016 * d.feet + 0.02 * d.tail + 0.012 * p.pull("Pescoco")
+    p.thin("Rabo", 1.15)
+    return d
+
+
+@toy
+def cat() -> Model:
+    """The ginger cat on the farm."""
+    m = _house_cat("cat", "#b87434", "#6c3410", "#efe6d8", ("open", "wide"), iris="#8c9c34", yaw=30).finish("#96a03c", ("open", "wide"), size=1.0, nose="#c08478", pupil=16)
+    m.pose("b", head=(-6, 0, 10), armR=(-34, 0, 0), tail1=(0, 14, 0))
+    return m
+
+
+@toy
+def kitten() -> Model:
+    """A grey tabby, not nearly as brave as it thought."""
+    m = _house_cat("kitten", "#8c867c", "#3c3834", "#ece6dc", ("worry", "wide"), iris="#7c9c9c", yaw=18, young=1.16).finish("#88a49c", ("worry", "wide"), size=1.06, nose="#b87c74", pupil=24)
+    m.pose("a", head=(12, 0, -4))
+    m.pose("b", head=(-8, 0, 6), jaw=(16, 0, 0), armL=(-28, 0, 0))
+    return m
+
+
+@toy
+def tiger_angry() -> Model:
+    d = Cat("tiger-angry", "tiger-stand", 46, coat("#b8661c", 0.014))
+    p, q = d.p, d.q
+    p.rgb = np.tile(np.array(Mat("#b8661e").rgb, dtype=F), (len(p.v), 1)) * (0.94 + 0.24 * d.grain)[:, None]
+    p.tint(smooth(d.under, 0.05, 0.6) + 0.7 * smooth(np.abs(p.n[:, 0]) * -1 + 0.4, 0, 0.4) * d.shins, "#efe8da")
+    cheeks = d.face * (1 - d.ear) * np.clip(smooth(-q[:, 1] - 0.55 + 0.4 * np.clip(np.abs(q[:, 0]) - 0.5, 0, 1), 0, 0.25) + smooth(-np.hypot(np.abs(q[:, 0]) - 0.55, q[:, 1] - 0.32), -0.36, -0.2), 0, 1)
+    p.tint(cheeks, "#f1ebdf").tint(d.bands(11, thin=0.5, warp=0.26), "#15100d", 0.97)
+    p.tint(d.ear * smooth(-(p.n @ p.face[:, 2]), -0.1, 0.3), "#17120f")
+    ruff = d.face * (np.abs(q[:, 0]) > 0.95) * (q[:, 1] < 0.4) + p.pull("Pescoco3") * 0.4
+    p.long = 0.015 - 0.007 * d.face + 0.05 * np.clip(ruff, 0, 1) + 0.014 * smooth(d.under, 0.2, 0.6)
+    m = d.finish("#c89428", ("cross", "cross"), nose="#a45c50")
+    m.pose("a", neck=(8, 0, 0), jaw=(4, 0, 0))
+    m.pose("b", neck=(-6, 0, 0), head=(-8, 0, 0), jaw=(30, 0, 0), armR=(-24, 0, 0))
+    return m
+
+
+# --- birds ---------------------------------------------------------------------------------------
+
+BIRD_BONES = [("body", ""), ("torso", "hips"), ("neck", "neck"), ("neck.head", "head"), ("wingL", "wingL"), ("wingR", "wingR"), ("legL", "legL"), ("legR", "legR"), ("tail1", "tail")]
+
+
+def _bird(name: str, found: str, yaw: float, down: Mat, *, scale: float = 1.0) -> tuple[Model, Pelt]:
+    """Its feathers are the ones it had. They lie close, with a little down between them."""
+    m = Model(name, yaw=yaw)
+    return m, pelt(m, found, BIRD_BONES, down, scale=scale)
+
+
+@toy
+def hen() -> Model:
+    """After the chicken by pooiloui2."""
+    m, p = _bird("hen", "hen", 44, plume("#a85c30", 0.012))
+    p.grade((1.14, 1.04, 0.94), 1.06)
+    red = (p.rgb[:, 0] > p.rgb[:, 1] * 1.75) & (p.pull("head|neck") > 0.6) & (p.v[:, 1] > 0.79)
+    horny = p.pull("leg") * (p.v[:, 1] < 0.2) > 0.4
+    beak_ = (p.v[:, 2] > 0.415) & (p.v[:, 1] > 0.8)
+    p.long *= 1 - p.pull("head") * 0.6
+    p.bare(red, Mat("#ffffff", rough=0.46, fuzz=0.1, stuff="skin")).bare(horny, Mat("#ffffff", rough=0.5, fuzz=0, stuff="scales")).bare(beak_, Mat("#ffffff", rough=0.36, fuzz=0))
+    look(m, p, iris="#c8741c", pupil=26, ring=66, lid=hide("#b04038", 0.5), rim=hide("#7c2c28", 0.5), at=[(-0.052, 0.9, 0.366, 0.0155), (-0.128, 0.9, 0.366, 0.0155)], ways=[(1, 0.05, 0.25), (-1, 0.05, 0.25)], looks=("open", "wide"))
+    m.pose("a", head=(2, 0, 0))
+    m.pose("b", neck=(18, 0, 0), head=(24, 0, 0), wingL=(0, 0, 14), wingR=(0, 0, -14), tail1=(-10, 0, 0))
+    return m
+
+
+@toy
+def penguin_sad() -> Model:
+    """A black-footed penguin, scanned from a real one."""
+    m, p = _bird("penguin-sad", "penguin", -14, plume("#1c1a20", 0.007))
+    p.grade((0.98, 0.96, 0.92), 1.12)
+    beak_ = (p.v[:, 0] < -0.115) & (p.v[:, 1] > 0.8)
+    p.bare(beak_, Mat("#ffffff", rough=0.34, fuzz=0)).bare(p.v[:, 1] < 0.045, Mat("#ffffff", rough=0.5, fuzz=0, stuff="scales"))
+    look(m, p, iris="#4c2814", pupil=30, ring=70, lid=hide("#c89484", 0.5), rim=hide("#b88074", 0.5), at=[(-0.042, 0.927, 0.19, 0.0155), (-0.05, 0.927, 0.044, 0.0155)], ways=[(-0.12, 0.1, 1), (-0.3, 0.1, -1)], looks=("sad", "worry"))
+    m.pose("a", neck=(10, 0, 0), head=(12, 0, 4))
+    m.pose("b", neck=(4, 0, 0), head=(-6, 0, 0), wingL=(0, 0, 38), wingR=(0, 0, -38))
+    m.traits["walks"] = 1
+    return m
+
+
+@toy
+def owl() -> Model:
+    """A great horned owl, scanned from a real one."""
+    m, p = _bird("owl", "owl", 20, plume("#7c5c3c", 0.016))
+    p.grade((1.36, 1.24, 1.08), 1.02)
+    # Its head is turned a little to its right, and so are its eyes.
+    a, b = p.eyes
+    a, b = [p.v[np.argmin(np.linalg.norm((p.v - vec(e)) * vec((1, 1, 0.3)), axis=1))] for e in (a[:3], a[:3] + vec((-0.14, 0, -0.02)))]
+    look(m, p, iris="#e0a020", pupil=30, ring=74, lid=hide("#5c4430", 0.6), at=[(*a, 0.043), (*b, 0.043)], ways=[(0.35, 0.0, 1), (-0.45, 0.0, 1)], looks=("open", "wide"), deep=0.35)
+    m.pose("b", head=(0, 24, 8), wingL=(0, 0, 30), wingR=(0, 0, -30))
+    m.traits["flies"] = 1
+    return m
+
+
+@toy
+def crow() -> Model:
+    """An American crow, scanned from a real one."""
+    m, p = _bird("crow", "crow", 42, plume("#16161c", 0.01))
+    p.grade((0.72, 0.72, 0.82), 1.1)
+    leg_ = p.pull("leg") > 0.5
+    p.bare(leg_, Mat("#ffffff", rough=0.45, fuzz=0, stuff="scales"))
+    mine = p.v[p.pull("head") > 0.5]
+    tip = mine[mine[:, 1].argmin()]
+    p.bare((np.linalg.norm(p.v - tip, axis=1) < 0.24) & (p.pull("head") > 0.5), Mat("#ffffff", rough=0.3, fuzz=0))
+    top = mine[mine[:, 1].argmax()]
+    middle = tip + (top - tip) * 0.62 + vec((0, 0, -0.02))
+    spots = [p.v[np.argmin(np.linalg.norm(p.v - (middle + vec((s * 0.2, 0.02, 0.0))), axis=1))] for s in (1, -1)]
+    look(m, p, iris="#0c0a0a", white="#0c0a0a", pupil=60, ring=70, lid=hide("#1c1a1e", 0.6), at=[(*q, 0.027) for q in spots], ways=[(1, 0.1, 0.35), (-1, 0.1, 0.35)], looks=("open", "wide"), deep=0.2)
+    m.pose("a", neck=(-22, 0, 0), head=(-26, 0, 0))
+    m.pose("b", neck=(-34, 0, 0), head=(-34, 0, 6), wingL=(0, 0, 34), wingR=(0, 0, -34))
+    return m
+
+
+@toy
+def flamingo() -> Model:
+    """After the flamingo by muppe5."""
+    m, p = _bird("flamingo", "flamingo", 52, plume("#e88c84", 0.012))
+    p.grade((0.94, 0.86, 0.84), 1.12)
+    p.long *= 1 - p.pull("leg") - 0.5 * p.pull("head|neck")
+    p.bare(p.pull("leg") > 0.55, Mat("#ffffff", rough=0.5, fuzz=0, stuff="scales")).bare((p.v[:, 2] > 0.235) & (p.v[:, 1] > 0.76) & (p.v[:, 1] < 0.915), Mat("#ffffff", rough=0.34, fuzz=0))
+    look(m, p, iris="#e0c040", pupil=26, ring=70, lid=hide("#d87c74", 0.5), at=[(0.05, 0.935, 0.224, 0.0085), (-0.014, 0.935, 0.224, 0.0085)], ways=[(1, 0, 0.3), (-1, 0, 0.3)], looks=("open", "soft"))
+    m.pose("b", neck=(14, 0, 0), head=(-10, 0, 0), wingL=(0, 0, 10), wingR=(0, 0, -10))
+    return m
+
+
+@toy
+def rooster() -> Model:
+    """The hen's body with a cockerel's colours: a golden cape, a dark green breast and a fountain of a tail."""
+    m, p = _bird("rooster", "hen", 40, plume("#8a3014", 0.014))
+    first = p.rgb.copy()
+    light = (first @ vec((0.4, 0.4, 0.2)))[:, None] / 0.42
+    red = (first[:, 0] > first[:, 1] * 1.75) & (p.pull("head|neck") > 0.6) & (p.v[:, 1] > 0.79)
+    horny = p.pull("leg") * (p.v[:, 1] < 0.2) > 0.4
+    beak_ = (p.v[:, 2] > 0.415) & (p.v[:, 1] > 0.8)
+    plain_ = ~(red | horny | beak_)
+    cape = smooth(p.pull("neck|head"), 0.25, 0.7)
+    breast = smooth(-p.v[:, 1] + 0.55, -0.02, 0.12) * (1 - cape)
+    p.tint(plain_ * 1.0, "#7c2c12", 0.86).tint(plain_ * breast, "#14201c", 0.94).tint(plain_ * cape, "#c8842c", 0.92).tint(plain_ * smooth(p.pull("wing") * (p.v[:, 2] < -0.04), 0.4, 0.7), "#17302a", 0.85).tint(plain_ * p.pull("tail"), "#122420", 0.95)
+    p.rgb[plain_] = np.clip(p.rgb[plain_] * (0.45 + 0.6 * light[plain_]), 0, 1)
+    p.long = np.where(plain_, 0.012 + 0.034 * cape * (1 - 0.6 * p.pull("head")), 0)
+    # A bigger comb and longer wattles than hers.
+    top = p.v[red & (p.v[:, 1] > 0.93)].mean(axis=0) - vec((0, 0.03, 0))
+    p.shape(smooth(p.v[:, 1], 0.915, 0.94) * red, top, (1.2, 1.9, 1.25)).shape(red * smooth(-p.v[:, 1], -0.86, -0.83), (-0.09, 0.86, 0.38), (1.1, 1.6, 1.1))
+    p.bare(red, Mat("#ffffff", rough=0.44, fuzz=0.1, stuff="skin")).bare(horny, Mat("#ffffff", rough=0.5, fuzz=0, stuff="scales")).bare(beak_, Mat("#ffffff", rough=0.36, fuzz=0))
+    p.rgb[red] = first[red] * vec((1.05, 0.62, 0.6))
+    look(m, p, iris="#c8641c", pupil=26, ring=66, lid=hide("#a03028", 0.5), rim=hide("#6c2420", 0.5), at=[(-0.052, 0.9, 0.366, 0.0155), (-0.128, 0.9, 0.366, 0.0155)], ways=[(1, 0.05, 0.25), (-1, 0.05, 0.25)], looks=("open", "wide"))
+    g = np.random.default_rng(3)
+    root = p.at("tail") + vec((0, 0.03, -0.06))
+    shine = Mat("#123c30", rough=0.24, metal=0.35, fuzz=0, stuff="feather")
+    for i in range(24):  # Sickle feathers arch up and over.
+        q = (i - 11.5) / 11.5
+        up, back = 0.34 - 0.1 * abs(q) + g.normal(0, 0.018), 0.3 + g.normal(0, 0.03)
+        path = curve([root + vec((q * 0.03, 0, 0)), root + vec((q * 0.07, up * 0.75, -back * 0.25)), root + vec((q * 0.12, up * 0.88, -back * 0.8)), root + vec((q * 0.15, up * 0.28, -back * 1.25))], 11)
+        way = unit(np.gradient(path, axis=0))
+        side = unit(np.cross(way, vec((0, 1, 0.4))))
+        wide = 0.024 * np.sin(np.linspace(0.14, 0.97, 12) ** 0.8 * np.pi) ** 0.6
+        v = np.concatenate([path - side * wide[:, None], path + np.cross(side, way) * 0.003, path + side * wide[:, None]])
+        n = np.tile(unit(np.cross(side, way)), (3, 1))
+        f_ = np.array([(a * 12 + j, (a + 1) * 12 + j, a * 12 + j + 1) for a in range(2) for j in range(11)] + [(a * 12 + j + 1, (a + 1) * 12 + j, (a + 1) * 12 + j + 1) for a in range(2) for j in range(11)])
+        m.solid("tail1", (shine, Mat("#1c2c40", rough=0.24, metal=0.35, fuzz=0, stuff="feather"), shine, quill("#7c3014"))[i % 4], Solid(v.astype(F), n.astype(F), f_))
+    m.pose("a", neck=(-6, 0, 0))
+    m.pose("b", neck=(-26, 0, 0), head=(-16, 0, 0), wingL=(0, 0, 44), wingR=(0, 0, -44))
+    return m
+
+
+# --- everybody else ------------------------------------------------------------------------------
+
+
+@toy
+def rabbit() -> Model:
+    m, _ = _hare("rabbit", "hare-nap", ("open", "shut"), 36, back_="#84766a", dark="#443c36", side_="#9c8874", pale="#e4dccc", iris="#3c2414", tame=True)
+    m.pose("b", torso=dict(s=(1.03, 1.03, 1.0)), head=(5, 0, 5))
+    return m
+
+
+@toy
+def bunny_scared() -> Model:
+    m, _ = _hare("bunny-scared", "hare-sit", ("worry", "wide"), 12, back_="#d4ccc0", dark="#b4a898", side_="#dcd4c8", pale="#f0ebe2", iris="#5c3428", tame=True)
+    m.pose("a", neck=(8, 0, 0), head=(8, 0, 0), earL=(-50, 0, -16), earR=(-46, 0, 16))
+    m.pose("b", neck=(16, 0, 0), head=(14, 0, 0), earL=(-72, 0, -20), earR=(-68, 0, 20), armL=(-40, -10, 0), armR=(-40, 10, 0))
+    return m
+
+
+@toy
+def mouse() -> Model:
+    """The field mouse of the night wood."""
+    m, _ = _grey_mouse("mouse", "mouse-beg", ("open", "shut"), 34)
+    m.pose("b", head=(14, 0, 4), torso=dict(s=(1.03, 0.98, 1.03)))
+    return m
+
+
+@toy
+def horse() -> Model:
+    """A bay mare, after the horse by Amitesh Nandan."""
+    m = Model("horse", yaw=52)
+    groups = [("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("legFL", "armL$"), ("legFL.kneeFL", "armL"), ("legFR", "armR$"), ("legFR.kneeFR", "armR"), ("legBL", "legL2?$"), ("legBL.kneeBL", "legL"), ("legBR", "legR2?$"), ("legBR.kneeBR", "legR"), ("tail1", "tail$"), ("tail1.tail2", "tail")]
+    p = pelt(m, "horse", groups, coat("#7c4a28", 0.007))
+    m.traits["quad"] = 1
+    light = np.clip((p.rgb @ vec((0.4, 0.4, 0.2))) / 0.55, 0.5, 1.25)[:, None]
+    p.rgb = np.array(Mat("#80451f").rgb, dtype=F) * light * (0.96 + 0.16 * noise(p.v, 9, 3))[:, None]
+    legs = p.pull("arm|leg")
+    p.tint(legs * smooth(-p.v[:, 1], -0.36, -0.22), "#17110e", 0.94)
+    head_ = p.pull("head")
+    p.tint(head_ * smooth(-(p.v[:, 1] - 0.79 + 0.4 * (0.56 - p.v[:, 2])), -0.02, 0.05), "#2c1c14", 0.8)
+    x = p.v[:, 0] + 0.02
+    p.tint(head_ * (np.abs(x) < 0.017) * (p.v[:, 2] > 0.5) * (p.n[:, 2] > 0.2), "#ece4d6")
+    p.bare(p.v[:, 1] < 0.035, HOOF)
+    p.rgb[p.v[:, 1] < 0.035] = np.array(HOOF.rgb)
+    # Mane and tail.
+    crest = p.pull("neck|head") * smooth(-np.abs(x), -0.036, -0.012) * smooth(p.n[:, 1] - 0.6 * p.n[:, 2], 0.25, 0.7) * (p.v[:, 2] < 0.52)
+    p.long += 0.15 * crest
+    p.lie = np.where(crest[:, None] > 0.05, vec((1.0, -0.9, -0.25)), p.lie)
+    p.tint(crest, "#130e0c")
+    brush = p.pull("tail") * smooth(-p.v[:, 2], 0.5, 0.56)
+    p.long += 0.16 * brush
+    p.lie = np.where(brush[:, None] > 0.2, vec((0, -1, -0.18)), p.lie)
+    p.tint(brush, "#130e0c")
+    p.face = turn((28, 0, 0)).astype(F)
+    look(m, p, iris="#2c180e", white="#1c120c", pupil=44, ring=76, lid=hide("#5c3218", 0.6), at=[(0.037, 0.862, 0.523, 0.018), (-0.077, 0.862, 0.523, 0.018)], ways=[(1, 0.05, 0.5), (-1, 0.05, 0.5)], looks=("open", "wide"))
+    m.pose("a", neck=(4, 0, 0))
+    m.pose("b", neck=(-14, 0, 0), head=(-14, 0, 0), tail1=(-14, 10, 0))
     return m

@@ -70,5 +70,83 @@
   "sky": 1.122,
   "night": 0,
   "print": "place"
+ },
+ "lion-2": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    3.01,
+    7.48,
+    5.21
+   ],
+   "colour": "#fff7eb",
+   "power": 3.42
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
+ "lion-3": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    9.47,
+    1.5,
+    0.4
+   ],
+   "colour": "#ffe9c7",
+   "power": 4.52
+  },
+  "sky": 1.122,
+  "night": 0,
+  "print": "place"
+ },
+ "lion-5": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    3.85,
+    1.5,
+    -8.67
+   ],
+   "colour": "#ffcd97",
+   "power": 4.7
+  },
+  "sky": 1.43,
+  "night": 0,
+  "print": "place"
  }
 }

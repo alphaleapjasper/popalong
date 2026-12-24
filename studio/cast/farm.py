@@ -94,37 +94,6 @@ def lamb() -> Model:
     return b.m
 
 
-@toy
-def horse() -> Model:
-    bay, black, white = coat("#7c4420", 0.013), coat("#1e1614", 0.012), coat("#e6dccb", 0.013)
-    b = quad("horse", bay, high=0.68, long=0.29, chest=(0.125, 0.15, 0.15), rump=(0.135, 0.15, 0.165), belly=0.02, stance=(0.62, 0.62), front=(0.066, 0.044, 0.028, 0.023), back=(0.095, 0.052, 0.03, 0.023), foot="horse", size=0.034, yaw=44)
-    m, c = b.m, b.c
-    head(b, (0, 0.99, 0.5), 46, (0.052, 0.062, 0.078), (0.232, 0.026, 0.05, 0.033), bay, wide=1.1, cheek=0.042, neck=((0, 0.6, 0.3), 0.118, 0.06))
-    jaw(b, (0, -0.066, 0.02), (0, -0.064, 0.182), (0.036, 0.022), bay, wide=1.05, open_=14)
-    lips(b, -0.05, 0.034, 0.13, smile=0.15)
-    for s in (-1, 1):
-        p, n = c.hit(b.on_head(s * 0.0255, -0.016, 1.2), -(b.tilt @ vec((0, 0, 1))))
-        m.solid("head", Mat("#1c1210", rough=0.5, fuzz=0), sphere((0.0078, 0.0125, 0.005), 10).moved(p, facing(n) @ turn((0, 0, s * 24))))
-    c.patch(lambda p: d_ball(p, tuple(b.on_head(0, 0.05, 0.1)), (0.017, 0.05, 0.13), (46, 0, 0)) + 0.004 * noise(p, 40, 2), white, on="head")
-    c.patch(lambda p: d_ball(p, tuple(b.on_head(0, -0.03, 0.215)), (0.05, 0.05, 0.035)), hide("#5c4840", 0.55), on="head")
-    ear(b, (0.028, 0.06, -0.03), 0.085, 0.026, bay, INNER, shape="pointed", tilt=8, turn_=26, lean=-34, hair=1)
-    # The mane falls to one side, all the way down the neck.
-    strands = m.clay(k=0.02, detail=80, tris=1500, joint=0.02)
-    long_ = coat("#1e1614", 0.12)
-    crest = curve([b.on_head(0, 0.07, 0.0), b.on_head(0, 0.05, -0.08), (0, 0.9, 0.36), (0, 0.76, 0.22)], 12)
-    for i in range(12):
-        strands.limb("head" if i < 8 else "torso", tuple(crest[i]), tuple(crest[i + 1]), 0.021, 0.021, long_)
-    t = tail(b, [(0, 0.64, -0.46), (0, 0.6, -0.55), (0, 0.42, -0.585)], [0.026, 0.026, 0.016], coat("#1e1614", 0.2), lay=0.5)
-    del t
-    for leg_ in ("FL", "FR", "BL", "BR"):
-        c.patch(lambda p: p[:, 1] - 0.24 - 0.02 * noise(p, 14, 2), black, on=f"leg{leg_}")
-    c.patch(lambda p: p[:, 1] - 0.115, white, on="legBL")
-    eyes(b, 0.043, 0.012, 0.0205, side=64, iris="#2c1a10", pupil=36, lid=bay, look=("soft", "open"))
-    m.comb("head", lambda p: np.where(p[:, 1:2] > 0.72, 1, 1) * np.concatenate([np.full((len(p), 1), 0.55), np.full((len(p), 1), -1.0), np.full((len(p), 1), -0.25)], axis=1))
-    m.pose("b", head=(-22, 0, 0), tail1=(-26, 0, 14), legFL=(-34, 0, 0), body=dict(r=(-5, 0, 0)))
-    return m
-
-
 def moggy(name: str, ginger: Mat, dark: Mat, cream: Mat, iris: str, nose_: Mat, small: bool = False) -> Build:
     """A tabby cat, sitting."""
     b = sitter(name, ginger, under=cream, high=0.47, plump=0.86, front=(0.042, 0.029), paw_mat=cream, size=0.038, chest=0.92)
@@ -150,13 +119,6 @@ def moggy(name: str, ginger: Mat, dark: Mat, cream: Mat, iris: str, nose_: Mat, 
     return b
 
 
-@toy
-def cat() -> Model:
-    b = moggy("cat", coat("#c4702c", 0.03), coat("#8c4414", 0.03), coat("#efe0c8", 0.03), "#8c9a3c", PINK_NOSE)
-    b.m.pose("b", head=(-14, 0, -8), tail1=(0, -20, 20), tail2=(0, 0, 40), earL=(0, 0, -8), earR=(0, 0, 8))
-    return b.m
-
-
 SCALY_LEG, YELLOW_BEAK = Mat("#c08c3c", rough=0.5, fuzz=0, stuff="scales"), horn("#c8963c", 0.36)
 COMB = Mat("#b0201c", rough=0.42, fuzz=0, stuff="skin")
 
@@ -171,46 +133,6 @@ def _comb(b: Build, points: Sequence[tuple[float, float, float]], wattle: float)
         c.ball("head", tuple(b.on_head(s * 0.052, 0.002, 0.026)), (0.015, 0.026, 0.028), COMB)
         c.cut(lambda p, s=s: d_ball(p, tuple(b.on_head(s * 0.06, 0.01, 0.026)), (0.03, 0.0165, 0.0165)), 0.003)
         c.ball("head", tuple(b.on_head(s * 0.064, -0.034, -0.008)), (0.008, 0.017, 0.012), Mat("#e0c8b0", rough=0.6, fuzz=0, stuff="skin"))
-
-
-@toy
-def hen() -> Model:
-    rust, dark, gold = plume("#8c4a22", 0.034), quill("#5c2c16"), plume("#b8743a", 0.034)
-    b = bird("hen", rust, body=(0.17, 0.18, 0.225), body_at=(0, 0.36, -0.02), lean=16, breast=gold, neck=(0.105, 0.06), head_at=(0, 0.72, 0.15), skull=0.066, wing=(dark, quill("#6c3a1e"), quill("#4a2412")), wing_long=0.32, legs=SCALY_LEG, toe=0.085, thigh=gold, cover=rust)
-    m = b.m
-    _comb(b, ((0.05, 0.075, 0.022), (0.024, 0.086, 0.027), (-0.004, 0.084, 0.026), (-0.03, 0.072, 0.02)), 0.026)
-    beak(b, 0.056, 0.021, 0.021, YELLOW_BEAK, y=-0.008)
-    t = m.bone("tail1", (0, 0.44, -0.2), "body")
-    u = np.linspace(-1, 1, 12)
-    feathers(m, t, np.stack([(q * 0.035, 0.45, -0.19) for q in u]), np.stack([(q * 0.42, 0.85 - 0.25 * abs(q), -0.85) for q in u]), 0.23 - 0.03 * np.abs(u), 0.03, [dark, quill("#6c3a1e")], np.stack([(q, 0.4, 0.6) for q in u]), -0.1)
-    eyes(b, 0.008, 0.01, 0.0155, side=62, iris="#b8641c", white="#8c4a1c", pupil=30, ring=66, lid=COMB, rim=Mat("#5c1814", rough=0.5, fuzz=0), look=("open", "wide"))
-    crow_out(m, 62)
-    return m
-
-
-@toy
-def rooster() -> Model:
-    fire, hackle, green = plume("#8a3014", 0.034), plume("#d08a2c", 0.06), Mat("#123c30", rough=0.26, metal=0.35, fuzz=0, stuff="feather")
-    b = bird("rooster", fire, body=(0.145, 0.165, 0.215), body_at=(0, 0.42, -0.02), lean=30, breast=plume("#241c1c", 0.03), neck=(0.1, 0.054), head_at=(0, 0.84, 0.17), skull=0.062, wing=(quill("#7c2c14"), quill("#a84c1c"), quill("#5c200f")), wing_long=0.32, legs=SCALY_LEG, leg_r=0.0135, toe=0.092, thigh=plume("#241c1c", 0.03), hood=hackle, cover=fire)
-    m = b.m
-    _comb(b, ((0.056, 0.082, 0.034), (0.03, 0.1, 0.042), (0.0, 0.105, 0.044), (-0.03, 0.095, 0.04), (-0.056, 0.076, 0.03)), 0.044)
-    beak(b, 0.058, 0.022, 0.021, YELLOW_BEAK, y=-0.008, open_=30)
-    t = m.bone("tail1", (0, 0.5, -0.2), "body")
-    g = np.random.default_rng(3)
-    for i in range(20):  # Sickle feathers arch up and over.
-        q = (i - 9.5) / 9.5
-        up, back = 0.36 - 0.1 * abs(q) + g.normal(0, 0.015), 0.27 + g.normal(0, 0.03)
-        path = curve([(q * 0.03, 0.49, -0.18), (q * 0.07, 0.52 + up * 0.75, -0.24 - back * 0.25), (q * 0.12, 0.54 + up * 0.88, -0.24 - back * 0.8), (q * 0.15, 0.48 + up * 0.32, -0.24 - back * 1.25)], 11)
-        way = unit(np.gradient(path, axis=0))
-        side = unit(np.cross(way, vec((0, 1, 0.4))))
-        wide = 0.021 * np.sin(np.linspace(0.14, 0.97, 12) ** 0.8 * np.pi) ** 0.6
-        v = np.concatenate([path - side * wide[:, None], path + np.cross(side, way) * 0.003, path + side * wide[:, None]])
-        n = np.tile(unit(np.cross(side, way)), (3, 1))
-        f_ = np.array([(a * 12 + j, (a + 1) * 12 + j, a * 12 + j + 1) for a in range(2) for j in range(11)] + [(a * 12 + j + 1, (a + 1) * 12 + j, (a + 1) * 12 + j + 1) for a in range(2) for j in range(11)])
-        m.solid(t, (green, Mat("#1c2c40", rough=0.26, metal=0.35, fuzz=0, stuff="feather"), green, quill("#8a3414"))[i % 4], Solid(v.astype(F), n.astype(F), f_))
-    eyes(b, 0.007, 0.01, 0.0155, side=62, iris="#c86c1c", white="#8c4a1c", pupil=30, ring=66, lid=COMB, rim=Mat("#5c1814", rough=0.5, fuzz=0), look=("open", "wide"))
-    crow_out(m, 56, -34)
-    return m
 
 
 def fluffy(name: str, down: Mat, *, bill: Mat, feet: Mat, webbed: bool = False, flat: float = 0.0, long: float = 0.034, wide: float = 0.017) -> Build:

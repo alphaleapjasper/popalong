@@ -22,6 +22,8 @@ class Beast:
     drop: str = ""
     #: The share of its height, from the ground up, that is only a stand.
     floor: float = 0
+    #: How much that rises for every step towards the reader, if the stand is not level.
+    slope: float = 0
     #: Bones of its tail, which lies on the ground rather than goes through it.
     tail: str = ""
     #: How many points across the picture of the coat is made before it is looked at.
@@ -102,7 +104,37 @@ BEG = both(
     ("leg*", (2, 0, 10)), ("leg*2", (30, 0, 0)), ("leg*3", (14, 0, 0)), ("tail", (70, 6, 0)), ("tail2", (10, 12, 0)), ("tail3", (-12, 18, 0)), ("tail4", (-8, 24, 0)), ("tail5", (0, 28, 0)),
 )
 
+#: Birds are held up by two legs, and their wings are folded over their backs.
+HEN = dict(turn=-90, against="hips|neck|head", tail="", bones=(
+    ("hips", ((0, 0.46, -0.16), (0, 0.5, 0.2))), ("neck<hips", ((-0.03, 0.62, 0.27), (-0.07, 0.82, 0.34))), ("head<neck", ((-0.085, 0.85, 0.36), (-0.09, 0.88, 0.49))), ("tail<hips", ((0.04, 0.58, -0.28), (0.1, 0.68, -0.48))),
+    ("wingL<hips", ((0.17, 0.62, 0.14), (0.21, 0.52, -0.22))), ("wingR<hips", ((-0.19, 0.62, 0.16), (-0.16, 0.52, -0.18))),
+    ("legL<hips", ((0.13, 0.26, -0.08), (0.13, 0.05, -0.12), (0.13, 0.02, 0.0))), ("legR<hips", ((-0.09, 0.26, 0.04), (-0.09, 0.05, 0.06), (-0.11, 0.02, 0.18))),
+))
+PENGUIN = dict(against="hips|neck|head", bones=(
+    ("hips", ((0, 0.1, -0.05), (0, 0.6, 0.05))), ("neck<hips", ((0, 0.68, 0.09), (0, 0.8, 0.11))), ("head<neck", ((-0.01, 0.85, 0.12), (-0.17, 0.87, 0.15))),
+    ("wingL<hips", ((0.15, 0.55, 0.1), (0.24, 0.3, 0.26))), ("wingR<hips", ((-0.14, 0.52, 0.02), (-0.24, 0.22, 0.03))), ("legL<hips", ((0.11, 0.08, -0.03), (0.13, 0.02, 0.12))), ("legR<hips", ((-0.09, 0.08, -0.02), (-0.09, 0.02, 0.12))), ("tail<hips", ((0, 0.1, -0.2), (0, 0.02, -0.28))),
+))
+FLAMINGO = dict(against="hips|neck|head", drop="", bones=(
+    ("hips", ((0.02, 0.62, -0.18), (0.02, 0.62, 0.1))), ("neck<hips", ((0.02, 0.6, 0.12), (0.02, 0.7, 0.19), (0.02, 0.84, 0.14), (0.02, 0.96, 0.17))), ("head<neck3", ((0.02, 0.96, 0.2), (0.02, 0.88, 0.29))),
+    ("legR<hips", ((-0.03, 0.5, -0.04), (-0.03, 0.28, -0.04), (-0.03, 0.04, -0.04), (-0.07, 0.01, 0.06))), ("legL<hips", ((0.07, 0.5, -0.1), (0.04, 0.32, -0.27), (0.06, 0.15, -0.14), (0.09, 0.1, -0.03))), ("tail<hips", ((0.02, 0.56, -0.24), (0.02, 0.5, -0.3))), ("wingL<hips", ((0.1, 0.68, 0.06), (0.09, 0.6, -0.2))), ("wingR<hips", ((-0.06, 0.68, 0.06), (-0.05, 0.6, -0.2))),
+))
+
 BEASTS: dict[str, Beast] = {
+    "horse": Beast(tris=9500, keep="Horse", detail=2048, tail="tail", against="hips|spine|neck|head", bones=(
+        ("hips", ((0, 0.68, -0.42), (0, 0.68, -0.1))), ("spine<hips", ((0, 0.66, -0.1), (0, 0.66, 0.2))), ("neck<spine", ((-0.01, 0.68, 0.24), (-0.02, 0.84, 0.42))), ("head<neck", ((-0.02, 0.91, 0.47), (-0.02, 0.73, 0.62))),
+        ("armL<spine", ((0.07, 0.55, 0.19), (0.08, 0.26, 0.2), (0.09, 0.12, 0.05), (0.09, 0.06, 0))), ("armR<spine", ((-0.08, 0.55, 0.2), (-0.08, 0.3, 0.14), (-0.06, 0.1, 0.18), (-0.05, 0.02, 0.23))),
+        ("legL<hips", ((0.1, 0.62, -0.32), (0.1, 0.4, -0.27), (0.1, 0.26, -0.26), (0.09, 0.1, -0.16), (0.09, 0.02, -0.12))), ("legR<hips", ((-0.07, 0.62, -0.4), (-0.07, 0.38, -0.45), (-0.06, 0.26, -0.57), (-0.06, 0.08, -0.58), (-0.06, 0.02, -0.54))),
+        ("tail<hips", ((0.01, 0.74, -0.5), (0.03, 0.64, -0.58), (0.04, 0.45, -0.62))),
+    )),
+    "hen": Beast(**HEN, tris=11000, detail=2048), "penguin": Beast(**PENGUIN, tris=9000, detail=2048), "flamingo": Beast(**FLAMINGO, tris=9000),
+    "owl": Beast(tris=10000, floor=0.475, detail=2048, against="hips|neck|head", pose=(("hips", (-34, 0, 0)), ("neck", (12, 0, 0)), ("head", (20, 0, 0)), ("tail", (8, 0, 0))), eye=(-0.004, 0.903, 0.43, 0.024, "head"), bones=(
+        ("hips", ((-0.1, 0.58, -0.12), (-0.1, 0.76, 0.16))), ("neck<hips", ((-0.08, 0.8, 0.22), (-0.06, 0.87, 0.32))), ("head<neck", ((-0.05, 0.88, 0.34), (-0.05, 0.9, 0.48))), ("tail<hips", ((-0.2, 0.62, -0.28), (-0.26, 0.56, -0.4))),
+        ("wingL<hips", ((0.07, 0.76, 0.12), (0.0, 0.6, -0.26))), ("wingR<hips", ((-0.32, 0.76, 0.12), (-0.34, 0.58, -0.28))), ("legL<hips", ((-0.02, 0.56, 0.04), (0.0, 0.48, 0.08))), ("legR<hips", ((-0.14, 0.56, 0.04), (-0.14, 0.48, 0.08))),
+    )),
+    "crow": Beast(tris=9000, turn=-60, floor=0.31, slope=-0.12, detail=2048, against="hips|neck|head", bones=(
+        ("hips", ((0, 0.72, -0.3), (0, 0.8, 0.32))), ("neck<hips", ((-0.06, 0.82, 0.48), (-0.1, 0.82, 0.64))), ("head<neck", ((-0.12, 0.81, 0.72), (-0.13, 0.6, 0.83))), ("tail<hips", ((0, 0.6, -0.56), (0, 0.52, -0.82))),
+        ("wingL<hips", ((0.21, 0.8, 0.22), (0.2, 0.66, -0.7))), ("wingR<hips", ((-0.23, 0.8, 0.22), (-0.2, 0.66, -0.7))), ("legL<hips", ((0.15, 0.5, 0.02), (0.17, 0.3, 0.02))), ("legR<hips", ((-0.08, 0.48, 0.02), (-0.08, 0.28, 0.02))),
+    )),
     "dog-stand": Beast(**DOG, pose=(DOG_SHUT,)),
     "dog-sit": Beast(tip=-48, **DOG, pose=(DOG_SHUT, *both(
         ("*_shoulder_jnt.*", (50, 0, 0)), ("*_elbow_jnt.*", (0, 0, 0)), ("*_hip_jnt.*", (-44, 0, 14)), ("*_knee_jnt.*", (98, 0, 0)), ("*_ankle_jnt.*", (-100, 0, 0)), ("*_foot_jnt.*", (94, 0, 0)),
@@ -140,6 +172,12 @@ BEASTS: dict[str, Beast] = {
     "lion-stand": Beast(tip=90, **LIONESS, pose=(SHUT,)),
     "lion-sleep": Beast(tip=90, **LIONESS, pose=(SHUT, *DOWN, ("Pescoco1", (26, 0, 0)), ("Pescoco2", (16, 0, 0)), ("Pescoco3", (0, 10, 0)), ("Cabeca", (-36, 12, 0)))),
     "lion-lie": Beast(tip=90, **LIONESS, pose=(CALM, *DOWN, ("Pescoco1", (-20, 0, 0)), ("Pescoco2", (-10, 0, 0)), ("Pescoco3", (12, 0, 0)), ("Cabeca", (14, 0, 0)))),
+    "cat-sit": Beast(tip=42, tris=9000, **LIONESS, pose=(("Maxilar", (-27, 0, 0)), *both(
+        (r"Braco\.*", (46, 0, 0)), (r"Antebraco\.*", (4, 0, 0)), (r"Femur\.*", (-48, 0, 16)), (r"Canela\.*", (100, 0, 0)), (r"Metatarso\.*", (-104, 0, 0)), (r"Pe\.*", (98, 0, 0)),
+        ("Pescoco1", (0, 0, 0)), ("Pescoco2", (4, 0, 0)), ("Pescoco3", (18, 0, 0)), ("Cabeca", (26, 0, 0)),
+        ("Rabo1", (52, 14, 0)), ("Rabo2", (28, 24, 0)), ("Rabo3", (10, 30, 0)), ("Rabo4", (4, 32, 0)), ("Rabo5", (0, 32, 0)), ("Rabo6", (0, 30, 0)), ("Rabo7", (-6, 26, 0)), ("Rabo8", (-8, 24, 0)),
+    ))),
+    "tiger-stand": Beast(tip=90, tris=16000, **LIONESS, pose=(("Maxilar", (-14, 0, 0)), ("Pescoco1", (6, 0, 0)), ("Cabeca", (-4, 0, 0)), *both((r"Braco\.*", (0, 0, 0))), (r"Braco\.L", (-14, 0, 0)), (r"Braco\.R", (12, 0, 0)), (r"Femur\.L", (12, 0, 0)), (r"Femur\.R", (-10, 0, 0)))),
     "lion-sit": Beast(tip=42, **LIONESS, pose=(CALM, *both(
         (r"Braco\.*", (46, 0, 0)), (r"Antebraco\.*", (4, 0, 0)),
         (r"Femur\.*", (-48, 0, 16)), (r"Canela\.*", (100, 0, 0)), (r"Metatarso\.*", (-104, 0, 0)), (r"Pe\.*", (98, 0, 0)),

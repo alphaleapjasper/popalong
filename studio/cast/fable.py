@@ -21,7 +21,7 @@ HARE_BONES = [
 ]
 
 
-def _hare(name: str, found: str, looks: tuple[str, str], yaw: float) -> tuple[Model, Pelt]:
+def _hare(name: str, found: str, looks: tuple[str, str], yaw: float, *, back_: str = "#7c5a34", dark: str = "#3c2a1a", side_: str = "#a06c38", pale: str = "#e6dccc", iris: str = "#b87a24", tame: bool = False) -> tuple[Model, Pelt]:
     """A brown hare, after the rabbit by victory_mirosya: amber eyes, and black tips to its ears."""
     m = Model(name, yaw=yaw)
     p = pelt(m, found, HARE_BONES, coat("#8c6a42", 0.022), pivots={"armL": r"upper_arm\.L", "armR": r"upper_arm\.R", "torso": r"spine\.002", "neck": r"spine\.005"})
@@ -29,13 +29,18 @@ def _hare(name: str, found: str, looks: tuple[str, str], yaw: float) -> tuple[Mo
     grain = noise(p.v, 26, 3)
     ears = p.pull(r"^Bone")
     under = smooth(_below(p, r"spine\.005", "spine_"), 0.05, 0.75) * (1 - ears)
-    back = np.array(Mat("#7c5a34").rgb) * (0.88 + 0.5 * grain)[:, None]
+    if tame:  # A rabbit is rounder than a hare, and its ears are shorter.
+        for bone in (r"^Bone(_|\.001)", r"^Bone\.00[23]"):
+            p.shape(p.pull(bone), p.at(bone), (0.95, 0.68, 0.95))
+        p.shape(p.pull(r"spine|belly|pelvis|Breast|thigh|rootJoint"), p.at(r"spine\.002"), (1.16, 1.06, 0.96))
+        p.thin("shin|forearm|thigh|upper_arm", 1.12)
+    back = np.array(Mat(back_).rgb) * (0.88 + 0.5 * grain)[:, None]
     p.rgb = np.clip(back, 0, 1).astype(F)
-    p.tint(smooth(grain, 0.05, 0.35), "#3c2a1a", 0.55).tint(p.pull(r"spine\.00[45]|shoulder|upper_arm"), "#a06c38", 0.5)
-    p.tint(under, "#e6dccc", 0.96).tint(p.pull("forearm|hand|f_toe|shin|foot|r_toe"), "#a87c4c", 0.6)
+    p.tint(smooth(grain, 0.05, 0.35), dark, 0.55).tint(p.pull(r"spine\.00[45]|shoulder|upper_arm"), side_, 0.5)
+    p.tint(under, pale, 0.96).tint(p.pull("forearm|hand|f_toe|shin|foot|r_toe"), side_, 0.6)
     face = p.pull(r"spine\.006|face")
     nose = p.v[face > 0.5][p.v[face > 0.5][:, 2].argmax()]
-    p.tint(np.clip(1 - np.linalg.norm(p.v - nose, axis=1) / 0.11, 0, 1) * (p.v[:, 1] < nose[1] + 0.012), "#e0d2bc", 0.8)
+    p.tint(np.clip(1 - np.linalg.norm(p.v - nose, axis=1) / 0.11, 0, 1) * (p.v[:, 1] < nose[1] + 0.012), pale, 0.8)
     for x, y, z, r in p.eyes:  # A pale ring round each eye.
         p.tint(smooth(-np.linalg.norm(p.v - vec((x, y, z)), axis=1), -r * 2.4, -r * 1.2), "#d8c09a", 0.75)
     # Ears: pale inside, black at the tips.
@@ -43,14 +48,15 @@ def _hare(name: str, found: str, looks: tuple[str, str], yaw: float) -> tuple[Mo
         a, b = p.at(bone), p.at(tip)
         far = (p.v - a) @ (b - a) / ((b - a) @ (b - a))
         mine = p.pull(bone + "|" + tip)
-        p.tint(mine * smooth(far, 1.55, 1.75), "#17110d")
+        if not tame:
+            p.tint(mine * smooth(far, 1.55, 1.75), "#17110d")
         p.tint(mine * (p.n[:, 2] > 0.3) * (far > 0.15) * (far < 1.7), "#c49a84", 0.8)
     p.long *= (1 - 0.72 * ears) * (1 - 0.5 * face) * (1 - 0.45 * p.pull("hand|f_toe|foot|r_toe|forearm"))
     p.tint(p.pull("tail") * (_below(p, r"spine\.005", "spine_") > -0.1), "#efe8da").tint(p.pull("tail") * (_below(p, r"spine\.005", "spine_") <= -0.1), "#1c1612")
     p.long += p.pull("tail") * 0.02
     p.bare(np.linalg.norm(p.v - nose, axis=1) < 0.014, Mat("#ffffff", rough=0.4, fuzz=0.1, stuff="leather"))
     p.tint(np.linalg.norm(p.v - nose, axis=1) < 0.014, "#7c4c40")
-    look(m, p, iris="#b87a24", pupil=30, ring=74, size=1.0, side=72, up=8, deep=0.1, lid=Mat("#7c5c3a", rough=0.7, fuzz=0.2, stuff="skin"), looks=looks)
+    look(m, p, iris=iris, pupil=30, ring=74, size=1.0, side=72, up=8, deep=0.1, lid=Mat("#7c5c3a", rough=0.7, fuzz=0.2, stuff="skin"), looks=looks)
     hair = Mat("#e8e0d4", rough=0.4, fuzz=0)
     r = np.random.default_rng(5)
     for q in (1, -1):
@@ -376,20 +382,6 @@ def bee() -> Model:
     m.solid("head", black, rod([(0, 0.34, 0.29), (0, 0.28, 0.3)], [0.012, 0.004], 7, 4))
     m.pose("b", body=(-10, 0, 8))
     m.traits["flutters"] = 26
-    return m
-
-
-@toy
-def crow() -> Model:
-    black, sheen = plume("#1a1a20", 0.026), Mat("#16181f", rough=0.28, metal=0.15, fuzz=0, stuff="feather")
-    b = bird("crow", black, body=(0.135, 0.145, 0.22), body_at=(0, 0.37, -0.02), lean=32, neck=(0.095, 0.075), head_at=(0, 0.69, 0.15), skull=0.082, wing=(sheen,), wing_long=0.46, legs=Mat("#24201f", rough=0.6, fuzz=0, stuff="scales"), leg_r=0.0135, toe=0.092, cover=black)
-    m = b.m
-    beak(b, 0.13, 0.03, 0.024, horn("#1c1a1c", 0.3), y=-0.004, hook=0.4, open_=24)
-    t = m.bone("tail1", (0, 0.3, -0.22), "body")
-    u = np.linspace(-1, 1, 11)
-    feathers(m, t, np.stack([(q * 0.04, 0.29, -0.2) for q in u]), np.stack([(q * 0.24, -0.32, -1) for q in u]), 0.28 - 0.04 * np.abs(u), 0.03, [sheen], np.tile(vec((0, 1, -0.3)), (11, 1)), 0.0)
-    eyes(b, 0.017, 0.014, 0.0155, side=62, iris="#2c1c10", white="#1c120a", pupil=34, ring=74, lid=hide("#2c2a30", 0.6), look=("open", "wide"))
-    crow_out(m, 92)
     return m
 
 
