@@ -25,7 +25,7 @@ const STANDOFF = 0.1;
 /** How brightly a cover shows in light of this colour. Never so dim that the title cannot be read. */
 function daylight(light: string): number {
   const { r, g, b } = new Color(light);
-  return Math.min(1, 0.5 + 0.55 * Math.sqrt(r * 0.21 + g * 0.72 + b * 0.07));
+  return Math.min(1.28, 0.68 + 0.62 * Math.sqrt(r * 0.21 + g * 0.72 + b * 0.07));
 }
 const PEEK_SECONDS = 1.6;
 const PEEK_EVERY = 2.8;
