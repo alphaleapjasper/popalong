@@ -49,7 +49,7 @@ def bring(path, name=None):
     col = unpack(path, name); os.makedirs(os.path.dirname(kept), exist_ok=True); bpy.data.libraries.write(kept, {col}, path_remap='ABSOLUTE'); return col
 #: What is cut out of a model before it is used: whole objects by name, and boxes (low corner, high corner) of anything in them.
 #: A shop's sign and its drinks machine carry a company's name, and that has no business in a children's book.
-LEFT_OUT = {'barn2': (['polySurface52'], [((15.8, -6.85, 4.0), (18.1, -6.6, 4.85)), ((16.1, -7.4, 0.8), (17.0, -6.6, 2.62))])}
+LEFT_OUT = {'barn2': (['polySurface52', 'polySurface53'], [((15.8, -6.85, 4.0), (18.1, -6.6, 4.85)), ((16.1, -7.4, 0.8), (17.0, -6.6, 2.62))])}
 def cut_out(objects, name):
     names, boxes = LEFT_OUT.get(name, ([], []))
     for o in objects:

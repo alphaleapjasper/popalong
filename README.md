@@ -118,15 +118,15 @@ A GLB made in Blender or any other program works too, if it uses the same bone n
 ## Change the covers
 
 ```bash
-npm run photos -- lion    # sets the lion's cover up in Blender and photographs it (--draft for a quick look)
+npm run photos -- lion    # photographs the lion's cover (--try for a quick look, in studio/places/.built/covers)
 npm run covers -- lion    # adds the title. Leave out the name to do all of them
 npm run icon              # the picture for phones and tabs
 ```
 
-`studio/photo.py` stands the models out of doors under a physical sky and path traces them in Cycles, with every hair of
-their coats. One picture takes a few minutes. They are kept in `art/photos`. `studio/covers.mjs` then sticks the titles on in
-cut-paper letters. The titles and their colours come from `src/data/books`. Upright phones show narrow books, so they get
-the whole of the picture, and wide books leave out some of the sky.
+`studio/places/cover.py` stands the characters in one of the book's own places, without the book, and path traces them in Cycles
+with every hair of their coats. The list at the top says who is on each cover and where. One picture takes a few minutes. They are
+kept in `art/photos`. `studio/covers.mjs` then sticks the titles on in cut-paper letters. The titles and their colours come from
+`src/data/books`. Upright phones show narrow books, so they get the whole of the picture, and wide books leave out some of the sky.
 
 ## Change the sound
 

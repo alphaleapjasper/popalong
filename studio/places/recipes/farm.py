@@ -32,12 +32,12 @@ def midnight(p):
 
 @place('sun-2')
 def before_dawn(p):
-    p.sky('kiara_1_dawn', look=0.6, ev=2.3, sun=0.8, colour=(.86, .72, 1), photo_sun=0.6, high=20); p.thick = 0.42; p.night, p.haze, p.mist = 0.55, [0.62, 0.48, 0.66], 44
+    p.sky('kiara_1_dawn', look=0.6, ev=1.35, sun=0.8, colour=(.86, .72, 1), photo_sun=0.6, high=20); p.thick = 0.42; p.night, p.haze, p.mist = 0.55, [0.62, 0.48, 0.66], 44
     farmyard(p, feet((0.5, 0.08, 0.5), (-0.42, 0.5, 0.55), (0.16, 0.78, 0.35), (0.62, 0.62, 0.45)), seed=5)
 
 @place('sun-3')
 def dawn(p):
-    p.sky('citrus_orchard', look=0.5, ev=1.9, sun=1.6, colour=(1, .66, .5), photo_sun=0.8, high=12); p.thick = 0.42; p.night, p.haze, p.mist = 0.2, [0.92, 0.7, 0.62], 46
+    p.sky('citrus_orchard', look=0.5, ev=1.45, sun=1.6, colour=(1, .66, .5), photo_sun=0.8, high=12); p.thick = 0.42; p.night, p.haze, p.mist = 0.2, [0.92, 0.7, 0.62], 46
     farmyard(p, feet((-0.5, 0.08, 0.5), (0.38, 0.42, 0.8), (-0.6, 0.62, 0.5), (-0.08, 0.8, 0.4)), seed=8, side=-1)
 
 @place('sun-4')

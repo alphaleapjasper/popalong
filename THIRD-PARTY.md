@@ -44,6 +44,11 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Nivelles House 2](https://sketchfab.com/3d-models/65523e6f1e3c46d9930aa727a457cf0f), [8](https://sketchfab.com/3d-models/c833292dba6e4d41a750d03471ac52c3) and [9](https://sketchfab.com/3d-models/9a6bbcb6da704592b368e29b87cac11d) | Lost_Gecko |
 | [Troyes Shop 3](https://sketchfab.com/3d-models/f3631f00c3b949e99bf5f26b9b445edc), [4](https://sketchfab.com/3d-models/cdd17184ae804b4a9ae611c01eed1011) and [6](https://sketchfab.com/3d-models/e02bb836aa7d4bc5be71ecd1392a0d10) | Lost_Gecko |
 | [Brussels House 1](https://sketchfab.com/3d-models/b79775c5152e4d0d803d048acab1daac), [Dijon House 1](https://sketchfab.com/3d-models/4b83e5dfcef540a8b5595f925a5d66d4) and [Fagnolle Church](https://sketchfab.com/3d-models/ae5bcac872ac47f9b644e08aeb19f936) | Lost_Gecko |
+| [Croft Barn House](https://sketchfab.com/3d-models/3c4c26894d314c258ebc57862bc6bdb1) | Andrej Grave |
+| [Barn with mini-shop (old age)](https://sketchfab.com/3d-models/5e59322d38d445ada354967ef5932abf), without its shop sign and machines | Dorin.Stoica |
+| [Wooden Fence](https://sketchfab.com/3d-models/bd8afe2fa6c24d238a761bc4751ebb03) | shedmon |
+| [Pocillopora meandrina](https://sketchfab.com/3d-models/3bacf518167b46d78fef48ef9e0b7019), a real coral | thehydrous (thehydro.us) |
+| [The Moon](https://sketchfab.com/3d-models/9916fcec59f04b07b3e8d7f077dc3ded) | SebastianSosnowski |
 | [Lioness](https://sketchfab.com/3d-models/84d56e6cfcf247cb8fe468312f371677), who is also the lion, the tiger and the cats | Pebegou |
 | [Meerkat](https://sketchfab.com/3d-models/67ac3222b7434c1490fadd933343abcb) | zawboo |
 | [Lab Mouse](https://sketchfab.com/3d-models/b8817926c0c74e43b6664a3fb0f76960) | Just8 |
@@ -57,7 +62,7 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Hawksbill Sea Turtle](https://sketchfab.com/3d-models/b7294b6b1ad64cc6b624f1185be8523e), scanned from a real one | Auckland Museum |
 | [Segozancia Sp Male Crab](https://sketchfab.com/3d-models/fdebdabc9fa24f518d19d1240ccba7a0), scanned from a real one | Thomas Flynn (nebulousflynn) |
 | [Seahorse](https://sketchfab.com/3d-models/2651aa6a55944f34abdd12f29dcf99a2), scanned from a real one | Rigsters |
-| [TRex PD](https://sketchfab.com/3d-models/1c7266374504408891d386aad9289079) and [Stegosaurus](https://sketchfab.com/3d-models/b2545ed6031e49939b823b1c8435989e) | PAndras (PusztaiAndras) |
+| [TRex PD](https://sketchfab.com/3d-models/1c7266374504408891d386aad9289079), [Brontosaurus](https://sketchfab.com/3d-models/d6f0c59430c346c6adcfb07fb5424756) and [Stegosaurus](https://sketchfab.com/3d-models/b2545ed6031e49939b823b1c8435989e) | PAndras (PusztaiAndras) |
 | [Strong Bear](https://sketchfab.com/3d-models/1d1bb459a39a428282ce4cb46bdc3ed5) | Pebegou |
 | [Hyundai Excavator](https://sketchfab.com/3d-models/a805e66f565a412682ac8ce45ab9ac3e), scanned from a real one | thesidekick |
 | [Small Dump Truck](https://sketchfab.com/3d-models/ac775d1288e84833b3d1ed9fced5b228), scanned from a real one | leoskateman |
@@ -105,6 +110,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-The skies, trees, grass, flowers and ground are scans and photographs from [Poly Haven](https://polyhaven.com), which gives them
-away without conditions (CC0): Golden Gate Hills, Asphalt 02, Pavement 02, Cobblestone Floor 04, Leafy Grass, Tree Small 02,
-Island Tree 02, Shrub 02, Grass Medium 01 and 02, Dandelion 01 and Flower Gazania.
+The Earth in the sky of the space book is [the photograph the crew of Apollo 17 took of
+it](https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg) in 1972. Pictures by NASA are in the public domain.
+
+Everything else in the real places is from [Poly Haven](https://polyhaven.com), which gives its scans and photographs away without
+conditions (CC0): the skies, the trees, grass and flowers, the rocks and the ground, the walls and floors, and the furniture and
+tools. The names are in `studio/places/recipes`, just as they are on polyhaven.com.

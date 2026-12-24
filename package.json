@@ -13,7 +13,7 @@
     "test:e2e": "playwright test",
     "models": "python3 studio/build.py",
     "covers": "node studio/covers.mjs",
-    "photos": "python3 studio/photo.py",
+    "photos": "python3 studio/places/cover.py",
     "icon": "python3 studio/photo.py --icon"
   },
   "dependencies": {
