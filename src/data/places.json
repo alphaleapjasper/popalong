@@ -721,6 +721,32 @@
   "night": 0,
   "print": "place"
  },
+ "seed-5": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    8.88,
+    3.6,
+    0.57
+   ],
+   "colour": "#ffe6bd",
+   "power": 4.08
+  },
+  "sky": 1.011,
+  "night": 0,
+  "print": "place"
+ },
  "sun-1": {
   "pitch": 10,
   "far": 12.4,
