@@ -233,6 +233,8 @@ def surface(code: int) -> bpy.types.Material:
     t.put(skin.inputs["Sheen Weight"], t.maths("MULTIPLY", surf.outputs["Alpha"], 0.3))
     skin.inputs["Sheen Roughness"].default_value = 0.45
     bump = t.add("ShaderNodeBump", {"Strength": min(1.0, 0.8 * kind["bump"]) * {"metal": 0.1, "plain": 0.15, "wood": 0.6}.get(kind["name"], 1.0), "Distance": 0.034 / kind["repeat"], "Height": high})
+    if kind["name"] in ("plain", "metal"):  # Glass and polished paint are smooth.
+        t.put(bump.inputs["Strength"], t.maths("MULTIPLY", 0.12, t.maths("SUBTRACT", t.maths("MULTIPLY", rough, 4.0), 0.9), clamp=True))
     if kind["bump"]:
         t.put(skin.inputs["Normal"], bump)
     if kind["name"] in ("face", "skin", "leather", "fleece"):
@@ -695,7 +697,7 @@ COVERS: dict[str, Cover] = {
         [("house-yellow", -2.1, -4.0, 2.5, 0), ("house-pink", -0.85, -4.2, 2.6, 0), ("house-blue", 0.5, -4.1, 2.8, 0), ("house-green", 1.85, -4.0, 2.6, 0), ("lamppost", 1.35, -0.9, 1.7, 0), ("tree-round", -2.1, -2.0, 1.9, 0)],
         [], ()),
     "night": Cover(NIGHT, FOREST,
-        [("moon", 0.62, -5.4, 1.7, 0, "b", 1.0), ("owl", -0.62, 0.4, 0.98, 18, "b", 0.62), ("fox", 0.42, 1.15, 0.56, 24, "b"), ("mouse", -0.3, 1.75, 0.24, 26, "b")],
+        [("moon", 0.62, -5.4, 1.7, 0, "b", 1.0), ("owl", -0.62, 0.4, 0.98, 18, "a", 0.4), ("fox", 0.42, 1.15, 0.56, -34, "b"), ("mouse", -0.3, 1.75, 0.24, 26, "b")],
         [("log", -0.62, 0.4, 0.62, 8), ("tree-pine", -1.7, -2.0, 3.2, 0), ("tree-pine", 1.9, -2.4, 3.4, 40), ("tree-pine", -0.75, -5.0, 3.0, 0), ("mushroom-glow", 1.02, 1.2, 0.26, 0), ("mushroom-glow", -1.12, 1.55, 0.22, 40)],
         [("fern", 10, (0.16, 0.34)), ("bluebell", 18, (0.18, 0.28))], ("tree-pine",)),
     "hare": Cover(DAY, MEADOW,

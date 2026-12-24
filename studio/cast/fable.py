@@ -136,15 +136,15 @@ def _tortoise(name: str, standing: bool, look: tuple[str, str]) -> Build:
     for s in (-1, 1):
         p, n = c.hit(b.on_head(s * 0.0115, 0.006, 0.8), -(b.tilt @ vec((0, 0, 1))))
         m.solid("head", Mat("#1c180c", rough=0.5, fuzz=0), sphere((0.0036, 0.0036, 0.002), 7).moved(p, facing(n)))
-    eyes(b, 0.046, 0.013, 0.0185, side=54, iris="#5c3c1c", pupil=32, lid=skin, look=look)
+    eyes(b, 0.02, 0.008, 0.0195, side=52, iris="#5c3c1c", pupil=32, lid=skin, look=look)
     cap = fabric("#34568c")
     hat = m.clay(k=0.012, detail=90, tris=2600, joint=0.01)
-    hat.ball("head", tuple(b.on_head(0, 0.036, -0.012)), (0.078, 0.06, 0.084), cap, (down, 0, 0))
-    hat.disc("head", tuple(b.on_head(0, 0.05, 0.066)), 0.058, 0.0045, 0.004, cap, rot=(down + 10, 0, 0), k=0.014)
+    hat.ball("head", tuple(b.on_head(0, 0.042, -0.018)), (0.076, 0.056, 0.08), cap, (down, 0, 0))
+    hat.disc("head", tuple(b.on_head(0, 0.062, 0.052)), 0.05, 0.0045, 0.004, cap, rot=(down + 10, 0, 0), k=0.014)
     to = np.linalg.inv(b.tilt)
-    hat.cut(lambda p: ((p - b.skull) @ to.T)[:, 1] - 0.045 + 0.05 * ((p - b.skull) @ to.T)[:, 2], 0.003)
+    hat.cut(lambda p: ((p - b.skull) @ to.T)[:, 1] - 0.053 + 0.05 * ((p - b.skull) @ to.T)[:, 2], 0.003)
     hat.bumps.append(lambda p: 0.0012 * np.cos(np.arctan2(p[:, 0], ((p - b.skull) @ to.T)[:, 2]) * 8) ** 12 * -1)
-    m.solid("head", cap, sphere(0.0085, 10).moved(b.on_head(0, 0.097, -0.012)))
+    m.solid("head", cap, sphere(0.0085, 10).moved(b.on_head(0, 0.099, -0.018)))
     return b
 
 

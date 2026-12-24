@@ -203,7 +203,7 @@ def owl() -> Model:
     t = m.bone("tail1", (0, 0.2, -0.16), "body")
     u = np.linspace(-1, 1, 9)
     feathers(m, t, np.stack([(q * 0.05, 0.22, -0.15) for q in u]), np.stack([(q * 0.16, -1, -0.42) for q in u]), np.full(9, 0.24), 0.028, [dark, quill("#8c6c48")], np.tile(vec((0, 0.3, -1)), (9, 1)), 0.05)
-    eyes(b, 0.06, 0.012, 0.042, side=8, iris="#d88a18", white="#d88a18", pupil=24, ring=72, lid=coat("#cdb088", 0.0), rim=Mat("#1c1410", rough=0.5, fuzz=0), look=("open", "shut"), out=0.44)
+    eyes(b, 0.06, 0.012, 0.042, side=8, iris="#d88a18", white="#d88a18", pupil=24, ring=72, lid=coat("#8c6a46", 0.0), rim=Mat("#1c1410", rough=0.5, fuzz=0), look=("open", "shut"), out=0.44)
     m.pose("b", head=dict(t=(0, -0.04, 0.02), r=(12, 0, 6)), torso=dict(s=(1.05, 0.94, 1.04)), wingL=dict(r=(-8, 0, -4), t=(-0.02, -0.02, 0.03)), wingR=dict(r=(-8, 0, 4), t=(0.02, -0.02, 0.03)))
     return m
 
@@ -328,7 +328,8 @@ def moon() -> Model:
             continue
         q = 0.012 + 0.06 * g.random() ** 2.5
         c.cut(lambda p, d=d, q=q: d_ball(p, tuple(vec((0, 0.52, 0)) + d * (0.34 + q * 0.55)), q), q * 0.4)
-    c.patch(lambda p: 0.1 - 0.4 * noise(p, 3.4, 6), Mat("#b8ae98", rough=0.95, glow=0.52, fuzz=0, stuff="regolith"))
+    # The dark seas keep to the edges. On the face they would look like a beard.
+    c.patch(lambda p: np.maximum(0.1 - 0.4 * noise(p, 3.4, 6), 0.29 - np.hypot(p[:, 0], p[:, 1] - 0.5)), Mat("#b8ae98", rough=0.95, glow=0.52, fuzz=0, stuff="regolith"))
     puff_ = m.clay(k=0.03, detail=120, tris=5200, joint=0.01)
     from nature import vapour, VAPOUR
 
