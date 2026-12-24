@@ -16,16 +16,19 @@ export const fileSize = (): FileSize => (typeof screen === 'undefined' ? 'full' 
 
 /**
  * Saved copies are shown before new ones are fetched, so a picture that has changed needs a new address, or readers would
- * see the old one again. Raise this when the covers or the letters of the title change.
+ * see the old one again. Raise this when models, covers or surfaces change.
  */
-const EDITION = 2;
-const edition = (name: string): string => (/^(cover|title)-/.test(name) ? `?v=${EDITION}` : '');
+const EDITION = 3;
+const edition = `?v=${EDITION}`;
 
 /** Tall covers, for upright phones and tablets, come in one size. */
-export const coverFile = (name: string, size: FileSize = fileSize()): string => `./covers/${size === 'small' && !name.endsWith('-tall') ? 'small/' : ''}${name}.webp${edition(name)}`;
+export const coverFile = (name: string, size: FileSize = fileSize()): string => `./covers/${size === 'small' && !name.endsWith('-tall') ? 'small/' : ''}${name}.webp${edition}`;
 
 /** Phones get simpler models. Nobody can tell at that size, and they are quicker to fetch and draw. */
-export const modelFile = (name: string, size: FileSize = fileSize()): string => `./models/${size === 'small' ? 'small/' : ''}${name}.glb${edition(name)}`;
+export const modelFile = (name: string, size: FileSize = fileSize()): string => `./models/${size === 'small' ? 'small/' : ''}${name}.glb${edition}`;
+
+/** A material such as bark or brick. Phones get them half the size. */
+export const surfaceFile = (name: string, size: FileSize = fileSize()): string => `./surfaces/${size}/${name}.webp${edition}`;
 
 /** Every model on the scenery of a page. */
 export function setModels(scenery: string): string[] {

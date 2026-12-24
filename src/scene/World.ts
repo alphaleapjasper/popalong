@@ -25,9 +25,9 @@ import { factsOf } from '../data/toys';
 import type { SpreadDef } from '../data/types';
 import { Actor, type ActorParts } from './Actor';
 import type { ArtFolder, ArtLoader } from './art';
-import { drawing, flatPage, propShadow, retire, toyMaterial, type Curl } from './clay';
+import { drawing, flatPage, propShadow, retire, toyMaterial, type Curl } from './matter';
 import { sowGrass } from './grass';
-import { dice, groundMaterial, isWater, landGeometry, paintGround, pondGeometry, seedOf, waterMaterial, type Shade } from './ground';
+import { dice, groundMaterial, isWater, landGeometry, planGround, pondGeometry, seedOf, waterMaterial, type Shade } from './ground';
 import { SharedShape, type Model } from './models';
 import { Motes } from './Motes';
 
@@ -183,7 +183,7 @@ export class World {
 
     // Ground first: painted, then pressed into shape.
     const shades: Shade[] = spots.filter((s) => s.lift < 0.3 && footprint(s) > 0.1 && !AIRY.has(s.prop)).map((s) => ({ x: s.x, z: s.z, r: footprint(s) }));
-    const picture = keep(paintGround(set, format, seed, shades, detail > 0.8 ? 1 : 0.7));
+    const picture = keep(planGround(set, format, seed, shades, detail > 0.8 ? 1 : 0.7));
     await art.printTexture(picture);
     const scenery: [Side, Object3D][] = [];
     const land: Mesh[] = [];

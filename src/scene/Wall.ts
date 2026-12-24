@@ -19,7 +19,7 @@ import type { Bookcase, Screen } from '../core/bookcase';
 import type { Dressing, Ground, View } from '../data/bookcase';
 import { factsOf } from '../data/toys';
 import type { ArtFolder } from './art';
-import { drawing, toyMaterial } from './clay';
+import { drawing, toyMaterial } from './matter';
 import { sowLedge } from './grass';
 import { dice } from './ground';
 import { SharedShape } from './models';

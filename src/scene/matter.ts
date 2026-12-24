@@ -1,6 +1,8 @@
 import {
+  BufferAttribute,
   Color,
   DataTexture,
+  DoubleSide,
   LinearFilter,
   LinearMipmapLinearFilter,
   MeshDepthMaterial,
@@ -9,11 +11,13 @@ import {
   RepeatWrapping,
   UnsignedByteType,
   Vector4,
+  type BufferGeometry,
   type IUniform,
   type Material,
   type MeshStandardMaterialParameters,
   type WebGLProgramParametersWithUniforms,
 } from 'three';
+import { surfaceNumber, SURFACE_LOOKUP, surfaceUniforms, type SurfaceName } from './surfaces';
 
 /** Shared by every toy on screen, so changing one of these changes them all at once. */
 export interface ToyUniforms {
@@ -33,7 +37,7 @@ export interface ToyUniforms {
 
 /** Set once, before anything is made. */
 export const drawing = {
-  /** This computer has to draw without a graphics chip. Everything is then smooth clay, without reflections. */
+  /** This computer has to draw without a graphics chip. Everything is then smooth, without surfaces, fur or reflections. */
   byHand: false,
   /** Whether the graphics chip has already learned how to draw a material. */
   knows: (_: Material): boolean => false,
@@ -93,9 +97,11 @@ const VERTEX_HEAD = /* glsl */ `
 attribute vec4 _base;
 attribute vec4 _over;
 attribute vec4 _surf;
+attribute vec4 _kind;
 varying vec4 vBase;
 varying vec4 vOver;
 varying vec4 vSurf;
+flat varying vec4 vKind;
 varying vec3 vClay;
 varying vec3 vClayFacing;
 `;
@@ -105,11 +111,12 @@ const VERTEX_BODY = /* glsl */ `
 vBase = _base;
 vOver = _over;
 vSurf = _surf;
+vKind = _kind;
 vClay = position;
 vClayFacing = normal;
 `;
 
-/** What the grain and the finish need, whether the paint comes from a model or a painted page. */
+/** What a surface and its finish need, whether the paint comes from a model or from the page. */
 export const FRAGMENT_COMMON = /* glsl */ `
 uniform float uGlow;
 uniform float uNight;
@@ -120,6 +127,10 @@ uniform mat3 normalMatrix;
 varying vec3 vClay;
 varying vec3 vClayFacing;
 vec3 clayColour;
+${SURFACE_LOOKUP}
+Hide hide;
+/** Light that soaks through leaves, ears and wool, and its colour. */
+float through = 0.0;
 `;
 
 const FRAGMENT_HEAD = /* glsl */ `
@@ -128,66 +139,107 @@ ${FRAGMENT_COMMON}
 varying vec4 vBase;
 varying vec4 vOver;
 varying vec4 vSurf;
+flat varying vec4 vKind;
 `;
 
-/** The line between two paints is worked out for every pixel, so it stays sharp however close it is. */
+export const TO_LINEAR = /* glsl */ `
+vec3 unpainted(vec3 paint) { return paint * (paint * (paint * 0.305306011 + 0.682171111) + 0.012522878); }
+`;
+
+/** Dark hollows in a surface have deeper colour than the high spots, where it is worn and dusty. */
+const WEATHERED = /* glsl */ `
+{
+  float grey = dot(clayColour, vec3(0.2126, 0.7152, 0.0722));
+  clayColour = max(mix(vec3(grey), clayColour, 1.0 + (1.0 - hide.tone) * 0.5), vec3(0.0)) * hide.tone;
+  clayColour *= 1.0 + hide.more.y * 6.0 * (hide.high - 0.5) * vec3(1.0, 0.2, -0.8);
+  through = hide.more.x;
+}
+`;
+
+/** The line between two paints is worked out for every pixel. Paint has a sharp edge; fur, bark and moss have a ragged one. */
 const PAINT = /* glsl */ `
 #include <color_fragment>
 {
   float past = vOver.a * 2.0 - 1.0;
-  float blur = max(fwidth(past) * 0.8, 1e-4);
-  vec3 paint = mix(vBase.rgb, vOver.rgb, smoothstep(-blur, blur, past));
-  clayColour = paint * (paint * (paint * 0.305306011 + 0.682171111) + 0.012522878);
+  #ifdef BY_HAND
+    hide = Hide(vec3(0.0), 1.0, 0.5, 0.0, uKindsMore[int(mod(vKind.x, 64.0) + 0.5)]);
+  #else
+    vec3 at = vClay * uGrainScale;
+    vec3 stepX = dFdx(at), stepY = dFdy(at), out_ = normalize(vClayFacing);
+    hide = hideOf(vKind.x, at, out_, stepX, stepY);
+    float ragged = hide.more.z;
+    past += (hide.high - 0.5) * 1.1 * ragged * smoothstep(1.0, 0.4, abs(past));
+  #endif
+  float blur = max(fwidth(past) * 0.8, 1e-4 + 0.16 * hide.more.z);
+  float beyond = smoothstep(-blur, blur, past);
+  vec3 paint = mix(vBase.rgb, vOver.rgb, beyond);
+  #ifndef BY_HAND
+    if (beyond > 0.5 && vKind.y != vKind.x) hide = hideOf(vKind.y, at, out_, stepX, stepY);
+  #endif
+  clayColour = unpainted(paint);
+  ${WEATHERED}
   // Things that shine by themselves would look washed out if they were lit as well.
   diffuseColor.rgb *= clayColour * (1.0 - 0.7 * vSurf.b * step(0.5, vSurf.b));
 }
 `;
 
-const GRAIN = /* glsl */ `
+const RELIEF = /* glsl */ `
 #include <normal_fragment_maps>
-{
-  vec3 lean = abs(normalize(vClayFacing));
-  lean = lean * lean * lean;
-  lean /= lean.x + lean.y + lean.z;
-  float fuzz = vSurf.a;
-  vec3 at = vClay * uGrainScale * mix(1.0, 2.6, fuzz);
-  vec2 gx = texture2D(uGrain, at.zy).rg - 0.5;
-  vec2 gy = texture2D(uGrain, at.xz).rg - 0.5;
-  vec2 gz = texture2D(uGrain, at.xy).rg - 0.5;
-  vec3 slope = vec3(0.0, gx.y, gx.x) * lean.x + vec3(gy.x, 0.0, gy.y) * lean.y + vec3(gz.x, gz.y, 0.0) * lean.z;
-  float rough = smoothstep(0.18, 0.6, vSurf.r);
-  float near = 1.0 / (1.0 + 60.0 * length(fwidth(vClay)));
-  normal = normalize(normal - normalMatrix * slope * mix(0.34, 0.85, fuzz) * rough * near);
+normal = normalize(normal - normalMatrix * hide.slope);
+if (hide.more.x > 0.8) {
+  // Cloud: the edge is so thin that you can see through it, in more and more places.
+  float thick = dot(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0), normalize(vViewPosition)) * 1.5 + (hide.high - 0.62) * 1.7;
+  float dots = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  if (thick < dots) discard;
 }
 `;
 
-/** Fingerprints and felt, if there is a chip to draw them. */
-export const grain = (): string => (drawing.byHand ? '#include <normal_fragment_maps>' : GRAIN);
+/** The bumps of a surface, if there is a chip to draw them. */
+export const relief = (): string => (drawing.byHand ? '#include <normal_fragment_maps>' : RELIEF);
+
+/** Thin things let light through, and skin, wool and leaves soften the line between light and shade. */
+const LIVING_LIGHT = /* glsl */ `
+#include <lights_physical_pars_fragment>
+void RE_Direct_Living(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+  RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+  float facing = dot(geometryNormal, directLight.direction);
+  vec3 bled = pow(max(clayColour, vec3(0.0)), vec3(0.8, 0.86, 1.1));
+  float wrap = saturate((facing + 0.4) / 1.4) - saturate(facing);
+  reflectedLight.directDiffuse += directLight.color * bled * RECIPROCAL_PI * (saturate(-facing) * through * 1.15 + wrap * min(1.0, through * 2.2 + 0.12));
+}
+#undef RE_Direct
+#define RE_Direct RE_Direct_Living
+`;
 
 export const FINISH = /* glsl */ `
 #include <aomap_fragment>
 {
-  float open = vBase.a;
-  // Light bouncing in a crease picks up the colour of the clay, instead of going grey.
+  float open = vBase.a * mix(1.0, smoothstep(-0.15, 0.62, hide.high), 0.55);
+  // Light bouncing in a crease picks up the colour of what it bounces off, instead of going grey.
   vec3 a = 2.0404 * clayColour - 0.3324;
   vec3 b = -4.7951 * clayColour + 0.6417;
   vec3 c = 2.7552 * clayColour + 0.6903;
   vec3 crease = max(vec3(open), ((open * a + b) * open + c) * open);
   reflectedLight.indirectDiffuse *= crease;
   reflectedLight.indirectSpecular *= open * open;
-  reflectedLight.directDiffuse *= mix(vec3(1.0), crease, 0.45);
-  float facingUs = saturate(dot(normal, normalize(vViewPosition)));
-  #if NUM_DIR_LIGHTS > 0
-    // A little of the key light soaks through, which is what makes clay and skin look soft.
-    float lit = dot(normal, directionalLights[0].direction);
-    float soak = saturate((lit + 0.45) / 1.45) - saturate(lit);
-    reflectedLight.directDiffuse += clayColour * clayColour * directionalLights[0].color * soak * 0.3 * open * (1.0 - vSurf.g);
-  #endif
-  float edge = pow(1.0 - facingUs, 3.2);
-  float above = saturate(normal.y * 0.5 + 0.55);
-  reflectedLight.indirectDiffuse += uRim * (clayColour * 0.7 + 0.12) * edge * above * open * mix(0.35, 1.25, vSurf.a);
+  reflectedLight.directDiffuse *= mix(vec3(1.0), crease, 0.35);
+  // The down on fur, felt and moss catches the light round the edges.
+  float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
+  reflectedLight.indirectDiffuse += uRim * clayColour * edge * saturate(normal.y * 0.5 + 0.6) * open * vSurf.a * 0.55;
 }
 `;
+
+/** Everything the two halves of a shader need to draw a real surface. */
+export function applyMatter(shader: WebGLProgramParametersWithUniforms, paint: string, common: string): void {
+  Object.assign(shader.uniforms, toyUniforms, surfaceUniforms);
+  shader.fragmentShader = `${drawing.byHand ? '#define BY_HAND\n' : ''}${shader.fragmentShader}`
+    .replace('#include <common>', `${common}\n${TO_LINEAR}`)
+    .replace('#include <color_fragment>', paint)
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = clamp(vSurf.r + (0.5 - hide.high) * hide.spread * 1.6, 0.045, 1.0);')
+    .replace('#include <normal_fragment_maps>', relief())
+    .replace('#include <lights_physical_pars_fragment>', LIVING_LIGHT)
+    .replace('#include <aomap_fragment>', FINISH);
+}
 
 /** How far off the page plants and flags lean in the breeze, and how things near a touch jump. */
 export const SWAY = /* glsl */ `
@@ -245,7 +297,7 @@ vec3 curledNormal(vec3 n, vec3 p) {
 `;
 
 export interface ToyOptions extends MeshStandardMaterialParameters {
-  /** Bumps per model unit. */
+  /** How finely its surface repeats, as a share of the usual. */
   readonly grain?: number;
   /** For props drawn many times at once: they sway, and grow out of the page one after another. */
   readonly instanced?: boolean;
@@ -284,27 +336,49 @@ function applyLife(shader: WebGLProgramParametersWithUniforms, rise: IUniform<nu
   shader.vertexShader = shader.vertexShader.replace('#include <common>', INSTANCE_HEAD);
 }
 
-/** The one material everything is made of: soft clay, felt, varnish or metal, as painted by the sculptor. */
-export function toyMaterial({ grain: size = 7, instanced = false, rise = { value: 1 }, ...options }: ToyOptions = {}): MeshStandardMaterial {
-  const material = new MeshStandardMaterial(options);
+/** The one material everything is made of. What it looks like is written on the points of each model by the sculptor. */
+export function toyMaterial({ grain: size = 1, instanced = false, rise = { value: 1 }, ...options }: ToyOptions = {}): MeshStandardMaterial {
+  const material = new MeshStandardMaterial({ side: DoubleSide, ...options });
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, toyUniforms, { uGrainScale: { value: size } });
-    if (instanced) applyLife(shader, rise);
-    const [head, body] = instanced
-      ? [VERTEX_HEAD.replace('#include <common>', ''), `${VERTEX_BODY}\nvTint = aTint.rgb;\ntransformed = alive(transformed);`]
-      : [VERTEX_HEAD.replace('#include <common>', ''), VERTEX_BODY];
-    shader.vertexShader = `${head}\n${shader.vertexShader}`.replace('#include <begin_vertex>', body);
+    const head = VERTEX_HEAD.replace('#include <common>', '');
+    applyMatter(shader, instanced ? PAINT.replace(WEATHERED, `clayColour *= vTint;\n${WEATHERED}`) : PAINT, instanced ? `${FRAGMENT_HEAD}\nvarying vec3 vTint;\nflat varying vec2 vYaw;` : FRAGMENT_HEAD);
+    Object.assign(shader.uniforms, { uGrainScale: { value: size } });
+    if (instanced) {
+      applyLife(shader, rise);
+      shader.fragmentShader = shader.fragmentShader.replace('normalMatrix * hide.slope', 'normalMatrix * vec3(vYaw.x * hide.slope.x + vYaw.y * hide.slope.z, hide.slope.y, vYaw.x * hide.slope.z - vYaw.y * hide.slope.x)');
+    }
+    const body = instanced ? `${VERTEX_BODY}\nvTint = aTint.rgb;\nvYaw = normalize(vec2(instanceMatrix[0].x, -instanceMatrix[0].z) + 1e-5);\ntransformed = alive(transformed);` : VERTEX_BODY;
+    shader.vertexShader = `${head}\n${instanced ? 'flat varying vec2 vYaw;' : ''}\n${shader.vertexShader}`.replace('#include <begin_vertex>', body);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', instanced ? `${FRAGMENT_HEAD}\nvarying vec3 vTint;` : FRAGMENT_HEAD)
-      .replace('#include <color_fragment>', instanced ? `${PAINT}\nclayColour *= vTint;\ndiffuseColor.rgb *= vTint;` : PAINT)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurf.r;')
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = vSurf.g * ${drawing.byHand ? '0.2' : '1.0'};`)
-      .replace('#include <normal_fragment_maps>', grain())
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += clayColour * vSurf.b * uGlow * (vSurf.b < 0.5 ? 3.2 * uNight * vSurf.b : 1.25);')
-      .replace('#include <aomap_fragment>', FINISH);
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += clayColour * vSurf.b * uGlow * (vSurf.b < 0.5 ? 3.2 * uNight * vSurf.b : 1.25);');
   };
   material.customProgramCacheKey = () => `toy-${instanced ? 'many' : 'one'}`;
   return material;
+}
+
+export interface Finish {
+  readonly colour: string;
+  readonly surface: SurfaceName;
+  readonly rough?: number;
+  readonly metal?: number;
+  /** Which way the grain runs. */
+  readonly along?: 'x' | 'y' | 'z';
+  /** 0 smooth, 1 downy. */
+  readonly fuzz?: number;
+}
+
+/** Makes a plain shape out of a real material, so that `toyMaterial` can draw it. */
+export function madeOf<G extends BufferGeometry>(geometry: G, { colour, surface, rough = 0.6, metal = 0, along = 'y', fuzz = 0 }: Finish): G {
+  const { count } = geometry.getAttribute('position');
+  const { r, g, b } = new Color(colour).convertLinearToSRGB();
+  const kind = surfaceNumber(surface) + 64 * 'yxz'.indexOf(along);
+  const fill = (values: readonly number[]): Float32Array => Float32Array.from({ length: count * 4 }, (_, i) => values[i % 4] ?? 0);
+  geometry.setAttribute('_base', new BufferAttribute(fill([r, g, b, 1]), 4));
+  geometry.setAttribute('_over', new BufferAttribute(fill([r, g, b, 0]), 4));
+  geometry.setAttribute('_surf', new BufferAttribute(fill([rough, metal, 0, fuzz]), 4));
+  geometry.setAttribute('_kind', new BufferAttribute(fill([kind, kind, 0, 0]), 4));
+  return geometry;
 }
 
 const keepsakes = new Map<string, Material>();

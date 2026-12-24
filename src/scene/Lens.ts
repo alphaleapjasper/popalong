@@ -1,7 +1,6 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  Color,
   DepthTexture,
   HalfFloatType,
   LinearFilter,
@@ -9,6 +8,7 @@ import {
   OrthographicCamera,
   ShaderMaterial,
   Vector2,
+  Vector4,
   WebGLRenderTarget,
   UnsignedByteType,
   UnsignedIntType,
@@ -49,8 +49,7 @@ void main() {
   c *= 0.125;
   if (uOnlyBright > 0.5) {
     float most = max(c.r, max(c.g, c.b));
-    float soft = clamp(most - 1.0, 0.0, 0.8);
-    c *= max(soft * soft * 0.6, most - 1.45) / max(most, 1e-4);
+    c *= smoothstep(0.7, 2.4, most) * 1.6 + 0.35;
   }
   gl_FragColor = vec4(c, 1.0);
 }
@@ -128,39 +127,80 @@ void main() {
 }
 `;
 
+/** How far out of focus a point is, from its depth: 0 sharp, 1 as soft as it gets. Shared by the two passes below. */
+const FOCUS = /* glsl */ `
+uniform sampler2D uDepth;
+uniform vec2 uRange;
+uniform vec4 uFocus;
+uniform float uTilt;
+float farness(vec2 uv) {
+  float d = texture2D(uDepth, uv).r;
+  return uRange.x * uRange.y / (uRange.y - d * (uRange.y - uRange.x));
+}
+float softness(float far) {
+  float off = far - uFocus.x;
+  return clamp(off > 0.0 ? (off - uFocus.y) * uFocus.w : (-off - uFocus.z) * uFocus.w * 1.2, 0.0, 1.0) * uTilt;
+}
+`;
+
+/** Out-of-focus points spread into discs, the shape of the opening in a lens. */
+const BOKEH = /* glsl */ `
+uniform sampler2D uFrom;
+uniform vec2 uStep;
+varying vec2 vUv;
+${SOUND}
+${FOCUS}
+void main() {
+  float far = farness(vUv), own = softness(far);
+  vec4 sum = vec4(texture2D(uFrom, vUv).rgb, 1.0);
+  if (!isSound(sum.rgb)) sum.rgb = vec3(0.0);
+  float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+  for (int i = 1; i < 34; i++) {
+    float r = sqrt(float(i) / 33.0);
+    float a = float(i) * 2.3999632 + spin;
+    vec2 uv = vUv + vec2(cos(a), sin(a)) * r * uStep * MOST_BLUR;
+    float there = farness(uv), soft = softness(there);
+    // Sharp things in front do not smear over the blur behind them.
+    float reach = there > far + 0.15 ? min(soft, own) : soft;
+    float w = smoothstep(r - 0.12, r + 0.04, reach);
+    vec3 c = texture2D(uFrom, uv).rgb;
+    if (isSound(c)) sum += vec4(min(c, vec3(24.0)) * (1.0 + 0.5 * smoothstep(1.0, 3.0, max(c.r, max(c.g, c.b)))), 1.0) * w;
+  }
+  gl_FragColor = vec4(sum.rgb / sum.a, own);
+}
+`.replace('MOST_BLUR', '13.0');
+
 const DEVELOP = /* glsl */ `
 uniform sampler2D uCreases;
 uniform sampler2D uSharp;
 uniform sampler2D uSoft;
-uniform sampler2D uSofter;
 uniform sampler2D uGlowing;
 uniform float uGlowPower;
-uniform float uTilt;
-uniform float uFocus;
-uniform vec3 uCorner;
+uniform float uGrainPower;
+uniform float uFrame;
 varying vec2 vUv;
 ${SOUND}
+${FOCUS}
+float speck(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uFrame * 7.13) * 43758.5453); }
 void main() {
   vec3 c = texture2D(uSharp, vUv).rgb;
-  if (!isSound(c)) c = texture2D(uSoft, vUv).rgb;
+  vec4 soft = texture2D(uSoft, vUv);
+  if (!isSound(c)) c = soft.rgb;
   // Shade in a crease is the colour of whatever is making it, not grey.
   float open = texture2D(uCreases, vUv).r;
   vec3 own = clamp(c, 0.0, 1.0);
   c *= mix(vec3(open) * (0.75 + 0.25 * own), vec3(1.0), open);
-  // Out of focus at the top and bottom, the way a real camera sees something tiny up close.
-  float off = abs(vUv.y - uFocus);
-  float blur = smoothstep(0.24, 0.62, off) * uTilt;
-  vec3 soft = mix(texture2D(uSoft, vUv).rgb, texture2D(uSofter, vUv).rgb, smoothstep(0.45, 1.0, blur));
-  c = mix(c, soft, smoothstep(0.0, 0.5, blur));
-  c += texture2D(uGlowing, vUv).rgb * uGlowPower;
-  vec2 q = vUv - 0.5;
-  float corner = smoothstep(0.32, 0.86, length(q * vec2(1.0, 0.92)));
-  c = mix(c, c * uCorner, corner * 0.6);
+  c = mix(c, soft.rgb, smoothstep(0.02, 0.16, softness(farness(vUv))));
+  c = mix(c, texture2D(uGlowing, vUv).rgb, uGlowPower);
+  vec2 q = (vUv - 0.5) * vec2(1.0, 0.92);
+  c *= mix(1.0, pow(1.0 / (1.0 + dot(q, q) * 1.5), 2.0), 0.55);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  // A breath of noise hides the bands in smooth colours.
-  gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+  // Film grain: strongest in the middle greys, and never in pure white or black.
+  float light = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+  float grain = speck(gl_FragCoord.xy) + speck(gl_FragCoord.yx + 17.0) - 1.0;
+  gl_FragColor.rgb += grain * (0.004 + uGrainPower * light * (1.0 - light));
 }
 `;
 
@@ -173,22 +213,23 @@ const pass = (fragmentShader: string, names: readonly string[]): ShaderMaterial 
     uniforms: Object.fromEntries(names.map((name): [string, IUniform] => [name, { value: null }])),
   });
 
-/** The camera's lens: bright things glow, and the edges of the picture fall out of focus. */
+/** The camera: bright things glow, whatever is too near or too far falls out of focus, and the film has a grain. */
 export class Lens {
-  /** 0 keeps everything sharp, 1 makes the scene look like a tiny model. */
+  /** 0 keeps everything sharp, 1 opens the lens wide. */
   tilt = 0;
   /** How far from a crease its shade spreads, in world units. */
   reach = 0.42;
-  /** Height on the screen, from 0 at the bottom, that is always in focus. */
-  focus = 0.5;
-  readonly corner = new Color('#8a86a8');
+  /** What is in focus: how far away, how much is sharp behind it and in front of it, and how quickly the rest goes soft. */
+  readonly focus = new Vector4(12, 1.75, 1.95, 0.34);
+  private frame = 0;
   private readonly quad: Mesh<BufferGeometry, ShaderMaterial>;
   private readonly eye = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly shrink = pass(SHRINK, ['uFrom', 'uStep', 'uOnlyBright']);
   private readonly spread = pass(SPREAD, ['uFrom', 'uOver', 'uStep']);
   private readonly creases = pass(CREASES, ['uDepth', 'uUnproject', 'uSize', 'uReach', 'uLens']);
   private readonly smooth = pass(SMOOTH, ['uFrom', 'uStep']);
-  private readonly develop = pass(DEVELOP, ['uCreases', 'uSharp', 'uSoft', 'uSofter', 'uGlowing', 'uGlowPower', 'uTilt', 'uFocus', 'uCorner']);
+  private readonly bokeh = pass(BOKEH, ['uFrom', 'uStep', 'uDepth', 'uRange', 'uFocus', 'uTilt']);
+  private readonly develop = pass(DEVELOP, ['uCreases', 'uSharp', 'uSoft', 'uGlowing', 'uGlowPower', 'uGrainPower', 'uFrame', 'uDepth', 'uRange', 'uFocus', 'uTilt']);
   private film: WebGLRenderTarget | null = null;
   private shade: WebGLRenderTarget[] = [];
   private soft: WebGLRenderTarget[] = [];
@@ -222,7 +263,7 @@ export class Lens {
     const depth = new DepthTexture(Math.max(2, width), Math.max(2, height), UnsignedIntType);
     this.film = target(1, { depthBuffer: true, samples: 4, depthTexture: depth });
     this.shade = [target(2, { type: UnsignedByteType }), target(2, { type: UnsignedByteType })];
-    this.soft = [target(2), target(4), target(8)];
+    this.soft = [target(2), target(2)];
     this.glow = Array.from({ length: GLOW_LEVELS }, (_, i) => target(4 * 2 ** i));
     this.bloom = Array.from({ length: GLOW_LEVELS - 1 }, (_, i) => target(4 * 2 ** i));
     return this.film;
@@ -250,10 +291,10 @@ export class Lens {
     const size = new Vector2(rough.width, rough.height);
     this.run(this.creases, { uDepth: film.depthTexture, uUnproject: camera.projectionMatrixInverse, uSize: size, uReach: this.reach, uLens: camera.projectionMatrix.elements[5] * 0.5 }, rough);
     this.run(this.smooth, { uFrom: rough.texture, uStep: new Vector2(1 / size.x, 1 / size.y) }, smooth);
-    const [half, quarter, eighth] = this.soft as [WebGLRenderTarget, WebGLRenderTarget, WebGLRenderTarget];
+    const [half, blurred] = this.soft as [WebGLRenderTarget, WebGLRenderTarget];
     this.smaller(film.texture, film, half, false);
-    this.smaller(half.texture, half, quarter, false);
-    this.smaller(quarter.texture, quarter, eighth, false);
+    const lens = { uDepth: film.depthTexture, uRange: new Vector2(camera.near, camera.far), uFocus: this.focus, uTilt: this.tilt };
+    this.run(this.bokeh, { uFrom: half.texture, uStep: new Vector2(half.height / 540 / half.width, 1 / 540), ...lens }, blurred);
     this.glow.forEach((to, i) => {
       const from = i ? this.glow[i - 1] : half;
       if (from) this.smaller(from.texture, from, to, i === 0);
@@ -267,7 +308,7 @@ export class Lens {
     }
     this.run(
       this.develop,
-      { uCreases: smooth.texture, uSharp: film.texture, uSoft: quarter.texture, uSofter: eighth.texture, uGlowing: above.texture, uGlowPower: 0.34, uTilt: this.tilt, uFocus: this.focus, uCorner: this.corner },
+      { uCreases: smooth.texture, uSharp: film.texture, uSoft: blurred.texture, uGlowing: above.texture, uGlowPower: 0.05, uGrainPower: 0.05, uFrame: (this.frame = (this.frame + 1) % 61), ...lens },
       null,
     );
   }

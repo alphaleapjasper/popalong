@@ -5,7 +5,7 @@ import { createLeaves, dragLeaf, goTo, isSettled, openness, releaseLeaf, stepLea
 import { ease } from '../core/spring';
 import type { BookDef } from '../data/types';
 import type { ArtFolder, ArtLoader } from './art';
-import { flatPage, type Curl } from './clay';
+import { flatPage, type Curl } from './matter';
 import { plainCover } from './cover';
 import { UNGRADE } from './grade';
 import { boardGeometry, pageGeometry, pageMaterial, pageShadow, showWholePicture } from './paper';

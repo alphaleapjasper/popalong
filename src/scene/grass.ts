@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Color, InstancedBufferAttribute, Insta
 import type { GroundKind } from '../data/scenery';
 import type { Terrain } from '../core/terrain';
 import { dice } from './ground';
+import { surfaceNumber } from './surfaces';
 
 /** Colours of the blades from root to tip, how tall they grow, and how thickly. */
 interface Lawn {
@@ -12,23 +13,26 @@ interface Lawn {
 }
 
 const LAWNS: Readonly<Partial<Record<GroundKind, Lawn>>> = {
-  grass: { root: '#3f9440', tips: ['#8fdc55', '#79cf49', '#a6e667', '#6cc447'], tall: 0.13, thick: 1 },
-  meadow: { root: '#4a9c40', tips: ['#a2e45f', '#8bd851', '#b9ee77', '#78cc4a'], tall: 0.14, thick: 1 },
-  jungle: { root: '#22743f', tips: ['#5ccb58', '#45b84e', '#79dc68', '#37a748'], tall: 0.16, thick: 1 },
-  dusk: { root: '#35645f', tips: ['#7bb8a4', '#68a797', '#93cbb4', '#5b978c'], tall: 0.13, thick: 1 },
-  night: { root: '#234f6b', tips: ['#5fa0b4', '#4a8aa3', '#7cbac8', '#3e7a96'], tall: 0.13, thick: 1 },
-  autumn: { root: '#8a6c22', tips: ['#e2c258', '#cfa93f', '#efd577', '#bb9636'], tall: 0.13, thick: 0.9 },
-  savannah: { root: '#a87a28', tips: ['#f3cb68', '#e2b34c', '#fbdd8c', '#d3a03f'], tall: 0.12, thick: 0.75 },
-  dino: { root: '#3c8038', tips: ['#8fd35c', '#79c34f', '#a9e172', '#66b144'], tall: 0.15, thick: 1 },
-  street: { root: '#3f9440', tips: ['#8fdc55', '#79cf49', '#a6e667', '#6cc447'], tall: 0.1, thick: 1 },
-  rainy: { root: '#3a7a4c', tips: ['#78c07c', '#66b06e', '#90d192', '#569f62'], tall: 0.12, thick: 1 },
+  grass: { root: '#36451c', tips: ['#7d9a45', '#6b8a38', '#8fa552', '#5d7c30', '#b3a868'], tall: 0.15, thick: 1 },
+  meadow: { root: '#3a481d', tips: ['#8ba44c', '#76933f', '#9dae5a', '#b8ab6c', '#688636'], tall: 0.17, thick: 1 },
+  jungle: { root: '#1f3a18', tips: ['#4d7a34', '#3f6b2c', '#5f8c40', '#356026'], tall: 0.17, thick: 0.85 },
+  dusk: { root: '#33421f', tips: ['#73904a', '#64833f', '#849a56', '#9c9562'], tall: 0.15, thick: 1 },
+  night: { root: '#2c3c22', tips: ['#668a4e', '#587c44', '#769658', '#8a8a5c'], tall: 0.15, thick: 1 },
+  autumn: { root: '#5a4420', tips: ['#a8924c', '#b89a50', '#8c8a40', '#c4a862'], tall: 0.14, thick: 0.62 },
+  savannah: { root: '#7a5a2c', tips: ['#cfae6a', '#bf9a56', '#dcc080', '#a88448'], tall: 0.17, thick: 0.72 },
+  dino: { root: '#33421c', tips: ['#6f9040', '#5e8036', '#829a4c', '#4d702e'], tall: 0.15, thick: 0.7 },
+  street: { root: '#36451c', tips: ['#7d9a45', '#6b8a38', '#8aa04e', '#5d7c30'], tall: 0.09, thick: 1.15 },
+  rainy: { root: '#2e4020', tips: ['#5f8240', '#527438', '#70904a', '#84864e'], tall: 0.15, thick: 1 },
 };
 
 /** Tufts in a square one unit across, at the best. */
-const TUFTS = 250;
-const BLADES = 5;
+const TUFTS = 460;
+const BLADES = 6;
 
-/** A handful of blades, each a tapering strip with a bend in it. */
+/** Constant for every blade: grass is a thin leaf, so light shines through it. */
+const LEAF = surfaceNumber('leaf');
+
+/** A handful of blades, each a narrow strip that bends over under its own weight. */
 function tuft(root: Color, seed: number): BufferGeometry {
   const random = dice(seed);
   const points: number[] = [];
@@ -36,33 +40,36 @@ function tuft(root: Color, seed: number): BufferGeometry {
   const base: number[] = [];
   const over: number[] = [];
   const surf: number[] = [];
+  const kind: number[] = [];
   const faces: number[] = [];
   const raw = root.clone().convertLinearToSRGB();
   for (let b = 0; b < BLADES; b += 1) {
     const turn = (b / BLADES) * Math.PI * 2 + random();
-    const [sx, sz] = [Math.cos(turn) * 0.3 * random(), Math.sin(turn) * 0.3 * random()];
-    const face = random() * Math.PI;
-    const [wx, wz] = [Math.cos(face) * 0.1, Math.sin(face) * 0.1];
-    const lean = 0.2 + random() * 0.45;
-    const tall = 0.7 + random() * 0.45;
+    const [sx, sz] = [Math.cos(turn) * 0.34 * random(), Math.sin(turn) * 0.34 * random()];
+    const face = turn + Math.PI / 2 + (random() - 0.5) * 1.2;
+    const [wx, wz] = [Math.cos(face) * 0.036, Math.sin(face) * 0.036];
+    const lean = 0.12 + random() ** 2 * 0.75;
+    const tall = 0.5 + random() * 0.6;
+    const pale = 0.85 + random() * 0.3;
     const first = points.length / 3;
-    [[0, 1], [0.55, 0.78], [1, 0]].forEach(([up = 0, wide = 0]) => {
+    [[0, 0.8], [0.4, 1], [0.75, 0.62], [1, 0]].forEach(([up = 0, wide = 0]) => {
       const out = lean * up * up;
       for (const s of up === 1 ? [0] : [-1, 1]) {
-        points.push(sx + Math.cos(turn) * out + wx * wide * s, up * tall, sz + Math.sin(turn) * out + wz * wide * s);
-        // Lit as if they were one soft carpet.
-        normals.push(Math.cos(turn) * 0.32 + wx * s * 2, 0.92, Math.sin(turn) * 0.32 + wz * s * 2);
+        points.push(sx + Math.cos(turn) * out + wx * wide * s, (up - lean * up * up * 0.32) * tall, sz + Math.sin(turn) * out + wz * wide * s);
+        // Partly lit as one soft carpet, so that a lawn does not glitter.
+        normals.push(Math.cos(turn) * 0.5 + wx * s * 6, 0.85, Math.sin(turn) * 0.5 + wz * s * 6);
         // White at the tip, where each tuft's own colour shows, and dark down among the roots.
-        const mix = up ** 0.8;
-        base.push(raw.r + (1 - raw.r) * mix, raw.g + (1 - raw.g) * mix, raw.b + (1 - raw.b) * mix, 0.5 + 0.5 * up);
+        const mix = up ** 0.7;
+        base.push(...[raw.r, raw.g, raw.b].map((c) => Math.min(1, (c + (1 - c) * mix) * (1 - mix + mix * pale))), 0.34 + 0.66 * up);
         over.push(1, 1, 1, 0);
-        surf.push(0.75, 0, 0, 0.8);
+        surf.push(0.5, 0, 0, 0.1);
+        kind.push(LEAF, LEAF, 1, 0);
       }
     });
-    faces.push(first, first + 1, first + 2, first + 1, first + 3, first + 2, first + 2, first + 3, first + 4);
+    faces.push(first, first + 1, first + 2, first + 1, first + 3, first + 2, first + 2, first + 3, first + 4, first + 3, first + 5, first + 4, first + 4, first + 5, first + 6);
   }
   const geometry = new BufferGeometry();
-  for (const [name, list, size] of [['position', points, 3], ['normal', normals, 3], ['_base', base, 4], ['_over', over, 4], ['_surf', surf, 4]] as const)
+  for (const [name, list, size] of [['position', points, 3], ['normal', normals, 3], ['_base', base, 4], ['_over', over, 4], ['_surf', surf, 4], ['_kind', kind, 4]] as const)
     geometry.setAttribute(name, new BufferAttribute(new Float32Array(list), size));
   geometry.setIndex(faces);
   return geometry;
@@ -129,7 +136,7 @@ export function sowGrass({ kind, terrain, side, seed, density, paint, room }: La
     if (space < 0.15) continue;
     // Patches grow taller than others, the way real grass does.
     const patch = 0.8 + 0.3 * Math.sin(x * 2.7 + seed) * Math.cos(z * 3.3 + seed * 0.7);
-    spots.push({ x, z, size: lawn.tall * space * patch * (0.7 + random() * 0.55) });
+    spots.push({ x, z, size: lawn.tall * space * patch * (0.6 + random() * 0.75) });
   }
   if (!spots.length) return null;
   const geometry = tuft(new Color(lawn.root), seed + 5);
@@ -140,11 +147,11 @@ export function sowGrass({ kind, terrain, side, seed, density, paint, room }: La
   const colour = new Color();
   const up = new Vector3(0, 1, 0);
   spots.forEach(({ x, z, size }, i) => {
-    matrix.compose(new Vector3(x, height(x, z) - 0.008, z), new Quaternion().setFromAxisAngle(up, random() * 6.3), new Vector3(0.16, size, 0.16).multiplyScalar(1));
+    matrix.compose(new Vector3(x, height(x, z) - 0.008, z), new Quaternion().setFromAxisAngle(up, random() * 6.3), new Vector3(0.19, size, 0.19));
     mesh.setMatrixAt(i, matrix);
     // It comes up as a wave from the spine outwards.
     life.set([0.05 + Math.abs(x) * 0.16 + random() * 0.18, 0.3, x * 1.3 + z + random() * 0.8, 0], i * 4);
-    colour.set(lawn.tips[Math.floor(random() * lawn.tips.length)] ?? '#8fdc55').toArray(tints, i * 4);
+    colour.set(lawn.tips[Math.floor(random() * lawn.tips.length)] ?? '#7d9a45').multiplyScalar(0.8 + random() * 0.4).toArray(tints, i * 4);
   });
   geometry.setAttribute('aLife', new InstancedBufferAttribute(life, 4));
   geometry.setAttribute('aTint', new InstancedBufferAttribute(tints, 4));

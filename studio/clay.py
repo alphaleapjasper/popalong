@@ -8,8 +8,10 @@ Models stand on y = 0, are about 1 unit tall, and look towards +z. "L" is the mo
 """
 from __future__ import annotations
 
+import json
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 from typing import Callable, Iterable, Sequence
 
 import numpy as np
@@ -25,18 +27,32 @@ LR = ((1, "L"), (-1, "R"))
 
 @dataclass(frozen=True)
 class Mat:
-    """Paint: colour, and how it catches the light."""
+    """What something is made of: its colour, how it catches the light, and its surface."""
 
     hex: str
     rough: float = 0.62
     metal: float = 0.0
     glow: float = 0.0
     fuzz: float = 0.35
+    #: One of the surfaces in src/data/surfaces.json.
+    stuff: str = "plain"
+    #: Which way its grain runs: x, y or z.
+    along: str = "y"
+    #: Length of the hairs growing out of it, in model units.
+    hair: float = 0.0
 
     @property
     def rgb(self) -> tuple[float, float, float]:
         h = self.hex.lstrip("#")
         return tuple(int(h[i : i + 2], 16) / 255 for i in (0, 2, 4))  # type: ignore[return-value]
+
+
+STUFF: dict[str, int] = {s["name"]: i for i, s in enumerate(json.loads((Path(__file__).resolve().parents[1] / "src/data/surfaces.json").read_text()))}
+
+
+def code(mat: Mat) -> int:
+    """Surface and grain, packed into one number for the shader."""
+    return STUFF[mat.stuff] + 64 * "yxz".index(mat.along)
 
 
 def clay(hex: str) -> Mat:
@@ -130,6 +146,29 @@ def smin(a: np.ndarray, b: np.ndarray, k: float) -> np.ndarray:
         return np.minimum(a, b)
     h = np.maximum(k - np.abs(a - b), 0) / k
     return np.minimum(a, b) - h * h * k * 0.25
+
+
+_LATTICE = np.random.default_rng(5).random((32, 32, 32)).astype(F) * 2 - 1
+
+
+def noise(p: np.ndarray, scale: float, seed: int = 0, octaves: int = 3, ridged: bool = False) -> np.ndarray:
+    """Soft lumps, about -1 to 1. `scale` is how many there are in one unit. Ridged ones have sharp crests, like rock."""
+    total, power, weight = np.zeros(len(p), dtype=F), 1.0, 0.0
+    for o in range(octaves):
+        q = p * (scale * 2.03**o) + np.array([seed * 7.31 + o * 3.7, seed * 3.17 + o * 9.1, seed * 5.9 + o * 1.3], dtype=F)
+        i = np.floor(q).astype(np.int64)
+        f = q - i
+        f = f * f * (3 - 2 * f)
+        value = np.zeros(len(p), dtype=F)
+        for dx in (0, 1):
+            for dy in (0, 1):
+                for dz in (0, 1):
+                    w = (f[:, 0] if dx else 1 - f[:, 0]) * (f[:, 1] if dy else 1 - f[:, 1]) * (f[:, 2] if dz else 1 - f[:, 2])
+                    value += w * _LATTICE[(i[:, 0] + dx) % 32, (i[:, 1] + dy) % 32, (i[:, 2] + dz) % 32]
+        total += power * (1 - 2 * np.abs(value) if ridged else value)
+        weight += power
+        power *= 0.5
+    return total / weight
 
 
 # --- distance fields -----------------------------------------------------------------------------
@@ -258,6 +297,15 @@ class Patch:
     on: tuple[str, ...] | None
 
 
+@dataclass
+class Trim:
+    """Makes hair shorter or longer near a place, fading in over `soft`."""
+
+    region: Region
+    by: float
+    soft: float
+
+
 class Clay:
     """Lumps that melt together into one smooth body."""
 
@@ -266,6 +314,8 @@ class Clay:
         self.lumps: list[Lump] = []
         self.cuts: list[tuple[Callable[[np.ndarray], np.ndarray], float]] = []
         self.patches: list[Patch] = []
+        self.trims: list[Trim] = []
+        self.bumps: list[Callable[[np.ndarray], np.ndarray]] = []
 
     # Adding clay
 
@@ -332,6 +382,11 @@ class Clay:
         self.cuts.append((field, k))
         return self
 
+    def weather(self, amount: float, scale: float, seed: int = 0, octaves: int = 3, ridged: bool = False) -> "Clay":
+        """Roughens the whole shape, the way wind and frost do."""
+        self.bumps.append(lambda p: noise(p, scale, seed, octaves, ridged) * amount)
+        return self
+
     def patch(self, region: Region, mat: Mat, on: str | Iterable[str] | None = None) -> "Clay":
         """Paints wherever `region` is negative."""
         self.patches.append(Patch(region, mat, (on,) if isinstance(on, str) else tuple(on) if on else None))
@@ -339,6 +394,24 @@ class Clay:
 
     def spot(self, at: Vec, r: float | Vec, mat: Mat, rot: Vec | None = None, on: str | Iterable[str] | None = None) -> "Clay":
         return self.patch(lambda p: d_ball(p, at, r, rot), mat, on)
+
+    def trim(self, at: Vec, r: float | Vec, by: float, soft: float = 0.05, rot: Vec | None = None) -> "Clay":
+        """Clips the hair round a place: 0 shaves it, and 2 lets it grow twice as long."""
+        self.trims.append(Trim(lambda p: d_ball(p, at, r, rot), by, soft))
+        return self
+
+    def mow(self, region: Region, by: float, soft: float = 0.05) -> "Clay":
+        """The same, for any shape of place."""
+        self.trims.append(Trim(region, by, soft))
+        return self
+
+    def length(self, p: np.ndarray) -> np.ndarray:
+        """How long the hair may grow at each point, as a share of its full length."""
+        share = np.ones(len(p), dtype=F)
+        for t in self.trims:
+            near = np.clip(0.5 - t.region(p) / t.soft, 0, 1)
+            share *= 1 + (t.by - 1) * near * near * (3 - 2 * near)
+        return share
 
     # Reading the shape
 
@@ -352,6 +425,8 @@ class Clay:
                 pieces.append((bone, mat, d))
                 whole = d if whole is None else np.minimum(whole, d)
             total = whole if total is None else smin(total, whole, lump.k)
+        for bump in self.bumps:
+            total = total + bump(p)
         for f, k in self.cuts:
             total = -smin(-total, f(p).astype(F), k)
         return total, pieces
@@ -531,6 +606,11 @@ class Solid:
     v: np.ndarray
     n: np.ndarray
     f: np.ndarray
+    #: Colour of each point, as a share of its paint. Left out, it is the paint itself.
+    tone: np.ndarray | None = None
+    #: Which leaf each point belongs to and where that leaf is joined on, so that phones can have fewer, bigger ones.
+    leaf: np.ndarray | None = None
+    root: np.ndarray | None = None
 
     def moved(self, at: Vec = (0, 0, 0), rot: Vec | np.ndarray | None = None, scale: float | Vec = 1) -> "Solid":
         s = radii(scale)
@@ -538,7 +618,11 @@ class Solid:
         n = self.n / s
         n = n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9)
         f = self.f if np.prod(s) > 0 else self.f[:, ::-1]
-        return Solid((self.v * s) @ m.T + vec(at), n @ m.T, f)
+        return Solid((self.v * s) @ m.T + vec(at), n @ m.T, f, self.tone, self.leaf, None if self.root is None else (self.root * s) @ m.T + vec(at))
+
+    def toned(self, shade: float | Vec) -> "Solid":
+        """The same thing, a little lighter or darker."""
+        return replace(self, tone=np.tile(radii(shade), (len(self.v), 1)) * (1 if self.tone is None else self.tone))
 
 
 def _grid(nu: int, nv: int, flip: bool = False) -> np.ndarray:
@@ -670,7 +754,13 @@ def block(half: Vec, soft: float = 0.012, steps: int = 1) -> Solid:
 
 def join(*solids: Solid) -> Solid:
     base = np.cumsum([0] + [len(s.v) for s in solids[:-1]])
-    return Solid(np.vstack([s.v for s in solids]), np.vstack([s.n for s in solids]), np.vstack([s.f + b for s, b in zip(solids, base)]))
+    tone = np.vstack([np.ones_like(s.v) if s.tone is None else s.tone for s in solids]).astype(F) if any(s.tone is not None for s in solids) else None
+    leaf = root = None
+    if any(s.leaf is not None for s in solids):
+        first = np.cumsum([0] + [0 if s.leaf is None else int(s.leaf.max()) + 1 for s in solids[:-1]])
+        leaf = np.concatenate([np.full(len(s.v), -1) if s.leaf is None else s.leaf + b for s, b in zip(solids, first)])
+        root = np.vstack([s.v if s.root is None else s.root for s in solids])
+    return Solid(np.vstack([s.v for s in solids]), np.vstack([s.n for s in solids]), np.vstack([s.f + b for s, b in zip(solids, base)]), tone, leaf, root)
 
 
 # --- models --------------------------------------------------------------------------------------
@@ -699,6 +789,8 @@ class Model:
     bright: set[str] = field(default_factory=set)
     #: How it behaves: "floats", "flies" and so on. Read by the app.
     traits: dict[str, object] = field(default_factory=dict)
+    #: Which way the hair on each bone lies: a direction, or a function from points to directions.
+    combs: dict[str, object] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         self.bone("root", (0, 0, 0), None)
@@ -715,6 +807,30 @@ class Model:
     def solid(self, bone: str, mat: Mat, *solids: Solid) -> "Model":
         self.solids.append((bone, mat, join(*solids) if len(solids) > 1 else solids[0]))
         return self
+
+    def comb(self, bone: str, way) -> "Model":
+        """Lays the hair on a bone. `way` is a direction, or works one out for every point."""
+        self.combs[bone] = way
+        return self
+
+    def lie(self, bone: str, p: np.ndarray) -> np.ndarray:
+        """Which way the hair lies at each point that belongs to a bone."""
+        way = self.combs.get(bone)
+        if callable(way):
+            d = np.asarray(way(p), dtype=F)
+        elif way is not None:
+            d = np.tile(vec(way), (len(p), 1))  # type: ignore[arg-type]
+        elif bone.startswith("ear"):
+            d = p - self.bones[bone].at + vec((0, 0.01, 0))
+        elif bone.startswith("tail"):
+            d = p - self.bones[bone].at + vec((0, 0, -0.03))
+        elif bone.startswith("head"):  # Away from the nose.
+            d = p - (self.bones[bone].at + vec((0, 0.02, 0.6)))
+        elif bone.startswith(("leg", "arm")):
+            d = np.tile(vec((0, -1, -0.1)), (len(p), 1))
+        else:
+            d = np.tile(vec((0, -0.55, -0.85)), (len(p), 1))
+        return d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-9)
 
     def pose(self, which: str, **bones) -> "Model":
         """Turns bones, in degrees. Give a dict with r, t or s to move or scale as well."""

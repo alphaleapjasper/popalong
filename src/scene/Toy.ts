@@ -1,4 +1,5 @@
 import { Bone, Box3, Euler, Group, Quaternion, Skeleton, SkinnedMesh, Vector3, type Material, type Object3D } from 'three';
+import { furFor } from './Fur';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import type { BonePose, Model, PoseName } from './models';
 
@@ -76,6 +77,8 @@ export class Toy {
   readonly root = new Group();
   readonly mesh: SkinnedMesh;
   readonly model: Model;
+  /** Its fur, if it has any. */
+  readonly coat: SkinnedMesh | null;
   /** Parts a scene has hold of. */
   readonly limbs = new Map<string, Limb>();
   readonly aims = new Map<string, Aim>();
@@ -126,6 +129,8 @@ export class Toy {
       return joint;
     });
     this.root.add(top, this.mesh);
+    this.coat = furFor(model, this.mesh);
+    if (this.coat) this.root.add(this.coat);
   }
 
   has(trait: string): boolean {

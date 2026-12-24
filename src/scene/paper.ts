@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, ExtrudeGeometry, MeshDepthMaterial, MeshStandardMaterial, Shape, type Texture } from 'three';
-import { CURL, curlUniforms, type Curl } from './clay';
+import { CURL, curlUniforms, type Curl } from './matter';
 
 export const PAPER = '#fdf6e6';
 

@@ -88,11 +88,15 @@ export interface PuppetDef {
 }
 
 export interface LightMood {
-  /** Backdrop colour behind the book. */
+  /** The sky along the horizon, which is also what is behind the book. */
   readonly room: string;
+  /** The sky overhead. */
   readonly sky: string;
+  /** Light bounced off the ground. */
   readonly ground: string;
+  /** The sun, or the moon. */
   readonly key: string;
+  /** How strong the light of the sky is, and of the sun. */
   readonly ambient: number;
   readonly keyPower: number;
 }

@@ -1,54 +1,61 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, MeshStandardMaterial, SRGBColorSpace, Vector4, type IUniform } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, MeshStandardMaterial, Vector4, type IUniform } from 'three';
 import type { BookFormat } from '../core/layout';
 import { curveThrough, PAGE_MARGIN, pondEdge, type Terrain } from '../core/terrain';
 import type { GroundKind, SetDef } from '../data/scenery';
-import { CURL, curlUniforms, FINISH, FRAGMENT_COMMON, grain, toyUniforms, type Curl } from './clay';
+import { applyMatter, CURL, curlUniforms, FRAGMENT_COMMON, toyUniforms, type Curl } from './matter';
+import { surfaceNumber, surfaceUniforms, type SurfaceName } from './surfaces';
+
+/** What one stretch of ground is made of: two colours that come and go across it, and its surface. */
+interface Stuff {
+  readonly colours: readonly [string, string];
+  readonly surface: SurfaceName;
+  /** How finely it repeats, as a share of the usual. */
+  readonly fine?: number;
+  readonly along?: 'x' | 'y' | 'z';
+  readonly rough?: number;
+}
 
 interface Paint {
-  readonly base: string;
-  /** Dabbed over the base, so that it looks hand painted. */
-  readonly dabs: readonly string[];
-  readonly path: string;
-  readonly pathEdge: string;
-  readonly rim: string;
+  readonly ground: Stuff;
+  readonly path: Stuff;
+  /** Down the side, where the land has been cut like a slice of cake: the top layer, and what is under it. */
+  readonly cut: readonly [string, string];
   readonly fuzz: number;
 }
 
-const paint = (base: string, dabs: readonly string[], path: string, pathEdge: string, rim: string, fuzz = 0.9): Paint => ({ base, dabs, path, pathEdge, rim, fuzz });
+const stuff = (surface: SurfaceName, first: string, second: string, more: Partial<Stuff> = {}): Stuff => ({ surface, colours: [first, second], ...more });
+const SOIL: readonly [string, string] = ['#4a3423', '#8a6a48'];
+const TRACK = stuff('gravel', '#a58d6c', '#8c7456', { fine: 0.9 });
+const LAWN = stuff('turf', '#5d7034', '#7a6a42');
+const paint = (ground: Stuff, path: Stuff = TRACK, cut: readonly [string, string] = SOIL, fuzz = 0.4): Paint => ({ ground, path, cut, fuzz });
 
 const PAINTS: Readonly<Record<GroundKind, Paint>> = {
-  grass: paint('#6fb84a', ['#7dc556', '#62ab41', '#88cf60'], '#f2dcae', '#d9b982', '#6bb046'),
-  meadow: paint('#7cc250', ['#8acd5e', '#6eb346', '#98d86c'], '#f5e2b8', '#dcc08c', '#74ba4a'),
-  jungle: paint('#5dbb5a', ['#6cc866', '#4eac4e', '#7ed474'], '#d9b888', '#b8935f', '#419a48'),
-  dusk: paint('#6a9a8c', ['#78a89a', '#5b8a80', '#86b4a2'], '#c9b0c4', '#a48aa8', '#4f7d78'),
-  night: paint('#467c90', ['#54899c', '#3a6c82', '#6699aa'], '#a9a6d0', '#837fb4', '#315c74'),
-  autumn: paint('#c9b04e', ['#d8bf5c', '#b89f40', '#e6cd6e'], '#f2dcae', '#d9b57c', '#a58c38'),
-  savannah: paint('#ebc05c', ['#f4cf72', '#deb04c', '#f9da8a'], '#fbe6b8', '#e0b878', '#cc9c3e'),
-  dino: paint('#74b450', ['#82c05c', '#65a445', '#92cb6a'], '#e8c896', '#c79f68', '#66a548'),
-  sand: paint('#f7dca4', ['#fde6b6', '#eccf92', '#fff0cc'], '#fff0cc', '#e8c98c', '#e2be7e', 0.6),
-  soil: paint('#a56e48', ['#b57c54', '#94603e', '#c18a60'], '#c99a6c', '#8a5a38', '#7f5032', 0.7),
-  moon: paint('#bfc0ce', ['#cccddb', '#b0b1c1', '#d8d9e4'], '#d8d9e4', '#a3a5b6', '#9294a6', 0.6),
-  space: paint('#2c3a86', ['#34459a', '#263274', '#3f52ac'], '#4a5cc0', '#2f3f90', '#1d2760', 0.5),
-  nebula: paint('#7a4aa8', ['#8a58ba', '#693c96', '#a066c8'], '#c07ad0', '#8a4fb0', '#4f2c7c', 0.5),
-  sea: paint('#38b2dc', ['#45c0e8', '#2ca2ce', '#5accf0'], '#8fe0f8', '#45c0e8', '#2690bc', 0),
-  'sunset-sea': paint('#3fb0c4', ['#ffc08a', '#38a2ba', '#ffd2a0'], '#ffd9a8', '#ffb67a', '#2c8aa4', 0),
-  seabed: paint('#f6dcae', ['#fde8c2', '#eacb98', '#fff1d4'], '#fff1d4', '#e4c48e', '#dcb882', 0.6),
-  deep: paint('#3c55a4', ['#4862b4', '#324990', '#5872c4'], '#6a84d4', '#40589c', '#28386f', 0.6),
-  street: paint('#74bb52', ['#80c65d', '#68ad48', '#8dd06a'], '#7d8296', '#e6e2d6', '#6fb04c'),
-  cobbles: paint('#d9c3ae', ['#e4d0bd', '#cbb49e', '#efdecd'], '#e9d6c4', '#bfa68e', '#b39a82', 0.4),
-  yard: paint('#e9c98e', ['#f2d59e', '#dcba7c', '#f8e0b0'], '#d9ae6e', '#c49858', '#cda566', 0.6),
-  boards: paint('#d39a62', ['#dba670', '#c98e56'], '#c58850', '#a86f3e', '#a96f40', 0.2),
-  carpet: paint('#5a6fb8', ['#6379c2', '#5064aa'], '#fff3dc', '#8fa4e6', '#43559a', 1),
-  rainy: paint('#77b57c', ['#84c088', '#69a870', '#94cc98'], '#cbb99a', '#a8946f', '#57935e'),
+  grass: paint(LAWN),
+  meadow: paint(stuff('turf', '#67783a', '#7d7046')),
+  jungle: paint(stuff('litter', '#5c4a2c', '#4f5a2a'), stuff('soil', '#6a4a30', '#54391f')),
+  dusk: paint(LAWN),
+  night: paint(LAWN),
+  autumn: paint(stuff('litter', '#9a6428', '#8a7a34'), TRACK),
+  savannah: paint(stuff('soil', '#b08850', '#a07644'), stuff('sand', '#c09a62', '#a87e4a'), ['#8a5a34', '#b07c4a']),
+  dino: paint(stuff('litter', '#5e5a30', '#6a5232'), stuff('soil', '#8a6a48', '#6e5236')),
+  sand: paint(stuff('sand', '#d8bd8c', '#c9ab78'), stuff('sand', '#e2cba0', '#d2b585'), ['#c4a472', '#a88656'], 0.1),
+  soil: paint(stuff('soil', '#5c4028', '#6e5034'), stuff('gravel', '#8a6e50', '#75583a'), SOIL, 0.1),
+  moon: paint(stuff('regolith', '#8c8a86', '#74726f'), stuff('regolith', '#9a9894', '#86847f'), ['#6c6a67', '#565452'], 0),
+  space: paint(stuff('plain', '#0c1024', '#141a38'), TRACK, ['#0a0c1a', '#0a0c1a'], 0),
+  nebula: paint(stuff('plain', '#1c1030', '#2a1640'), TRACK, ['#120a20', '#120a20'], 0),
+  sea: paint(stuff('sand', '#c9ab78', '#a88656'), TRACK, ['#1c4a5c', '#123440'], 0),
+  'sunset-sea': paint(stuff('sand', '#c9ab78', '#a88656'), TRACK, ['#2c4a5c', '#1a3440'], 0),
+  seabed: paint(stuff('sand', '#cdb488', '#b89c6c'), stuff('sand', '#dcc79e', '#c9ad7c'), ['#b0946a', '#8c7250'], 0.1),
+  deep: paint(stuff('sand', '#6c6a5c', '#565848'), stuff('sand', '#7c7a68', '#666452'), ['#4c4c44', '#383a36'], 0.1),
+  street: paint(LAWN, stuff('asphalt', '#5c5c5e', '#4c4c50', { fine: 1.4 })),
+  cobbles: paint(stuff('masonry', '#9a8f80', '#857a6c', { fine: 1.7 }), stuff('masonry', '#a89c8a', '#90857a', { fine: 1.7 }), ['#6c6258', '#544c44'], 0),
+  yard: paint(stuff('gravel', '#b09a78', '#9c8462'), stuff('gravel', '#a48c68', '#8c7452'), ['#7c6448', '#a08460'], 0.05),
+  boards: paint(stuff('planks', '#a8784a', '#946640', { along: 'x', rough: 0.42 }), TRACK, ['#7c5634', '#6a4628'], 0),
+  carpet: paint(stuff('knit', '#4c5c84', '#44527a', { fine: 1.6 }), TRACK, ['#3c4868', '#3c4868'], 1),
+  rainy: paint(stuff('turf', '#4c6034', '#5c5636'), stuff('soil', '#5a4836', '#4a3a2a')),
 };
 
-/** What you see at the edge of the land, where it has been cut like a slice of cake. */
-const EARTH: Readonly<Partial<Record<GroundKind, string>>> = {
-  grass: '#9a6238', meadow: '#a56b3c', jungle: '#7a4c30', dusk: '#5a4660', night: '#3a3560', autumn: '#8a5630', savannah: '#b87838',
-  dino: '#94582f', street: '#9a6238', rainy: '#6c5444', sand: '#d9b06c', soil: '#6e4428', seabed: '#cfa766', moon: '#8486a0',
-};
-
-const PIXELS_PER_UNIT = 210;
+const PIXELS_PER_UNIT = 150;
 
 /** Repeatable, so that a page always looks the same. */
 export function dice(seed: number): () => number {
@@ -65,9 +72,11 @@ export interface Shade {
   readonly r: number;
 }
 
-/** Paints the ground of one spread, like a set painter with a big brush. */
-export function paintGround(set: SetDef, format: BookFormat, seed: number, shades: readonly Shade[], detail: number): CanvasTexture {
-  const { base, dabs, path, pathEdge } = PAINTS[set.ground];
+/**
+ * A plan of one spread, for the shader to follow. Red is where the path goes, green is the shade under the scenery, and
+ * blue is whatever is painted on top: lines on a road, the pattern of a rug, or stars.
+ */
+export function planGround(set: SetDef, format: BookFormat, seed: number, shades: readonly Shade[], detail: number): CanvasTexture {
   const scale = PIXELS_PER_UNIT * detail;
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(format.pageWidth * 2 * scale);
@@ -78,46 +87,26 @@ export function paintGround(set: SetDef, format: BookFormat, seed: number, shade
   const [w, d] = [format.pageWidth, format.pageDepth / 2];
   // Work in world units, with the gutter in the middle.
   pen.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
-  pen.fillStyle = base;
+  pen.fillStyle = '#000000';
   pen.fillRect(-w, -d, w * 2, d * 2);
-  const daub = (count: number, size: number, alpha: number): void => {
-    pen.globalAlpha = alpha;
-    for (let i = 0; i < count; i += 1) {
-      pen.fillStyle = dabs[i % dabs.length] ?? base;
-      pen.beginPath();
-      const r = size * (0.5 + random());
-      pen.ellipse((random() * 2 - 1) * w, (random() * 2 - 1) * d, r, r * (0.35 + random() * 0.3), random() * 3, 0, Math.PI * 2);
-      pen.fill();
-    }
-  };
-  if (set.ground === 'boards') planks(pen, w, d, dabs, pathEdge);
-  else {
-    daub(70, 0.42, 0.3);
-    daub(240, 0.14, 0.32);
-    if (set.ground !== 'carpet') daub(420, 0.045, 0.42);
-  }
-  pen.globalAlpha = 1;
-  if (set.ground === 'cobbles' || set.ground === 'yard') cobbles(pen, w, d, random, dabs, pathEdge, set.ground === 'cobbles');
-  if (set.ground === 'space' || set.ground === 'nebula') heavens(pen, w, d, random, set.ground === 'nebula');
-  if (set.ground === 'carpet') rug(pen, path, pathEdge, dabs);
-  if (set.path) road(pen, set, format, path, pathEdge, random);
-  // Shade is cut out of the alpha channel, so that it can fade away with the scenery when the page is turned.
-  pen.globalCompositeOperation = 'destination-out';
+  pen.globalCompositeOperation = 'lighter';
+  if (set.path) road(pen, set, format);
+  if (set.ground === 'carpet') rug(pen);
+  if (set.ground === 'space' || set.ground === 'nebula') heavens(pen, w, d, random);
   for (const { x, z, r } of shades) {
     const shade = pen.createRadialGradient(x, z, r * 0.2, x, z, r * 1.5);
-    shade.addColorStop(0, 'rgba(0, 0, 0, 0.42)');
-    shade.addColorStop(0.55, 'rgba(0, 0, 0, 0.17)');
-    shade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    shade.addColorStop(0, 'rgb(0, 120, 0)');
+    shade.addColorStop(0.55, 'rgb(0, 48, 0)');
+    shade.addColorStop(1, 'rgb(0, 0, 0)');
     pen.fillStyle = shade;
     pen.fillRect(x - r * 1.5, z - r * 1.5, r * 3, r * 3);
   }
   const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
 }
 
-function road(pen: CanvasRenderingContext2D, set: SetDef, format: BookFormat, path: string, pathEdge: string, random: () => number): void {
+function road(pen: CanvasRenderingContext2D, set: SetDef, format: BookFormat): void {
   if (!set.path) return;
   const line = curveThrough(set.path.points, 40).map(([x, z]) => [x * format.pageWidth, (z * format.pageDepth) / 2] as const);
   const stroke = (colour: string, width: number, dash: readonly number[] = []): void => {
@@ -132,85 +121,29 @@ function road(pen: CanvasRenderingContext2D, set: SetDef, format: BookFormat, pa
     pen.setLineDash([]);
   };
   const { width } = set.path;
-  stroke(pathEdge, width * 1.16);
-  stroke(path, width);
-  if (set.ground === 'street') {
-    stroke('#fff6df', width * 0.045, [0.2, 0.15]);
-    return;
-  }
-  pen.globalAlpha = 0.5;
-  for (let i = 0; i < 130; i += 1) {
-    const [x, z] = line[Math.floor(random() * line.length)] ?? [0, 0];
-    const r = 0.012 + random() * 0.028;
-    pen.fillStyle = random() < 0.5 ? pathEdge : '#ffffff';
+  // Fades out at the sides, and the ground decides where exactly it stops.
+  for (let i = 0; i < 5; i += 1) stroke('rgb(51, 0, 0)', width * (1.3 - i * 0.13));
+  if (set.ground === 'street') stroke('rgb(0, 0, 255)', width * 0.04, [0.2, 0.15]);
+}
+
+function heavens(pen: CanvasRenderingContext2D, w: number, d: number, random: () => number): void {
+  for (let i = 0; i < 700; i += 1) {
+    pen.fillStyle = `rgb(0, 0, ${Math.round(70 + random() * 185)})`;
     pen.beginPath();
-    pen.ellipse(x + (random() - 0.5) * width * 0.8, z + (random() - 0.5) * width * 0.8, r, r * 0.7, random() * 3, 0, Math.PI * 2);
+    pen.arc((random() * 2 - 1) * w, (random() * 2 - 1) * d, 0.003 + random() ** 6 * 0.014, 0, Math.PI * 2);
     pen.fill();
   }
-  pen.globalAlpha = 1;
 }
 
-function planks(pen: CanvasRenderingContext2D, w: number, d: number, dabs: readonly string[], gap: string): void {
-  const deep = 0.29;
-  for (let row = 0, z = -d; z < d; z += deep, row += 1) {
-    for (let x = -w - ((row * 0.7) % 1.4); x < w; x += 1.4) {
-      pen.fillStyle = dabs[Math.floor((row * 3 + x * 5 + 50) % dabs.length)] ?? '#d39a62';
-      pen.fillRect(x, z, 1.4, deep);
-      pen.fillStyle = gap;
-      pen.globalAlpha = 0.65;
-      pen.fillRect(x, z, 0.014, deep);
-      pen.globalAlpha = 0.16;
-      for (let i = 1; i < 5; i += 1) pen.fillRect(x + 0.1 * i, z + deep * (0.18 * i), 0.9 - 0.12 * i, 0.008);
-      pen.globalAlpha = 1;
-    }
-    pen.fillStyle = gap;
-    pen.fillRect(-w, z, w * 2, 0.015);
-  }
-}
-
-function cobbles(pen: CanvasRenderingContext2D, w: number, d: number, random: () => number, dabs: readonly string[], gap: string, neat: boolean): void {
-  if (!neat) return;
-  const size = 0.2;
-  for (let row = 0, z = -d; z < d; z += size * 0.8, row += 1)
-    for (let x = -w + (row % 2) * size * 0.5; x < w; x += size) {
-      pen.fillStyle = dabs[Math.floor(random() * dabs.length)] ?? '#e4d0bd';
-      pen.strokeStyle = gap;
-      pen.lineWidth = 0.014;
-      pen.beginPath();
-      pen.roundRect(x + 0.01, z + 0.01, size * 0.92, size * 0.7, 0.05);
-      pen.fill();
-      pen.stroke();
-    }
-}
-
-function heavens(pen: CanvasRenderingContext2D, w: number, d: number, random: () => number, bright: boolean): void {
-  const clouds = bright ? ['#ff8ac8', '#c07af0', '#6a6af0', '#ffb0a0'] : ['#5a6ae0', '#8a5ad0', '#3f8ad8', '#6a4ab8'];
-  for (let i = 0; i < 22; i += 1) {
-    const [x, z, r] = [(random() * 2 - 1) * w, (random() * 2 - 1) * d, 0.4 + random() * 0.8];
-    const glow = pen.createRadialGradient(x, z, 0, x, z, r);
-    glow.addColorStop(0, `${clouds[i % clouds.length] ?? '#5a6ae0'}88`);
-    glow.addColorStop(1, `${clouds[i % clouds.length] ?? '#5a6ae0'}00`);
-    pen.fillStyle = glow;
-    pen.fillRect(x - r, z - r, r * 2, r * 2);
-  }
-  for (let i = 0; i < 260; i += 1) {
-    pen.fillStyle = i % 5 ? '#ffffff' : '#ffe89a';
-    pen.globalAlpha = 0.4 + random() * 0.6;
-    pen.beginPath();
-    pen.arc((random() * 2 - 1) * w, (random() * 2 - 1) * d, 0.006 + random() ** 3 * 0.026, 0, Math.PI * 2);
-    pen.fill();
-  }
-  pen.globalAlpha = 1;
-}
-
-function rug(pen: CanvasRenderingContext2D, light: string, middle: string, dabs: readonly string[]): void {
-  const rings = [light, middle, light, dabs[0] ?? middle, light, middle];
-  rings.forEach((colour, i) => {
-    pen.fillStyle = colour;
+function rug(pen: CanvasRenderingContext2D): void {
+  pen.globalCompositeOperation = 'source-over';
+  [255, 0, 200, 0, 255, 0].forEach((light, i) => {
+    pen.fillStyle = `rgb(0, 0, ${light})`;
     pen.beginPath();
     pen.ellipse(0, 0.42, 1.75 - i * 0.28, 0.95 - i * 0.152, 0, 0, Math.PI * 2);
     pen.fill();
   });
+  pen.globalCompositeOperation = 'lighter';
 }
 
 /** Squeezes square corners into round ones. */
@@ -322,80 +255,147 @@ export function pondGeometry(set: SetDef, format: BookFormat, level: number): Bu
   return geometry;
 }
 
-/** Paints on the shade under the scenery, mixed the way a brush would. */
-const SHADED = /* glsl */ `
-float shaded = (1.0 - sampledDiffuseColor.a) * smoothstep(0.1, 0.9, uRise);
-diffuseColor.rgb = pow(mix(pow(diffuseColor.rgb, vec3(1.0 / 2.2)), vec3(0.149, 0.094, 0.227), shaded), vec3(2.2));
-float cut = smoothstep(0.8, 0.45, normalize(vClayFacing).y + 0.09 * sin(vClay.x * 31.0 + vClay.z * 27.0)) * uEarth.a;
-diffuseColor.rgb = mix(diffuseColor.rgb, uEarth.rgb * (0.82 + 0.3 * step(0.5, fract(vClay.y * 17.0 + 0.12 * sin(vClay.x * 5.0 + vClay.z * 5.0)))), cut);`;
-
 export const isWater = (kind: GroundKind): boolean => kind === 'sea' || kind === 'sunset-sea';
 
-/** Felt, sand or floorboards, painted by `paintGround`. It curls with the page it is stuck to. `rise` is how far the scenery is up. */
-export function groundMaterial(map: CanvasTexture, kind: GroundKind, curl: Curl, rise: IUniform<number>): MeshStandardMaterial {
-  const { fuzz } = PAINTS[kind];
-  const earth = new Color(EARTH[kind] ?? '#000000');
-  const slice = new Vector4(earth.r, earth.g, earth.b, EARTH[kind] ? 1 : 0);
-  const material = new MeshStandardMaterial({ map, roughness: kind === 'boards' ? 0.45 : 0.9 });
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, toyUniforms, curlUniforms(curl), { uGrainScale: { value: 2.2 }, uRise: rise, uEarth: { value: slice } });
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${CURL}\nvarying vec3 vClay;\nvarying vec3 vClayFacing;`)
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = curledNormal(objectNormal, position);')
-      .replace('#include <begin_vertex>', 'vec3 transformed = curled(position);\nvClay = position;\nvClayFacing = normal;');
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAGMENT_COMMON}\nuniform float uRise;\nuniform vec4 uEarth;\nvec4 vBase;\nvec4 vSurf;`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\n${SHADED}\nclayColour = diffuseColor.rgb;\nvBase = vec4(1.0);\nvSurf = vec4(roughness, 0.0, 0.0, ${fuzz.toFixed(2)});`)
-      .replace('#include <normal_fragment_maps>', grain())
-      .replace('#include <aomap_fragment>', FINISH);
+/** Lays the ground: grass or sand, a path worn through it, wet banks, and layers of earth where it has been cut. */
+const LAY = /* glsl */ `
+vec3 plan = texture2D(uPlan, vPlace).rgb;
+float broad = 0.5, patches = 0.5;
+vec3 out_ = normalize(vClayFacing);
+#ifndef BY_HAND
+  broad = textureGrad(uSurfaces, vec3(vClay.xz * 0.09 + 0.3, uLayers.w), dFdx(vClay.xz) * 0.09, dFdy(vClay.xz) * 0.09).b;
+  patches = textureGrad(uSurfaces, vec3(vClay.zx * 0.31 + 0.7, uLayers.w), dFdx(vClay.zx) * 0.31, dFdy(vClay.zx) * 0.31).b;
+  vec3 stepX = dFdx(vClay), stepY = dFdy(vClay);
+  hide = hideOf(uLayers.x, vClay * uFine.x, out_, stepX * uFine.x, stepY * uFine.x);
+#else
+  hide = Hide(vec3(0.0), 1.0, 0.5, 0.0, vec3(0.0));
+#endif
+float drift = smoothstep(0.42, 0.58, broad * 0.55 + patches * 0.45);
+clayColour = mix(uGroundA, uGroundB, drift);
+float worn = plan.r + (hide.high - 0.5) * 0.55 + (patches - 0.5) * 0.9 * step(0.02, plan.r);
+float path = smoothstep(uFine.z, uFine.z + 0.12, worn);
+#ifndef BY_HAND
+  if (path > 0.01) {
+    Hide trodden = hideOf(uLayers.y, vClay * uFine.y, out_, stepX * uFine.y, stepY * uFine.y);
+    hide.slope = mix(hide.slope, trodden.slope, path);
+    hide.tone = mix(hide.tone, trodden.tone, path);
+    hide.high = mix(hide.high, trodden.high, path);
+    hide.more = mix(hide.more, trodden.more, path);
+  }
+#endif
+clayColour = mix(clayColour, mix(uPathA, uPathB, drift), path);
+clayColour = mix(clayColour, uMarks, plan.b * uMarksOn * (0.72 + 0.28 * hide.high));
+// Down the side: turf, then dark earth, then the paler ground under it.
+float cut = smoothstep(0.86, 0.5, out_.y + (hide.high - 0.5) * 0.34);
+if (cut > 0.0) {
+  #ifndef BY_HAND
+    Hide earth = hideOf(uLayers.z, vClay * 1.5, out_, stepX * 1.5, stepY * 1.5);
+    hide.slope = mix(hide.slope, earth.slope * 1.3, cut);
+    hide.tone = mix(hide.tone, earth.tone, cut);
+    hide.high = mix(hide.high, earth.high, cut);
+    hide.more = mix(hide.more, earth.more, cut);
+  #endif
+  float deep = smoothstep(0.1, 0.03, vClay.y + (hide.high - 0.5) * 0.05 + 0.012 * sin(vClay.x * 5.0 + vClay.z * 3.0));
+  clayColour = mix(clayColour, mix(uCutA, uCutB, deep), cut);
+}
+// The banks of a pond are dark and wet.
+float wet = smoothstep(0.02, 0.35, vWet);
+clayColour *= mix(1.0, 0.42, wet);
+clayColour *= hide.tone;
+through = hide.more.x * 0.4;
+float shaded = plan.g * smoothstep(0.1, 0.9, uRise);
+vBase = vec4(1.0 - shaded * 0.9);
+vSurf = vec4(mix(roughness, 0.32, wet), 0.0, 0.0, uFuzz * (1.0 - path) * (1.0 - cut));
+diffuseColor.rgb = clayColour * (1.0 - shaded * 0.55);`;
+
+/** The ground of one page. It curls with the paper it is stuck to. `rise` is how far the scenery is up. */
+export function groundMaterial(plan: CanvasTexture, kind: GroundKind, curl: Curl, rise: IUniform<number>): MeshStandardMaterial {
+  const { ground, path, cut, fuzz } = PAINTS[kind];
+  const layer = ({ surface, along = 'y' }: Stuff): number => surfaceNumber(surface) + 64 * 'yxz'.indexOf(along);
+  const marked = kind === 'carpet' || kind === 'street' || kind === 'space' || kind === 'nebula';
+  const material = new MeshStandardMaterial({ roughness: ground.rough ?? 0.92 });
+  const own: Record<string, IUniform> = {
+    uPlan: { value: plan },
+    uLayers: { value: new Vector4(layer(ground), layer(path), surfaceNumber(kind === 'boards' ? 'wood' : kind === 'moon' ? 'rock' : 'soil'), surfaceNumber('soil')) },
+    // How finely each repeats, and how much of the worn edge belongs to the path.
+    uFine: { value: new Vector4(ground.fine ?? 1, path.fine ?? 1, 0.42, 0) },
+    uGroundA: { value: new Color(ground.colours[0]) },
+    uGroundB: { value: new Color(ground.colours[1]) },
+    uPathA: { value: new Color(path.colours[0]) },
+    uPathB: { value: new Color(path.colours[1]) },
+    uCutA: { value: new Color(cut[0]) },
+    uCutB: { value: new Color(cut[1]) },
+    uMarks: { value: new Color(kind === 'space' || kind === 'nebula' ? '#ffffff' : '#d8cfbc').multiplyScalar(kind === 'space' || kind === 'nebula' ? 3 : 1) },
+    uMarksOn: { value: marked ? 0.92 : 0 },
+    uFuzz: { value: fuzz },
+    uRise: rise,
+    uGrainScale: { value: 1 },
   };
-  material.customProgramCacheKey = () => `ground-${fuzz}`;
+  material.onBeforeCompile = (shader) => {
+    applyMatter(
+      shader,
+      LAY,
+      `#include <common>\n${FRAGMENT_COMMON}\nuniform float uRise;\nuniform sampler2D uPlan;\nuniform vec4 uLayers;\nuniform vec4 uFine;\nuniform vec3 uGroundA, uGroundB, uPathA, uPathB, uCutA, uCutB, uMarks;\nuniform float uMarksOn;\nuniform float uFuzz;\nvarying vec2 vPlace;\nvarying float vWet;\nvec4 vBase;\nvec4 vSurf;`,
+    );
+    Object.assign(shader.uniforms, curlUniforms(curl), own);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${CURL}\nattribute float aShore;\nvarying vec2 vPlace;\nvarying float vWet;\nvarying vec3 vClay;\nvarying vec3 vClayFacing;`)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = curledNormal(objectNormal, position);')
+      .replace('#include <begin_vertex>', 'vec3 transformed = curled(position);\nvClay = position;\nvClayFacing = normal;\nvPlace = uv;\nvWet = aShore;');
+  };
+  material.customProgramCacheKey = () => 'ground';
   return material;
 }
 
-const WATERS: Readonly<Partial<Record<GroundKind, readonly [shallow: string, deep: string]>>> = {
-  'sunset-sea': ['#ffb98a', '#2f9fbc'],
-  sea: ['#5cd2f2', '#1f94cc'],
-  night: ['#6f9ae0', '#2c4f9c'],
-  dusk: ['#8fa8e0', '#4a62a8'],
+/** The colour of deep water, and of the light that comes back out of it near the shore. */
+const WATERS: Readonly<Partial<Record<GroundKind, readonly [deep: string, shallow: string]>>> = {
+  sea: ['#0b3a4c', '#2a7f8c'],
+  'sunset-sea': ['#12303f', '#3c6470'],
+  jungle: ['#1c2c1c', '#4a5a34'],
+  autumn: ['#22281c', '#5c5434'],
 };
 
-/** Water with slow bright ripples and a ring of foam where it meets the land. */
+/** Water: dark where it is deep, clear at the edge, with small waves that break up the reflection of the sky. */
 export function waterMaterial(kind: GroundKind, curl: Curl, open: boolean): MeshStandardMaterial {
-  const [shallow, deep] = WATERS[kind] ?? ['#7fdcf0', '#3aa8d8'];
-  const material = new MeshStandardMaterial({ color: deep, roughness: 0.12, metalness: 0 });
+  const [deep, shallow] = WATERS[kind] ?? ['#182a26', '#4c5c44'];
+  const material = new MeshStandardMaterial({ color: '#ffffff', roughness: 0.06, metalness: 0, transparent: !open });
   material.onBeforeCompile = (shader) => {
-    const colours = new MeshStandardMaterial({ color: shallow }).color;
-    Object.assign(shader.uniforms, toyUniforms, curlUniforms(curl), { uShallow: { value: colours }, uSwell: { value: open ? 1 : 0.25 } } satisfies Record<string, IUniform>);
+    Object.assign(shader.uniforms, toyUniforms, surfaceUniforms, curlUniforms(curl), { uDeep: { value: new Color(deep) }, uShallow: { value: new Color(shallow) }, uSwell: { value: open ? 1 : 0.2 } } satisfies Record<string, IUniform>);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${CURL}\nuniform float uTime;\nuniform float uSwell;\nattribute float aShore;\nvarying float vShore;\nvarying vec3 vSea;`)
+      .replace('#include <common>', `#include <common>\n${CURL}\nuniform float uTime;\nuniform float uSwell;\nattribute float aShore;\nvarying float vShore;\nvarying vec3 vSea;\nvarying float vCrest;`)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = curledNormal(objectNormal, position);')
       .replace(
         '#include <begin_vertex>',
         `vec3 lifted = position;
         float swell = sin(position.x * 2.3 + uTime * 1.1) * 0.5 + sin(position.z * 3.1 - uTime * 0.9 + position.x) * 0.5;
-        lifted.y += swell * 0.022 * uSwell * smoothstep(0.02, 0.06, position.y);
+        lifted.y += swell * 0.03 * uSwell * smoothstep(0.02, 0.06, position.y);
+        vCrest = swell;
         vec3 transformed = curled(lifted);
         vShore = aShore;
         vSea = position;`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform vec3 uShallow;\nuniform sampler2D uGrain;\nuniform float uTime;\nuniform mat3 normalMatrix;\nvarying float vShore;\nvarying vec3 vSea;')
+      .replace('#include <common>', '#include <common>\nuniform vec3 uDeep;\nuniform vec3 uShallow;\nuniform sampler2D uGrain;\nuniform float uTime;\nuniform float uSwell;\nuniform mat3 normalMatrix;\nvarying float vShore;\nvarying vec3 vSea;\nvarying float vCrest;')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        vec2 drift = vec2(uTime * 0.012, uTime * 0.008);
-        vec2 r1 = texture2D(uGrain, vSea.xz * 0.13 + drift).rg - 0.5;
-        vec2 r2 = texture2D(uGrain, vSea.zx * 0.17 - drift * 1.3).rg - 0.5;
-        float lace = abs(r1.x + r2.y);
-        float bright = smoothstep(0.075, 0.0, lace);
-        float body = smoothstep(-0.35, 0.35, r1.y + r2.x);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uShallow, body * 0.55 + 0.1);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), bright * 0.34);
-        ${open ? '' : `float foam = smoothstep(0.32, 0.12, vShore + r1.x * 0.35 + sin(uTime * 1.2) * 0.03);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), foam * 0.6);`}`,
+        vec2 drift = vec2(uTime * 0.021, uTime * 0.013);
+        vec2 r1 = texture2D(uGrain, vSea.xz * 0.21 + drift).rg - 0.5;
+        vec2 r2 = texture2D(uGrain, vSea.zx * 0.34 - drift * 1.4).rg - 0.5;
+        vec2 r3 = texture2D(uGrain, vSea.xz * 1.3 + drift * 3.1).rg - 0.5;
+        vec2 r4 = texture2D(uGrain, vSea.zx * 2.9 - drift * 4.7).rg - 0.5;
+        vec2 waves = (r1 + r2.yx) * 0.55 + (r3 + r4.yx) * 0.42;
+        float murk = ${open ? '0.9' : 'smoothstep(0.0, 0.6, vShore)'};
+        diffuseColor.rgb = mix(uShallow, uDeep, murk);
+        // Light passes through the thin tops of waves and turns them green.
+        diffuseColor.rgb += uShallow * smoothstep(0.35, 1.0, vCrest * 0.5 + 0.5 + waves.x) * 0.5 * uSwell;
+        ${open
+          ? `float lace = smoothstep(0.055, 0.0, abs(r1.x + r2.y + (r3.x + r4.y) * 0.4)) * smoothstep(0.4, 0.95, vCrest * 0.5 + 0.5 + r2.x);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.82), lace * 0.7);`
+          : 'diffuseColor.a = mix(0.18, 0.9, murk);'}`,
       )
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - normalMatrix * vec3(r1.x + r2.y, 0.0, r1.y + r2.x) * 0.55);');
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = normalize(normal - normalMatrix * vec3(waves.x, 0.0, waves.y) * mix(0.34, 0.8, uSwell));')
+      .replace('#include <opaque_fragment>', `${open ? '' : 'diffuseColor.a = min(1.0, diffuseColor.a + dot(totalSpecular, vec3(0.6)));'}\n#include <opaque_fragment>`);
   };
   material.customProgramCacheKey = () => `water-${open ? 'open' : 'pond'}`;
   return material;

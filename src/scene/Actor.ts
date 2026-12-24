@@ -9,7 +9,7 @@ import type { PuppetDef } from '../data/types';
 import type { ArtFolder } from './art';
 import type { Model } from './models';
 import { Toy } from './Toy';
-import { retire, toyMaterial } from './clay';
+import { retire, toyMaterial } from './matter';
 
 /** Portion of a move spent in the second pose. */
 const TAPPED_FROM = 0.05;

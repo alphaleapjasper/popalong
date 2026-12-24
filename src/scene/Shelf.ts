@@ -5,7 +5,7 @@ import { fitToy } from '../data/toys';
 import type { BookId } from '../data/types';
 import type { ArtFolder } from './art';
 import type { Book } from './Book';
-import { toyMaterial } from './clay';
+import { toyMaterial } from './matter';
 import { Friend } from './Friend';
 import { makeRuler, type Ruler } from './ruler';
 import { Title } from './Title';
