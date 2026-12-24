@@ -37,6 +37,7 @@ export const nightBook: BookDef = {
       text: 'Goodnight, bunny. Goodnight, mouse. Snuggle in your cosy house.',
       voice: 'night-2',
       scenery: 'night-2',
+      extras: ['quilt'],
       mood: MOODS.forestTwilight,
       moodAfter: MOODS.forestEvening,
       puppets: [
@@ -49,6 +50,7 @@ export const nightBook: BookDef = {
       text: 'Goodnight, bear. One big yawn! Sleep until the early dawn.',
       voice: 'night-3',
       scenery: 'night-3',
+      extras: ['quilt'],
       mood: MOODS.forestEvening,
       moodAfter: MOODS.forestNight,
       puppets: [

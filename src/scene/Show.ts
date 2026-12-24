@@ -11,6 +11,8 @@ import { IDLE, Toy } from './Toy';
 import type { World } from './World';
 
 const RADIANS = Math.PI / 180;
+/** Little eyes need time to follow. */
+const PACE = 0.86;
 const { sin, cos, PI, abs, atan2, asin, hypot, min, max } = Math;
 
 /** Degrees about each axis: nodding, turning, tipping. */
@@ -287,6 +289,26 @@ export class Player {
     this.part.roll = 0;
   }
 
+  /** Rolls over the ground, like a ball. Goes round as often as its size asks for, or `turns` times. */
+  *tumble(to: Vector3, { turns, speed = 1.6, high = 0.06 }: { turns?: number; speed?: number; high?: number } = {}): Script {
+    const { part, actor } = this;
+    const from = this.feet;
+    const far = hypot(to.x - from.x, to.z - from.z);
+    const round = turns ?? max(1, Math.round(far / (this.tall * 2.6)));
+    const way = Math.sign(to.x - from.x) || 1;
+    part.pivot = 0.5;
+    part.walks = false;
+    const clear = [from.y - actor.groundAt(from.x, from.z), to.y - actor.groundAt(to.x, to.z)] as const;
+    yield* over(max(0.5, far / (speed * PACE)), (t) => {
+      const at = new Vector3().lerpVectors(from, to, t);
+      at.y = actor.groundAt(at.x, at.z) + clear[0] + (clear[1] - clear[0]) * t + abs(sin(t * round * PI * 2)) * high * this.tall;
+      this.put(at);
+      part.roll = -way * round * PI * 2 * t;
+    });
+    part.roll = part.pivot = 0;
+    part.walks = true;
+  }
+
   /** Sways from side to side, dancing. */
   *dance(beats = 4, seconds = 2, wide = 11): Script {
     yield* over(seconds, (t) => {
@@ -323,7 +345,7 @@ export class Player {
     const clear = [from.y - ground(from), to.y - ground(to)] as const;
     const at = new Vector3();
     let steps = 0;
-    yield* over(max(0.25, far / speed), (t, dt) => {
+    yield* over(max(0.25, far / (speed * PACE)), (t, dt) => {
       at.lerpVectors(from, to, t);
       const near = min(1, t * 9, (1 - t) * 9);
       const beat = (t * far) / way.long;
@@ -353,7 +375,7 @@ export class Player {
     // Things in the air, or on the water, keep their height above whatever is below.
     const clear = [start.y - actor.groundAt(start.x, start.z), last.y - actor.groundAt(last.x, last.z)] as const;
     let steps = 0;
-    yield* over(far / speed, (t, dt) => {
+    yield* over(far / (speed * PACE), (t, dt) => {
       const at = path.getPointAt(t);
       const going = path.getTangentAt(t);
       const near = min(1, t * 12, (1 - t) * 12);
@@ -440,6 +462,7 @@ export class Player {
     const from = this.feet;
     if (!quick) yield* over(0.13, (t) => (part.squash = 0.2 * t));
     const heading = part.heading;
+    if (flip) part.pivot = 0.5;
     yield* over(seconds, (t) => {
       const at = new Vector3().lerpVectors(from, to, t);
       at.y += high * 4 * t * (1 - t);
@@ -450,6 +473,7 @@ export class Player {
     }, curves.even);
     part.heading = heading;
     part.pitch = 0;
+    part.pivot = 0;
     yield* this.squish(0.17, quick ? 0.12 : 0.34);
   }
 }
@@ -529,6 +553,7 @@ export class Cast {
   private readonly players = new Map<string, Player>();
   private readonly brought: Extra[] = [];
   private readonly jets: Jet[] = [];
+  follow: string | null = null;
 
   constructor(
     readonly world: World,
@@ -602,6 +627,11 @@ export class Cast {
   /** Something an earlier scene left on the page. */
   left(name: string): Extra | undefined {
     return [...this.show.extras].find((extra) => extra.name === name && extra.kept);
+  }
+
+  /** As soon as this scene is over, another one begins, with whoever was tapped in the lead. It goes by a name of its own. */
+  next(name: string): void {
+    this.follow = name;
   }
 
   /** Starts somebody else's own act, as if they had been tapped as well. */
@@ -689,6 +719,8 @@ export class Cast {
 
   /** The scene is over, or somebody has turned the page. */
   finish(): void {
+    // Whoever fell asleep, or woke up, stays that way.
+    if (this.me.actor.def.stays) this.me.actor.settle('b');
     for (const jet of this.jets) jet.on = false;
     for (const extra of this.brought) if (!extra.kept) this.show.drop(extra);
     for (const player of this.players.values()) if (player.part.state === 'on') player.actor.release();
@@ -726,8 +758,8 @@ export class Show {
   }
 
   /** Starts somebody's act. Says whether they had one, and everybody in it was free. */
-  play(id: string): boolean {
-    const act = this.acts[id];
+  play(id: string, name = id): boolean {
+    const act = this.acts[name];
     const actor = this.world.puppets.find((p) => p.def.id === id);
     if (!act || !actor) return false;
     if (this.isBusy(id)) {
@@ -735,10 +767,8 @@ export class Show {
       actor.beckon();
       return true;
     }
-    const ids = [id, ...(act.with ?? [])];
+    const ids = [...new Set([id, ...(act.with ?? [])])];
     if (ids.some((each) => this.isBusy(each))) return false;
-    // Whoever falls asleep, or wakes up, stays that way.
-    if (actor.def.stays) actor.settle('b');
     const cast = new Cast(this.world, id, ids, this);
     for (const each of ids) cast.who(each);
     this.running.push({ script: act.script(cast), cast, ids });
@@ -762,6 +792,7 @@ export class Show {
       if (!scene.script.next(dt).done) continue;
       scene.cast.finish();
       this.running = this.running.filter((other) => other !== scene);
+      if (scene.cast.follow) this.play(scene.cast.id, scene.cast.follow);
     }
   }
 

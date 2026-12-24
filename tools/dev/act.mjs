@@ -70,13 +70,13 @@ writeFileSync(`${folder}/rows.json`, JSON.stringify({ rows, every, out, tall, co
 execFileSync('python3', ['-c', `
 import json,sys
 from PIL import Image,ImageDraw
-d=json.load(open(sys.argv[1]+'/rows.json')); rows=d['rows']; n=d['cols']; high=[-(-len(r['files'])//n) for r in rows]
+d=json.load(open(sys.argv[1]+'/rows.json')); rows=d['rows']; n=d['cols']; total=sum(len(r['files']) for r in rows)
 w=1960//n; h=round(w*(560/300 if d['tall'] else 350/560))
-o=Image.new('RGB',(w*n,h*sum(high)))
+o=Image.new('RGB',(w*n,h*-(-total//n)))
+i=0
 for k,r in enumerate(rows):
-    y=sum(high[:k])
     for x,f in enumerate(r['files']):
-        im=Image.open(f).convert('RGB').resize((w-2,h-2),Image.LANCZOS); p=ImageDraw.Draw(im); p.text((3,2),(r['scene'] if x==0 else '%.1f'%((x+1)*d['every'])),fill='white',stroke_width=2,stroke_fill='black'); o.paste(im,(x%n*w,(y+x//n)*h))
+        im=Image.open(f).convert('RGB').resize((w-2,h-2),Image.LANCZOS); p=ImageDraw.Draw(im); p.text((3,2),(r['scene'] if x==0 else '%.1f'%((x+1)*d['every'])),fill='white',stroke_width=2,stroke_fill='black'); p.rectangle((0,0,w,3),fill='#e33' if k%2 else '#33e'); o.paste(im,(i%n*w,i//n*h)); i+=1
 o.save(d['out'])
 `, folder]);
 for (const p of new Set(problems)) console.log('PROBLEM', p);

@@ -70,6 +70,7 @@ export function* loopTheLoop(me: Player, radius: number, seconds: number, way: 1
   const airborne = toy.airborne;
   toy.airborne = true;
   part.walks = false;
+  part.pivot = 0.5;
   yield* me.turn(way * 90, 0.25);
   yield* over(seconds, (t, dt) => {
     const a = t * laps * PI * 2;
@@ -77,7 +78,7 @@ export function* loopTheLoop(me: Player, radius: number, seconds: number, way: 1
     part.pitch = -a;
     along?.(t, dt);
   }, (t) => t + sin(t * PI * 2) * -0.06);
-  part.pitch = 0;
+  part.pitch = part.pivot = 0;
   part.walks = true;
   toy.airborne = airborne;
 }

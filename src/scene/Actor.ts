@@ -29,6 +29,8 @@ export interface Part {
   heading: number;
   pitch: number;
   roll: number;
+  /** What they tip and tumble round: 0 is their feet, 0.5 the middle of their body. */
+  pivot: number;
   size: number;
   /** Above 0 is flatter and wider, below 0 taller and thinner. */
   squash: number;
@@ -151,7 +153,7 @@ export class Actor {
   /** Joins a scene. */
   perform(): Part {
     this.action = null;
-    this.part ??= { offset: new Vector3(), heading: this.facing, pitch: 0, roll: 0, size: 1, squash: 0, walks: true, state: 'on', since: 0 };
+    this.part ??= { offset: new Vector3(), heading: this.facing, pitch: 0, roll: 0, pivot: 0, size: 1, squash: 0, walks: true, state: 'on', since: 0 };
     this.part.state = 'on';
     this.wasOff.copy(this.part.offset);
     return this.part;
@@ -191,6 +193,7 @@ export class Actor {
     part.roll -= part.roll * share;
     part.size += (1 - part.size) * share;
     part.squash -= part.squash * share;
+    if (Math.abs(part.roll) + Math.abs(part.pitch) < 0.05) part.pivot = 0;
     let left = part.state === 'stay' ? 1 : part.offset.length() + Math.abs(part.pitch) + Math.abs(part.roll) + Math.abs(part.size - 1) + Math.abs(Math.sin((part.heading - this.yaw) / 2));
     for (const [name, { turn, shift, size }] of this.toy.limbs) {
       turn.multiplyScalar(1 - share);
@@ -276,6 +279,10 @@ export class Actor {
       stage.rotation.z += part.roll;
       const wide = part.size * (1 + part.squash * 0.6);
       stage.scale.multiply(new Vector3(wide, part.size * (1 - part.squash), wide));
+      if (part.pivot) {
+        const middle = new Vector3(0, part.pivot * this.fit.height * part.size, 0);
+        stage.position.add(middle).sub(middle.applyEuler(stage.rotation));
+      }
       const moved = dt > 0 ? Math.hypot(part.offset.x - this.wasOff.x, part.offset.z - this.wasOff.z) / dt : 0;
       speed = dt > 0 ? (part.offset.x - this.wasOff.x) / dt : 0;
       this.wasOff.copy(part.offset);

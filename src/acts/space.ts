@@ -279,6 +279,7 @@ export const space: readonly PageActs[] = [
     alien: solo(function* (c, me) {
       me.pose('b');
       me.still();
+      me.part.pivot = 0.5;
       const up = above(me.home, c.sky * 0.42, -0.3);
       yield* me.squish(0.2, 0.3);
       yield* during(over(2.2, (t) => {
@@ -286,7 +287,7 @@ export const space: readonly PageActs[] = [
         me.part.offset.x += sin(t * PI * 4) * 0.2;
         me.part.pitch = t * PI * 4;
       }), every(0.12, () => c.bubbles(me.at(0.4), 1)));
-      me.part.pitch = 0;
+      me.part.pitch = me.part.pivot = 0;
       yield* me.wave(0.5);
       c.sound('pop', 0.8);
       c.throw('bubble', me.at(0.5), { colours: ['#e6fbff', '#d2ffd8'], count: 12, way: new Vector3(0, 0, 0), stray: 1.8, life: 0.7 });

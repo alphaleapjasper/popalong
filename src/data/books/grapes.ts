@@ -27,6 +27,7 @@ export const grapesBook: BookDef = {
       text: 'Fox jumps up high. Hup! The grapes are out of reach.',
       voice: 'grapes-2',
       scenery: 'grapes-2',
+      extras: ['grape'],
       mood: MOODS.meadowNoon,
       puppets: [
         { id: 'fox', art: 'fox-jump', name: 'Fox jumping', x: -0.06, z: 0.56, h: 1.25, move: 'hop', sound: 'jump', word: 'Hup!' },
@@ -38,6 +39,7 @@ export const grapesBook: BookDef = {
       text: 'Fox runs and jumps. Boing! Oh no, down he goes. Bump!',
       voice: 'grapes-3',
       scenery: 'grapes-3',
+      extras: ['grape'],
       mood: MOODS.meadowAfternoon,
       puppets: [
         { id: 'fox', art: 'fox-fall', name: 'Fox falling down', x: -0.24, z: 0.62, h: 1.3, move: 'hop', sound: 'bump', word: 'Bump!' },
@@ -60,6 +62,7 @@ export const grapesBook: BookDef = {
       text: 'But the grapes were sweet! Next time, Fox, ask a friend to help.',
       voice: 'grapes-5',
       scenery: 'grapes-5',
+      extras: ['grape'],
       mood: MOODS.meadowGolden,
       puppets: [
         { id: 'squirrel', art: 'squirrel-helper', name: 'Squirrel with grapes', x: 0.36, z: 0.1, h: 1.1, lift: 1.15, glued: true, move: 'wiggle', sound: 'squirrel', word: 'Here you are!' },

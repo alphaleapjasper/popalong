@@ -73,19 +73,10 @@ export const dino: readonly PageActs[] = [
     }),
     // It rolls about, and somebody looks out.
     egg: solo(function* (c, me) {
-      const roll = function* (to: Vector3, turns: number): Script {
-        const from = me.feet;
-        yield* over(0.65, (t) => {
-          me.put(new Vector3().lerpVectors(from, to, t));
-          me.part.offset.y += Math.abs(sin(turns * PI * t)) * 0.12;
-          me.part.roll = -turns * PI * 2 * t;
-        });
-        me.part.roll = 0;
-      };
       yield* me.shiver(0.4, 2);
-      yield* roll(above(me.home, 0, 0.6, 0.15), 1);
-      yield* roll(above(me.home, 0, -0.55, 0.05), -1);
-      yield* roll(me.home, 1);
+      yield* me.tumble(above(me.home, 0, 0.6, 0.15), { turns: 1 });
+      yield* me.tumble(above(me.home, 0, -0.55, 0.05), { turns: 1 });
+      yield* me.tumble(me.home, { turns: 1 });
       yield* me.shiver(0.35, 3);
       me.pose('b');
       c.sound('pop', 0.8);
@@ -254,6 +245,7 @@ export const dino: readonly PageActs[] = [
     baby: solo(function* (c, me) {
       yield* during(me.twirl(2, 1.4), me.dance(4, 1.4, 6));
       yield* over(0.4, (t) => (me.part.squash = -0.14 * t));
+      me.keep('b');
       yield* over(0.5, (t) => (me.part.squash = -0.14 + 0.24 * t));
       yield* during(over(2.6, (t) => (me.part.squash = 0.1 * (1 - t) + sin(t * PI * 4) * 0.045), curves.even), snoring(c, me));
     }),

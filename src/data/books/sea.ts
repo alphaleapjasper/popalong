@@ -34,6 +34,7 @@ export const seaBook: BookDef = {
       text: 'One big whale comes up for air. Whoosh!',
       voice: 'sea-1',
       scenery: 'sea-1',
+      extras: ['pearl'],
       mood: MOODS.seaSurface,
       puppets: [
         ...crowd({ art: 'whale', name: 'Whale', h: 1.95, move: 'swim', sound: 'whale', word: 'Whoosh!' }, [[0.02, 0.36]]),
@@ -87,6 +88,7 @@ export const seaBook: BookDef = {
       text: 'Five little fish jump up high. One, two, splash!',
       voice: 'sea-5',
       scenery: 'sea-5',
+      extras: ['hoop'],
       mood: MOODS.seaLeap,
       puppets: [
         ...crowd({ art: 'fish', name: 'Fish', h: 0.78, move: 'hop', sound: 'fish', word: 'Splash!' }, [
