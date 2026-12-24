@@ -74,6 +74,9 @@ FOLK = {
     "firefighter-light": "Professions/Fire_Male_03", "countryman": "Professions/Wood_Male_01", "cook": "Professions/Chef_Female_01", "man": "Adults/Male_Adult_14",
 }
 
+#: The animals there.
+FARM = {"cow": "Cow_Brown_01", "sheep": "Sheep_White_01", "deer": "Deer_Roe_Tabby_01", "sparrow": "Bird_Sparrow_01", "porker": "Pig_Pink_01", "mallard": "Bird_Duck_Male_01"}
+
 LIONESS = dict(drop="Ico|Object_9|Object_10", eyes="Object_10", tail="Rabo", against="Pescoco|Cabeca|Maxilar|Coluna|root")
 #: The jaw is wide open in the model.
 SHUT, CALM = ("Maxilar", (-27, 0, 0)), ("Maxilar", (-24, 0, 0))
@@ -140,6 +143,7 @@ BEASTS: dict[str, Beast] = {
     "sailboat": Beast(tris=12000, turn=180, detail=2048, relief=0.01, hard=45),
     # People and farm animals from Microsoft's Rocketbox. They stand as they were made, with their arms out: studio/cast/folk.py poses them.
     **{who: Beast(tris=30000, round=2, detail=2048, relief=0.02, sees="[LR]Eye$") for who in FOLK},
+    **{who: Beast(tris=14000, round=2, detail=2048, relief=0.02) for who in FARM},
     "digger": Beast(tris=26000, keep=r"Object_[234]$", detail=4096, relief=0.012),
     "dumptruck": Beast(tris=24000, turn=90, detail=4096, relief=0.012),
     "police-car": Beast(tris=30000, turn=90, drop="Anthena|Engine_bay|inner|Inner|Doorcard|SUSPENSION|suspension|Sweepers", detail=4096, relief=0.012, split=0.03, hard=38),

@@ -4,6 +4,7 @@ import { Chassis } from '../core/chassis';
 import { MOVE_SECONDS, poseAt, REST, type Pose } from '../core/moves';
 import type { PickTarget } from '../core/pick';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
+import { stepLength, stepsPerSecond } from '../core/stride';
 import type { Terrain } from '../core/terrain';
 import { fitToy, factsOf, type Fit } from '../data/toys';
 import type { PuppetDef } from '../data/types';
@@ -19,6 +20,8 @@ const BECKON_SECONDS = 1.1;
 const RADIANS = Math.PI / 180;
 const ONE = new Vector3(1, 1, 1);
 const UNHIDE_AFTER = 0.6;
+/** How much of all the stretching and squashing is left for what is real. */
+const GIVE = 0.1;
 /** Moves that carry somebody along the page. */
 const TRAVELS = new Set(['drive', 'plod', 'fly', 'stomp']);
 
@@ -150,6 +153,11 @@ export class Actor {
     return this.fit.stretch;
   }
 
+  /** Made from a real animal, person or thing, so it does not give like rubber. */
+  get isReal(): boolean {
+    return this.toy.has('real');
+  }
+
   get isBusy(): boolean {
     return this.action !== null || this.part?.state === 'on';
   }
@@ -267,10 +275,13 @@ export class Actor {
     const quiet = this.action || part ? 0 : stillness;
     const floats = this.toy.trait('floats') || (this.lift && !this.def.glued ? 0.7 : 0) || (this.toy.has('swims') ? 0.5 : 0);
     const bob = Math.sin(time * 1.25 + this.phase) * 0.035 * floats * stillness;
-    const hop = wave * Math.abs(Math.sin(this.beckoning * 8)) * 0.12;
+    // What is real keeps its shape. It never stretches, and hardly ever hops.
+    const firm = this.isReal;
+    const hop = firm ? 0 : wave * Math.abs(Math.sin(this.beckoning * 8)) * 0.12;
+    const kept = (scale: number): number => (firm ? 1 + (scale - 1) * GIVE : scale);
 
     const { stage } = this;
-    stage.position.set(x, this.lift + ground + (pose.y + hop) * this.fit.height + bob + this.fit.foot * size * pose.scaleY, 0);
+    stage.position.set(x, this.lift + ground + (pose.y + hop) * this.fit.height + bob + this.fit.foot * size * kept(pose.scaleY), 0);
     this.perch?.scale.setScalar(Math.max(0.0001, this.fit.scale * size));
     this.face(x, dt, pose);
     if (part) {
@@ -284,16 +295,17 @@ export class Actor {
       stage.position.y += (1 - Math.cos(pose.tilt)) * this.fit.height;
     }
     const away = 1 - pose.fold * 0.96;
-    stage.scale.set(pose.scaleX * size * away, pose.scaleY * size * away, pose.scaleX * size * away);
+    stage.scale.set(kept(pose.scaleX) * size * away, kept(pose.scaleY) * size * away, kept(pose.scaleX) * size * away);
     let speed = dt > 0 ? (x - this.wasAt) / dt : 0;
     this.wasAt = x;
     let walking = TRAVELS.has(this.def.move) && this.action !== null ? clamp(Math.abs(speed) * 0.8 + (this.def.move === 'stomp' ? 0.6 : 0)) : 0;
     if (part) {
       stage.rotation.x += part.pitch;
       stage.rotation.z += part.roll;
-      const squash = this.chassis ? 0 : part.squash;
-      const wide = part.size * (1 + squash * 0.6);
-      stage.scale.multiply(new Vector3(wide, part.size * (1 - squash), wide));
+      const squash = this.chassis ? 0 : part.squash * (firm ? GIVE : 1);
+      const big = part.size > 1 ? kept(part.size) : part.size;
+      const wide = big * (1 + squash * 0.6);
+      stage.scale.multiply(new Vector3(wide, big * (1 - squash), wide));
       if (part.pivot) {
         const middle = new Vector3(0, part.pivot * this.fit.height * part.size, 0);
         stage.position.add(middle).sub(middle.applyEuler(stage.rotation));
@@ -301,8 +313,11 @@ export class Actor {
       const moved = dt > 0 ? Math.hypot(part.offset.x - this.wasOff.x, part.offset.z - this.wasOff.z) / dt : 0;
       speed = dt > 0 ? (part.offset.x - this.wasOff.x) / dt : 0;
       this.wasOff.copy(part.offset);
-      walking = part.walks ? clamp(moved * 1.1) : 0;
-      this.toy.update(dt, time, { rolling: this.driven(dt, part) ?? moved * 0.55, walking, gaze: this.gaze, liveliness: stillness }, speed);
+      const pace = moved / this.fit.height;
+      const onTwoLegs = this.toy.has('folk');
+      walking = part.walks ? clamp(firm ? pace * 2.4 : moved * 1.1) : 0;
+      const steps = firm && walking > 0 ? { often: stepsPerSecond(pace, onTwoLegs), long: stepLength(pace, onTwoLegs) } : null;
+      this.toy.update(dt, time, { rolling: this.driven(dt, part) ?? moved * 0.55, walking, steps, gaze: this.gaze, liveliness: stillness }, speed);
     } else this.toy.update(dt, time, { rolling: Math.abs(speed) * 0.55, walking, gaze: this.gaze, liveliness: stillness }, speed);
     this.castBlob(x, ground, pose, size * away);
     if (this.dye) this.dye.color.lerp(this.dyeGoal, 1 - Math.exp(-7 * dt));

@@ -237,6 +237,11 @@ export class Stage {
   private quake = 0;
   private seat = { distance: 10, pitch: 0.5 };
   private frames = 0;
+  /** Whether the book is open in a real place, rather than on its table. */
+  get isRealPlace(): boolean {
+    return this.place !== null;
+  }
+
   /** The real place the book is open in, if there is one, and the light in it. */
   private place: { readonly place: Place; readonly light: WebGLRenderTarget } | null = null;
   private shape: { readonly format: BookFormat; readonly clear: ClearMargins } | null = null;

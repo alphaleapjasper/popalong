@@ -179,7 +179,7 @@ class Folk:
 
     # --- done ------------------------------------------------------------------------------------
 
-    def done(self, *, speaks: bool = True) -> Model:
+    def done(self, *, speaks: bool = True, holds: str = "") -> Model:
         """Everything is where it belongs: the model's own bones follow, and they get living eyes."""
         for own, pattern in self.p.groups:
             self.m.bones[own].at = self.p.at(PIVOTS.get(own, pattern)).copy()
@@ -189,6 +189,8 @@ class Folk:
         if speaks:
             self.m.pose("b", jaw=(9, 0, 0))
         self.m.traits["folk"] = 1
+        if holds:  # Arms that do not swing when they walk.
+            self.m.traits["holds"] = holds
         return self.m
 
 
@@ -231,7 +233,7 @@ def shepherd() -> Model:
     f.reach("R", (-0.215, 0.6, 0.13), elbow=(-0.6, -0.7, -0.4), fingers=(0.5, 0.1, 0.85), facing_=(0.85, 0, -0.5)).settle({"Neck": (3, 0, 2)}).mood(smile=0.4)
     crook = f.m.bone("crook", (-0.2, 0.27, 0.16))
     f.reach("L", (0.03, 0.885, 0.1), elbow=(0.7, -0.5, 0.2), fingers=(-0.6, 0.7, 0.2), facing_=(0, 0, -1), pose="b")
-    m = f.done()
+    m = f.done(holds="R")
     hand, _, _ = f.palm("R")
     _staff(f, crook, (float(hand[0]), float(hand[2])))
     m.pose("b", head=(-10, 0, 4))
@@ -245,7 +247,7 @@ def shepherd_shout() -> Model:
     for side, s in (("L", 1), ("R", -1)):  # Hands cupped round the mouth.
         f.grip(side, 0.12).reach(side, (s * 0.05, 0.895, 0.105), elbow=(s * 0.8, -0.6, 0.1), fingers=(-s * 0.05, 0.75, 0.62), facing_=(-s * 0.9, 0.1, -0.3))
         f.reach(side, (s * 0.24, 0.8 if s < 0 else 0.88, 0.14), elbow=(s * 0.5, -0.8, -0.3), tilt=(-10, 0, -s * 40), pose="b")
-    m = f.done()
+    m = f.done(holds="LR")
     m.pose("b", head=(-8, 0, 6))
     return m
 
@@ -259,7 +261,7 @@ def shepherd_scared() -> Model:
     crook = f.m.bone("crook", (-0.2, 0.27, 0.16))
     for side, s in (("L", 1), ("R", -1)):
         f.reach(side, (s * 0.2, 0.93, 0.1), elbow=(s, -0.4, -0.2), fingers=(s * 0.2, 1, 0.1), facing_=(0, 0, 1), pose="b")
-    m = f.done()
+    m = f.done(holds="LR")
     hand, _, _ = f.palm("R")
     _staff(f, crook, (float(hand[0]), float(hand[2])))
     m.pose("b", crook=dict(r=(0, 0, 70), t=(-0.12, -0.24, 0.02)), head=(-6, 0, 0))
@@ -273,7 +275,7 @@ def shepherd_sorry() -> Model:
     for side, s in (("L", 1), ("R", -1)):  # His hands do not know where to go.
         f.grip(side, 0.45).reach(side, (s * 0.026, 0.505, 0.12 + 0.012 * s), elbow=(s * 0.8, 0, -0.7), fingers=(-s * 0.62, -0.74, 0.25), facing_=(0, 0.1, -1))
         f.reach(side, (s * 0.12, 0.6, 0.2), elbow=(s * 0.7, -0.6, -0.4), fingers=(s * 0.25, 0.05, 1), facing_=(0, 1, 0.1), pose="b")
-    m = f.done(speaks=False)
+    m = f.done(speaks=False, holds="LR")
     m.pose("b", head=(5, 0, -8))
     return m
 
@@ -289,7 +291,7 @@ def baker() -> Model:
         cylinder(0.019, 0.095, 0.006, 24), rod([(0, -0.155, 0), (0, 0.145, 0)], 0.0088, 10, 2), sphere((0.0115, 0.013, 0.0115), 10).moved((0, 0.147, 0)), sphere((0.0115, 0.013, 0.0115), 10).moved((0, -0.157, 0)))))
     for side, s in (("L", 1), ("R", -1)):  # Hands on hips.
         f.reach(side, (s * 0.112, 0.565, 0.045), elbow=(s, 0, -0.35), fingers=(-s * 0.3, -0.35, 0.9), facing_=(-s, 0.2, -0.2), pose="b")
-    m = f.done(speaks=False)
+    m = f.done(speaks=False, holds="L")
     m.pose("b", head=(4, 0, 0))
     m.only("a", pin)
     return m
@@ -308,7 +310,7 @@ def farmer() -> Model:
     for k in (-0.045, -0.015, 0.015, 0.045):
         f.m.solid(fork, iron, rod([(x + k, 0.783, z), (x + k * 1.06, 0.85, z + 0.008), (x + k * 1.02, 0.945, z - 0.012)], [0.0036, 0.0032, 0.001], 8, 14))
     f.reach("L", (0.27, 0.72, 0.16), elbow=(0.4, -0.9, -0.2), fingers=(0.5, 0.1, 0.8), facing_=(-0.1, 1, 0), pose="b")
-    m = f.done(speaks=False)
+    m = f.done(speaks=False, holds="R")
     m.pose("b", head=(-4, 24, 0))
     return m
 
@@ -359,7 +361,7 @@ def gardener() -> Model:
         for q_ in pts[cut_ + 1:]:
             m.solid(pour, WATER, sphere((0.0024, 0.005, 0.0024), 5).moved(tuple(q_ + g.normal(0, 1, 3) * vec((0.003, 0.014, 0.003)))))
     m.only("b", pour)
-    f.done(speaks=False)
+    f.done(speaks=False, holds="L")
     m.pose("b", head=(9, 6, -4))
     return m
 
@@ -383,7 +385,7 @@ def gardener_seeds() -> Model:
         m.solid(where[0], stripe, sphere((0.0009, 0.0021, 0.0056), 6).moved(tuple(where[1]), way))
     m.only("a", heap).only("b", air)
     m.traits["spinseeds"] = "y"
-    f.done()
+    f.done(holds="LR")
     m.pose("b", head=(-16, 0, 5))
     return m
 
@@ -437,6 +439,9 @@ def overcoat(f: Folk, hex: str, bone: str | None = None, hem: float = 0.3) -> No
     loose = 0.013 + 0.007 * noise(v, 26, 8) + 0.004 * smooth(p.pull("Forearm")[used], 0.2, 0.8)
     shade = 0.84 + 0.24 * noise(v, 60, 4)
     _wear(f, v + n * loose[:, None], n, faces.reshape(-1, 3), np.array(Mat(hex).rgb) * shade[:, None], p.weight[used], WOOL, bone)
+    if not bone:  # Nobody will ever see what is underneath.
+        under = mine & (p.pull("Forearm") < 0.7) & (p.v[:, 1] < 0.8)
+        p.f = p.f[~under[p.f].all(axis=1)]
     body = p.v[(p.pull("Spine|Pelvis") > 0.8) & (np.abs(p.v[:, 1] - 0.57) < 0.015)]
     wide, deep_, back = np.abs(body[:, 0]).max() + 0.017, np.ptp(body[:, 2]) / 2 + 0.018, (body[:, 2].max() + body[:, 2].min()) / 2
 
@@ -447,14 +452,14 @@ def overcoat(f: Folk, hex: str, bone: str | None = None, hem: float = 0.3) -> No
         r1, r2 = wide + 0.034 * flare + fold, deep_ + 0.05 * flare + fold + 0.0035 * (w - 0.5)
         return np.stack([np.sin(a) * r1, 0.585 - (0.585 - hem) * u + 0.004 * np.sin(a * 2), back + np.cos(a) * r2], axis=2)
 
-    _sheet(f, skirt, 26, 110, hex, 0.42, WOOL, bone)
+    _sheet(f, skirt, 18, 84, hex, 0.42, WOOL, bone)
 
     def collar(u: np.ndarray, w: np.ndarray) -> np.ndarray:  # Turned up against the wind.
         a = 0.42 + w * (2 * np.pi - 0.84)
         r = 0.058 + 0.012 * u + 0.012 * np.cos(a) * (1 - u)
         return np.stack([np.sin(a) * r, 0.826 + 0.018 * np.cos(a) * -1 + 0.052 * u * (1 - 0.35 * np.cos(a)), -0.012 + np.cos(a) * r], axis=2)
 
-    _sheet(f, collar, 8, 60, hex, 0.0, WOOL, bone or None)
+    _sheet(f, collar, 6, 44, hex, 0.0, WOOL, bone or None)
     f.m.pelts[-1].weight[:] = p.weight[np.linalg.norm(p.v - p.at("Spine2"), axis=1).argmin()]
     at = bone or "torso"
     leather, turn_ = hidebound("#2c1c12"), np.linspace(0, 2 * np.pi, 61)
@@ -503,7 +508,7 @@ def traveller_cold() -> Model:
         f.grip(side, 0.35).reach(side, (-s * 0.055, 0.7 + 0.03 * s, 0.135 + 0.012 * s), elbow=(s * 0.8, -0.7, 0.3), fingers=(-s * 0.92, 0.32, 0.1), facing_=(-s * 0.1, 0, -1))
     overcoat(f, "#3c4048")
     _muffler(f)
-    m = f.done(speaks=False)
+    m = f.done(speaks=False, holds="LR")
     m.pose("b", head=(9, -14, 0), body=(6, 0, -8))
     m.traits["shivers"] = 1
     return m
@@ -531,9 +536,9 @@ def traveller_warm() -> Model:
         top = 0.032 * np.cos(np.clip(s_ / 0.05, -1, 1) * np.pi / 2)
         return np.stack([x + 0.012 + out, y - 0.006 + top - down + 0.01 * np.sin(w * 6) * np.minimum(down * 6, 1), z - 0.125 + (w * 0.135) * (1 + 0.35 * down / 0.2) - 0.02 * down], axis=2)
 
-    _sheet(f, draped, 60, 34, "#3c4048", 0.0, WOOL, held)
+    _sheet(f, draped, 40, 26, "#3c4048", 0.0, WOOL, held)
     f.m.only("a", coat_).only("b", held)
-    m = f.done(speaks=False)
+    m = f.done(speaks=False, holds="R")
     m.pose("b", head=(-6, 0, 5))
     return m
 
@@ -552,7 +557,7 @@ def firefighter_slide() -> Model:
     f.grip("L", 0.8, 0.6).reach("L", (x + 0.012, 0.84, z - 0.02), elbow=(0.5, -0.9, 0.3), fingers=(-0.8, 0.3, 0.4), facing_=(-0.35, 0, 0.9))
     f.step("L", (x + 0.05, 0.3, z + 0.03), knee=(0.4, 0.5, 1), foot=(34, -30, 0)).step("R", (x - 0.07, 0.22, z - 0.03), knee=(-0.5, 0.5, 1), foot=(34, -30, 0))
     f.reach("L", (0.24, 1.08, 0.12), elbow=(1, -0.4, 0), fingers=(0.2, 1, 0), facing_=(0, 0, 1), pose="b")
-    m = f.done()
+    m = f.done(holds="LR")
     m.pose("b", head=(-4, 0, 0))
     return m
 
@@ -578,7 +583,7 @@ def firefighter_climb() -> Model:
         f.step(side, (s * 0.06, rung(foot) + 0.058, lean_(rung(foot)) - 0.035), knee=(s * 0.35, 0.2, 1))
     f.reach("L", (0.27, 0.98, 0.0), elbow=(1, -0.4, -0.2), fingers=(0.3, 1, 0), facing_=(0.2, 0, 1), pose="b")
     f.step("L", (0.06, rung(3) + 0.058, lean_(rung(3)) - 0.035), knee=(0.35, 0.2, 1), pose="b")
-    f.done()
+    f.done(holds="LR")
     m.pose("b", head=(-6, -10, 0))
     return m
 
@@ -612,6 +617,6 @@ def firefighter_hose() -> Model:
             z_ = g.uniform(0.0025, 0.0065)
             m.solid(spray, WATER if g.random() < 0.75 else FROTH, sphere((z_ * 1.7, z_, z_), 5).moved(tuple(q_ + g.normal(0, 0.01, 3))))
     m.only("b", spray)
-    f.done(speaks=False)
+    f.done(speaks=False, holds="LR")
     m.pose("b", body=(-3, 0, 2))
     return m

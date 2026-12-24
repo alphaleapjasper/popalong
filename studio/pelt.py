@@ -241,6 +241,7 @@ def pelt(m: Model, found: str, groups: Sequence[tuple[str, str]], coat: Mat, *, 
         m.bone(own, p.at(start) if start else (0, 0.4 * scale, 0), parent or ("body" if own != "body" else "root"))
         p.groups.append((own, pattern or "$^"))
     m.pelts.append(p)
+    m.traits["real"] = 1
     return p
 
 

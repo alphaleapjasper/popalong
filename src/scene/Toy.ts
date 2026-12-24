@@ -3,6 +3,7 @@ import { furFor } from './Fur';
 import { glassFor } from './Glass';
 import { mistFor } from './Puffs';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
+import { armAt, dipAt, HALF_ROUND, spreadOf, stepAt } from '../core/stride';
 import type { BonePose, Model, PoseName } from './models';
 
 const RADIANS = Math.PI / 180;
@@ -22,6 +23,8 @@ export interface Doing {
   readonly rolling: number;
   /** 0 standing still, 1 at full tilt. */
   readonly walking: number;
+  /** For real bodies: steps a second, and how long each one is, as a share of their height. */
+  readonly steps?: { readonly often: number; readonly long: number } | null;
   /** Where to look: sideways and up, each from -1 to 1. */
   readonly gaze: readonly [number, number];
   /** 0 holds perfectly still, for readers who prefer less movement. */
@@ -178,7 +181,7 @@ export class Toy {
     this.blend = pull(this.blend, this.goal, 13, 0.46, dt);
     this.sway = pull(this.sway, clamp(sideways * 0.16, -0.7, 0.7), 11, 0.3, dt);
     this.turned += doing.rolling * FULL_TURN * dt;
-    this.stride += doing.walking * dt * 11;
+    this.stride += doing.steps ? doing.steps.often * HALF_ROUND * dt : doing.walking * dt * 11;
     this.lookAbout(dt, doing);
     const k = clamp(this.blend.at, -0.25, 1.25);
     for (const joint of this.joints) this.place(joint, k);
@@ -261,7 +264,7 @@ export class Toy {
   }
 
   /** Everything that happens without being asked. */
-  private animate(t: number, { liveliness: alive, walking }: Doing, tapped: number): void {
+  private animate(t: number, { liveliness: alive, walking, steps }: Doing, tapped: number): void {
     const { sin } = Math;
     const torso = this.named.get('torso')?.bone;
     if (torso && this.ride) {
@@ -289,7 +292,8 @@ export class Toy {
     this.twist('tail1', Y, sin(t * beat) * wag * alive + this.sway.at);
     this.twist('tail2', Y, sin(t * beat - 0.9) * wag * 1.2 * alive + this.sway.at);
 
-    this.walk(walking);
+    if (steps) this.stepOut(walking, spreadOf(steps.long));
+    else this.walk(walking);
     this.habits(t, alive, tapped);
     for (const { bone, name } of this.joints) {
       if (!name.startsWith('wheel')) continue;
@@ -299,6 +303,45 @@ export class Toy {
     if (this.has('swims'))
       for (const [side, sign] of [['L', 1], ['R', -1]] as const) this.twist(`arm${side}`, Z, sign * sin(t * 2.8) * 0.28 * alive);
 
+  }
+
+  /** Turns a part about the line through both hips, whatever way it is pointing. */
+  private hinge(name: string, angle: number): void {
+    const joint = this.named.get(name);
+    if (joint) joint.bone.quaternion.premultiply(extra.setFromAxisAngle(X, angle));
+  }
+
+  /** The way a real body walks or runs. */
+  private stepOut(walking: number, spread: number): void {
+    if (walking < 0.01) return;
+    const { stride } = this;
+    const onTwoLegs = this.has('folk');
+    const half = HALF_ROUND;
+    const holding = this.traits.holds;
+    for (const [side, late] of [['L', 0], ['R', half]] as const) {
+      const [near, far] = [stepAt(stride + late, spread), stepAt(stride + late + half, spread)];
+      for (const [leg, knee, foot, step] of [[`leg${side}`, `knee${side}`, `foot${side}`, near], [`legB${side}`, `kneeB${side}`, '', near], [`legF${side}`, `kneeF${side}`, '', far]] as const) {
+        this.hinge(leg, step.upper * walking);
+        this.twist(knee, X, step.lower * walking);
+        if (foot) this.twist(foot, X, step.foot * walking);
+      }
+      if (onTwoLegs) {
+        const arm = armAt(stride + late, spread);
+        if (typeof holding === 'string' && holding.includes(side)) continue;
+        this.hinge(`arm${side}`, arm.upper * walking);
+        this.twist(`elbow${side}`, X, arm.lower * walking);
+      } else {
+        this.hinge(`arm${side}`, far.upper * walking);
+        this.twist(`elbow${side}`, X, -far.lower * 0.6 * walking);
+      }
+    }
+    const body = this.named.get('body')?.bone;
+    if (body) {
+      body.position.y -= dipAt(stride, spread) * 0.42 * walking;
+      if (onTwoLegs) body.quaternion.multiply(extra.setFromEuler(euler.set(0.05 * walking * spread * 2, Math.sin(stride) * 0.1 * walking, 0)));
+      if (onTwoLegs) this.twist('head', Y, -Math.sin(stride) * 0.08 * walking);
+    }
+    if (!onTwoLegs) this.twist('head', X, Math.abs(Math.cos(stride)) * 0.05 * walking);
   }
 
   private walk(walking: number): void {

@@ -134,8 +134,8 @@ class Paint:
 
     def __init__(self, material, size: int) -> None:
         self.image, self.flat, self.holes = None, np.array([0.5, 0.5, 0.5], dtype=np.float32), None
-        if material and material.name in PICTURES:
-            picture = bpy.data.images.load(str(PICTURES[material.name]))
+        if material and material.name.lower() in PICTURES:
+            picture = bpy.data.images.load(str(PICTURES[material.name.lower()]))
             self.image = self.load(picture, size)
             self.holes = self.load(picture, size, slice(3, 4))
             if self.holes.min() > 0.4:
@@ -259,9 +259,9 @@ def main() -> None:
     if source.endswith(".fbx"):
         bpy.ops.import_scene.fbx(filepath=source)
         for picture in (Path(source).parent.parent / "Textures").glob("*_color*.tga"):  # A second head is called "A" in one place or the other.
-            PICTURES[picture.stem.replace("_color", "")] = picture
+            PICTURES[picture.stem.replace("_color", "").lower()] = picture
             if (called := re.fullmatch(r"([a-z]+\d+)_(\w+)_color_(\w)", picture.stem)):
-                PICTURES[f"{called[1]}_{called[3].upper()}_{called[2]}"] = picture
+                PICTURES[f"{called[1]}_{called[3]}_{called[2]}".lower()] = picture
     else:
         bpy.ops.import_scene.gltf(filepath=source)
     scene = bpy.context.scene
