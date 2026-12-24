@@ -94,7 +94,7 @@ def bee() -> Model:
 
 @toy
 def elephant_happy() -> Model:
-    """After the scan by Alon Ganczarski of the African elephant that greets visitors to a museum with its trunk in the air."""
+    """After the scan of a real one, "Elephant in the Rotunda", by agancz."""
     m = Model("elephant-happy", yaw=44)
     groups = [
         ("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("head.trunk1", "trunk$"), ("trunk1.trunk2", "trunk"), ("head.earL", "earL"), ("head.earR", "earR"),
@@ -234,7 +234,7 @@ def _on_skin(p: Pelt, at: Vec, r: float) -> tuple[float, float, float, float]:
 
 
 def _triceratops(name: str, yaw: float, warm: tuple[float, float, float]) -> tuple[Model, Pelt]:
-    """After the scan of a statue by aumakua."""
+    """After the photogrammetry by aumakua."""
     m = Model(name, yaw=yaw)
     p = pelt(m, "triceratops", SCANNED, Mat("#ffffff", rough=0.72, fuzz=0, stuff="scales"))
     m.traits["quad"] = 1

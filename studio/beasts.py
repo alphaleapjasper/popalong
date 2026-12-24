@@ -142,7 +142,9 @@ FLAMINGO = dict(against="hips|neck|head", drop="", bones=(
 ))
 
 BEASTS: dict[str, Beast] = {
-    "train": Beast(tris=36000, detail=4096, relief=0.006, hard=42, split=0.06),
+    "train": Beast(tris=34000, drop="Object_31[2-6]$", detail=2048, relief=0.006, hard=42, split=0.08),
+    "plane": Beast(tris=20000, turn=-166, detail=2048, relief=0.02, hard=42, split=0.05),
+    "helicopter": Beast(tris=20000, turn=-90, drop="blinn", detail=4096, relief=0.01),
     "sailboat": Beast(tris=12000, turn=180, detail=2048, relief=0.01, hard=45),
     # People and farm animals from Microsoft's Rocketbox. They stand as they were made, with their arms out: studio/cast/folk.py poses them.
     **{who: Beast(tris=30000, round=2, detail=2048, relief=0.02, sees="[LR]Eye$") for who in FOLK},

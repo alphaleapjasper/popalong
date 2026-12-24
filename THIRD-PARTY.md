@@ -66,7 +66,7 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Tree Frog](https://sketchfab.com/3d-models/f0e348fa1b694fc5b49f990d8f1e3324), [North Pacific Giant Octopus](https://sketchfab.com/3d-models/7fb48f6cbcd54149bb23837a3ac09b2e), [Puffer](https://sketchfab.com/3d-models/7cbf59ce656e4bab827d80e0a55a624f) and [Carpenter Bee](https://sketchfab.com/3d-models/83a27b2b104e4f7f8b42c3c8654153db), scanned from real ones | ffishAsia and floraZia |
 | [Southern Right Whale](https://sketchfab.com/3d-models/3bddfdfafc6c43758df9b94bc9e0fe9e), [Bottlenose Dolphin](https://sketchfab.com/3d-models/2ec20f15b08c4c2fb16e4df5d837b893) and [Pumpkinseed Sunfish](https://sketchfab.com/3d-models/e8cbd8d90e47463b831ceed70bc146cb) | DigitalLife3D |
 | [Elephant in the Rotunda](https://sketchfab.com/3d-models/26ee59c981964681bf9f4e5eae2a3a26), scanned from a real one | agancz |
-| [Triceratops](https://sketchfab.com/3d-models/300583c7ac6a4449aee23cd2b5d40f09), scanned from a statue | aumakua |
+| [Triceratops Photogrammetry test](https://sketchfab.com/3d-models/300583c7ac6a4449aee23cd2b5d40f09) | aumakua |
 | [Ankylosaurus](https://sketchfab.com/3d-models/163daf7cc0664671b017ea874766e809) | InaLaAtzu |
 | [Plesiosaure](https://sketchfab.com/3d-models/2f59d503e0754c9d9e157a90ed415c38) | leo.kerjean |
 | [Snail](https://sketchfab.com/3d-models/bb08d9f67f194f6f92e1f2c719584803) | misfit410 |
@@ -74,6 +74,9 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Yellow scooter](https://sketchfab.com/3d-models/77a6c9b31b644a089decc7c7cbe61eb8) | Pavlo_Holubov |
 | [Old suitcase](https://sketchfab.com/3d-models/dad21b61a3044db0a6088a43f54d25bf) | MrZeuglodon |
 | [Sailboat](https://sketchfab.com/3d-models/84f398b362bf47b495822f529d69a696) | YevheniiDubiaha |
+| [Train Class A4 Union of South Africa](https://sketchfab.com/3d-models/636ed4890b72429da4a10abec0551373) | timblewee |
+| [Plane](https://sketchfab.com/3d-models/cedc8a07370747f7b0d14400cdf2faf9) | osmosikum |
+| [Lynx Helicopter](https://sketchfab.com/3d-models/9028fe1f38a74a789a023300e034efd3), scanned from a real one | artfletch |
 | [Tortoise](https://sketchfab.com/3d-models/031b140380654dedb3b18e7cdd8c190c) | dalez92 |
 | [Ladybird](https://sketchfab.com/3d-models/9b46e54611c543f3aeeacd2580994c34) | suttonj94 |
 

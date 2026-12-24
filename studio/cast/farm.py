@@ -116,57 +116,49 @@ def _duck(name: str, white: Mat, wing: Mat, bill: Mat) -> Build:
 
 # --- the sun -------------------------------------------------------------------------------------
 
-FIRE, CREASE = Mat("#ffb648", rough=0.8, glow=0.62, fuzz=0, stuff="ember"), Mat("#a8481a", rough=0.8, glow=0.25, fuzz=0, stuff="ember")
+FIRE, CREASE = Mat("#f88418", rough=0.8, glow=0.7, fuzz=0, stuff="ember"), Mat("#a03c10", rough=0.8, glow=0.25, fuzz=0, stuff="ember")
+DUSK = Mat("#c84810", rough=0.8, glow=0.6, fuzz=0, stuff="ember")
 
 
-def _sunny(name: str, cap: bool = False) -> Build:
-    """A star seen close up: a boiling surface, and tongues of fire all round it."""
+def _sunny(name: str, low: bool = False) -> Build:
+    """A star seen close up: a boiling surface with a face in it, and its burning breath all round. `low` is how it looks before it is up."""
     m = Model(name, yaw=0)
     body = m.bone("body", (0, 0.5, 0))
     m.bone("head", (0, 0.5, 0), body)
-    c = m.clay(k=0.05, detail=126, tris=6400)
+    c = m.clay(k=0.05, detail=126, tris=7600)
     b = Build(m, c, vec((0, 0.5, 0)), np.eye(3, dtype=F))
-    c.ball("head", (0, 0.5, 0), 0.3, FIRE)
-    c.ball("head", (0, 0.47, 0.27), (0.034, 0.045, 0.045), FIRE, k=0.05)
+    skin = DUSK if low else FIRE
+    c.ball("head", (0, 0.5, 0), 0.31, skin)
+    c.ball("head", (0, 0.47, 0.28), (0.03, 0.04, 0.036), skin, k=0.06)
     for s in (-1, 1):
-        c.ball("head", (s * 0.15, 0.43, 0.2), (0.09, 0.07, 0.06), FIRE, k=0.08)
-        c.ball("head", (s * 0.11, 0.575, 0.235), (0.075, 0.024, 0.04), FIRE, k=0.05)
+        c.ball("head", (s * 0.15, 0.43, 0.21), (0.09, 0.07, 0.055), skin, k=0.09)
+        c.ball("head", (s * 0.11, 0.575, 0.243), (0.075, 0.022, 0.036), skin, k=0.05)
+    c.bumps.append(lambda p: 0.0035 * np.abs(noise(p, 26, 5, 2)))
     ray = m.bone("spinrays", (0, 0.5, -0.03), body)
     g = np.random.default_rng(4)
-    fringe = m.clay(k=0.02, detail=120, tris=4600, joint=0.02)
-    for i in range(34):
-        a = (i + g.uniform(-0.3, 0.3)) * 2 * math.pi / 34
-        far = g.uniform(0.36, 0.5)
-        curl = g.uniform(-0.22, 0.22)
-        path = [(math.sin(a + curl * t) * (0.25 + (far - 0.25) * t), 0.5 + math.cos(a + curl * t) * (0.25 + (far - 0.25) * t), -0.05 + g.uniform(-0.02, 0.02)) for t in (0, 0.5, 1)]
-        fringe.tube(ray, path, [0.045, 0.024, 0.004], Mat(("#ff9a30", "#ffb648", "#ff8420")[i % 3], rough=0.8, glow=0.66, fuzz=0, stuff="ember"), 5, k=0.014)
+    breath = m.clay(k=0.03, detail=70, tris=2600, joint=0.02)
+    for ring_, (far, size, hex) in enumerate(((0.285, 0.05, "#e85c10"), (0.325, 0.03, "#cc3806"))):
+        for i in range(30):
+            a = (i + 0.5 * ring_ + g.uniform(-0.3, 0.3)) * 2 * math.pi / 30
+            reach_ = far + g.uniform(-0.02, 0.03 + 0.03 * ring_)
+            breath.ball(ray, (math.sin(a) * reach_, 0.5 + math.cos(a) * reach_, -0.09 - 0.02 * ring_), size, Mat(hex, rough=1, glow=0.72, fuzz=0, stuff="vapour", hair=0.05 - 0.014 * ring_), k=0.01)
     m.traits["spinrays"] = "z"
-    if cap:
-        blue, white = knitted("#3c5c8c"), knitted("#e6dcc8")
-        hat = m.clay(k=0.02, detail=110, tris=3600, joint=0.03)
-        t1 = m.bone("tail1", (0.08, 0.84, 0.0), "head")
-        t2 = m.bone("tail2", (0.24, 0.86, 0.02), t1)
-        hat.tube(["head", t1, t2], [(-0.06, 0.74, 0.02), (0.02, 0.88, 0.01), (0.18, 0.93, 0.03), (0.33, 0.8, 0.06), (0.37, 0.68, 0.08)], [0.2, 0.135, 0.085, 0.05, 0.03], [blue, white] * 5, 24)
-        hat.ring("head", (-0.075, 0.72, 0.02), 0.18, 0.034, white, rot=(6, 0, 16), k=0.01)
-        hat.weather(0.008, 11, 3, 2)
-        hat.ball(t2, (0.375, 0.64, 0.085), 0.05, wool("#e6dcc8", 0.03), k=0.01)
-        m.traits["wags"] = 0.35
     m.traits["floats"] = 1
     return b
 
 
 @toy
 def sun_sleepy() -> Model:
-    b = _sunny("sun-sleepy", cap=True)
-    visage(b, 0.108, 0.02, 0.046, FIRE, CREASE, look=("shut", "shut"), mouth_y=-0.115, mouth=0.06)
+    b = _sunny("sun-sleepy", low=True)
+    visage(b, 0.108, 0.02, 0.046, DUSK, CREASE, look=("shut", "shut"), mouth_y=-0.115, mouth=0.06)
     b.m.pose("b", head=(0, 0, -7), body=dict(s=(1.03, 1.05, 1.03)))
     return b.m
 
 
 @toy
 def sun_peek() -> Model:
-    b = _sunny("sun-peek", cap=True)
-    visage(b, 0.108, 0.02, 0.046, FIRE, CREASE, look=("half", "shut"), mouth_y=-0.115, mouth=0.07)
+    b = _sunny("sun-peek", low=True)
+    visage(b, 0.108, 0.02, 0.046, DUSK, CREASE, look=("half", "shut"), mouth_y=-0.115, mouth=0.07)
     m = b.m
     m.pose("a", lidL=m.poses["b"]["lidL"]["r"])
     m.pose("b", head=(-10, 0, 8), body=dict(s=(1.05, 1.08, 1.05)))

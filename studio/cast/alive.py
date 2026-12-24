@@ -1,6 +1,8 @@
 """Real animals: bodies modelled or scanned from life by other people (see studio/beasts.py), with coats grown in the studio."""
 from __future__ import annotations
 
+import re
+
 from fable import _below, _grey_mouse, _hare
 from found import CHROME, PANE, RUBBER, gloss
 from kinds import *  # noqa: F403
@@ -664,6 +666,43 @@ def trex() -> Model:
 
 
 @toy
+def baby_rex() -> Model:
+    """A chick of a tyrannosaur, in its first down: a large head, large eyes and a short tail."""
+    m = Model("baby-rex", yaw=40)
+    p = pelt(m, "trex", DINO_BONES, coat("#8c7448", 0.05))
+    m.traits["quad"] = 1
+    p.grade((1.5, 1.4, 1.2), 1.06)
+    p.tint(smooth(p.n[:, 1], 0.1, 0.8) * smooth(noise(p.v * vec((1, 0.5, 1)), 6, 4), -0.02, 0.25) * (1 - p.pull("jaw")), "#3c3020", 0.62)
+    bony = (p.rgb.min(axis=1) > 0.62) & (p.pull("head|jaw") > 0.5)
+    pink = (p.rgb[:, 0] > p.rgb[:, 1] * 1.45) & (p.pull("head|jaw") > 0.5) & (p.v[:, 1] < 0.74)
+    p.bare(bony, IVORY).bare(pink, Mat("#ffffff", rough=0.24, fuzz=0, stuff="leather"))
+    p.f = p.f[~(bony & (p.v[:, 1] < 0.76))[p.f].all(axis=1)]  # It has hardly any teeth yet.
+    tail_ = p.pull("tail")
+    at = p.at("tail").copy()
+    p.shape(tail_, tuple(at), (0.9, 0.9, 0.5))
+    p.joints[:, 2] = np.where([re.search("tail", n) is not None for n in p.names], at[2] + (p.joints[:, 2] - at[2]) * 0.5, p.joints[:, 2])
+    head_, neck_ = p.pull("head|jaw"), p.at("head").copy()
+    size = vec((1.42, 1.36, 0.92))
+    p.shape(head_, tuple(neck_), size)
+    p.thin("leg[LR]", 0.9)
+    seen = p.v / 1.0
+    dark = smooth(np.sin(seen[:, 2] * 17 + 3 * noise(seen, 5, 3)), 0.25, 0.7) * smooth(p.n[:, 1], -0.1, 0.5)
+    down_ = np.array(Mat("#b89c60").rgb) * (0.86 + 0.34 * noise(seen, 18, 3))[:, None]
+    feet = p.pull("leg[LR][34]") > 0.4
+    mouth = pink | bony
+    p.rgb = np.where((feet | mouth)[:, None], p.rgb, down_ * 0.8 + p.rgb * 0.2).astype(F)
+    p.tint(dark * ~(feet | mouth), "#4c3a20", 0.7)
+    p.long = np.where(feet | mouth, 0, 0.055 * (1 - 0.62 * head_))
+    p.bare(feet, Mat("#ffffff", rough=0.56, fuzz=0, stuff="scales"))
+    eyes_ = [(*q[:3], 0.036) for q in _on_skin(p, *(neck_ + (vec((0.08, 0.815, 1.12)) - neck_) * size), 0.036)]
+    look(m, p, iris="#c08c20", pupil=26, ring=68, lid=hide("#6c5838", 0.6), rim=hide("#2c2014", 0.5), at=eyes_, ways=[(1, 0.05, 0.42), (-1, 0.05, 0.42)], looks=("open", "shut"))
+    m.pose("a", jaw=(-20, 0, 0), neck=(-4, 0, 0))
+    fold = {f"leg{t}": (-34, 0, s * 8) for s, t in LR} | {f"knee{t}": (52, 0, 0) for t in "LR"}
+    m.pose("b", body=dict(t=(0, -0.24, 0)), jaw=(-20, 0, 0), neck=(20, 0, 0), head=(16, 0, 12), tail1=(0, 34, 0), tail2=(0, 30, 0), **fold)
+    return m
+
+
+@toy
 def stegosaurus() -> Model:
     """After the Stegosaurus by PAndras."""
     m = Model("stegosaurus", yaw=54)
@@ -900,4 +939,92 @@ def sailboat() -> Model:
     m.pose("a", body=(0, 0, 3))
     m.pose("b", body=(0, 0, -5))
     m.traits["bobs"] = 1
+    return m
+
+
+AXLES = {2.294: 0.11, 1.826: 0.11, 1.396: 0.235, 0.859: 0.235, 0.331: 0.235, -0.374: 0.12, -1.167: 0.125, -1.592: 0.125, -1.993: 0.125, -2.43: 0.125}
+
+
+@toy
+def train() -> Model:
+    """An A4, the fastest steam engine there ever was, in its first blue paint. After the one by timblewee."""
+    from wheels import STEAM, _puffs
+
+    k = 0.98
+    wheels_ = {f"wheel{i + 2}": (0.0, r + 0.02, z) for i, (z, r) in enumerate(AXLES.items())}
+    m, p = _machine("train", "train", 62, wheels_, [(n, n) for n in wheels_], Mat("#ffffff", rough=0.4, fuzz=0, stuff="gloss"), scale=k)
+    x, y, z = (p.v / k).T
+    round_ = p.made("Button_Silver|Black_Paint.001|Roof_Black")
+    for n, (_, up, at) in wheels_.items():
+        r = up - 0.02
+        near = round_ & (np.hypot(y - up, z - at) < r * 1.15)
+        for i in np.unique(p.part[near]):  # Only what is a wheel and nothing else goes round.
+            mine = p.part == i
+            if np.ptp(z[mine]) < r * 2.4 and np.ptp(y[mine]) < r * 2.4 and abs(np.median(z[mine]) - at) < 0.1:
+                p.belong(n, mine)
+    body = p.made("^Body")
+    light = p.rgb.max(axis=1)
+    p.tint(body * 1.0, "#1c4478")
+    turning = p.pull("wheel") > 0.5
+    p.tint(turning * (light < 0.5), "#7c2018").tint(p.made("^Wheels$") * 1.0, "#2c2420")
+    bright = p.made("Silver")
+    p.tint(bright * 1.0, "#b8bcc0").bare(bright, Mat("#ffffff", rough=0.22, metal=0.85, fuzz=0, stuff="gloss"))
+    p.bare(p.made("Gold|Copper"), Mat("#ffffff", rough=0.25, metal=0.8, fuzz=0, stuff="gloss")).bare(body, Mat("#ffffff", rough=0.18, fuzz=0, stuff="gloss"))
+    p.tint(p.made("Orange") * 1.0, "#b83018")
+    coal_ = m.clay(k=0.04, detail=90, tris=1800)
+    coal_.ball("torso", (0, 0.76 * k, -1.6 * k), (0.24 * k, 0.16 * k, 0.62 * k), Mat("#141416", rough=0.5, fuzz=0, stuff="rock"))
+    coal_.weather(0.035, 16, 4)
+    steam = m.bone("smoke", (0, 0.99 * k, 2.02 * k), "body")
+    _puffs(m, steam, ((0, 1.02, 1.98, 0.07), (0.02, 1.13, 1.84, 0.11), (-0.03, 1.24, 1.6, 0.15), (0.03, 1.32, 1.26, 0.19), (0.0, 1.38, 0.8, 0.22), (0.03, 1.42, 0.28, 0.22), (-0.02, 1.44, -0.25, 0.18)), STEAM, 5200)
+    m.pose("a", smoke=dict(s=0.8))
+    m.pose("b", smoke=dict(s=1.1))
+    return m
+
+
+@toy
+def plane() -> Model:
+    """After the light aircraft by osmosikum."""
+    from wheels import STEAM, _puffs
+
+    k = 0.9
+    m, p = _machine("plane", "plane", 40, {"prop": (0.0, 0.6, 1.76)}, [("spinprop", "prop")], Mat("#ffffff", rough=0.22, fuzz=0, stuff="gloss"), scale=k)
+    x, y, z = (p.v / k).T
+    p.belong("prop", z > 1.71)
+    light = p.rgb @ vec((0.35, 0.4, 0.25))
+    blue = p.rgb[:, 2] > p.rgb[:, 0] * 1.6
+    pane = p.made("window")
+    p.tint(blue * 1.0, "#1c3c8c", 0.8).tint((~blue & ~pane & (light > 0.3)) * 1.0, "#e4e6e8", 0.85)
+    p.tint(pane * 1.0, "#1c282c", 0.9).bare(pane, PANE)
+    tyre = (y < 0.24) & (light < 0.2)
+    p.bare(tyre, RUBBER)
+    m.traits["spinprop"], m.traits["hovers"] = "z", 1
+    puff = m.bone("smoke", (0, 0.55 * k, -1.8 * k), "body")
+    _puffs(m, puff, ((0, 0.5, -1.85, 0.07), (0.03, 0.5, -2.05, 0.1), (-0.03, 0.48, -2.3, 0.12)), STEAM, 1600)
+    m.only("b", puff)
+    m.pose("b", body=(-14, 0, 12))
+    return m
+
+
+@toy
+def helicopter() -> Model:
+    """A Lynx, after the scan by artfletch. That one was painted for hiding; this one is painted to be seen, and comes to the rescue."""
+    k = 0.95
+    m, p = _machine("helicopter", "helicopter", 52, {"blades": (0.0, 0.86, 0.44), "back": (0.02, 0.72, -1.5)}, [("spinblades", "blades"), ("spinback", "back")], Mat("#ffffff", rough=0.34, fuzz=0, stuff="gloss"), scale=k)
+    x, y, z = (p.v / k).T
+    out = np.hypot(x, z - 0.44)
+    top = (y > 0.835) & (z > -1.3) | (out < 0.08) & (y > 0.8) | (out > 0.45) & (y > 0.77) & (z > -1.1)
+    tail_ = (np.hypot(y - 0.72, z + 1.5) < 0.3) & (x > 0.035) & (z < -1.2)
+    p.belong("blades", top).belong("back", tail_)
+    light = (p.rgb @ vec((0.35, 0.4, 0.25)))
+    shell_ = ~top & ~tail_ & (light > 0.1) & (y > 0.2)
+    shade = np.clip(light / 0.3, 0.55, 1.25)[:, None]
+    white = smooth(y, 0.46, 0.475) * (1 - smooth(y, 0.53, 0.545))
+    red, pale = np.array(Mat("#b81c14").rgb), np.array(Mat("#e8e8e6").rgb)
+    paint_ = red * (1 - white[:, None]) + pale * white[:, None]
+    p.rgb = np.where(shell_[:, None], paint_ * shade, p.rgb).astype(F)
+    grey = (np.ptp(p.rgb, axis=1) < 0.05) & ~shell_
+    p.bare(p.calm(grey & (y > 0.4) & (z > 0.3) & ~top, 1), PANE).bare((y < 0.2) & (light < 0.2), RUBBER)
+    p.tint((top | tail_) * 1.0, "#3c4044", 0.7)
+    m.traits["spinblades"], m.traits["spinback"], m.traits["hovers"] = "y", "x", 1
+    m.pose("b", body=(10, 0, 6))
     return m

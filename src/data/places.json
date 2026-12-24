@@ -642,5 +642,31 @@
   "sky": 0.88,
   "night": 0,
   "print": "place"
+ },
+ "wolf-2": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    2.22,
+    6.43,
+    -6.77
+   ],
+   "colour": "#fff6e9",
+   "power": 3.3
+  },
+  "sky": 0.85,
+  "night": 0,
+  "print": "place"
  }
 }

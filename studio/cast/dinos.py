@@ -93,49 +93,6 @@ def _theropod(name: str, skin: Mat, dark: Mat, pale: Mat, *, small: bool = False
     return b
 
 
-@toy
-def baby_rex() -> Model:
-    """A chick of a tyrannosaur, still in its down."""
-    down, dark, pale = coat("#7c6a40", 0.03), coat("#3c321f", 0.03), coat("#c8b88c", 0.028)
-    b = _theropod("baby-rex", down, dark, pale, small=True, look=("open", "shut"), open_=0)
-    m = b.m
-    for t in ("legL", "legR"):
-        b.c.mow(lambda p: p[:, 1] - 0.17, 0.0, 0.05)
-    b.c.trim(tuple(b.on_head(0, -0.02, 0.15)), 0.07, 0.15, 0.06)
-    blanket = m.bone("blanket", (0.08, 0.3, 0.3), "body")
-    spread = m.bone("cover", (0, 0.3, -0.1))
-    cloth, stars = fabric("#3c5c8c"), fabric("#e4c474")
-    star_ = star(5, 0.021, 0.0095)
-
-    def speckle(c: Clay, spots: Sequence[Vec], way: Vec) -> None:
-        for i, p in enumerate(spots):
-            try:
-                at, n = c.hit(p, way)
-            except ValueError:
-                continue
-            f = facing(n) @ turn((0, 0, i * 31))
-            c.patch(lambda q, at=at, f=f: np.maximum(d_outline(((q - at) @ f)[:, :2], star_ * 1.2), np.abs(((q - at) @ f)[:, 2]) - 0.03), stars)
-
-    c = m.clay(k=0.02, detail=84, tris=2600, joint=0.01)
-    for i in range(7):  # Held by one corner, so it hangs in folds.
-        a = i * 0.9
-        c.limb(blanket, (0.105 + math.sin(a) * 0.012, 0.475, 0.265 + math.cos(a) * 0.01), (0.06 + i * 0.019, 0.1 + 0.03 * (i % 3), 0.27 + 0.022 * (i % 2)), 0.015, 0.024, cloth, k=0.014)
-    c.ball(blanket, (0.108, 0.49, 0.262), (0.03, 0.026, 0.028), cloth, k=0.02)
-    c.weather(0.006, 14, 3, 2)
-    speckle(c, [(0.07, 0.2, 1), (0.14, 0.27, 1), (0.1, 0.34, 1), (0.16, 0.16, 1), (0.1, 0.13, 1)], (0, 0, -1))
-    d = m.clay(k=0.05, detail=130, tris=5200, joint=0.01)
-    d.ball(spread, (0, 0.13, -0.18), (0.29, 0.3, 0.45), cloth)
-    d.cut(lambda p: p[:, 1] - 0.012, 0.01)
-    d.cut(lambda p: 0.125 + 0.02 * np.sin(p[:, 0] * 22) - p[:, 2], 0.02)
-    d.bumps.append(lambda p: 0.014 * np.sin(np.arctan2(p[:, 0], p[:, 2] + 0.16) * 13 + 2 * noise(p, 4, 2)) * np.clip(1 - p[:, 1] * 4.2, 0, 1) + 0.016 * noise(p, 6, 8, 2, True))
-    speckle(d, [(x, 1, z) for x, z in ((0.1, 0.05), (-0.11, 0.0), (0.03, -0.12), (0.18, -0.12), (-0.16, -0.18), (-0.02, -0.28), (0.13, -0.3), (-0.02, 0.07), (0.2, 0.02), (-0.22, -0.02), (-0.1, -0.36))], (0, -1, 0))
-    m.only("a", blanket)
-    m.only("b", spread)
-    m.pose("a", armL=(-20, 0, -20), armR=(-20, 0, 20))
-    m.pose("b", body=dict(t=(0, -0.24, -0.08)), head=dict(t=(0, -0.27, 0.14), r=(8, 0, 10)), torso=dict(s=(1.0, 0.8, 1.0)), legL=dict(t=(0.0, -0.05, 0), r=(82, 0, 0)), legR=dict(t=(0.0, -0.05, 0), r=(82, 0, 0)), tail1=(-14, 34, 0))
-    return m
-
-
 def _frill(m: Model, b: Build, wide: float, high: float, skin: Mat, bright: Mat, dark: Mat, edge: Mat, lean: float = -38) -> None:
     """A shield of bone behind the head, with a scalloped hem and an eye painted on each side."""
     root = b.on_head(0, 0.02, -0.055)

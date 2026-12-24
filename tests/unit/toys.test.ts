@@ -43,7 +43,7 @@ describe('making a toy the right size', () => {
   });
 
   it('puts feet on the ground, and leaves moles in it', () => {
-    expect(fitToy('whale', 2).foot).toBeLessThan(0);
+    expect(fitToy('starfish', 2).foot).toBeLessThan(0);
     expect(fitToy('mole', 1).foot).toBeCloseTo(0);
   });
 
