@@ -32,7 +32,7 @@ export const wolfBook: BookDef = {
         { id: 'boy', art: 'shepherd-shout', name: 'Shepherd boy shouting', x: -0.52, z: 0.46, h: 1.6, move: 'hop', sound: 'boy-laugh', word: 'Wolf! Wolf!' },
         { id: 'baker', art: 'baker', name: 'Baker', x: 0.18, z: 0.5, h: 1.55, move: 'wiggle', sound: 'baker', word: 'Where?' },
         { id: 'farmer', art: 'farmer', name: 'Farmer', x: 0.68, z: 0.42, h: 1.75, flip: true, move: 'wiggle', sound: 'farmer', word: 'What wolf?' },
-        { id: 'dog', art: 'sheepdog', name: 'Sheepdog', x: -0.12, z: 0.86, h: 0.95, move: 'hop', sound: 'dog', word: 'Woof?' },
+        { id: 'dog', art: 'sheepdog', name: 'Sheepdog', x: -0.12, z: 0.86, h: 1.15, move: 'hop', sound: 'dog', word: 'Woof?' },
       ],
     },
     {
@@ -52,7 +52,7 @@ export const wolfBook: BookDef = {
       scenery: 'wolf-4',
       mood: MOODS.forestTwilight,
       puppets: [
-        { id: 'wolf', art: 'wolf', name: 'Wolf', x: 0.52, z: 0.34, h: 1.5, move: 'wiggle', sound: 'wolf', word: 'Awoo!' },
+        { id: 'wolf', art: 'wolf', name: 'Wolf', x: 0.52, z: 0.34, h: 1.3, move: 'wiggle', sound: 'wolf', word: 'Awoo!' },
         { id: 'boy', art: 'shepherd-scared', name: 'Frightened shepherd boy', x: -0.24, z: 0.52, h: 1.6, move: 'hop', sound: 'boy-help', word: 'Help!' },
         { id: 'sheep', art: 'sheep', name: 'Sheep', x: -0.68, z: 0.66, h: 1.05, move: 'wiggle', sound: 'sheep', word: 'Baa!' },
       ],

@@ -39,6 +39,45 @@ class Pelt:
     weight: np.ndarray
     #: The bones a scene can move: a name, and which of the animal's own bones go with it.
     groups: list[tuple[str, str]] = field(default_factory=list)
+    #: Which way the head is turned: its own left, up and forwards.
+    face: np.ndarray = field(default_factory=lambda: np.eye(3, dtype=F))
+
+    def turned(self, back: str, nose: np.ndarray | None = None, on: str = "head") -> np.ndarray:
+        """Works out which way the head is turned, from its eyes and its nose, and returns every point as seen from between the eyes, in eye widths."""
+        left, right = self.eyes[0, :3], self.eyes[1, :3]
+        middle, wide = (left + right) / 2, np.linalg.norm(left - right)
+        x = unit(left - right)
+        rough = unit((nose if nose is not None else self.nose(on)) - self.at(back))
+        y = unit(np.cross(rough, x))
+        self.face = np.stack([x, y, np.cross(x, y)], axis=1).astype(F)
+        return (self.v - middle) @ self.face / wide
+
+    def nose(self, on: str) -> np.ndarray:
+        """The foremost point of its head."""
+        mine = self.v[self.pull(on) > 0.5]
+        return mine[mine[:, 2].argmax()]
+
+    def along(self, bones: Sequence[str]) -> np.ndarray:
+        """How far along a chain of its bones each point is, from 0 at the first to 1 at the last."""
+        w = np.stack([self.pull(b) for b in bones], axis=1)
+        return w @ np.linspace(0, 1, len(bones)) / np.maximum(w.sum(axis=1), 1e-6)
+
+    def thin(self, pattern: str, size: float) -> "Pelt":
+        """Makes a limb or a tail thicker or thinner, round its own bones."""
+        for i, n in enumerate(self.names):
+            if re.search(pattern, n):
+                a, d = self.joints[i, :3], self.joints[i, 3:]
+                out = self.v - a
+                out = out - (out @ d)[:, None] * d
+                self.v = self.v - out * (1 - size) * self.weight[:, i : i + 1]
+        return self
+
+    def shape(self, where: np.ndarray, at: Sequence[float], size: Sequence[float], frame: np.ndarray | None = None) -> "Pelt":
+        """Makes part of it bigger or smaller about a point: its own left, up and forwards if it is given the `frame` of the head."""
+        q = np.eye(3) if frame is None else frame
+        d = (self.v - vec(at)) @ q
+        self.v = self.v + (np.clip(where, 0, 1)[:, None] * (d * (vec(size) - 1)) @ q.T).astype(F)
+        return self
 
     def pull(self, pattern: str) -> np.ndarray:
         """How much each point belongs to the animal's own bones with these names, from 0 to 1."""
@@ -47,6 +86,12 @@ class Pelt:
     def at(self, pattern: str) -> np.ndarray:
         """Where one of the animal's own bones begins."""
         return self.joints[next(i for i, n in enumerate(self.names) if re.search(pattern, n)), :3]
+
+    def belong(self, name: str, where: np.ndarray) -> "Pelt":
+        """Makes these points part of one of the stiff bones."""
+        self.weight[where] = 0
+        self.weight[where, self.names.index(name)] = 1
+        return self
 
     def shift(self, by: Sequence[float]) -> "Pelt":
         """Moves the whole animal."""
@@ -96,19 +141,26 @@ class Pelt:
         )
 
 
-def pelt(m: Model, found: str, groups: Sequence[tuple[str, str]], coat: Mat, *, scale: float = 1.0, pivots: dict[str, str] | None = None) -> Pelt:
+def pelt(m: Model, found: str, groups: Sequence[tuple[str, str]], coat: Mat, *, scale: float = 1.0, pivots: dict[str, str] | None = None, bones: dict[str, Sequence[float]] | None = None) -> Pelt:
     """
     Brings a real animal into a model. `groups` names the bones of the model, each with a pattern for the animal's own bones
     that go with it; the first pattern that fits wins. A name with a dot, as in `head.jaw`, hangs from the one before the dot.
+    Something without a skeleton is given stiff `bones` here, by name and place, and `Pelt.belong` says what is part of each.
     """
     with np.load(FOUND / f"{found}.npz") as box:
         z = {k: box[k] for k in box.files}
     names = [str(n) for n in z["names"]]
     v, n = z["v"].astype(F) * scale, z["n"].astype(F) / 127
-    weight = np.zeros((len(v), len(names)), dtype=F)
-    np.put_along_axis(weight, z["pick"].astype(np.int64), z["top"].astype(F) / 255, axis=1)
-    weight /= weight.sum(axis=1, keepdims=True) + 1e-9
+    weight = np.zeros((len(v), max(1, len(names))), dtype=F)
+    if names:
+        np.put_along_axis(weight, z["pick"].astype(np.int64), z["top"].astype(F) / 255, axis=1)
     joints = z["joints"].astype(F)
+    if bones:
+        names = list(bones)
+        joints = np.array([[*at, 0, 0, -1] for at in bones.values()], dtype=F)
+        weight = np.zeros((len(v), len(names)), dtype=F)
+        weight[:, 0] = 1
+    weight /= weight.sum(axis=1, keepdims=True) + 1e-9
     joints[:, :3] *= scale
     eyes = z["eyes"] * scale
     lie = weight @ joints[:, 3:]
@@ -123,13 +175,13 @@ def pelt(m: Model, found: str, groups: Sequence[tuple[str, str]], coat: Mat, *, 
     return p
 
 
-def look(m: Model, p: Pelt, *, iris: str, pupil: float = 24, ring: float = 60, size: float = 1.0, side: float = 40, up: float = 4, deep: float = 0.0, lid: Mat | None = None, rim: Mat = DARK_SKIN, looks: tuple[str, str] = ("open", "open"), bone: str = "head", white: str = "#1c120c", at: Sequence[Sequence[float]] | None = None, tag: str = "") -> None:
-    """Living eyes, where the animal had its own. They face forwards, turned `side` degrees outwards."""
+def look(m: Model, p: Pelt, *, iris: str, pupil: float = 24, ring: float = 60, size: float = 1.0, side: float = 40, up: float = 4, deep: float = 0.0, lid: Mat | None = None, rim: Mat = DARK_SKIN, looks: tuple[str, str] = ("open", "open"), bone: str = "head", white: str = "#1c120c", at: Sequence[Sequence[float]] | None = None, tag: str = "", socket: bool = False) -> None:
+    """Living eyes, where the animal had its own. They face the way the head does, turned `side` degrees outwards. An animal with real eyelids has a `socket`."""
     lids: dict[str, list[float]] = m.traits.setdefault("lids", {})  # type: ignore[assignment]
     for (x, y, z, r), s, t in zip(p.eyes if at is None else at, (1, -1), "LR"):
         r = r * size
         a = np.radians(s * side)
-        way = unit(vec((np.sin(a), np.tan(np.radians(up)), np.cos(a))))
+        way = unit(p.face @ unit(vec((np.sin(a), np.tan(np.radians(up)), np.cos(a)))))
         here = vec((x, y, z)) - way * deep * r
         frame = facing(way)
         eye = m.bone(f"eye{t}{tag}", here, bone)
@@ -138,11 +190,16 @@ def look(m: Model, p: Pelt, *, iris: str, pupil: float = 24, ring: float = 60, s
         skin = replace(lid or rim, hair=0.0)
         top = m.bone(f"lid{t}{tag}", here, bone)
         tip = about((1, 0, 0), -40)
-        m.solid(top, skin, _lid(r * 1.1).moved(here, frame @ tip))
-        m.solid(top, rim, ring_(r * 1.075, r * 0.085, 20, 6).moved(here, frame @ tip))
-        low = about((1, 0, 0), 227)
-        m.solid(bone, skin, _lid(r * 1.07).moved(here, frame @ low))
-        m.solid(bone, rim, ring_(r * 1.045, r * 0.075, 20, 6).moved(here, frame @ low))
+        if socket:  # Its lid waits inside, behind the real one.
+            tip = about((1, 0, 0), -52)
+            m.solid(top, skin, _lid(r * 1.03).moved(here, frame @ tip))
+            m.solid(top, rim, ring_(r * 1.02, r * 0.05, 20, 6).moved(here, frame @ tip))
+        else:
+            m.solid(top, skin, _lid(r * 1.1).moved(here, frame @ tip))
+            m.solid(top, rim, ring_(r * 1.075, r * 0.085, 20, 6).moved(here, frame @ tip))
+            low = about((1, 0, 0), 227)
+            m.solid(bone, skin, _lid(r * 1.07).moved(here, frame @ low))
+            m.solid(bone, rim, ring_(r * 1.045, r * 0.075, 20, 6).moved(here, frame @ low))
         axis = frame[:, 0]
         lids[top] = [round(float(q), 4) for q in axis]
         for which, name in zip("ab", looks):
@@ -151,7 +208,7 @@ def look(m: Model, p: Pelt, *, iris: str, pupil: float = 24, ring: float = 60, s
                 m.pose(which, **{top: angles(about(way, s * slope) @ about(axis, down * 82))})
         # Hair does not grow over an eye.
         near = np.linalg.norm(p.v - here, axis=1)
-        p.long *= np.clip((near - r * 1.25) / (r * 1.6), 0, 1)
+        p.long *= np.clip((near - r * (0.9 if socket else 1.25)) / (r * 1.6), 0, 1)
 
 
 def smooth(x: np.ndarray, low: float, high: float) -> np.ndarray:

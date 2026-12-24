@@ -1,6 +1,7 @@
 """The real animals in the books: who made them, how they are standing, and how much of them is kept. Used by studio/tame.py."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 
@@ -27,6 +28,10 @@ class Beast:
     detail: int = 1024
     #: The objects that are its eyes: only their places are kept, for the studio's own eyes, which can blink.
     eyes: str = ""
+    #: How many points each eyeball has, when they are loose pieces of the same object as the skin.
+    ball: int = 0
+    #: Loose pieces with fewer points than this are left out, but for claws: lashes and whiskers are the studio's to make.
+    least: int = 0
     #: Bones whose hair lies back along them, towards the tail.
     against: str = ""
     #: A skeleton for an animal that came without one: chains of joints, measured on the animal as it stands, one unit tall and
@@ -36,12 +41,16 @@ class Beast:
     eye: tuple[float, float, float, float, str] | None = None
 
 
+#: A star on its own. In `.*` it means anything at all, as usual.
+SIDE = r"(?<!\.)\*|(?<=\\\.)\*"
+
+
 def both(*pose):
     """The same turn for the left and the right: `*` stands for the side, and what turns outwards is mirrored."""
     out = []
     for name, (x, y, z) in pose:
-        if "*" in name:
-            out += [(name.replace("*", "L"), (x, y, z)), (name.replace("*", "R"), (x, -y, -z))]
+        if re.search(SIDE, name):
+            out += [(re.sub(SIDE, "L", name), (x, y, z)), (re.sub(SIDE, "R", name), (x, -y, -z))]
         else:
             out.append((name, (x, y, z)))
     return tuple(out)
@@ -73,6 +82,20 @@ MOUSE = dict(
     ),
 )
 
+HARE = dict(eye=(0.062, 0.553, 0.4, 0.026, r"spine\.006"), tris=6500, detail=512, tail="tail", against="spine|face|Breast|belly|rootJoint")
+#: They stick out sideways in the model. A hare holds them up.
+HARE_EARS = (("Bone", (0, 0, -30)), (r"Bone\.002", (0, 0, 30)))
+#: The dog is every dog, and the fox and the wolf as well: see studio/cast/alive.py.
+DOG = dict(ball=402, least=105, tris=9500, tail="tail", against="COG|pelvis|spine|chest|neck|head|jaw|nose|brow|squint|lip|breathe|root", drop="")
+DOG_SHUT = ("jaw_jnt.*", (-7, 0, 0))
+TORTOISE = dict(
+    turn=-41.6, tris=9000, eyes="ojo", drop="ojo", against="shell|neck|head",
+    bones=(
+        ("shell", ((0, 0.55, -0.6), (0, 0.6, 0.45))), ("neck<shell", ((0, 0.55, 0.5), (0, 0.72, 0.68))), ("head<neck", ((0, 0.8, 0.72), (0, 0.84, 1.02))),
+        ("arm*<shell", ((0.3, 0.42, 0.46), (0.34, 0.36, 0.72), (0.36, 0.12, 0.78), (0.36, 0.03, 0.84))), ("leg*<shell", ((0.42, 0.34, -0.5), (0.52, 0.22, -0.68), (0.56, 0.05, -0.72))),
+    ),
+)
+
 #: Sitting up on its hind legs, with its tail along the ground.
 BEG = both(
     ("hips", (-46, 0, 0)), ("spine", (-14, 0, 0)), ("neck", (10, 0, 0)), ("head", (44, 0, 0)), ("arm*", (18, 0, 0)), ("arm*2", (-26, 0, 0)), ("arm*3", (30, 0, 0)),
@@ -80,6 +103,36 @@ BEG = both(
 )
 
 BEASTS: dict[str, Beast] = {
+    "dog-stand": Beast(**DOG, pose=(DOG_SHUT,)),
+    "dog-sit": Beast(tip=-48, **DOG, pose=(DOG_SHUT, *both(
+        ("*_shoulder_jnt.*", (50, 0, 0)), ("*_elbow_jnt.*", (0, 0, 0)), ("*_hip_jnt.*", (-44, 0, 14)), ("*_knee_jnt.*", (98, 0, 0)), ("*_ankle_jnt.*", (-100, 0, 0)), ("*_foot_jnt.*", (94, 0, 0)),
+        ("neck_base_jnt.*", (12, 0, 0)), ("neck_mid_jnt.*", (14, 0, 0)), ("head_jnt.*", (22, 0, 0)), ("tail_1_jnt.*", (34, 8, 0)), ("tail_3_jnt.*", (6, 24, 0)), ("tail_5_jnt.*", (0, 26, 0)),
+    ))),
+    "dog-leap": Beast(tip=-44, **DOG, pose=(DOG_SHUT, *both(
+        ("*_shoulder_jnt.*", (-46, 0, 4)), ("*_elbow_jnt.*", (-22, 0, 0)), ("*_wrist_jnt.*", (40, 0, 0)), ("*_hip_jnt.*", (62, 0, 6)), ("*_knee_jnt.*", (16, 0, 0)), ("*_ankle_jnt.*", (26, 0, 0)), ("*_foot_jnt.*", (20, 0, 0)),
+        ("neck_base_jnt.*", (-4, 0, 0)), ("head_jnt.*", (6, 0, 0)), ("tail_1_jnt.*", (26, 0, 0)),
+    ))),
+    "dog-lie": Beast(**DOG, pose=(DOG_SHUT, *both(
+        ("*_shoulder_jnt.*", (34, 0, 6)), ("*_elbow_jnt.*", (-124, 0, 0)), ("*_wrist_jnt.*", (14, 0, 0)), ("*_hand_jnt.*", (72, 0, 0)), ("*_hip_jnt.*", (-72, 0, 18)), ("*_knee_jnt.*", (82, 0, 0)), ("*_ankle_jnt.*", (-100, 0, 0)), ("*_foot_jnt.*", (90, 0, 0)),
+        ("neck_base_jnt.*", (14, 0, 0)), ("neck_mid_jnt.*", (10, 0, 0)), ("head_jnt.*", (-10, 0, 0)), ("tail_1_jnt.*", (-30, 8, 0)), ("tail_3_jnt.*", (16, 20, 0)), ("tail_5_jnt.*", (10, 24, 0)),
+    ))),
+    "dog-stalk": Beast(**DOG, pose=(DOG_SHUT, *both(
+        ("neck_base_jnt.*", (22, 0, 0)), ("neck_mid_jnt.*", (14, 0, 0)), ("head_jnt.*", (-26, 0, 0)), ("L_shoulder_jnt.*", (-22, 0, 0)), ("R_shoulder_jnt.*", (20, 0, 0)), ("L_hip_jnt.*", (20, 0, 0)), ("R_hip_jnt.*", (-18, 0, 0)), ("tail_1_jnt.*", (-26, 0, 0)),
+    ))),
+    "hare-sit": Beast(**HARE, pose=both(
+        ("spine", (-44, 0, 0)), (r"thigh\.*", (2, 0, 6)), (r"shin\.*", (52, 0, 0)), (r"foot\.*", (-6, 0, 0)), (r"upper_arm\.*", (12, 0, 0)), (r"forearm\.*", (-34, 0, 0)), (r"hand\.*", (52, 0, 0)),
+        (r"spine\.003", (4, 0, 0)), (r"spine\.005", (14, 0, 0)), (r"spine\.006", (22, 0, 0)), (r"tail\.001", (30, 0, 0)), *HARE_EARS,
+    )),
+    "hare-run": Beast(**HARE, pose=both(
+        ("spine", (-6, 0, 0)), (r"thigh\.*", (46, 0, 4)), (r"shin\.*", (16, 0, 0)), (r"foot\.*", (48, 0, 0)), (r"upper_arm\.*", (-62, 0, 0)), (r"forearm\.*", (-8, 0, 0)), (r"hand\.*", (34, 0, 0)),
+        (r"spine\.005", (-8, 0, 0)), (r"spine\.006", (12, 0, 0)), (r"tail\.001", (-30, 0, 0)), *HARE_EARS, ("Bone", (-62, 0, 0)), (r"Bone\.002", (-62, 0, 0)),
+    )),
+    "hare-nap": Beast(**HARE, pose=both(
+        (r"thigh\.*", (-68, 0, 10)), (r"shin\.*", (112, 0, 0)), (r"foot\.*", (-44, 0, 0)), (r"upper_arm\.*", (58, 0, 0)), (r"forearm\.*", (-140, 0, 0)), (r"hand\.*", (64, 0, 0)),
+        (r"spine\.004", (12, 0, 0)), (r"spine\.005", (14, 0, 0)), (r"spine\.006", (6, 8, 0)), *HARE_EARS, ("Bone", (-104, 0, 0)), (r"Bone\.002", (-96, 0, 0)),
+    )),
+    "tortoise": Beast(**TORTOISE),
+    "ladybird": Beast(tris=7000),
     "meerkat": Beast(**MEERKAT, tris=7000),
     "mouse-run": Beast(**MOUSE, tris=7000, pose=both(("tail", (6, 10, 0)), ("tail3", (-4, -16, 0)), ("tail4", (0, -20, 0)), ("tail5", (0, -20, 0)))),
     "mouse-beg": Beast(**MOUSE, tris=7000, pose=BEG),

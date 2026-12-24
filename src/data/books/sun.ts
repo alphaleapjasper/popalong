@@ -48,7 +48,7 @@ export const sunBook: BookDef = {
       puppets: [
         { id: 'sun', art: 'sun-sleepy', name: 'Sleeping sun', x: -0.5, z: 0.08, h: 1.2, lift: 0.8, move: 'spin', sound: 'sun-snore', word: 'Zzz' },
         { id: 'cow', art: 'cow', name: 'Cow', x: 0.38, z: 0.42, h: 1.65, move: 'wiggle', sound: 'cow', word: 'Moo!' },
-        { id: 'dog', art: 'dog', name: 'Dog', x: -0.6, z: 0.62, h: 1.1, move: 'hop', sound: 'dog', word: 'Woof!' },
+        { id: 'dog', art: 'dog', name: 'Dog', x: -0.6, z: 0.62, h: 1.0, move: 'hop', sound: 'dog', word: 'Woof!' },
         { id: 'duck', art: 'duck', name: 'Duck', x: -0.08, z: 0.8, h: 0.85, move: 'wiggle', sound: 'duck', word: 'Quack!' },
       ],
     },

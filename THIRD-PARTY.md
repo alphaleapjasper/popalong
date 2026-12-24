@@ -44,9 +44,13 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Nivelles House 2](https://sketchfab.com/3d-models/65523e6f1e3c46d9930aa727a457cf0f), [8](https://sketchfab.com/3d-models/c833292dba6e4d41a750d03471ac52c3) and [9](https://sketchfab.com/3d-models/9a6bbcb6da704592b368e29b87cac11d) | Lost_Gecko |
 | [Troyes Shop 3](https://sketchfab.com/3d-models/f3631f00c3b949e99bf5f26b9b445edc), [4](https://sketchfab.com/3d-models/cdd17184ae804b4a9ae611c01eed1011) and [6](https://sketchfab.com/3d-models/e02bb836aa7d4bc5be71ecd1392a0d10) | Lost_Gecko |
 | [Brussels House 1](https://sketchfab.com/3d-models/b79775c5152e4d0d803d048acab1daac), [Dijon House 1](https://sketchfab.com/3d-models/4b83e5dfcef540a8b5595f925a5d66d4) and [Fagnolle Church](https://sketchfab.com/3d-models/ae5bcac872ac47f9b644e08aeb19f936) | Lost_Gecko |
-| [Lioness](https://sketchfab.com/3d-models/84d56e6cfcf247cb8fe468312f371677) | Pebegou |
+| [Lioness](https://sketchfab.com/3d-models/84d56e6cfcf247cb8fe468312f371677), who is also the lion | Pebegou |
 | [Meerkat](https://sketchfab.com/3d-models/67ac3222b7434c1490fadd933343abcb) | zawboo |
 | [Lab Mouse](https://sketchfab.com/3d-models/b8817926c0c74e43b6664a3fb0f76960) | Just8 |
+| [Animated Dog, Shiba Inu](https://sketchfab.com/3d-models/9abfce885a834399b2c3ccaed51cd474), who is also the fox, the wolf, the sheepdog and the dalmatian | quander |
+| [Rabbit](https://sketchfab.com/3d-models/ce07bc73ca66435680e227767725f3f8), who is the hare | victory_mirosya |
+| [Tortoise](https://sketchfab.com/3d-models/031b140380654dedb3b18e7cdd8c190c) | dalez92 |
+| [Ladybird](https://sketchfab.com/3d-models/9b46e54611c543f3aeeacd2580994c34) | suttonj94 |
 
 The skies, trees, grass, flowers and ground are scans and photographs from [Poly Haven](https://polyhaven.com), which gives them
 away without conditions (CC0): Golden Gate Hills, Asphalt 02, Pavement 02, Cobblestone Floor 04, Leafy Grass, Tree Small 02,

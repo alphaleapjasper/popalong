@@ -4,16 +4,24 @@ Reads studio/places/.built/<page>, writes public/places/<page>, and enters the p
 import json, math, os, sys
 import numpy as np, OpenEXR
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import gaussian_filter, gaussian_filter1d
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
 GRID = (288, 166); NEAREST = 2
+
+def horizon(x, depth, haze):
+    """What stands behind the furthest ground, column by column: distance paints everything in its colour."""
+    h, w, _ = x.shape; sky = depth >= 1500; low = np.where(sky.any(0), h - 1 - sky[::-1].argmax(0), -1); rows = np.arange(h)[:, None]
+    band = sky & (rows <= low) & (rows > low - max(4, h // 28)); share = band.sum(0).astype(np.float32); colour = np.where(band[..., None], x, 0).sum(0) / np.maximum(share, 1)[:, None]
+    wide = w * 0.05; seen = gaussian_filter1d((share > 0).astype(np.float32), wide); soft = gaussian_filter1d(colour * (share > 0)[:, None], wide, axis=0) / np.maximum(seen, 1e-3)[:, None]; k = np.clip(seen * 2, 0, 1)[:, None]
+    return soft * k * 0.85 + np.array(haze, dtype=np.float32) * (1 - k * 0.85)
 
 def grade(im, depth=None, haze_=(.74, .81, .88), mist=62.0, life=1.0, thick=0.62, clear_to=13):
     """A little more life than the camera gives: haze far away, deeper shade, warmer light."""
     x = np.asarray(im, dtype=np.float32) / 255
     if depth is not None:
         haze = gaussian_filter(((1 - np.exp(-np.maximum(np.clip(depth, 0, 140) - clear_to, 0) / mist)) * thick * (depth < 1500)).astype(np.float32), 1.2)
-        x = x * (1 - haze[..., None]) + np.array(haze_, dtype=np.float32) * haze[..., None]
+        far = np.clip((np.clip(depth, 0, 170) - 45) / 90, 0, 1) * (depth < 1500); haze = np.maximum(haze, gaussian_filter((far * far * (3 - 2 * far) * 0.62).astype(np.float32), 1.0))
+        x = x * (1 - haze[..., None]) + horizon(x, depth, haze_)[None] * haze[..., None]
     lum = (x @ np.array([.2126, .7152, .0722], dtype=np.float32))[..., None]
     x = lum + (x - lum) * (1 + 0.16 * life)
     x = np.clip(x, 0, 1); x = x + 0.5 * life * (x * x * (3 - 2 * x) - x) + 0.028 * np.sin(np.pi * x)

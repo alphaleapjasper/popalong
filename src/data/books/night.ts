@@ -30,7 +30,7 @@ export const nightBook: BookDef = {
       puppets: [
         { id: 'moon', art: 'moon', name: 'Moon', x: 0.55, z: 0.03, h: 1.15, lift: 1.2, move: 'wiggle', sound: 'moon', word: 'Hello!' },
         sleeper({ id: 'owl', art: 'owl', name: 'Owl', x: -0.42, z: 0.44, h: 1.45, sound: 'owl', word: 'Hoo-hoo' }),
-        sleeper({ id: 'fox', art: 'fox', name: 'Fox', x: 0.4, z: 0.72, h: 1.15, sound: 'fox', word: 'Night night' }),
+        sleeper({ id: 'fox', art: 'fox', name: 'Fox', x: 0.4, z: 0.72, h: 1.1, sound: 'fox', word: 'Night night' }),
       ],
     },
     {
@@ -81,7 +81,7 @@ export const nightBook: BookDef = {
         { id: 'owl', art: 'owl', name: 'Sleeping owl', x: -0.7, z: 0.3, h: 1.2, startsTapped: true, stays: true, move: 'snuggle', sound: 'chime-1', word: 'Zzz' },
         { id: 'bear', art: 'bear', name: 'Sleeping bear', x: -0.18, z: 0.5, h: 1.45, startsTapped: true, stays: true, move: 'snuggle', sound: 'chime-2', word: 'Zzz' },
         { id: 'rabbit', art: 'rabbit', name: 'Sleeping bunny', x: 0.36, z: 0.66, h: 1.0, startsTapped: true, stays: true, move: 'snuggle', sound: 'chime-3', word: 'Zzz' },
-        { id: 'fox', art: 'fox', name: 'Sleeping fox', x: 0.74, z: 0.54, h: 1.0, startsTapped: true, stays: true, move: 'snuggle', sound: 'chime-4', word: 'Zzz' },
+        { id: 'fox', art: 'fox', name: 'Sleeping fox', x: 0.74, z: 0.54, h: 1.1, startsTapped: true, stays: true, move: 'snuggle', sound: 'chime-4', word: 'Zzz' },
         { id: 'mouse', art: 'mouse', name: 'Sleeping mouse', x: -0.56, z: 0.84, h: 0.7, startsTapped: true, stays: true, move: 'snuggle', sound: 'chime-5', word: 'Zzz' },
       ],
     },

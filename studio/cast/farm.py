@@ -125,26 +125,6 @@ def horse() -> Model:
     return m
 
 
-@toy
-def dog() -> Model:
-    """A beagle."""
-    tan, white, black = coat("#a8642c", 0.02), coat("#ece2d2", 0.022), coat("#241c18", 0.02)
-    b = sitter("dog", white, high=0.5, plump=0.94, front=(0.05, 0.033), size=0.044, chest=1.05)
-    m, c = b.m, b.c
-    head(b, (0, 0.72, 0.13), 10, (0.09, 0.086, 0.096), (0.18, 0.034, 0.05, 0.036), tan, snout=white, wide=1.25, cheek=0.045, neck=((0, 0.46, 0.05), 0.09, 0.075))
-    jaw(b, (0, -0.066, 0.03), (0, -0.075, 0.137), (0.034, 0.024), white, wide=1.1, open_=22)
-    lips(b, -0.062, 0.058, 0.05, smile=0.35, split=0.03)
-    nosepad(b, (0, -0.012, 0), (0.025, 0.018, 0.017))
-    droopy(b, (0.075, 0.045, -0.01), 0.175, 0.066, coat("#7c4420", 0.018))
-    c.patch(lambda p: np.maximum(np.abs(p[:, 0]) - 0.017 - 0.03 * np.clip(b.on_head(0, 0.03, 0.09)[1] - p[:, 1], 0, 1), 0.02 - p[:, 2] + 0.1), white, on="head")
-    c.patch(lambda p: p[:, 2] + 0.045 + 0.05 * noise(p, 7, 3) - 0.12 * (p[:, 1] - 0.2), black, on=("torso", "legL", "legR"))
-    c.patch(lambda p: d_ball(p, (0, 0.5, -0.04), (0.14, 0.09, 0.12)) + 0.02 * noise(p, 9, 2), black, on="torso")
-    tail(b, [(0, 0.1, -0.22), (0.03, 0.16, -0.31), (0.05, 0.28, -0.33)], [0.027, 0.022, 0.009], [black, tan, white])
-    eyes(b, 0.045, 0.014, 0.0205, side=20, iris="#4c2c14", pupil=30, lid=tan, look=("open", "wide"))
-    m.pose("b", head=(-14, 0, 9), armR=(-64, 0, -14), earL=(0, 0, 16), earR=(0, 0, -16), tail1=(0, 0, 40))
-    return m
-
-
 def moggy(name: str, ginger: Mat, dark: Mat, cream: Mat, iris: str, nose_: Mat, small: bool = False) -> Build:
     """A tabby cat, sitting."""
     b = sitter(name, ginger, under=cream, high=0.47, plump=0.86, front=(0.042, 0.029), paw_mat=cream, size=0.038, chest=0.92)

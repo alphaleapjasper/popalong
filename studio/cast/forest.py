@@ -19,19 +19,6 @@ def foxy(b: Build, red: Mat, dark: Mat, white: Mat, look: tuple[str, str], open_
     eyes(b, 0.041, 0.012, 0.0195, side=20, iris="#a8681c", pupil=24, ring=64, lid=red, look=look)
 
 
-@toy
-def fox() -> Model:
-    red, dark = coat("#b8561e", 0.04), coat("#2a1c18", 0.02)
-    b = sitter("fox", red, under=CREAM, high=0.47, plump=0.88, front=(0.042, 0.027), paw_mat=dark, size=0.036)
-    m = b.m
-    for s, t in LR:
-        m.clays[1 if s > 0 else 2].patch(lambda p: p[:, 1] - 0.19 - 0.02 * noise(p, 16, 2), dark)
-    foxy(b, red, dark, CREAM, ("open", "shut"), 0)
-    tail(b, [(0, 0.08, -0.2), (0.17, 0.09, -0.28), (0.32, 0.1, -0.14), (0.31, 0.11, 0.06)], [0.032, 0.056, 0.062, 0.02], [coat("#b8561e", 0.07)] * 3 + [coat("#e8dcc6", 0.07)])
-    curl(m, drop=0.42)
-    return m
-
-
 def bunny(name: str, fur_: Mat, belly: Mat, look: tuple[str, str], *, iris: str = "#4c3018", high: float = 0.4) -> Build:
     b = sitter(name, fur_, under=belly, high=high, plump=0.98, front=(0.036, 0.025), size=0.032, haunch=1.18, chest=0.9)
     bunny_head(b, fur_, belly, look, (0, high + 0.165, 0.115), ((0, high - 0.02, 0.04), 0.076, 0.062), iris=iris)

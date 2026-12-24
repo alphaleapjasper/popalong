@@ -255,6 +255,9 @@ class Spot:
         while done < n and tries < n * 12:
             tries += 1; x, z = r.uniform(x0, x1), r.uniform(z0, z1)
             if clear and clear(x, z): continue
+            # Nothing tall stands on the book, or between it and the reader.
+            high = tall[1] if isinstance(tall, tuple) else tall
+            if high > 0.45 and abs(x) < 3.3 + min(high, 2) * 0.35 and -2.1 - min(high, 1.5) * 0.3 < z < 4.8: continue
             self.put(r.choice(things), x, z, tall=r.uniform(*tall) if isinstance(tall, tuple) else tall, turn=r.uniform(0, 360), sink=sink, **kw); done += 1
     def turf(self, things, many, tall=1.0, x0=-9, x1=9, z0=-9, z1=8, cell=0.5, thin=None, seed=1, page=0.55, lean=10, tint=(1, 1, 1), kinds=5, through=0.4, front=2.35):
         """Grass and small plants everywhere, but not in `front` of the book, where tall ones would hide it. `thin(x, z)` says how much of it grows at a place, from 0 to 1. On the page it is shorter."""

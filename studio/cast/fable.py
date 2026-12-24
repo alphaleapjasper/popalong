@@ -14,158 +14,112 @@ GRAPE = Mat("#4c2c50", rough=0.3, fuzz=0.35)
 # --- the hare and the tortoise -------------------------------------------------------------------
 
 
-def _hare(name: str, look: tuple[str, str], flying: bool = False) -> Build:
-    """A brown hare: rangier than a rabbit, with amber eyes and black tips to its ears."""
-    fur_, belly = coat("#8c6238", 0.03), coat("#dccdb0", 0.03)
-    b = upright(name, fur_, under=belly, head_y=0.77, plump=0.92, shoulders=0.082, arm_r=(0.031, 0.021), leg_r=(0.062, 0.025), size=0.03, foot_size=0.034, foot_long=2.3)
-    bunny_head(b, fur_, belly, look, (0, 0.765, 0.03), ((0, 0.6, 0.0), 0.066, 0.05), iris="#b07420", ear_long=0.29, down=6, big=0.98, tip=coat("#1c1614", 0.016))
-    m = b.m
-    t = m.bone("tail1", (0, 0.38, -0.1), "body")
-    b.c.ball(t, (0, 0.395, -0.115), (0.026, 0.04, 0.026), wool("#e8e0d0", 0.03), k=0.012)
-    scarf(m, 0.655, 0.066, WOOLLEN, 0.004, flying=flying)
-    return b
+HARE_BONES = [
+    ("body", ""), ("torso", r"rootJoint|spine_|spine\.00[123]|belly|pelvis"), ("neck", r"spine\.00[45]|Breast"), ("neck.head", r"spine\.006|face"), ("head.earR", r"^Bone(_|\.001)"), ("head.earL", r"^Bone\.00[23]"),
+    ("armL", r"(shoulder|upper_arm)\.L"), ("armL.elbowL", r"(forearm|hand|f_toe)\.L"), ("armR", r"(shoulder|upper_arm)\.R"), ("armR.elbowR", r"(forearm|hand|f_toe)\.R"),
+    ("legL", r"thigh\.L"), ("legL.kneeL", r"(shin|foot|r_toe)\.L"), ("legR", r"thigh\.R"), ("legR.kneeR", r"(shin|foot|r_toe)\.R"), ("tail1", "tail"),
+]
+
+
+def _hare(name: str, found: str, looks: tuple[str, str], yaw: float) -> tuple[Model, Pelt]:
+    """A brown hare, after the rabbit by victory_mirosya: amber eyes, and black tips to its ears."""
+    m = Model(name, yaw=yaw)
+    p = pelt(m, found, HARE_BONES, coat("#8c6a42", 0.022), pivots={"armL": r"upper_arm\.L", "armR": r"upper_arm\.R", "torso": r"spine\.002", "neck": r"spine\.005"})
+    p.v = p.v.copy()
+    grain = noise(p.v, 26, 3)
+    ears = p.pull(r"^Bone")
+    under = smooth(_below(p, r"spine\.005", "spine_"), 0.05, 0.75) * (1 - ears)
+    back = np.array(Mat("#7c5a34").rgb) * (0.88 + 0.5 * grain)[:, None]
+    p.rgb = np.clip(back, 0, 1).astype(F)
+    p.tint(smooth(grain, 0.05, 0.35), "#3c2a1a", 0.55).tint(p.pull(r"spine\.00[45]|shoulder|upper_arm"), "#a06c38", 0.5)
+    p.tint(under, "#e6dccc", 0.96).tint(p.pull("forearm|hand|f_toe|shin|foot|r_toe"), "#a87c4c", 0.6)
+    face = p.pull(r"spine\.006|face")
+    nose = p.v[face > 0.5][p.v[face > 0.5][:, 2].argmax()]
+    p.tint(np.clip(1 - np.linalg.norm(p.v - nose, axis=1) / 0.11, 0, 1) * (p.v[:, 1] < nose[1] + 0.012), "#e0d2bc", 0.8)
+    for x, y, z, r in p.eyes:  # A pale ring round each eye.
+        p.tint(smooth(-np.linalg.norm(p.v - vec((x, y, z)), axis=1), -r * 2.4, -r * 1.2), "#d8c09a", 0.75)
+    # Ears: pale inside, black at the tips.
+    for bone, tip in ((r"^Bone(_|$)", r"^Bone\.001"), (r"^Bone\.002", r"^Bone\.003")):
+        a, b = p.at(bone), p.at(tip)
+        far = (p.v - a) @ (b - a) / ((b - a) @ (b - a))
+        mine = p.pull(bone + "|" + tip)
+        p.tint(mine * smooth(far, 1.55, 1.75), "#17110d")
+        p.tint(mine * (p.n[:, 2] > 0.3) * (far > 0.15) * (far < 1.7), "#c49a84", 0.8)
+    p.long *= (1 - 0.72 * ears) * (1 - 0.5 * face) * (1 - 0.45 * p.pull("hand|f_toe|foot|r_toe|forearm"))
+    p.tint(p.pull("tail") * (_below(p, r"spine\.005", "spine_") > -0.1), "#efe8da").tint(p.pull("tail") * (_below(p, r"spine\.005", "spine_") <= -0.1), "#1c1612")
+    p.long += p.pull("tail") * 0.02
+    p.bare(np.linalg.norm(p.v - nose, axis=1) < 0.014, Mat("#ffffff", rough=0.4, fuzz=0.1, stuff="leather"))
+    p.tint(np.linalg.norm(p.v - nose, axis=1) < 0.014, "#7c4c40")
+    look(m, p, iris="#b87a24", pupil=30, ring=74, size=1.0, side=72, up=8, deep=0.1, lid=Mat("#7c5c3a", rough=0.7, fuzz=0.2, stuff="skin"), looks=looks)
+    hair = Mat("#e8e0d4", rough=0.4, fuzz=0)
+    r = np.random.default_rng(5)
+    for q in (1, -1):
+        for i in range(7):
+            a = nose + vec((q * 0.026, -0.006 - 0.005 * (i % 3), -0.03 - 0.005 * i))
+            b = a + unit(vec((q, r.uniform(-0.4, 0.3), r.uniform(-0.3, 0.35)))) * r.uniform(0.09, 0.15)
+            m.solid("head", hair, rod([a, (a + b) / 2 + vec((0, 0.008, 0)), b], [0.0012, 0.0008, 0.0003], 4, 6))
+    m.traits["quad"] = 1
+    return m, p
 
 
 @toy
 def hare_ready() -> Model:
-    b = _hare("hare-ready", ("open", "wide"))
-    b.m.pose("a", armL=(-20, 0, -34), armR=(-20, 0, 34))
-    b.m.pose("b", armL=(0, 0, 88), armR=(0, 0, -88), legL=(-34, 0, 0), legR=(24, 0, 0), head=(-10, 0, 6))
-    return b.m
+    m, _ = _hare("hare-ready", "hare-sit", ("open", "wide"), 34)
+    m.pose("b", neck=(-6, 0, 0), head=(-6, 8, 0), armL=(-26, 0, 0), armR=(-14, 0, 0), earL=(-14, 0, 0), earR=(10, 0, 0))
+    return m
 
 
 @toy
 def hare_run() -> Model:
-    b = _hare("hare-run", ("open", "wide"), flying=True)
-    m = b.m
-    m.yaw = 62
-    m.pose("a", body=(26, 0, 0), head=(-20, 0, 0), legL=(-52, 0, 0), legR=(46, 0, 0), armL=(52, 0, 20), armR=(-62, 0, -12), earL=(-34, 0, 0), earR=(-34, 0, 0))
-    m.pose("b", body=dict(r=(48, 0, 0), t=(0, 0.06, 0)), head=(-40, 0, 0), legL=(48, 0, 0), legR=(66, 0, 0), armL=(-108, 0, 0), armR=(-96, 0, 0), earL=(-52, 0, 0), earR=(-52, 0, 0))
+    m, _ = _hare("hare-run", "hare-run", ("open", "wide"), 60)
+    m.pose("a", body=dict(t=(0, 0.05, 0)))
+    m.pose("b", body=dict(r=(-8, 0, 0), t=(0, 0.12, 0)), armL=(30, 0, 0), armR=(22, 0, 0), legL=(-40, 0, 0), legR=(-34, 0, 0), earL=(-12, 0, 0), earR=(-12, 0, 0))
     m.traits["runs"] = 1
     return m
 
 
 @toy
 def hare_nap() -> Model:
-    b = _hare("hare-nap", ("shut", "shut"))
-    m = b.m
-    m.yaw = 0
-    nap = dict(armL=(0, 0, 88), armR=(0, 0, -8), legL=(-10, 0, 14), legR=(-26, 0, -4), earL=(0, 0, -30), earR=(-20, 0, 8))
-    for which, turn_ in (("a", 0), ("b", -7)):
-        # Flat on his back in the grass, head to the left, one ankle over the other.
-        m.pose(which, body=dict(r=(-16, 0, 74), t=(0.24, -0.21, 0.0)), head=(6, 0, 10 + turn_), **nap)
-    m.pose("b", torso=dict(s=(1.08, 1.0, 1.16)))
-    r = np.random.default_rng(3)
-    for i, mat in enumerate((leafy("#6d8a3a"), leafy("#86a04a"), leafy("#a89c5c"))):
-        spots = scatter(70, 0.56, 0.2, i, -0.01)
-        m.solid("root", mat, blades(spots, r.uniform(0.07, 0.2, 70), 0.0055, 0.5, i, 3))
+    m, _ = _hare("hare-nap", "hare-nap", ("shut", "shut"), 48)
+    m.pose("b", torso=dict(s=(1.05, 1.05, 1.0)), head=(3, 0, 4))
     return m
 
 
 @toy
 def hare_late() -> Model:
-    b = _hare("hare-late", ("worry", "worry"))
-    m = b.m
-    m.pose("a", body=(14, 0, 0), head=(10, 0, -6), armL=(-20, 0, 6), armR=(-20, 0, -6), earL=(24, 0, -44), earR=(16, 0, 34))
-    m.pose("b", armL=(-104, 0, -34), armR=(-104, 0, 34), head=(-6, 0, 4))
-    sweat = m.bone("sweat", (0.12, 0.82, 0.08), "head")
-    drops(m, sweat, [(0.115, 0.86, 0.05), (0.13, 0.79, 0.06)], 0.0085)
-    m.only("a", sweat)
+    m, _ = _hare("hare-late", "hare-sit", ("worry", "worry"), -30)
+    m.pose("a", neck=(10, 0, 0), head=(12, 0, -4), earL=(-46, 0, -20), earR=(-40, 0, 20))
+    m.pose("b", neck=(4, 0, 0), head=(-6, 0, 4), armL=(-20, 0, 0), armR=(-20, 0, 0), earL=(-60, 0, -14), earR=(-60, 0, 14))
     return m
 
 
-def _shell(m: Model, bone: str, at: Vec, size: Vec, way: np.ndarray, detail: int = 130) -> None:
-    """A tortoise's shell: a high dome of horny plates, each with a ring for every summer."""
-    c = m.clay(k=0.006, detail=detail, tris=9000, joint=0.01)
-    c.exact = False
-    horn_ = Mat("#6c5430", rough=0.36, fuzz=0, stuff="leather")
-    p0, (w, h, d) = vec(at), size
-    centres = [(0, 1, 0)] + [(math.sin(a) * 0.62, 0.78, math.cos(a) * 0.62) for a in np.arange(5) * 1.2566 + 0.63] + [(math.sin(a) * 0.93, 0.36, math.cos(a) * 0.93) for a in np.arange(10) * 0.6283 + 0.31]
-    centres_ = unit(np.asarray(centres))
-
-    def local(p: np.ndarray) -> np.ndarray:
-        return ((p - p0) @ way) / vec(size)
-
-    def plates(p: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        q = unit(local(p))
-        near = np.sort(np.arccos(np.clip(q @ centres_.T, -1, 1)), axis=1)
-        return near[:, 0], near[:, 1] - near[:, 0]
-
-    def dome(p: np.ndarray) -> np.ndarray:
-        q = local(p)
-        r = np.linalg.norm(q, axis=1)
-        mid, gap = plates(p)
-        lift = 0.055 * np.clip(1 - mid / 0.62, 0, 1) + 0.03 * np.clip(gap / 0.12, 0, 1) - 0.012 * np.abs(np.sin(mid * 34)) * np.clip(gap / 0.1, 0, 1)
-        return (r - 1 - lift + 0.05) * min(size) * 0.8
-
-    reach = max(size) * 1.25
-    c._add([(bone, horn_, dome)], None, p0 - reach, p0 + reach)
-    c.cut(lambda p: ((p - p0) @ way)[:, 1] + h * 0.02, 0.006)
-    c.patch(lambda p: 0.11 - plates(p)[1] - 0.0 + 0.03 * noise(p, 16, 3), Mat("#2c2014", rough=0.42, fuzz=0, stuff="leather"))
-    c.patch(lambda p: plates(p)[0] - 0.13 + 0.05 * noise(p, 14, 5), Mat("#a8843c", rough=0.36, fuzz=0, stuff="leather"))
-    rim = m.clay(k=0.01, detail=90, tris=2400, joint=0.01)
-    for i in range(24):
-        a = i * 2 * math.pi / 24
-        e = p0 + way @ (vec((math.sin(a) * w * 0.99, h * 0.03, math.cos(a) * d * 0.99)))
-        rim.ball(bone, tuple(e), (w * 0.135, h * 0.105, d * 0.135), Mat("#7c6034" if i % 2 else "#5c4628", rough=0.4, fuzz=0, stuff="leather"), tuple(angles(way)))
-    rim.disc(bone, tuple(p0 + way @ vec((0, -h * 0.04, 0))), max(w, d) * 0.94, h * 0.06, h * 0.05, Mat("#a88c54", rough=0.5, fuzz=0, stuff="leather"), rot=tuple(angles(way)))
-
-
-def _tortoise(name: str, standing: bool, look: tuple[str, str]) -> Build:
-    skin = Mat("#7c7456", rough=0.6, fuzz=0, stuff="scales")
-    if standing:
-        b = upright(name, skin, under=Mat("#a8905c", rough=0.5, fuzz=0, stuff="leather"), plump=1.42, head_y=0.76, shoulders=0.12, arm_r=(0.046, 0.04), leg_r=(0.056, 0.05), size=0.044, foot_size=0.05, foot_long=1.1, hips=1.05)
-        m, c = b.m, b.c
-        _shell(m, "body", (0, 0.5, -0.06), (0.2, 0.19, 0.25), turn((-90, 0, 0)))
-        at, neck, down = (0, 0.79, 0.07), ((0, 0.6, 0.0), 0.06, 0.05), 8
-    else:
-        b = quad(name, skin, high=0.3, long=0.19, chest=(0.16, 0.11, 0.13), rump=(0.16, 0.11, 0.13), stance=(1.05, 1.05), front=(0.075, 0.062, 0.056, 0.052), back=(0.078, 0.064, 0.056, 0.052), foot="round", size=0.062, yaw=52, neck_at=(0, 0.24, 0.26))
-        m, c = b.m, b.c
-        for t in ("FL", "FR", "BL", "BR"):
-            x, _, z = m.bones[f"leg{t}"].at
-            for i in (-1.2, -0.4, 0.4, 1.2):
-                p = vec((x * 1.05 + i * 0.024, 0.02, z + 0.062))
-                m.solid(f"leg{t}", CLAW, rod([p, p + vec((0, -0.01, 0.022))], [0.01, 0.0025], 7, 3))
-        _shell(m, "torso", (0, 0.2, -0.02), (0.285, 0.29, 0.345), np.eye(3, dtype=F))
-        t_ = m.bone("tail1", (0, 0.16, -0.32), "body")
-        c.limb(t_, (0, 0.16, -0.28), (0, 0.09, -0.4), 0.034, 0.008, skin, k=0.03)
-        at, neck, down = (0, 0.42, 0.46), ((0, 0.22, 0.24), 0.07, 0.05), 10
-    head(b, at, down, (0.068, 0.06, 0.078), (0.108, 0.012, 0.05, 0.036), skin, wide=1.12, neck=neck, k=0.035)
-    c.weather(0.0045, 20, 4, 3, True)
-    lips(b, -0.022, 0.066, -0.01, smile=0.16, mat=Mat("#2c281c", rough=0.5, fuzz=0), thick=0.0034)
-    c.patch(lambda p: d_ball(p, tuple(b.on_head(0, -0.01, 0.105)), (0.05, 0.034, 0.03)), Mat("#5c5234", rough=0.4, fuzz=0, stuff="leather"), on="head")
-    for s in (-1, 1):
-        p, n = c.hit(b.on_head(s * 0.0115, 0.006, 0.8), -(b.tilt @ vec((0, 0, 1))))
-        m.solid("head", Mat("#1c180c", rough=0.5, fuzz=0), sphere((0.0036, 0.0036, 0.002), 7).moved(p, facing(n)))
-    eyes(b, 0.02, 0.008, 0.0195, side=52, iris="#5c3c1c", pupil=32, lid=skin, look=look)
-    cap = fabric("#34568c")
-    hat = m.clay(k=0.012, detail=90, tris=2600, joint=0.01)
-    hat.ball("head", tuple(b.on_head(0, 0.042, -0.018)), (0.076, 0.056, 0.08), cap, (down, 0, 0))
-    hat.disc("head", tuple(b.on_head(0, 0.062, 0.052)), 0.05, 0.0045, 0.004, cap, rot=(down + 10, 0, 0), k=0.014)
-    to = np.linalg.inv(b.tilt)
-    hat.cut(lambda p: ((p - b.skull) @ to.T)[:, 1] - 0.053 + 0.05 * ((p - b.skull) @ to.T)[:, 2], 0.003)
-    hat.bumps.append(lambda p: 0.0012 * np.cos(np.arctan2(p[:, 0], ((p - b.skull) @ to.T)[:, 2]) * 8) ** 12 * -1)
-    m.solid("head", cap, sphere(0.0085, 10).moved(b.on_head(0, 0.099, -0.018)))
-    return b
+def _tortoise(name: str, looks: tuple[str, str], yaw: float) -> tuple[Model, Pelt]:
+    """A giant tortoise, after the one by dalez92."""
+    m = Model(name, yaw=yaw)
+    groups = [("body", ""), ("torso", "shell"), ("neck", "neck"), ("neck.head", "head"), ("legFL", "armL"), ("legFR", "armR"), ("legBL", "legL"), ("legBR", "legR")]
+    p = pelt(m, "tortoise", groups, Mat("#7c7456", rough=0.7, fuzz=0, stuff="scales"))
+    p.grade((2.5, 2.35, 2.0), 0.92)
+    shell = p.pull("shell") > 0.6
+    p.bare(shell & (p.v[:, 1] > 0.3), Mat("#ffffff", rough=0.46, fuzz=0, stuff="leather"))
+    # Every plate is paler in the middle, where the oldest horn is.
+    p.tint(shell * smooth(noise(p.v, 5, 3), -0.1, 0.4), "#8a7448", 0.35)
+    look(m, p, iris="#241810", white="#1a120c", pupil=44, ring=80, size=1.0, side=62, up=6, lid=Mat("#4c4436", rough=0.6, fuzz=0, stuff="skin"), looks=looks)
+    m.traits["quad"] = 1
+    return m, p
 
 
 @toy
 def tortoise_ready() -> Model:
-    b = _tortoise("tortoise-ready", False, ("open", "wide"))
-    b.m.yaw = 40
-    b.m.pose("b", head=(-10, 0, 8), legFL=dict(r=(-80, 24, 0), t=(0, 0.02, 0.04)))
-    return b.m
+    m, _ = _tortoise("tortoise-ready", ("open", "wide"), 40)
+    m.pose("b", neck=(-10, 0, 0), head=(-6, 0, 6), legFL=(-16, 0, 0))
+    return m
 
 
 @toy
 def tortoise_walk() -> Model:
-    b = _tortoise("tortoise-walk", False, ("open", "soft"))
-    m = b.m
-    m.pose("a", legFL=(-20, 0, 0), legBR=(-18, 0, 0), legFR=(16, 0, 0), legBL=(16, 0, 0))
-    m.pose("b", legFL=(20, 0, 0), legBR=(20, 0, 0), legFR=(-24, 0, 0), legBL=(-22, 0, 0), head=dict(t=(0, 0.0, 0.05), r=(6, 0, 0)))
-    sweat = m.bone("sweat", (0, 0.5, 0.45), "head")
-    drops(m, sweat, [(0.095, 0.47, 0.44), (0.105, 0.41, 0.42)], 0.009)
-    m.only("b", sweat)
+    m, _ = _tortoise("tortoise-walk", ("open", "soft"), 52)
+    m.pose("a", legFL=(-12, 0, 0), legBR=(-10, 0, 0), legFR=(10, 0, 0), legBL=(8, 0, 0))
+    m.pose("b", legFL=(12, 0, 0), legBR=(10, 0, 0), legFR=(-14, 0, 0), legBL=(-10, 0, 0), neck=(6, 0, 0))
     m.traits["walks"] = 1
     return m
 
@@ -179,12 +133,10 @@ def trophy(m: Model, bone: str, at: Vec, size: float) -> None:
 
 @toy
 def tortoise_win() -> Model:
-    b = _tortoise("tortoise-win", True, ("open", "wide"))
-    m = b.m
-    cup = m.bone("cup", (0.18, 0.33, 0.06), "armL")
-    trophy(m, cup, (0.21, 0.27, 0.1), 0.19)
-    m.pose("a", armL=(-40, 0, -14))
-    m.pose("b", armL=(0, 0, 88), cup=(0, 0, -88), armR=(0, 0, -88), head=(-10, 0, 6), legR=(-22, 0, 0))
+    m, _ = _tortoise("tortoise-win", ("open", "soft"), 36)
+    cup = m.bone("cup", (0.62, 0, 0.75), "root")
+    trophy(m, cup, (0.62, 0.0, 0.75), 0.42)
+    m.pose("b", neck=(-14, 0, 0), head=(-8, 0, 6))
     m.traits["glints"] = 1
     return m
 
@@ -234,39 +186,18 @@ def hedgehog_cheer() -> Model:
 
 @toy
 def ladybird() -> Model:
+    """After the ladybird by suttonj94."""
     m = Model("ladybird", yaw=34)
-    body = m.bone("body", (0, 0.2, 0))
-    torso = m.bone("torso", (0, 0.2, 0), body)
-    m.bone("head", (0, 0.26, 0.24), body)
-    red, black, white = Mat("#a8200f", rough=0.13, fuzz=0, stuff="plain"), Mat("#14100e", rough=0.22, fuzz=0, stuff="plain"), Mat("#e4dcc8", rough=0.24, fuzz=0)
-    c = m.clay(k=0.03, detail=110, tris=4200)
-    c.ball(torso, (0, 0.2, -0.06), (0.25, 0.1, 0.3), black)
-    c.ball(torso, (0, 0.27, 0.2), (0.17, 0.12, 0.1), black, k=0.03)
-    c.ball("head", (0, 0.23, 0.31), (0.1, 0.075, 0.07), black, k=0.012)
-    for s in (-1, 1):
-        c.spot((s * 0.13, 0.32, 0.23), (0.05, 0.05, 0.06), white, on=torso)
-        c.spot((s * 0.045, 0.26, 0.37), (0.02, 0.014, 0.03), white, on="head")
+    p = pelt(m, "ladybird", [("body", ""), ("torso", "case"), ("head", "front"), ("wingL", "left"), ("wingR", "right")], Mat("#ffffff", rough=0.16, fuzz=0, stuff="plain"), bones={"case": (0, 0.4, 0), "front": (0, 0.5, 0.45), "left": (0.05, 0.86, 0.2), "right": (-0.05, 0.86, 0.2)})
+    # The red cases over its wings, down to the edge where they meet the body.
+    shell = (p.v[:, 2] < 0.2) & (p.v[:, 1] > 0.33 + 0.12 * np.clip(-p.v[:, 2] - 0.6, 0, 1)) & (np.abs(p.v[:, 0]) < 0.66)
+    p.belong("case", ~shell).belong("front", ~shell & (p.v[:, 2] > 0.42) & (np.abs(p.v[:, 0]) < 0.36)).belong("left", shell & (p.v[:, 0] >= 0)).belong("right", shell & (p.v[:, 0] < 0))
+    p.grade((1.0, 0.84, 0.72), 1.25)
     for s, t in LR:
-        w = m.bone(f"wing{t}", (s * 0.05, 0.42, 0.13), body)
-        case = m.clay(k=0.004, detail=110, tris=4600, joint=0.004)
-        case.ball(w, (0, 0.21, -0.07), (0.305, 0.27, 0.33), red)
-        case.cut(lambda p, s=s: s * p[:, 0] - 0.002, 0.004)
-        case.cut(lambda p: p[:, 1] - 0.165, 0.006)
-        case.cut(lambda p: d_ball(p, (0, 0.2, -0.07), (0.285, 0.255, 0.31)), 0.003)
-        case.cut(lambda p: 0.19 - p[:, 2] + 0.5 * np.clip(np.abs(p[:, 0]) - 0.1, 0, 1), 0.006)
-        for x, y, z, q in ((0.15, 0.44, 0.02, 0.05), (0.09, 0.47, -0.17, 0.052), (0.24, 0.32, -0.08, 0.052), (0.13, 0.36, -0.29, 0.044)):
-            case.spot((s * x, y, z), (q, q, q), black, on=w)
-        case.spot((0, 0.47, 0.13), (0.045, 0.06, 0.05), black, on=w)
-        under = m.bone(f"fly{t}", (s * 0.05, 0.38, 0.05), body)
-        _membrane(m, under, (s * 0.05, 0.38, 0.05), s, 0.42, 0.15, -0.35)
+        under = m.bone(f"fly{t}", (s * 0.08, 0.7, 0.1), "body")
+        _membrane(m, under, (s * 0.08, 0.7, 0.1), s, 1.0, 0.36, -0.35)
         m.only("b", under)
         m.pose("b", **{f"wing{t}": (0, s * -52, s * 26)})
-        for i in range(3):
-            g = m.bone(f"leg{'FMB'[i]}{t}", (s * 0.16, 0.14, 0.12 - i * 0.15), body)
-            m.solid(g, black, rod([(s * 0.14, 0.15, 0.12 - i * 0.15), (s * 0.29, 0.14, 0.15 - i * 0.18), (s * 0.33, 0.01, 0.16 - i * 0.2), (s * 0.36, 0.006, 0.18 - i * 0.2)], [0.0155, 0.013, 0.007, 0.004], 8, 14))
-        m.solid("head", black, rod([(s * 0.05, 0.25, 0.36), (s * 0.09, 0.29, 0.42), (s * 0.13, 0.28, 0.45)], [0.0062, 0.0055, 0.0115], 8, 10))
-        m.solid("head", Mat("#0c0a08", rough=0.08, fuzz=0), sphere((0.022, 0.026, 0.026), 16).moved((s * 0.082, 0.25, 0.345)))
-        m.solid("head", GLINT, sphere(0.0036, 6).moved((s * 0.082 - 0.006, 0.264, 0.367)))
     m.traits["flutters"] = 12
     return m
 
@@ -385,63 +316,9 @@ def _vest_fox(name: str, look: tuple[str, str], open_: float = 22, shut: float =
     return b
 
 
-@toy
-def fox_hungry() -> Model:
-    b = _vest_fox("fox-hungry", ("open", "wide"))
-    b.m.pose("a", head=(-14, 0, 6), armL=(-46, 0, -48), armR=(-46, 0, 48))
-    b.m.pose("b", head=(-6, 0, -6), armL=(-66, 0, -56), armR=(0, 0, -34))
-    return b.m
-
-
-@toy
-def fox_jump() -> Model:
-    b = _vest_fox("fox-jump", ("open", "wide"))
-    b.m.pose("a", body=dict(r=(8, 0, 0), t=(0, -0.035, 0)), legL=(-24, 0, 6), legR=(-24, 0, -6), armL=(44, 0, 18), armR=(44, 0, -18), head=(-26, 0, 0))
-    b.m.pose("b", body=dict(t=(0, 0.1, 0), s=(0.97, 1.05, 0.97)), armL=(0, 0, 88), armR=(0, 0, -88), legL=(28, 0, 8), legR=(8, 0, -8), head=(-18, 0, 0), tail1=(-30, 0, 0))
-    return b.m
-
-
 def tin_star(m: Model, bone: str, at: Vec, r: float, mat: Mat, rot: Vec = (0, 0, 0)) -> None:
     c = m.clay(k=0.002, detail=44, tris=320, joint=0.01)
     c.slab(bone, at, star(5, r, r * 0.44), r * 0.05, mat, rot, soft=r * 0.04, puff=0.12)
-
-
-@toy
-def fox_fall() -> Model:
-    b = _vest_fox("fox-fall", ("worry", "shut"), 20, 14)
-    m = b.m
-    m.pose("a", body=dict(r=(-10, 0, -12), t=(0, 0.08, 0)), armL=(0, 0, 96), armR=(0, 0, -96), legL=(-40, 0, 12), legR=(20, 0, -10), head=(-6, 0, -8))
-    m.pose("b", body=dict(t=(0, -0.26, 0)), legL=(-86, 22, 0), legR=(-86, -22, 0), armL=(-24, 0, 10), armR=(0, 0, -148), head=(8, 0, 10))
-    stars_ = m.bone("spinstars", (0, 0.96, 0.02), "head")
-    for i in range(4):
-        a = i * math.pi / 2
-        tin_star(m, stars_, (math.sin(a) * 0.15, 0.95, math.cos(a) * 0.13), 0.028, Mat("#f0c860", rough=0.3, glow=0.6, fuzz=0), (0, math.degrees(a), 0))
-    m.traits["spinstars"] = "y"
-    m.only("b", stars_)
-    return m
-
-
-@toy
-def fox_cross() -> Model:
-    b = _vest_fox("fox-cross", ("cross", "shut"), 0)
-    for which in "ab":
-        b.m.pose(which, armL=(-70, 0, -62), armR=(-60, 0, 62))
-    b.m.pose("a", head=(6, 0, 0))
-    b.m.pose("b", head=(-22, 34, 0), body=(0, 12, 0))
-    return b.m
-
-
-@toy
-def fox_happy() -> Model:
-    b = _vest_fox("fox-happy", ("open", "soft"), 12, 14)
-    m = b.m
-    bunch = m.bone("bunch", (0, 0.52, 0.16), "body")
-    cluster(m, (0, 0.55, 0.17), 0.13, 0.0165, GRAPE, 3, bunch)
-    _leaf_on(m, bunch, (0, 0.575, 0.17), (0.7, 0.4, 0.5), 0.08, 0.034)
-    m.only("b", bunch)
-    m.pose("a", armL=(0, 0, 78), armR=(0, 0, -18))
-    m.pose("b", armL=(-86, 0, -40), armR=(-86, 0, 40), head=(4, 0, 6))
-    return m
 
 
 @toy
@@ -688,9 +565,9 @@ def _grey_mouse(name: str, found: str, looks: tuple[str, str], yaw: float, scale
     return m, p
 
 
-def _below(p: Pelt) -> np.ndarray:
+def _below(p: Pelt, front: str = "neck", back: str = "hips") -> np.ndarray:
     """How much of each point faces the ground when the animal is on all fours, from -1 to 1."""
-    spine = p.at("neck") - p.at("hips")
+    spine = p.at(front) - p.at(back)
     down = np.cross(unit(spine), vec((1, 0, 0)))
     down = down if down[1] < 0 or spine[1] > abs(spine[2]) else -down
     if spine[1] > abs(spine[2]):  # Sitting up, its belly faces forwards.
@@ -778,92 +655,3 @@ def meerkat() -> Model:
 # --- the wolf, and the dogs ----------------------------------------------------------------------
 
 
-@toy
-def wolf() -> Model:
-    grey, pale, dark = coat("#6c6862", 0.05), coat("#cfc6b8", 0.05), coat("#34302e", 0.055)
-    b = quad("wolf", grey, high=0.62, long=0.235, chest=(0.115, 0.15, 0.135), rump=(0.11, 0.13, 0.14), waist=0.08, stance=(0.58, 0.62), front=(0.06, 0.04, 0.026, 0.024), back=(0.082, 0.044, 0.025, 0.023), size=0.038, yaw=42)
-    m, c = b.m, b.c
-    head(b, (0, 0.74, 0.42), 12, (0.09, 0.08, 0.1), (0.212, 0.036, 0.05, 0.028), grey, wide=1.18, cheek=0.045, brow=0.018, neck=((0, 0.52, 0.22), 0.115, 0.095), k=0.04)
-    jaw(b, (0, -0.058, 0.035), (0, -0.066, 0.17), (0.032, 0.0195), pale, open_=20, teeth=0.02)
-    fangs(b, 0.02, -0.055, 0.186, 0.024)
-    lips(b, -0.056, 0.044, 0.06, smile=0.3)
-    nosepad(b, (0, -0.018, 0), (0.0215, 0.016, 0.016))
-    to = np.linalg.inv(b.tilt)
-    q = lambda p: (p - b.skull) @ to.T  # noqa: E731
-    c.patch(lambda p: np.maximum(q(p)[:, 1] + 0.03 + 0.16 * np.clip(q(p)[:, 2], 0, 1) - 0.22 * np.abs(p[:, 0]) + 0.008 * noise(p, 26, 2), -0.03 - q(p)[:, 2]), pale, on="head")
-    c.patch(lambda p: p[:, 1] - 0.42 - 0.05 * noise(p, 7, 3), pale, on="torso")
-    c.patch(lambda p: 0.55 - p[:, 1] + 0.05 * noise(p, 8, 5) - 0.0 * p[:, 2] + 0.5 * np.abs(p[:, 0]), dark, on="torso")
-    for t in ("FL", "FR", "BL", "BR"):
-        c.patch(lambda p: p[:, 1] - 0.2 - 0.03 * noise(p, 12, 2), pale, on=f"leg{t}")
-    ear(b, (0.052, 0.056, -0.02), 0.1, 0.042, grey, coat("#b0a494", 0.02), shape="pointed", tilt=13, turn_=18, lean=-4, cup=0.9, tip=dark, hair=0.6)
-    tail(b, [(0, 0.55, -0.34), (0, 0.42, -0.46), (0, 0.24, -0.5), (0, 0.14, -0.48)], [0.032, 0.046, 0.044, 0.014], [coat("#6c6862", 0.08), coat("#6c6862", 0.08), dark])
-    c.trim((0, 0.55, 0.26), 0.12, 1.7, 0.1)
-    eyes(b, 0.044, 0.016, 0.0185, side=22, iris="#c8962c", pupil=20, ring=64, lid=grey, look=("cross", "shut"))
-    m.pose("a", head=dict(t=(0, -0.06, 0.02), r=(6, 0, 0)), body=(3, 0, 0))
-    m.pose("b", body=dict(r=(-14, 0, 0), t=(0, 0.02, 0)), head=(-52, 0, 0), legBL=(12, 0, 0), legBR=(12, 0, 0), legFL=(14, 0, 0), legFR=(14, 0, 0), tail1=(24, 0, 0))
-    return m
-
-
-@toy
-def sheepdog() -> Model:
-    white, black = coat("#e8e2d6", 0.055), coat("#201c1c", 0.055)
-    b = sitter("sheepdog", white, high=0.5, plump=0.98, front=(0.046, 0.032), size=0.043, chest=1.1)
-    m, c = b.m, b.c
-    head(b, (0, 0.715, 0.13), 8, (0.092, 0.084, 0.096), (0.182, 0.034, 0.048, 0.032), white, wide=1.2, cheek=0.045, neck=((0, 0.46, 0.05), 0.095, 0.08))
-    jaw(b, (0, -0.062, 0.03), (0, -0.07, 0.14), (0.032, 0.0215), white, open_=22, shut=7)
-    lips(b, -0.058, 0.052, 0.05, smile=0.35, split=0.02)
-    nosepad(b, (0, -0.014, 0), (0.0235, 0.017, 0.0165))
-    c.patch(lambda p: 0.02 + 0.12 * np.clip(p[:, 2] - 0.14, 0, 1) - np.abs(p[:, 0]) + 0.006 * noise(p, 26, 3) + 1.2 * np.clip(b.on_head(0, -0.03, 0.05)[1] - p[:, 1], 0, 1) + 1.2 * np.clip(p[:, 2] - 0.2, 0, 1), black, on="head")
-    c.patch(lambda p: p[:, 2] + 0.03 + 0.05 * noise(p, 7, 3) - 0.2 * (p[:, 1] - 0.2), black, on=("torso", "legL", "legR"))
-    c.trim((0, 0.42, 0.16), 0.1, 1.4, 0.08)
-    # Ears that stand up, and then change their minds.
-    for s, t in LR:
-        root = b.on_head(s * 0.066, 0.062, -0.01)
-        e = m.bone(f"ear{t}", root, "head")
-        k = m.clay(k=0.012, detail=56, tris=800, joint=0.006)
-        for i, (x, y, z, w) in enumerate(((0.0, 0.0, 0.0, 0.036), (0.008, 0.03, 0.004, 0.034), (0.016, 0.054, 0.012, 0.028), (0.022, 0.056, 0.034, 0.022), (0.026, 0.036, 0.048, 0.013))):
-            k.ball(e, tuple(root + vec((s * x, y, z))), (w, 0.021, 0.01 + 0.006 * (i > 2)), coat("#201c1c", 0.03))
-        m.comb(e, (s * 0.3, -0.3, 0.6))
-    eyes(b, 0.044, 0.014, 0.0205, side=20, iris="#6c4420", pupil=28, lid=black, look=("open", "wide"))
-    tail(b, [(0, 0.09, -0.22), (0.08, 0.1, -0.35), (0.16, 0.2, -0.42)], [0.032, 0.036, 0.013], [coat("#201c1c", 0.085), coat("#201c1c", 0.085), coat("#e8e2d6", 0.085)])
-    m.pose("b", head=(-14, 0, 9), armL=(-60, 0, 12), earL=(-10, 0, 14), earR=(-10, 0, -14), tail1=(0, 0, 40))
-    return m
-
-
-@toy
-def dalmatian() -> Model:
-    white, black = coat("#eee8de", 0.013), coat("#1c181a", 0.013)
-    b = sitter("dalmatian", white, high=0.52, plump=0.92, front=(0.048, 0.032), size=0.044, chest=1.05)
-    m, c = b.m, b.c
-    head(b, (0, 0.745, 0.13), 8, (0.086, 0.084, 0.094), (0.19, 0.036, 0.05, 0.034), white, wide=1.24, cheek=0.04, neck=((0, 0.48, 0.05), 0.085, 0.07))
-    jaw(b, (0, -0.066, 0.03), (0, -0.074, 0.146), (0.033, 0.0225), white, wide=1.1, open_=22)
-    lips(b, -0.06, 0.054, 0.05, smile=0.35, split=0.02)
-    nosepad(b, (0, -0.014, 0), (0.025, 0.018, 0.017))
-    droopy(b, (0.07, 0.052, -0.014), 0.13, 0.055, black)
-    r = np.random.default_rng(7)
-    spots, seen = [], 0
-    while len(spots) < 62 and seen < 4000:
-        seen += 1
-        d = unit(r.normal(size=3))
-        try:
-            p, _ = c.hit(vec((0, 0.36, 0.0)) + d * 1.6, -d)
-        except ValueError:
-            continue
-        q = r.uniform(0.008, 0.021)
-        if all(np.linalg.norm(p - o) > (q + w) * 1.35 for o, w in spots):
-            spots.append((p, q))
-    centres, sizes = np.array([p for p, _ in spots]), np.array([q for _, q in spots])
-    blotch = lambda p: np.min(np.linalg.norm(p[:, None] - centres[None], axis=2) - sizes, axis=1) + 0.006 * noise(p, 40, 3)  # noqa: E731
-    c.patch(blotch, black)
-    for k in m.clays[1:3]:
-        for i in range(8):
-            y, a = 0.05 + 0.04 * i, i * 2.4
-            x0 = 0.062 * (1 if k is m.clays[1] else -1)
-            k.spot((x0 + math.cos(a) * 0.04, y, 0.14 + math.sin(a) * 0.04), r.uniform(0.009, 0.016), black)
-    tail(b, [(0, 0.09, -0.22), (0.07, 0.08, -0.34), (0.16, 0.15, -0.42)], [0.022, 0.016, 0.006], white)
-    collar = m.clay(k=0.004, detail=60, tris=700, joint=0.01)
-    collar.ring("body", (0, 0.575, 0.066), 0.092, 0.0105, hidebound("#8c1c18"), rot=(16, 0, 0))
-    m.solid("body", GOLD, sphere((0.0205, 0.0205, 0.005), 18).moved((0, 0.527, 0.162), (-10, 0, 0)), ring(0.0085, 0.002, 12, 6, "z").moved((0, 0.55, 0.16)))
-    eyes(b, 0.043, 0.014, 0.0205, side=20, iris="#4c2c14", pupil=30, lid=white, look=("open", "wide"))
-    m.pose("b", head=(-14, 0, 9), armL=(-40, 0, 14), armR=(-40, 0, -14), body=(-6, 0, 0), earL=(0, 0, 18), earR=(0, 0, -18), tail1=(0, 0, 40))
-    return m

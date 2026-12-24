@@ -28,10 +28,12 @@ FLIP = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], dtype=np.float32)
 def rigged(spec: Beast):
     """Gives an animal without a skeleton one of its own, and joins its skin to it."""
     scene = bpy.context.scene
-    skins = [o for o in scene.objects if o.type == "MESH" and (not spec.keep or re.search(spec.keep, o.name)) and not (spec.drop and re.search(spec.drop, o.name))]
+    skins = chosen(spec)
+    balls = [o for o in scene.objects if o.type == "MESH" and spec.eyes and re.search(spec.eyes, o.name) and o not in skins and (not spec.keep or re.search(spec.keep, o.name))]
     corners = np.array([o.matrix_world @ v.co for o in skins for v in o.data.vertices]) @ np.array(upright(spec).to_3x3()).T
     low, high = corners.min(axis=0), corners.max(axis=0)
     fit = Matrix.Scale(1 / (high[2] - low[2]), 4) @ Matrix.Translation((-(low[0] + high[0]) / 2, -(low[1] + high[1]) / 2, -low[2])) @ upright(spec)
+    skins += balls
     for o in skins:
         o.data = o.data.copy()
         o.data.transform(fit @ o.matrix_world)
@@ -152,6 +154,28 @@ class Paint:
         return self.image[int((v % 1) * h) % h, int((u % 1) * w) % w]
 
 
+def chosen(spec: Beast) -> list:
+    return [o for o in bpy.context.scene.objects if o.type == "MESH" and not o.name.startswith("Icosphere") and (not spec.keep or re.search(spec.keep, o.name)) and not (spec.drop and re.search(spec.drop, o.name))]
+
+
+def rest(spec: Beast, turn: Matrix) -> tuple[np.ndarray, np.ndarray]:
+    """Every point of the animal as it is now, and how much each belongs to its tail."""
+    graph, points, tails = bpy.context.evaluated_depsgraph_get(), [], []
+    for o in chosen(spec):
+        mesh = o.evaluated_get(graph).to_mesh()
+        mesh.transform(turn @ o.matrix_world)
+        points.append(np.array([p.co for p in mesh.vertices], dtype=np.float32))
+        tail = {g.index for g in o.vertex_groups if spec.tail and re.search(spec.tail, g.name)}
+        tails.append(np.array([sum(g.weight for g in p.groups if g.group in tail) for p in o.data.vertices], dtype=np.float32))
+    return np.concatenate(points), np.concatenate(tails)
+
+
+def fitted(v: np.ndarray, trailing: np.ndarray) -> tuple[float, np.ndarray]:
+    """How tall it is, and the point under the middle of its body, wherever its tail is."""
+    low, high = v[trailing < 0.2].min(axis=0), v.max(axis=0)
+    return high[2] - low[2], np.array([np.median(v[:, 0]), np.percentile(v[:, 1], (4, 96)).mean(), low[2]], dtype=np.float32)
+
+
 def main() -> None:
     name, source = sys.argv[1:3]
     spec = BEASTS[name]
@@ -173,6 +197,16 @@ def main() -> None:
         rig = rigged(spec)
         spec = replace(spec, turn=0, tip=0)
     bpy.context.view_layer.update()
+    socket, first_size = None, 1.0
+    if rig and spec.eye:  # Measured before it is posed, and then it goes along with the head.
+        *p, _, holder = spec.eye
+        if not spec.bones:
+            size, middle = fitted(*rest(spec, upright(spec)))
+            first_size = size
+            p = [p[0] * size + middle[0], p[1] * size + middle[2], p[2] * size - middle[1]]
+        holder = next(b for b in rig.pose.bones if re.fullmatch(holder + r"(_\d+)?", b.name))
+        inside = (upright(spec) @ rig.matrix_world @ holder.matrix).inverted()
+        socket = holder, [inside @ Vector((p[0], -p[2], p[1])), inside @ Vector(((0 if spec.bones else 2 * middle[0]) - p[0], -p[2], p[1]))]
     if rig:
         bend(rig, spec)
     graph = bpy.context.evaluated_depsgraph_get()
@@ -184,7 +218,8 @@ def main() -> None:
     order = {n: i for i, n in enumerate(names)}
     first = 0
     paints: dict[str, Paint] = {}
-    for o in [o for o in scene.objects if o.type == "MESH" and (not spec.keep or re.search(spec.keep, o.name)) and not (spec.drop and re.search(spec.drop, o.name))]:
+    balls: list[list[float]] = []
+    for o in chosen(spec):
         whole = o.evaluated_get(graph).to_mesh()
         whole.transform(turn @ o.matrix_world)
         whole.calc_loop_triangles()
@@ -206,10 +241,25 @@ def main() -> None:
             for corner, at in zip(t.loops, t.vertices):
                 total[at] += paints[key].at(*(uv.data[corner].uv if uv else (0, 0)))
                 count[at] += 1
+        tris = np.array([t.vertices for t in whole.loop_triangles], dtype=np.int64)
+        if spec.ball or spec.least:
+            keep, floor_ = np.ones(len(v), dtype=bool), v[:, 2].min() + 0.14 * np.ptp(v[:, 2])
+            for island in islands(whole):
+                if spec.ball and len(island) == spec.ball:
+                    low_, high_ = v[island].min(axis=0), v[island].max(axis=0)
+                    balls.append([*((low_ + high_) / 2), (high_ - low_).max() / 2])
+                    keep[island] = False
+                elif len(island) < spec.least and v[island][:, 2].mean() > floor_:
+                    keep[island] = False
+            tris = tris[keep[tris].all(axis=1)]
+            shown = np.zeros(len(v), dtype=bool)
+            shown[np.unique(tris)] = True
+            place = np.cumsum(shown) - 1
+            v, weight, total, count, tris = v[shown], weight[shown], total[shown], count[shown], place[tris]
         points.append(v)
         colours.append(total / np.maximum(count, 1)[:, None])
         bones.append(weight)
-        faces.append(np.array([t.vertices for t in whole.loop_triangles], dtype=np.int64) + first)
+        faces.append(tris + first)
         parts.append(np.full(len(v), len(parts)))
         first += len(v)
         print("part", len(parts) - 1, o.name, len(whole.loop_triangles))
@@ -219,16 +269,14 @@ def main() -> None:
         keep = v[:, 2] > low[2] + spec.floor * (high[2] - low[2])
         f = f[keep[f].all(axis=1)]
         low, high = v[np.unique(f)].min(axis=0), v[np.unique(f)].max(axis=0)
-    trailing = w[:, [i for i, n in enumerate(names) if re.search(spec.tail, n)]].sum(axis=1) if spec.tail else np.zeros(len(v))
+    trailing = w[:, [i for i, n in enumerate(names) if spec.tail and re.search(spec.tail, n)]].sum(axis=1)
     if spec.tail:
         low[2] = v[trailing < 0.2][:, 2].min()
         thick = 0.012 * (high[2] - low[2])
         near = np.clip((low[2] + thick * 3 - v[:, 2]) / (thick * 3), 0, None)
         v[:, 2] = np.where((trailing > 0.2) & (near > 0), low[2] + thick * 3 * np.exp(-near), v[:, 2])
-    size = high[2] - low[2]
-    # In the middle of its body, wherever its tail is.
-    seen = v[np.unique(f)]
-    middle = np.array([np.median(seen[:, 0]), np.percentile(seen[:, 1], (4, 96)).mean(), low[2]], dtype=np.float32)
+    seen = np.unique(f)
+    size, middle = fitted(v[seen], trailing[seen])
     v = (v - middle) / size
 
     # Fewer triangles, spent where the shape needs them.
@@ -293,7 +341,7 @@ def main() -> None:
         young = [stand(c.head) for c in pb.children]
         way = np.mean(young, axis=0) - joints[i, :3] if young else joints[i, :3] - stand(pb.parent.head) if pb.parent else np.array([0, 0, 1])
         joints[i, 3:] = way / (np.linalg.norm(way) + 1e-9) * (-1 if spec.against and re.search(spec.against, n) else 1)
-    eyes = []
+    eyes = [[*(FLIP @ ((np.array(b[:3]) - middle) / size)), b[3] / size] for b in balls]
     for o in [o for o in scene.objects if o.type == "MESH" and spec.eyes and re.search(spec.eyes, o.name) and (not spec.keep or re.search(spec.keep, o.name))]:
         whole = o.evaluated_get(graph).to_mesh()
         whole.transform(turn @ o.matrix_world)
@@ -302,10 +350,8 @@ def main() -> None:
             a, b = p.min(axis=0), p.max(axis=0)
             eyes.append([*(FLIP @ (((a + b) / 2 - middle) / size)), (b - a).max() / 2 / size])
     if spec.eye:
-        x, y, z, r, holder = spec.eye
-        pb = rig.pose.bones[holder]
-        moved = pb.matrix @ pb.bone.matrix_local.inverted()
-        eyes = [[*stand(moved @ Vector((s * x, -z, y))), r / size] for s in (1, -1)]
+        holder, both = socket
+        eyes = [[*stand(holder.matrix @ p), spec.eye[3] * first_size / size] for p in both]
     eyes = sorted(eyes, key=lambda e: -e[3])[:2]
     eyes = np.array(sorted(eyes, key=lambda e: -e[0]), dtype=np.float32).reshape(-1, 4)
     out = HERE / "found" / f"{name}.npz"
