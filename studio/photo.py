@@ -1,20 +1,18 @@
-"""Photographs the models for the covers and the app icon: python3 studio/photo.py [book...] [--draft] [--icon].
+"""Turns the models into Blender's own meshes, surfaces and hair, for the pictures that are path traced: python3 studio/photo.py [--draft].
 
-The models that are in the books are set out of doors in Blender, under a physical sky, and path traced: light really
-bounces, soaks through leaves and ears, and runs along every hair. How it is done, with procedural surfaces, hair curves,
-a real lens and a film response, follows Squirrel View by Zambrini (see THIRD-PARTY.md). No photograph goes in.
+On its own it makes the app icon. `studio/places/cover.py` uses it for the covers. How it is done, with procedural surfaces, hair
+curves, a real lens and a film response, follows Squirrel View by Zambrini (see THIRD-PARTY.md).
 
-Needs the models from studio/build.py first. The pictures are kept in art/photos, and `npm run covers` adds the titles.
+Needs the models from studio/build.py first.
 """
 from __future__ import annotations
 
 import json
 import math
-import random
 import struct
 import sys
 import tempfile
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
 
@@ -396,12 +394,9 @@ class Light:
     exposure: float = 0.0
 
 
-DAY = Light(40, 48, 6.4, "#ffe9c8", 0.2, "#c4dcec", "#2868b8", exposure=0.1)
 MORNING = Light(25, 50, 6.6, "#ffcf98", 0.19, "#fbd8a4", "#4c88c4", exposure=0.15)
-GOLDEN = Light(21, 54, 7.0, "#ffbc78", 0.18, "#fdc680", "#6c94c0", exposure=0.1)
 NIGHT = Light(40, 42, 3.4, "#b0c8f4", 0.05, "#34507c", "#070c20", True, 0.9)
 SPACE = Light(30, 58, 6.0, "#fff6ea", 0.012, "#04050a", "#010104", True, 0.0)
-DEEP = Light(44, 46, 5.6, "#fff0d4", 0.24, "#b8dcea", "#2474bc", exposure=0.12)
 
 
 @dataclass
@@ -415,12 +410,6 @@ class Land:
 
 
 MEADOW = Land()
-SAVANNAH = Land("turf", ("#a08c54", "#8c7440"), ("#b89c54", "#a88c48", "#c8ac64", "#8c7c40"), (0.08, 0.26))
-FOREST = Land("litter", ("#4c3c28", "#5c4c30"), ("#2c4424", "#38502a", "#44602c"), (0.04, 0.12))
-JUNGLE = Land("litter", ("#44402a", "#4c4c2c"), ("#2c5424", "#38642a", "#447430"), (0.04, 0.14))
-STREET = Land("asphalt", ("#5c5c5c", "#6c6a66"), None, roll=0.0)
-MOON = Land("regolith", ("#7c7a76", "#94908a"), None, roll=0.7)
-WATERS = Land("vapour", ("#1c4c5c", "#2c6c78"), None, wet=True)
 
 
 class Studio:
@@ -625,17 +614,6 @@ class Studio:
         mesh.materials.append(m)
         self.scene.collection.objects.link(bpy.data.objects.new("lawn", mesh))
 
-    def sprinkle(self, name: str, count: int, tall: tuple[float, float], x: tuple[float, float], near: tuple[float, float], clear: list[tuple[float, float, float]]) -> None:
-        g = self.dice
-        placed = tries = 0
-        while placed < count and tries < count * 12:
-            tries += 1
-            at = float(g.uniform(*x)), float(g.uniform(*near))
-            if any(math.hypot(at[0] - cx, at[1] - cy) < r for cx, cy, r in clear):
-                continue
-            self.put(name, *at, float(g.uniform(*tall)), float(g.uniform(0, 360)))
-            placed += 1
-
     def woods(self, names: tuple[str, ...], count: int, tall: tuple[float, float] = (2.4, 4.4)) -> None:
         """Trees along the hills, out of focus."""
         g = self.dice
@@ -669,103 +647,7 @@ def develop(shot: Path) -> "Image.Image":  # noqa: F821
     return Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
 
 
-# --- the covers ----------------------------------------------------------------------------------
-
-
-@dataclass
-class Cover:
-    light: Light
-    land: Land
-    #: Name, across, towards the camera, height, turn, pose, lift, tilt.
-    cast: list[tuple]
-    props: list[tuple] = field(default_factory=list)
-    #: Name, how many, and how tall.
-    meadow: list[tuple] = field(default_factory=list)
-    #: Trees on the hills behind.
-    woods: tuple[str, ...] = ("tree-round", "tree-oak")
-
-
-FLOWERS = [("daisy", 26, (0.14, 0.24)), ("poppy", 14, (0.16, 0.26))]
-COVERS: dict[str, Cover] = {
-    "sun": Cover(MORNING, MEADOW,
-        [("sun-sleepy", 0.98, -2.6, 1.42, 0, "a", 0.86), ("rooster", -0.5, 0.9, 1.4, 34, "b"), ("chick", 0.5, 1.45, 0.52, -48)],
-        [("barn", -0.35, -3.8, 1.7, 14), ("fence", 1.0, 0.1, 0.46, 8), ("fence", 1.72, 0.0, 0.46, 3), ("fence", -1.75, -0.6, 0.46, -4)], FLOWERS),
-    "sea": Cover(DEEP, WATERS,
-        [("whale", -0.1, 0.1, 1.5, 36, "b", 0.16), ("fish", 0.86, 1.3, 0.42, -56, "b", 0.22), ("fish", -0.95, 1.5, 0.38, 56, "b", 0.2)],
-        [("lighthouse", -1.75, -6.5, 2.7, 0), ("sea-rock", -1.9, -6.2, 0.7, 20), ("cliff-white", 3.0, -13.0, 2.0, 0)], [], ()),
-    "coco": Cover(DAY, JUNGLE,
-        [("coco-rainbow", 0.0, 0.75, 1.24, 44, "a", 0.42), ("butterfly", 0.82, 1.15, 0.5, -24, "a", 1.18), ("frog-green", -0.85, 1.7, 0.46, 30)],
-        [("log", 0.0, 0.72, 0.52, 4), ("tree-jungle", -2.4, -2.2, 3.6, 0), ("tree-jungle", 2.6, -2.8, 3.8, 90), ("monstera", 1.35, -0.1, 1.05, 20), ("monstera", -1.45, -0.3, 1.1, 70), ("fern", 0.75, -1.0, 0.8, 0), ("fern", -0.6, -1.2, 0.8, 40), ("tree-fern", 0.4, -4.2, 3.0, 0), ("tree-palm", -1.2, -5.0, 3.4, 0)],
-        [("fern", 8, (0.18, 0.32))], ("tree-jungle", "tree-palm")),
-    "bus": Cover(DAY, STREET,
-        [("bus", -0.05, 0.35, 1.62, 40, "b"), ("bunny-traveller", 0.92, 1.5, 0.78, -22, "b")],
-        [("house-yellow", -2.1, -4.0, 2.5, 0), ("house-pink", -0.85, -4.2, 2.6, 0), ("house-blue", 0.5, -4.1, 2.8, 0), ("house-green", 1.85, -4.0, 2.6, 0), ("lamppost", 1.35, -0.9, 1.7, 0), ("tree-round", -2.1, -2.0, 1.9, 0)],
-        [], ()),
-    "night": Cover(NIGHT, FOREST,
-        [("moon", 0.62, -5.4, 1.7, 0, "b", 1.0), ("owl", -0.62, 0.4, 0.98, 18, "a", 0.4), ("fox", 0.42, 1.15, 0.56, -34, "b"), ("mouse", -0.3, 1.75, 0.24, 26, "b")],
-        [("log", -0.62, 0.4, 0.62, 8), ("tree-pine", -1.7, -2.0, 3.2, 0), ("tree-pine", 1.9, -2.4, 3.4, 40), ("tree-pine", -0.75, -5.0, 3.0, 0), ("mushroom-glow", 1.02, 1.2, 0.26, 0), ("mushroom-glow", -1.12, 1.55, 0.22, 40)],
-        [("fern", 10, (0.16, 0.34)), ("bluebell", 18, (0.18, 0.28))], ("tree-pine",)),
-    "hare": Cover(DAY, MEADOW,
-        [("tortoise-ready", 0.42, 1.25, 0.82, 34), ("hare-run", -0.55, 0.3, 1.28, 54, "a")],
-        [("cottage", 0.9, -8.5, 1.7, -8), ("signpost", 1.25, -0.2, 0.95, -8)], FLOWERS, ("tree-round", "tree-oak", "tree-cypress")),
-    "grapes": Cover(GOLDEN, MEADOW,
-        [("fox-jump", -0.42, 0.75, 1.34, 26, "b", 0.06), ("grape-bunch", 0.6, 0.75, 0.8, 0, "a", 1.02)],
-        [("pergola", 0.75, -0.1, 2.5, 0), ("villa", -1.4, -9.5, 2.3, 10), ("vine-row", 0.4, -3.2, 0.95, 0), ("vine-row", 2.3, -3.6, 0.95, 0), ("vine-row", -1.8, -4.0, 0.95, 0)],
-        [("lavender", 22, (0.2, 0.34)), *FLOWERS], ("tree-cypress",)),
-    "wolf": Cover(DAY, MEADOW,
-        [("shepherd-shout", -0.42, 0.75, 1.46, 18, "a"), ("sheep", 0.66, 0.6, 0.86, -28, "b"), ("lamb", 0.34, 1.65, 0.46, -16)],
-        [("sheep", 1.5, -2.6, 0.8, 40), ("sheep", -1.6, -3.4, 0.8, -60), ("mountain", -3.0, -26, 7.5, 0), ("mountain", 4.2, -30, 8.5, 60), ("fence", 1.5, -1.0, 0.48, 0)], FLOWERS, ("tree-pine",)),
-    "lion": Cover(GOLDEN, SAVANNAH,
-        [("lion-laugh", -0.2, 0.35, 1.52, 18, "a"), ("mouse-plead", 0.66, 1.6, 0.5, -26, "b")],
-        [("tree-acacia", -2.2, -7.5, 3.4, 0), ("tree-acacia", 2.6, -11.0, 3.8, 90), ("rocks-red", 1.5, -0.8, 0.6, 0)],
-        [("rock", 8, (0.06, 0.12))], ("tree-acacia",)),
-    "wind": Cover(MORNING, MEADOW,
-        [("wind", 0.66, -2.6, 1.12, -8, "a", 1.12), ("sun-awake", -0.78, -2.8, 1.2, 8, "a", 1.12), ("traveller", 0.0, 0.95, 1.3, 16, "a")],
-        [("tree-bent", 1.75, -2.2, 1.9, 0), ("cottage", 1.3, -10, 1.6, -6)], FLOWERS),
-    "dino": Cover(GOLDEN, Land("turf", ("#5c6434", "#746c44"), ("#4c6430", "#5c7434", "#74803c"), (0.05, 0.16)),
-        [("trex", 0.24, -0.1, 1.78, 34, "b"), ("triceratops", -0.62, 1.15, 0.86, 30, "a"), ("dino-egg", 0.78, 1.8, 0.4, 0)],
-        [("volcano", -2.4, -13.0, 4.6, 0, "b"), ("tree-fern", -1.9, -1.8, 2.9, 0), ("tree-palm", 2.1, -2.4, 3.3, 0), ("tree-fern", 1.5, -4.8, 3.0, 0), ("fern", 1.3, 0.6, 0.55, 0), ("fern", -1.35, 0.2, 0.5, 30)],
-        [("fern", 14, (0.18, 0.36))], ("tree-fern", "tree-palm")),
-    "fire": Cover(DAY, STREET,
-        [("fire-engine", -0.05, 0.25, 1.36, 40, "b"), ("dalmatian", 0.86, 1.55, 0.62, -20, "b"), ("firefighter-hose", -0.92, 1.35, 0.98, 26, "a")],
-        [("fire-station", 0.0, -4.2, 3.0, 0), ("tree-round", -2.6, -3.0, 2.4, 0), ("tree-round", 2.7, -3.2, 2.5, 0), ("cone", 1.4, 0.7, 0.28, 0)], [], ()),
-    "space": Cover(SPACE, MOON,
-        [("rocket", 0.42, -1.2, 2.1, 0, "a", 0.0, 0), ("astronaut-bounce", -0.55, 1.05, 1.16, 24, "b", 0.1), ("alien", 0.72, 1.65, 0.44, -10, "b")],
-        [("earth", -0.95, -14.0, 2.4, 0, "a", 2.9), ("crater", -1.5, -1.4, 0.1, 0), ("rocks-moon", 1.7, -1.6, 0.5, 80)],
-        [("rocks-moon", 16, (0.04, 0.12))], ()),
-    "seed": Cover(DAY, MEADOW,
-        [("sunflower", 0.3, -0.1, 1.86, -8, "b"), ("seed", -0.5, 1.35, 0.62, 10, "b"), ("bee", 0.92, 1.0, 0.36, -46, "a", 1.05), ("snail", 0.62, 1.75, 0.32, -44)],
-        [("shed", -1.5, -4.4, 1.7, 14), ("fence-picket", -0.9, -1.4, 0.46, 0), ("fence-picket", -2.06, -1.43, 0.46, 0), ("fence-picket", 1.2, -1.4, 0.46, 0)], [("tulip", 24, (0.2, 0.3)), *FLOWERS]),
-    "feel": Cover(DAY, MEADOW,
-        [("elephant-happy", -0.08, -0.2, 1.62, 10, "b"), ("tiger-angry", 0.86, 1.15, 0.86, -20, "a"), ("penguin-sad", -0.86, 1.2, 0.8, 22, "b"), ("bunny-scared", 0.06, 1.75, 0.5, 0, "b")],
-        [], FLOWERS),
-}
-
-
-def make(book: str, draft: bool) -> None:
-    cover = COVERS[book]
-    s = Studio(cover.light, cover.land, draft, seed=sum(map(ord, book)))
-    for name, x, near, tall, yaw, *more in cover.props:
-        s.put(name, x, near, tall, yaw, *more)
-    for name, x, near, tall, yaw, *more in cover.cast:
-        s.put(name, x, near, tall, yaw, *more, hero=True)
-    clear = [(x, near, tall * 0.34) for _, x, near, tall, _, *more in cover.cast if len(more) < 2 or more[1] < 0.5]
-    s.lawn(clear, {MEADOW.surface: 1.0}.get(cover.land.surface, 0.5))
-    for name, count, tall in cover.meadow:
-        s.sprinkle(name, count, tall, (-2.3, 2.3), (-3.0, 2.6), clear)
-    if cover.woods:
-        s.woods(cover.woods, 46 if not draft else 24)
-    if cover.light is DAY or cover.light is MORNING or cover.light is DEEP:
-        g = s.dice
-        for x, y, z, tall in ((-9, 46, 10.5, 3.4), (7, 52, 12.5, 4.2), (1.5, 60, 17, 3.6), (-15, 58, 16, 4.4), (15, 60, 15, 3.8)):
-            x, z, tall = x + float(g.uniform(-5, 5)), z + float(g.uniform(-2.5, 2.5)), tall * float(g.uniform(0.7, 1.25))
-            s.put("cloud", x, -y, tall, float(g.choice([0, 180])) + float(g.uniform(-20, 20)), "a", z - float(s.height(np.array([x], F), np.array([y], F))[0]))
-    shot = Path(tempfile.gettempdir()) / f"popalong-cover-{book}.png"
-    s.shoot(shot)
-    out = HERE / ".raw/photos" if draft else ROOT / "art/photos"
-    out.mkdir(parents=True, exist_ok=True)
-    develop(shot).save(out / f"cover-{book}.webp", quality=92, method=6)
-    print(book, flush=True)
+# --- the icon -----------------------------------------------------------------------------------
 
 
 def make_icon(draft: bool) -> None:
@@ -790,9 +672,4 @@ def make_icon(draft: bool) -> None:
 
 
 if __name__ == "__main__":
-    quick = "--draft" in sys.argv
-    asked = [a for a in sys.argv[1:] if not a.startswith("--")]
-    if "--icon" in sys.argv:
-        make_icon(quick)
-    for each in asked or ([] if "--icon" in sys.argv else list(COVERS)):
-        make(each, quick)
+    make_icon("--draft" in sys.argv)

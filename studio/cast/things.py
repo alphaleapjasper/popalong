@@ -141,18 +141,6 @@ def wind_friend() -> Model:
 
 # --- space ---------------------------------------------------------------------------------------
 
-#: The land, as (longitude, latitude) all the way round each piece. Close enough to know which is which.
-LANDS = {
-    "africa": ((-17, 15), (-16, 22), (-9, 31), (-5, 36), (10, 37), (20, 32), (32, 31), (37, 20), (43, 12), (51, 12), (42, 0), (39, -8), (40, -16), (33, -26), (27, -34), (18, -34), (13, -20), (12, -8), (9, 3), (3, 6), (-8, 4), (-13, 9)),
-    "eurasia": ((-10, 37), (-9, 43), (-2, 44), (-4, 49), (4, 52), (8, 57), (5, 61), (14, 68), (28, 71), (42, 66), (60, 69), (72, 73), (100, 77), (130, 72), (160, 70), (180, 68), (178, 62), (162, 60), (160, 52), (142, 58), (138, 48), (128, 40), (122, 38), (122, 30), (112, 21), (107, 12), (103, 4), (99, 10), (94, 18), (88, 22), (80, 12), (77, 8), (72, 20), (60, 25), (56, 26), (52, 16), (44, 13), (36, 28), (36, 36), (27, 37), (22, 38), (16, 40), (8, 44), (0, 39)),
-    "north": ((-166, 66), (-156, 71), (-128, 70), (-95, 72), (-82, 68), (-94, 60), (-82, 53), (-78, 62), (-64, 59), (-56, 52), (-66, 45), (-75, 38), (-81, 31), (-81, 25), (-90, 30), (-97, 26), (-95, 18), (-87, 21), (-83, 10), (-92, 14), (-105, 20), (-114, 31), (-124, 40), (-125, 50), (-138, 59), (-152, 58)),
-    "south": ((-80, -3), (-77, 8), (-62, 10), (-50, 0), (-35, -6), (-39, -18), (-48, -28), (-58, -38), (-66, -46), (-69, -54), (-74, -48), (-71, -30), (-70, -18)),
-    "australia": ((114, -22), (122, -18), (131, -11), (137, -12), (142, -11), (146, -19), (153, -27), (150, -37), (140, -38), (130, -32), (116, -34)),
-    "greenland": ((-55, 60), (-44, 60), (-22, 70), (-20, 80), (-50, 82), (-66, 77)),
-    "islands": ((95, 5), (105, -5), (115, -8), (125, -8), (150, -10), (140, -3), (118, 3), (110, 2)),
-}
-
-
 def _globe(rows: int, seg: int, r: float, mid: Vec = (0, 0.5, 0)) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     lat, lon = np.meshgrid(np.linspace(math.pi / 2, -math.pi / 2, rows + 1), np.linspace(-math.pi, math.pi, seg + 1), indexing="ij")
     d = np.stack([np.cos(lat) * np.sin(lon), np.sin(lat), np.cos(lat) * np.cos(lon)], axis=2).astype(F)
@@ -171,31 +159,25 @@ def _mix(a: np.ndarray, b: str, t: np.ndarray) -> np.ndarray:
     return a * (1 - t) + np.array(Mat(b).rgb) * t
 
 
+def _photographed(lat: np.ndarray, lon: np.ndarray, sheet: str) -> np.ndarray:
+    """The real colours of a world, from a flat picture of all of it in studio/found."""
+    from PIL import Image
+    from scipy.ndimage import map_coordinates
+
+    x = np.asarray(Image.open(Path(__file__).parents[1] / f"found/{sheet}.webp").convert("RGB"), dtype=F) / 255
+    at = np.stack([(0.5 - lat / 180) * (x.shape[0] - 1), (0.5 + lon / 360) * x.shape[1]])
+    return np.stack([map_coordinates(x[..., i], at, order=1, mode="grid-wrap") for i in range(3)], axis=2).astype(F)
+
+
 @toy
 def earth() -> Model:
+    """The whole globe turns, weather and all. After the one by SebastianSosnowski."""
     m = _plain("earth", 0, 0.5)
     m.traits["floats"] = 1
-    # The whole globe turns, weather and all.
     globe = m.bone("spinsky", (0, 0.5, 0), "body")
     m.traits["spinsky"] = "y"
-    d, p, lat, lon = _globe(112, 184, 0.46)
-    flat = d.reshape(-1, 3)
-    wob = lambda s, seed, o=4: noise(flat, s, seed, o).reshape(lat.shape)  # noqa: E731
-    q = np.stack([(lon + 14 + 7 * wob(5, 2)).ravel(), (lat + 5 * wob(5, 3)).ravel()], axis=1).astype(F)
-    q[:, 0] = (q[:, 0] + 180) % 360 - 180
-    land = np.min([d_outline(q, np.asarray(v, dtype=F)) for v in LANDS.values()], axis=0).reshape(lat.shape)
-    sea = _mix(_mix(np.ones(d.shape) * np.array(Mat("#0c2c54").rgb), "#1c5478", 0.35 + 0.9 * wob(4, 7)), "#3c8c94", 1.1 - land / 3.2)
-    dry = np.exp(-(((np.abs(lat) - 23) / 11) ** 2)) + 0.35 * wob(6, 5)
-    ground = _mix(_mix(np.ones(d.shape) * np.array(Mat("#3c5c2c").rgb), "#a88c5c", dry * 1.1), "#6c7460", (np.abs(lat) - 52) / 12)
-    ground = _mix(ground, "#54402c", 1.6 * wob(9, 11) - 0.2)
-    ice = (np.abs(lat + 6 * wob(5, 9)) - 71) / 3
-    tone = np.where((land < 0)[..., None], ground, sea)
-    tone = _mix(tone, "#e8ecf0", ice)
-    # Weather: bands of cloud that spiral, and the shadows they throw.
-    curl = np.stack([flat[:, 0] + 0.16 * noise(flat, 3.2, 21), flat[:, 1] * 1.9 + 0.22 * noise(flat, 3.2, 22), flat[:, 2] + 0.16 * noise(flat, 3.2, 23)], axis=1).astype(F)
-    cover = lambda v: noise(v, 3.6, 24, 6).reshape(lat.shape) + 0.14 * np.cos(np.radians(lat * 5)) + 0.1 * np.exp(-(((np.abs(lat) - 55) / 12) ** 2))  # noqa: E731
-    tone = tone * (1 - 0.35 * np.clip((cover(curl + vec((0.012, 0.012, 0))) - 0.04) / 0.2, 0, 1))[..., None]
-    tone = _mix(tone, "#f0f2f4", np.clip((cover(curl) - 0.02) / 0.24, 0, 1) ** 1.2 * 0.95)
+    d, p, lat, lon = _globe(132, 230, 0.46)
+    tone = _photographed(lat, (lon + 200) % 360 - 180, "terra")  # Africa and Europe look at the reader.
     _ball_of(m, globe, Mat("#ffffff", rough=0.42, glow=0.05, fuzz=0.7), d, p, tone)
     m.pose("b", body=(0, 0, 8))
     return m
@@ -205,24 +187,10 @@ def earth() -> Model:
 def mars() -> Model:
     m = _plain("mars", 0, 0.5)
     m.traits["floats"] = 1
-    d, p, lat, lon = _globe(100, 160, 0.46)
-    flat = d.reshape(-1, 3)
-    wob = lambda s, seed, o=5: noise(flat, s, seed, o).reshape(lat.shape)  # noqa: E731
-    tone = _mix(_mix(np.ones(d.shape) * np.array(Mat("#a85430").rgb), "#c8804c", 0.45 + 1.2 * wob(3, 2)), "#54281c", (wob(2.4, 8) - 0.06 + 0.12 * np.cos(np.radians(lat * 4))) * 4.5)
-    tone = _mix(tone, "#8c4428", 1.4 * wob(12, 6))
-    tone = _mix(tone, "#ece4dc", (np.abs(lat + 5 * wob(6, 3)) - 77) / 3)
-    lift = 0.012 * wob(6, 4)
-    g = np.random.default_rng(6)
-    for i in range(46):  # Craters, big and small.
-        a = unit(g.normal(size=3))
-        size = g.uniform(0.02, 0.05) if i > 7 else g.uniform(0.07, 0.13)
-        far = np.arccos(np.clip(d @ a.astype(F), -1, 1)) / size
-        lift = lift - 0.13 * size * np.clip(1 - far**2, 0, 1) + 0.055 * size * np.exp(-(((far - 1.05) / 0.16) ** 2))
-        tone = tone * (1 - 0.24 * np.clip(1 - far, 0, 1) + 0.16 * np.exp(-(((far - 1.05) / 0.2) ** 2)))[..., None]
-    rift = np.hypot((lat + 8 + 5 * np.sin(np.radians(lon * 4))) / 1.6, np.clip(np.abs(lon - 4) - 38, 0, 90) / 3)  # The great canyon.
-    lift = lift - 0.012 * np.exp(-(rift**2))
-    tone = _mix(tone, "#441c14", 0.75 * np.exp(-(rift**2)))
-    q = p + d * lift[..., None]
+    d, p, lat, lon = _globe(120, 200, 0.46)
+    tone = _photographed(lat, (lon + 90) % 360 - 180, "marte") * vec((0.98, 0.72, 0.62))  # After the one by Mieke Roth.
+    high = tone.mean(axis=2)
+    q = p + d * (0.012 * (high - high.mean()) + 0.002 * noise(d.reshape(-1, 3), 20, 4, 3).reshape(lat.shape))[..., None]
     n = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)) + d * 1e-7)
     n = np.where((n * d).sum(axis=2, keepdims=True) < 0, -n, n)
     n[0], n[-1] = UP, -UP

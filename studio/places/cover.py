@@ -101,4 +101,4 @@ def shoot_cover(book, quick):
     print(book, 'took', round(time.time() - t0), 's', flush=True)
 
 if __name__ == '__main__':
-    for name in [a for a in sys.argv[1:] if not a.startswith('--')]: shoot_cover(name, '--try' in sys.argv)
+    for name in [a for a in sys.argv[1:] if not a.startswith('--')] or COVERS: shoot_cover(name, '--try' in sys.argv)

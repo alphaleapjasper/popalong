@@ -48,7 +48,8 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Barn with mini-shop (old age)](https://sketchfab.com/3d-models/5e59322d38d445ada354967ef5932abf), without its shop sign and machines | Dorin.Stoica |
 | [Wooden Fence](https://sketchfab.com/3d-models/bd8afe2fa6c24d238a761bc4751ebb03) | shedmon |
 | [Pocillopora meandrina](https://sketchfab.com/3d-models/3bacf518167b46d78fef48ef9e0b7019), a real coral | thehydrous (thehydro.us) |
-| [The Moon](https://sketchfab.com/3d-models/9916fcec59f04b07b3e8d7f077dc3ded) | SebastianSosnowski |
+| [The Moon](https://sketchfab.com/3d-models/9916fcec59f04b07b3e8d7f077dc3ded) and [Earth](https://sketchfab.com/3d-models/4de1bcbd22a444abb4f089b9b78ec96a) | SebastianSosnowski |
+| [Mars](https://sketchfab.com/3d-models/2b46962637ee4311af8f0d1d0709fbb2) | Mieke Roth |
 | [Lioness](https://sketchfab.com/3d-models/84d56e6cfcf247cb8fe468312f371677), who is also the lion, the tiger and the cats | Pebegou |
 | [Meerkat](https://sketchfab.com/3d-models/67ac3222b7434c1490fadd933343abcb) | zawboo |
 | [Lab Mouse](https://sketchfab.com/3d-models/b8817926c0c74e43b6664a3fb0f76960) | Just8 |
