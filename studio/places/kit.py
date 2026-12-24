@@ -216,9 +216,13 @@ def paint(name, colour, rough=0.6, metal=0.0, glow=0.0, clear=0.0):
     if clear: p.inputs['Transmission Weight'].default_value = clear; p.inputs['IOR'].default_value = 1.33
     return m
 
+#: Half as wide and half as deep as the open book: on a wide screen, or on an upright phone, whose book is narrower.
+BOOKS = {'wide': (3.0, 1.75), 'tall': (2.15, 1.8)}
+SHAPE = ['wide']
 class Spot:
     """Where a recipe is being followed. The ground is at 0, and the page is at `top`."""
     def __init__(self, name):
+        self.wide, self.deep = BOOKS[SHAPE[0]]
         n = int(name.split('-')[1]); self.name = name; self.top = round(max(0.13 + 0.042 * (5 - n), 0.136 if n == 1 else 0.13 + 0.042 * (n - 1)) + 0.004, 3)
         self.dice = random.Random(sum(ord(c) * (i + 3) for i, c in enumerate(name))); self.exposure = 0.95; self.night = 0; self.haze = [0.74, 0.81, 0.88]; self.mist = 62; self.thick = 0.2; self.clear_to = 13; self.samples = 10; self.lens = 0.003; self.cols = {}
         self.lamp = (-5.6, 6.6, 4.1); self.sun_colour = '#ffe9cc'; self.sun_power = 0; self.photo_sun = 2.6
@@ -253,10 +257,10 @@ class Spot:
         return o
     def book(self, mat, board=(.35, .03, .02)):
         """The open book, with this ground on its pages."""
-        t = self.top; made = [slab(-3.1, 3.1, -1.85, 1.85, 0.13, paint('board', board), 0.13, 0.03), slab(-3, 3, -1.75, 1.75, t - 0.004, paint('pages', (.62, .57, .47), 0.9), t - 0.13, 0.012), slab(-2.995, 2.995, -1.745, 1.745, t, mat, 0.012, 0.004)]
+        t, w, d = self.top, self.wide, self.deep; made = [slab(-w - 0.1, w + 0.1, -d - 0.1, d + 0.1, 0.13, paint('board', board), 0.13, 0.03), slab(-w, w, -d, d, t - 0.004, paint('pages', (.62, .57, .47), 0.9), t - 0.13, 0.012), slab(0.005 - w, w - 0.005, 0.005 - d, d - 0.005, t, mat, 0.012, 0.004)]
         for o in made: o['book'] = 1
         return made
-    def on_page(self, x, z): return abs(x) < 3.02 and abs(z) < 1.77
+    def on_page(self, x, z): return abs(x) < self.wide + 0.02 and abs(z) < self.deep + 0.02
     def ground(self, x, z): return self.top if self.on_page(x, z) else self.height(x, z)
     def put(self, thing, x, z, tall=None, turn=0, scale=None, sink=0.0, **kw):
         """Stands something on whatever ground there is."""
@@ -269,7 +273,7 @@ class Spot:
             if clear and clear(x, z): continue
             # Nothing tall stands on the book, or between it and the reader.
             high = tall[1] if isinstance(tall, tuple) else tall
-            if high > 0.45 and abs(x) < 3.3 + min(high, 2) * 0.35 and -2.1 - min(high, 1.5) * 0.3 < z < 4.8: continue
+            if high > 0.45 and abs(x) < self.wide + 0.3 + min(high, 2) * 0.35 and -2.1 - min(high, 1.5) * 0.3 < z < 4.8: continue
             self.put(r.choice(things), x, z, tall=r.uniform(*tall) if isinstance(tall, tuple) else tall, turn=r.uniform(0, 360), sink=sink, **kw); done += 1
     def turf(self, things, many, tall=1.0, x0=-9, x1=9, z0=-9, z1=8, cell=0.5, thin=None, seed=1, page=0.55, lean=10, tint=(1, 1, 1), kinds=5, through=0.4, front=2.35):
         """Grass and small plants everywhere, but not in `front` of the book, where tall ones would hide it. `thin(x, z)` says how much of it grows at a place, from 0 to 1. On the page it is shorter."""
@@ -287,8 +291,8 @@ class Spot:
             z = z0 + cell / 2
             while z < z1:
                 k = thin(x, z) if thin else 1.0
-                if k > 0.08 and not (not self.on_page(x, z) and abs(x) < 3.35 + (front - 2.35) * 0.2 and -2.0 < z < front):
-                    e = bpy.data.objects.new('turf', None); e.instance_type = 'COLLECTION'; e.instance_collection = r.choice(patches[0 if k > 0.72 else 1 if k > 0.36 else 2]); h = tall * (page if self.on_page(x, z) else min(1, 0.45 + max(0, z - 2.3) * 0.4) if abs(x) < 3.6 and 0 < z < 3.8 else 1) * (0.75 + 0.5 * k)
+                if k > 0.08 and not (not self.on_page(x, z) and abs(x) < self.wide + 0.35 + (front - 2.35) * 0.2 and -2.0 < z < front):
+                    e = bpy.data.objects.new('turf', None); e.instance_type = 'COLLECTION'; e.instance_collection = r.choice(patches[0 if k > 0.72 else 1 if k > 0.36 else 2]); h = tall * (page if self.on_page(x, z) else min(1, 0.45 + max(0, z - 2.3) * 0.4) if abs(x) < self.wide + 0.6 and 0 < z < 3.8 else 1) * (0.75 + 0.5 * k)
                     e.matrix_world = Matrix.Translation(at(x, self.ground(x, z) - 0.01, z)) @ Matrix.Rotation(r.randrange(4) * math.pi / 2, 4, 'Z') @ Matrix.Diagonal((1, 1, h, 1)); bpy.context.scene.collection.objects.link(e)
                 z += cell
             x += cell
@@ -301,7 +305,7 @@ class Spot:
                 k = j / (across - 1) * 2 - 1; z = middle(x) + k * half * 1.35; v.append(at(x, self.ground(x, z) + 0.008, z)); e.append(abs(k))
         n = len(xs)
         for i in range(n - 1):
-            if (abs(xs[i]) - 3.02) * (abs(xs[i + 1]) - 3.02) < 0: continue  # Not up the side of the book.
+            if (abs(xs[i]) - self.wide - 0.02) * (abs(xs[i + 1]) - self.wide - 0.02) < 0: continue  # Not up the side of the book.
             f += [(i * across + j, (i + 1) * across + j, (i + 1) * across + j + 1, i * across + j + 1) for j in range(across - 1)]
         me = bpy.data.meshes.new('track'); me.from_pydata(v, [], f); edge = me.attributes.new('edge', 'FLOAT', 'POINT'); edge.data.foreach_set('value', e)
         m = mat.copy(); t = m.node_tree; p = t.nodes['Principled BSDF']; a = t.nodes.new('ShaderNodeAttribute'); a.attribute_name = 'edge'; nz = t.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 5.5; nz.inputs['Detail'].default_value = 8; co = t.nodes.new('ShaderNodeTexCoord'); t.links.new(co.outputs['Object'], nz.inputs['Vector'])
@@ -330,7 +334,9 @@ def register():
         def keep(make): places[name] = make; return make
         return keep
     return places, place
-def oval(cx, cz, rx, rz): return lambda x, z: math.hypot((x - cx) / rx, (z - cz) / rz) < 1
+def oval(cx, cz, rx, rz):
+    """Room on the page. It is measured on the wide book, and moves inwards on the narrow one, as everybody does."""
+    return lambda x, z: math.hypot((x - cx * BOOKS[SHAPE[0]][0] / 3) / rx, (z - cz) / rz) < 1
 def any_of(*tests): return lambda x, z: any(t(x, z) for t in tests)
 def feet(*spots):
     """Room for whoever stands on the page. Each spot is as in the book: across from -1 to 1, forward from -1 to 1, and how wide."""

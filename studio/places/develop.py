@@ -6,7 +6,7 @@ import numpy as np, OpenEXR
 from PIL import Image
 from scipy.ndimage import gaussian_filter, gaussian_filter1d
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
-GRID = (288, 166); NEAREST = 2
+NEAREST = 2
 
 def horizon(x, depth, haze):
     """What stands behind the furthest ground, column by column: distance paints everything in its colour."""
@@ -30,14 +30,14 @@ def grade(im, depth=None, haze_=(.74, .81, .88), mist=62.0, life=1.0, thick=0.62
 
 def flattened(z, spec):
     """How far away everything is, but with the book left out: the app draws that itself, and people have to stand on it."""
-    h, w = z.shape; f = spec['frame']; lean = math.radians(spec['pitch']); far = spec['far']; top = spec['top']
+    h, w = z.shape; f = spec['frame']; GRID = spec['grid']; across, deep_ = spec.get('book', (3.0, 1.75)); lean = math.radians(spec['pitch']); far = spec['far']; top = spec['top']
     ys = np.clip(np.round(np.linspace(0, h - 1, GRID[1])).astype(int), 0, h - 1); xs = np.clip(np.round(np.linspace(0, w - 1, GRID[0])).astype(int), 0, w - 1)
     near = np.clip(z, NEAREST, 1e4)[np.ix_(ys, xs)]
     tx, ty = np.meshgrid(np.linspace(f['left'], f['right'], GRID[0]), np.linspace(f['top'], f['bottom'], GRID[1]))
     # Slopes in the room for each step away from the camera, which looks down a little.
     down, deep = ty * math.cos(lean) - math.sin(lean), -(ty * math.sin(lean) + math.cos(lean)); ey, ez = math.sin(lean) * far, math.cos(lean) * far
     high = ey + down * near
-    for level, wide, long, sunk in ((0.0, 3.3, 2.05, 0.02), (top, 3.03, 1.79, 0.035)):
+    for level, wide, long, sunk in ((0.0, across + 0.3, deep_ + 0.3, 0.02), (top, across + 0.03, deep_ + 0.04, 0.035)):
         with np.errstate(divide='ignore', invalid='ignore'): t = np.where(down < -1e-4, (level - sunk - ey) / down, 1e9)
         x, zz = tx * t, ez + deep * t
         inside = (np.abs(x) < wide) & (np.abs(zz) < long) & (high < top + (0.42 if level else 0.06)); near = np.where(inside, t, near)

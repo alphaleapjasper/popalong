@@ -24,8 +24,8 @@ export function bookFiles(book: BookDef, size: FileSize = fileSize()): string[] 
     coverFile(book.cover, size),
     coverFile(`${book.cover}-tall`, size),
     ...book.spreads.flatMap(spreadModels).map((name) => modelFile(name, size)),
-    // Phones do not show the real places yet.
-    ...(size === 'full' ? book.spreads.flatMap(({ scenery }) => placeFiles(scenery)) : []),
+    // Phones are held upright. Turned on their side without a connection, they show the page on the table.
+    ...book.spreads.flatMap(({ scenery }) => placeFiles(scenery, size === 'full' ? 'wide' : 'tall')),
     ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound), ...NOISES[book.id]].map(sound),
     ...sharedFiles(size),
   ]);

@@ -32,8 +32,6 @@ const HORIZON = 52;
 /** How dark a shadow is that falls on the picture. */
 const SHADE = 0.6;
 
-const isPlace = (scenery: string): boolean => scenery in PLACES;
-
 async function photograph(url: string): Promise<Texture> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${response.status} for ${url}`);
@@ -125,19 +123,16 @@ export class Place {
     this.root.add(this.view, shade);
   }
 
-  /** Whether a page has a place of its own. */
-  static has = isPlace;
-
-  static async visit(scenery: string): Promise<Place> {
-    const def = PLACES[scenery];
-    if (!def) throw new Error(`Nobody has been to "${scenery}".`);
-    const file = (part: PlacePart): string => placeFile(scenery, part);
+  static async visit(name: string): Promise<Place> {
+    const def = PLACES[name];
+    if (!def) throw new Error(`Nobody has been to "${name}".`);
+    const file = (part: PlacePart): string => placeFile(name, part);
     const [picture, page, around, depths] = await Promise.all([
       photograph(file('place.webp')),
       def.print === 'page' ? photograph(file('page.webp')) : null,
       new HDRLoader().loadAsync(file('around.hdr')) as Promise<DataTexture>,
       fetch(file('depth.bin')).then(async (response) => {
-        if (!response.ok) throw new Error(`${response.status} for the depths of ${scenery}`);
+        if (!response.ok) throw new Error(`${response.status} for the depths of ${name}`);
         return new Uint16Array(await response.arrayBuffer());
       }),
     ]);

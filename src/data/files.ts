@@ -33,14 +33,21 @@ export const surfaceFile = (name: string, size: FileSize = fileSize()): string =
 
 /** A real place round a page: its picture, how far away everything in it is, the light, and what is printed on the page, unless that is part of the picture. */
 export type PlacePart = 'place.webp' | 'depth.bin' | 'around.hdr' | 'page.webp';
-export const placeFile = (scenery: string, part: PlacePart): string => `./places/${scenery}/${part}${edition}`;
+/** The light is the same whichever way up the screen is held, so there is only one picture of that. */
+export const placeFile = (place: string, part: PlacePart): string => `./places/${part === 'around.hdr' ? place.replace(/-tall$/, '') : place}/${part}${edition}`;
+
+/** The real place of a page, photographed for a screen of this shape, or null if there is none. */
+export function placeOf(scenery: string, shape: 'wide' | 'tall'): string | null {
+  const name = shape === 'tall' ? `${scenery}-tall` : scenery;
+  return name in PLACES ? name : null;
+}
 
 /** Every file of a real place, or none if the page has none. */
-export function placeFiles(scenery: string): string[] {
-  const place = PLACES[scenery];
+export function placeFiles(scenery: string, shape: 'wide' | 'tall' = 'wide'): string[] {
+  const place = placeOf(scenery, shape);
   if (!place) return [];
-  const parts: PlacePart[] = ['place.webp', 'depth.bin', 'around.hdr', ...(place.print === 'page' ? (['page.webp'] as const) : [])];
-  return parts.map((part) => placeFile(scenery, part));
+  const parts: PlacePart[] = ['place.webp', 'depth.bin', 'around.hdr', ...(PLACES[place]?.print === 'page' ? (['page.webp'] as const) : [])];
+  return parts.map((part) => placeFile(place, part));
 }
 
 /** Every model on the scenery of a page. */
@@ -50,5 +57,8 @@ export function setModels(scenery: string): string[] {
   return [...new Set([...set.props, ...(set.scatter ?? [])].map(({ prop }) => prop))];
 }
 
-/** Every model that comes out of a page. */
-export const spreadModels = ({ scenery, puppets, extras = [] }: SpreadDef): string[] => [...new Set([...setModels(scenery), ...puppets.flatMap(({ art, perch }) => (perch ? [art, perch] : [art])), ...extras])];
+/** Everybody on a page, and what they bring along. In a real place that is all there is to fetch. */
+export const castModels = ({ puppets, extras = [] }: SpreadDef): string[] => [...new Set([...puppets.flatMap(({ art, perch }) => (perch ? [art, perch] : [art])), ...extras])];
+
+/** Every model that comes out of a page that is set on the table. */
+export const spreadModels = (spread: SpreadDef): string[] => [...new Set([...setModels(spread.scenery), ...castModels(spread)])];

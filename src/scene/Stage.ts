@@ -341,7 +341,7 @@ export class Stage {
     let view: { distance: number; shiftY: number };
     if (place) {
       const { pitch, far, frame } = place.def;
-      const zoom = zoomView(spreadPoints({ ...format, sceneryHeight: 1.7 }), { pitch: (pitch * Math.PI) / 180, aspect, far }, clear, frame);
+      const zoom = zoomView(format.name, spreadPoints({ ...format, sceneryHeight: 1.7 }), { pitch: (pitch * Math.PI) / 180, aspect, far }, clear, frame);
       this.fov = zoom.fov;
       view = { distance: far, shiftY: zoom.shiftY };
       this.seat = { distance: far, pitch: (pitch * Math.PI) / 180 };

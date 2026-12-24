@@ -29,9 +29,9 @@ export const hareBook: BookDef = {
       scenery: 'hare-2',
       mood: MOODS.meadowNoon,
       puppets: [
-        { id: 'hare', art: 'hare-run', name: 'Hare running', x: 0.42, z: 0.36, h: 0.95, move: 'drive', sound: 'zoom', word: 'Zoom!' },
+        { id: 'hare', art: 'hare-run', name: 'Hare running', x: 0.32, z: 0.36, h: 0.95, move: 'drive', sound: 'zoom', word: 'Zoom!' },
         { id: 'tortoise', art: 'tortoise-walk', name: 'Tortoise walking', x: -0.4, z: 0.62, h: 0.72, move: 'plod', sound: 'steps', word: 'Step, step' },
-        { id: 'hedgehog', art: 'hedgehog-cheer', name: 'Hedgehog cheering', x: 0.66, z: 0.84, h: 0.68, move: 'hop', sound: 'cheer', word: 'Hooray!' },
+        { id: 'hedgehog', art: 'hedgehog-cheer', name: 'Hedgehog cheering', x: 0.76, z: 0.84, h: 0.68, move: 'hop', sound: 'cheer', word: 'Hooray!' },
       ],
     },
     {

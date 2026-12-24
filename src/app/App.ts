@@ -2,13 +2,14 @@ import { Quaternion, Vector3 } from 'three';
 import { AudioEngine } from '../audio/AudioEngine';
 import { Errands, type Errand } from '../core/errands';
 import { readableInks } from '../core/inks';
+import { bookFormat } from '../core/layout';
 import type { TurnDirection } from '../core/leaves';
 import type { Bounds, Point } from '../core/pick';
 import { PrintQueue } from '../core/print-queue';
 import { BRISK, Tempo } from '../core/tempo';
 import { roleOf } from '../data/bookcase';
 import { findBook, LIBRARY } from '../data/library';
-import { spreadModels } from '../data/files';
+import { castModels, placeFiles, spreadModels } from '../data/files';
 import type { BookDef, BookId, LightMood } from '../data/types';
 import { ArtLoader } from '../scene/art';
 import { Book } from '../scene/Book';
@@ -332,8 +333,12 @@ export class App {
     return { run: () => this.fetchFirstPage(def), rank };
   }
 
-  private fetchFirstPage({ spreads: [first] }: BookDef): Promise<void> {
-    return this.art.fetchAhead(first ? spreadModels(first) : []);
+  private async fetchFirstPage({ spreads: [first] }: BookDef): Promise<void> {
+    if (!first) return;
+    const place = drawing.byHand ? [] : placeFiles(first.scenery, bookFormat(this.stage.width / this.stage.height).name);
+    // The browser keeps the picture of the place for when it is asked for.
+    const looks = place.map((url) => fetch(url).then((response) => response.blob()).catch(() => undefined));
+    await Promise.all([this.art.fetchAhead(place.length ? castModels(first) : spreadModels(first)), ...looks]);
   }
 
   /** Rebuilds for a new screen shape, then carries on from the same page. */

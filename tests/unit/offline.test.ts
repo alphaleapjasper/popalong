@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bookFiles, libraryFiles } from '../../src/app/offline';
-import { coverFile, modelFile, placeFiles, setModels, surfaceFile } from '../../src/data/files';
+import { coverFile, modelFile, placeFile, placeFiles, setModels, surfaceFile } from '../../src/data/files';
 import { findBook, LIBRARY } from '../../src/data/library';
 
 describe('saving the books for offline reading', () => {
@@ -35,9 +35,15 @@ describe('saving the books for offline reading', () => {
     expect(bookFiles(findBook('coco')!)).toEqual(expect.arrayContaining(['fur', 'bark', 'cloth'].map((name) => surfaceFile(name))));
   });
 
-  it('includes the real places round the pages, except on phones, which do not show them', () => {
-    expect(bookFiles(findBook('bus')!, 'full')).toEqual(expect.arrayContaining(placeFiles('bus-1')));
-    expect(bookFiles(findBook('bus')!, 'small').some((file) => file.includes('/places/'))).toBe(false);
+  it('includes the real places round the pages, in the shape in which the screen is held', () => {
+    expect(bookFiles(findBook('bus')!, 'full')).toEqual(expect.arrayContaining(placeFiles('bus-1', 'wide')));
+    expect(bookFiles(findBook('bus')!, 'small')).toEqual(expect.arrayContaining(placeFiles('bus-1', 'tall')));
+    expect(bookFiles(findBook('bus')!, 'small')).not.toContain(placeFile('bus-1', 'place.webp'));
+  });
+
+  it('has one picture of the light, whichever way up the screen is held', () => {
+    expect(placeFile('bus-2-tall', 'around.hdr')).toBe(placeFile('bus-2', 'around.hdr'));
+    expect(placeFile('bus-2-tall', 'place.webp')).not.toBe(placeFile('bus-2', 'place.webp'));
   });
 
   it('includes the cover', () => {
