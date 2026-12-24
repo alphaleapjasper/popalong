@@ -5,6 +5,7 @@ import { readableInks } from '../core/inks';
 import type { TurnDirection } from '../core/leaves';
 import type { Bounds, Point } from '../core/pick';
 import { PrintQueue } from '../core/print-queue';
+import { BRISK, Tempo } from '../core/tempo';
 import { roleOf } from '../data/bookcase';
 import { findBook, LIBRARY } from '../data/library';
 import { spreadModels } from '../data/files';
@@ -20,6 +21,7 @@ import type { Chore } from '../scene/Wall';
 import { Hud } from '../ui/Hud';
 import { Flight, type Landing } from './flight';
 import { watchGestures, type Gestures } from './gestures';
+import { Loop } from './loop';
 import { isSavingData, keepBook } from './offline';
 import { Reader } from './Reader';
 
@@ -51,6 +53,10 @@ export interface Snapshot {
   readonly shapes: number;
   /** How much finery the device is managing, from 0 (everything) to 3. */
   readonly finery: number;
+  /** Whether everything has come to rest, and nothing is being drawn. */
+  readonly resting: boolean;
+  /** Pictures drawn so far. */
+  readonly pictures: number;
   /** The clip being spoken. */
   readonly saying: string | null;
 }
@@ -75,6 +81,13 @@ const RESIZE_PAUSE_MS = 160;
 const ERRANDS_AT_ONCE = 3;
 /** Once the bookcase has been still this long, the reader is probably choosing a book. */
 const CHOOSING_AFTER = 0.5;
+/** Seconds without anybody touching anything before the picture comes to rest: at the bookcase, and in a book. */
+const PATIENCE = { shelf: 15, reading: 30 };
+/** The same, for readers who prefer less movement, and while the reader is busy with another window. */
+const CALM_PATIENCE = { shelf: 4, reading: 12 };
+const PATIENCE_ELSEWHERE = 5;
+/** Once everything has been at rest for this long, the music stops too. A laptop cannot go to sleep while it is playing. */
+const DOZE_AFTER_MS = 60_000;
 const TABLE = new Vector3();
 const NO_CONNECTION = 'The pictures could not be loaded. Check the connection.';
 
@@ -91,6 +104,13 @@ export class App {
   private readonly stage: Stage;
   private readonly hud: Hud;
   private readonly gestures: Gestures;
+  private readonly tempo = new Tempo();
+  /** Draws the pictures, and stops when there is nothing new to see. */
+  readonly loop: Loop;
+  private pictures = 0;
+  private dozeTimer = 0;
+  /** Surfaces are still being fetched, and everything looks better with them. */
+  private dressing = false;
   private shelf: Shelf | null = null;
   private books: readonly Book[] = [];
 
@@ -113,7 +133,6 @@ export class App {
   private shownPage = 0;
   /** 0 shows the shelf, 1 has it fully lifted away. */
   private curtain = 0;
-  private lastFrame = 0;
   /** Seconds between pictures, lately. */
   private usualFrame = 0.016;
   private time = 0;
@@ -130,12 +149,19 @@ export class App {
     });
     this.art = new ArtLoader(this.press, (texture) => renderer.initTexture(texture));
     // Bark, brick and everything else things are made of. Until a surface arrives, it is smooth.
-    if (!drawing.byHand) void loadSurfaces((job) => this.press.add(job), ['wood', 'paper', 'cloth', 'leaf', 'bark', 'fur']);
+    if (!drawing.byHand) {
+      this.dressing = true;
+      void loadSurfaces((job) => this.press.add(job), ['wood', 'paper', 'cloth', 'leaf', 'bark', 'fur']).finally(() => {
+        this.dressing = false;
+        this.stir();
+      });
+    }
     this.art.setAnisotropy(Math.min(8, renderer.capabilities.getMaxAnisotropy()));
     canvas.addEventListener('webglcontextlost', () => this.art.lose());
     canvas.addEventListener('webglcontextrestored', () => {
       this.stage.dressSet();
       this.art.reprint();
+      this.stir();
     });
     this.stage.calm = this.calm.matches;
     this.stage.scene.add(this.sparkles.root);
@@ -157,6 +183,7 @@ export class App {
       drag: (direction, progress, from) => this.dragPage(direction, progress, from),
       release: (speed) => this.open?.book.release(speed),
     });
+    this.loop = new Loop((took) => this.frame(took));
     this.listen();
   }
 
@@ -175,6 +202,8 @@ export class App {
       shapes: this.stage.renderer.info.memory.geometries,
       finery: this.stage.finery,
       saying: this.audio.saying,
+      resting: this.tempo.resting,
+      pictures: this.pictures,
     };
   }
 
@@ -183,16 +212,21 @@ export class App {
     void this.audio.playMusic('music-shelf');
     const wanted = this.bookInAddress();
     await this.layOut(wanted);
-    this.lastFrame = performance.now();
     this.press.takeTurns();
-    this.stage.renderer.setAnimationLoop((now) => this.frame(now));
+    this.loop.start();
     if (wanted) void this.openBook(wanted);
   }
 
   private listen(): void {
     const unlock = (): void => this.audio.unlock();
     for (const type of ['pointerup', 'keydown'] as const) window.addEventListener(type, unlock, { capture: true });
-    document.addEventListener('visibilitychange', () => this.audio.setAsleep(document.hidden));
+    document.addEventListener('visibilitychange', () => {
+      this.audio.setAsleep(document.hidden);
+      if (!document.hidden) this.stir();
+    });
+    // Anything the reader does wakes everybody up. Moving the mouse only turns heads, so there is no hurry about it.
+    for (const type of ['pointerdown', 'pointerup', 'click', 'wheel', 'touchmove', 'keydown', 'scroll', 'focus', 'resize', 'popstate'] as const) window.addEventListener(type, () => this.stir(), { capture: true, passive: true });
+    window.addEventListener('pointermove', () => this.stir(false), { capture: true, passive: true });
     window.addEventListener('popstate', () => this.followAddress());
     window.addEventListener('keydown', (event) => {
       if (!this.visit) {
@@ -278,6 +312,7 @@ export class App {
     this.hud.setTitleSculpted(false);
     shelf.raiseTitle(this.hud.titleRoom).then(() => {
       if (this.shelf === shelf) this.hud.setTitleSculpted(true);
+      this.stir();
     }, ignore);
   }
 
@@ -315,6 +350,7 @@ export class App {
       await this.layOut(showing);
     } finally {
       this.rebuilding = false;
+      this.stir();
     }
     const { visit } = this;
     const book = this.books.find((b) => b.def.id === visit?.id);
@@ -573,6 +609,7 @@ export class App {
     open.book.prepareSpread(page).then(
       () => {
         if (!stillHere()) return;
+        this.stir();
         this.hud.clearNote();
         open.book.forgetFarFrom(page);
         for (const near of [page + 1, page - 1]) open.book.prepareSpread(near).catch(ignore);
@@ -591,17 +628,59 @@ export class App {
 
   // --- every frame ----------------------------------------------------------------------------
 
-  private frame(now: number): void {
-    const took = Math.max(0, (now - this.lastFrame) / 1000);
-    this.lastFrame = now;
+  /** Wakes everybody up. `quick` if it might set something off. */
+  private stir(quick = true): void {
+    window.clearTimeout(this.dozeTimer);
+    this.audio.rouse();
+    const wasResting = this.tempo.resting;
+    this.tempo.touch(quick);
+    this.hud.setResting(false);
+    if (quick || wasResting) this.loop.wake();
+  }
+
+  private comeToRest(): void {
+    this.hud.setResting(true);
+    window.clearTimeout(this.dozeTimer);
+    this.dozeTimer = window.setTimeout(() => this.audio.doze(), DOZE_AFTER_MS);
+  }
+
+  /** Something that nobody would want to see stop half way. */
+  private get isBusy(): boolean {
+    const { open, shelf } = this;
+    if (this.rebuilding || this.dressing || this.audio.saying !== null) return true;
+    if (this.scene === 'shelf') return this.curtain > 0 || this.errands.busy || (shelf?.isBusy ?? false);
+    return this.scene !== 'reading' || !open?.book.settled || open.reader.isBusy;
+  }
+
+  /** Something is flying past, where every picture counts. */
+  private get isQuick(): boolean {
+    if (this.scene === 'shelf') return this.curtain > 0 || this.stillFor === 0;
+    return this.scene !== 'reading' || !this.open?.book.settled;
+  }
+
+  private get patience(): number {
+    const where = this.scene === 'shelf' ? 'shelf' : 'reading';
+    const patience = this.calm.matches ? CALM_PATIENCE[where] : PATIENCE[where];
+    return document.hasFocus() ? patience : Math.min(patience, PATIENCE_ELSEWHERE);
+  }
+
+  /** Draws one picture. Returns how many seconds later the next one is due, or null once everything is at rest. */
+  private frame(waited: number): number | null {
+    // After a rest, everything carries on from where it was.
+    const took = waited || BRISK;
+    const next = this.tempo.next(Math.min(took, MAX_FRAME), { busy: this.isBusy, quick: this.isQuick, patience: this.patience });
     this.usualFrame += (Math.min(MAX_FRAME, took) - this.usualFrame) * 0.12;
     // After a single hiccup everything carries on from where it was. On a computer that is always slow, the story keeps its speed instead.
     const passed = Math.min(took, Math.max(MAX_STEP, this.usualFrame * 1.3));
     const steps = Math.max(1, Math.ceil(passed / MAX_STEP));
-    for (let i = 0; i < steps; i += 1) this.step(passed / steps);
+    for (let i = 0; i < steps; i += 1) this.step((passed / steps) * this.tempo.pulse);
     // Unpacking is hard work, and says nothing about how well the device can draw.
     if (this.errands.busy || this.scene === 'opening') this.stage.excuseSlowness();
-    if (this.stage.render(took)) this.open?.book.setScale(this.stage.pixelsPerUnit);
+    // Shadows can lag a picture behind while everybody stands still, but not when somebody jumps, and not in the last picture of all.
+    if (this.stage.render(waited, next === null || next <= BRISK || this.isBusy)) this.open?.book.setScale(this.stage.pixelsPerUnit);
+    this.pictures += 1;
+    if (next === null) this.comeToRest();
+    return next;
   }
 
   private step(dt: number): void {
@@ -615,7 +694,7 @@ export class App {
     if (this.scene === 'shelf') this.watchForChoosing(dt);
     this.drawCurtain(dt);
     if (this.open) this.updateOpenBook(this.open, dt);
-    this.shelf?.update(dt, this.time);
+    this.shelf?.update(dt, this.time, !this.tempo.drowsy);
     this.sparkles.update(dt);
     this.stage.freedom = this.scene === 'reading' ? 1 : 0;
     this.stage.update(dt, this.time);
@@ -650,6 +729,6 @@ export class App {
       void this.audio.effect('page-turn');
       this.arriveAt(book.current);
     }
-    reader.update(dt);
+    reader.update(dt, !this.tempo.drowsy);
   }
 }

@@ -147,7 +147,13 @@ export class Reader {
     void audio.speak(voice, 0.25, from);
   }
 
-  update(dt: number): void {
+  /** Somebody is still in the middle of something. */
+  get isBusy(): boolean {
+    return !this.hasRisen || (this.show?.isPlaying ?? false) || (this.book.spread(this.page)?.puppets.some((puppet) => puppet.isMoving) ?? false);
+  }
+
+  /** `sociable` if somebody may wave to the reader. */
+  update(dt: number, sociable = true): void {
     const def = this.spreadDef;
     if (!def) return;
     if (this.show && this.book.openAmount < OPEN_ENOUGH) this.stopShow();
@@ -156,7 +162,7 @@ export class Reader {
     if (!this.hasRisen && this.book.openAmount > OPEN_ENOUGH && this.book.spread(this.page)?.isUp) this.rise();
     this.parts.hud.setSpokenWord(def.voice && this.spokenPage === this.page ? this.parts.audio.wordAt(def.voice) : -1);
     this.quietFor += dt;
-    if (this.hasRisen && this.quietFor > HINT_AFTER) this.hint();
+    if (sociable && this.hasRisen && this.quietFor > HINT_AFTER) this.hint();
     this.tidyIn -= dt;
     if (this.hasRisen && this.tidyIn < 0) this.placeButtons();
   }

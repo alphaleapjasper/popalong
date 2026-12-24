@@ -32,7 +32,7 @@ for (const shot of shots) {
   }
   await tab.evaluate(async ({ book, page, tap, after }) => {
     const app = window.studio;
-    app.stage.renderer.setAnimationLoop(null);
+    app.loop.stop();
     const pass = async (seconds, done = () => false) => {
       for (let i = 0; i < seconds * 30 && !done(); i += 1) {
         app.step(1 / 30);
@@ -57,12 +57,11 @@ for (const shot of shots) {
   const picture = await tab.evaluate(({ look, dpr }) => {
     const { stage } = window.studio;
     stage.pace.current = look;
-    stage.pace.note = () => false;
+    stage.pace.note = stage.pace.weigh = () => false;
     window.sharpness = dpr;
     stage.lamp.shadow.mapSize.setScalar(look < 2 ? 2048 : 1024);
     stage.lamp.shadow.map?.dispose();
     stage.lamp.shadow.map = null;
-    stage.renderer.shadowMap.autoUpdate = true;
     stage.setSharpness();
     if (window.popalong.scene === 'reading') stage.lens.tilt = 1;
     stage.render(0);

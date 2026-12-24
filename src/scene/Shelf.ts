@@ -288,10 +288,16 @@ export class Shelf {
     this.root.visible = amount < 0.999;
   }
 
-  update(dt: number, time: number): void {
+  /** Somebody is peeking over a book, or has just been tapped. */
+  get isBusy(): boolean {
+    return this.slots.some(({ peek, excited }) => excited > 0 || peek > 0.02) || this.friends.some((friend) => friend.isBusy);
+  }
+
+  /** `sociable` if somebody may look to see who is there. */
+  update(dt: number, time: number, sociable = true): void {
     if (!this.root.visible) return;
     this.nextPeek -= dt;
-    if (this.nextPeek < 0 && !this.calm) this.peekSomewhere();
+    if (this.nextPeek < 0 && sociable && !this.calm) this.peekSomewhere();
     if (this.wall?.bands[0]?.group.visible) this.title?.update(dt, time, this.calm);
     for (const friend of this.friends) if (friend.root.parent?.visible) friend.update(dt, time, this.calm);
     for (const slot of this.slots) {

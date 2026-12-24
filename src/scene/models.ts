@@ -1,6 +1,8 @@
 import { BufferAttribute, BufferGeometry, Matrix4, SkinnedMesh, type Bone, type Mesh, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { drawing } from './matter';
+import { surfaceNumber } from './surfaces';
 
 /** How one bone is moved: turned in degrees, shifted, or scaled. */
 export interface BonePose {
@@ -37,6 +39,26 @@ function unpackPoints(geometry: BufferGeometry, by: Matrix4): void {
   for (let i = 0; i < packed.count; i += 1) points.setXYZ(i, packed.getX(i), packed.getY(i), packed.getZ(i));
   geometry.setAttribute('position', points.applyMatrix4(by));
   geometry.computeBoundingSphere();
+}
+
+/** The faces a model came with, before its flames were taken out. */
+export const allFaces = (geometry: BufferGeometry): BufferAttribute | null => (geometry.userData.faces as BufferAttribute | undefined) ?? geometry.index;
+
+/** Flames are all puffs: there is nothing solid in the middle of a fire. The puffs still need to know where it was. */
+function putOutFlames(geometry: BufferGeometry): void {
+  const { index } = geometry;
+  const [kind, surf] = [geometry.getAttribute('_kind'), geometry.getAttribute('_surf')];
+  if (drawing.byHand || !index || !kind || !surf) return;
+  const vapour = surfaceNumber('vapour');
+  const burns = (i: number): boolean => Math.round(kind.getX(i)) % 64 === vapour && surf.getZ(i) > 0.5;
+  const kept: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    if (corners.filter(burns).length < 2) kept.push(...corners);
+  }
+  if (kept.length === index.count) return;
+  geometry.userData.faces = index;
+  geometry.setIndex(kept);
 }
 
 const copies = new WeakMap<BufferGeometry, number>();
@@ -85,11 +107,13 @@ export async function openModel(file: ArrayBuffer): Promise<Model> {
     found.skeleton.calculateInverses();
     found.bindMatrix.identity();
     found.bindMatrixInverse.identity();
+    putOutFlames(found.geometry);
     return { mesh: found, bones: first ?? null, notes };
   }
   unpackPoints(found.geometry, found.matrixWorld);
   found.position.set(0, 0, 0);
   found.quaternion.identity();
   found.scale.setScalar(1);
+  putOutFlames(found.geometry);
   return { mesh: found, bones: null, notes };
 }

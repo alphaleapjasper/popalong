@@ -11,13 +11,18 @@ import {
 } from 'three';
 import table from '../data/surfaces.json';
 import { drawing, toyUniforms, TO_LINEAR } from './matter';
-import type { Model } from './models';
+import { allFaces, type Model } from './models';
 
 /** The longest hair there can be, in model units. The same number is in studio/bake.py. */
 const HAIR_MOST = 0.25;
 /** Hairs in a square one model unit across, and the most on one animal. */
 const DENSITY = 19000;
 const MOST = 36000;
+/** How thick a hair is at its root: a little, and more for long ones. The thinnest one that is drawn, in pixels. */
+const THICK = { least: 0.0012, more: 0.017 };
+const THINNEST = 0.55;
+/** However small an animal is, this share of its hairs is drawn. */
+const FEWEST = 0.22;
 /** Joints along each hair. */
 const STEPS = 3;
 
@@ -63,7 +68,7 @@ function growCoat(source: BufferGeometry): InstancedBufferGeometry | null {
   const hair = read(source, '_hair', 4);
   const [at, facing, base, over, kind] = [read(source, 'position', 3), read(source, 'normal', 3), read(source, '_base', 4), read(source, '_over', 4), read(source, '_kind', 4)];
   const [joints, weights] = [read(source, 'skinIndex', 4), read(source, 'skinWeight', 4)];
-  const { index } = source;
+  const index = allFaces(source);
   if (!hair || !at || !facing || !base || !over || !kind || !joints || !weights || !index) return null;
   const named = (i: number): string => table[Math.round(kind[i * 4] ?? 0) % 64]?.name ?? '';
   let seed = index.count;
@@ -144,6 +149,9 @@ function growCoat(source: BufferGeometry): InstancedBufferGeometry | null {
     geometry.setAttribute(name, new InstancedBufferAttribute(list, size));
   geometry.instanceCount = wanted;
   geometry.userData.all = wanted;
+  let long = 0;
+  for (let i = 0; i < wanted; i += 1) long += (lie[i * 4 + 3] ?? 0) / wanted;
+  geometry.userData.thick = THICK.least + long * THICK.more;
   return geometry;
 }
 
@@ -209,7 +217,7 @@ export function furMaterial(): MeshStandardMaterial {
         float size = length(modelMatrix[1].xyz);
         // Hidden parts are shrunk to nothing, and so is their hair.
         float here = smoothstep(0.02, 0.2, length(along) / max(aLie.w * size * 0.08, 1e-6));
-        float wide = max((0.0012 + aLie.w * 0.017) * (aUp.w > 3.5 ? 0.42 : 1.0) * size, -mvPosition.z * uPixel * 0.55) * (1.0 - 0.75 * position.y * position.y) * here;
+        float wide = max((${THICK.least} + aLie.w * ${THICK.more}) * (aUp.w > 3.5 ? 0.42 : 1.0) * size, -mvPosition.z * uPixel * ${THINNEST}) * (1.0 - 0.75 * position.y * position.y) * here;
         mvPosition.xyz += normalize(cross(along, mvPosition.xyz) + 1e-6) * position.x * wide;
         vStrand = normalize(along + 1e-6);
         gl_Position = here > 0.0 ? projectionMatrix * mvPosition : vec4(2.0, 2.0, 2.0, 1.0);`,
@@ -267,8 +275,14 @@ export function furFor(model: Model, body: SkinnedMesh): SkinnedMesh | null {
   coat.receiveShadow = true;
   coat.frustumCulled = false;
   const shared = geometry;
-  coat.onBeforeRender = () => {
-    shared.instanceCount = Math.round((shared.userData.all as number) * furThickness.value);
+  coat.onBeforeRender = (_renderer, _scene, camera) => {
+    // Far away, hairs would be thinner than a pixel, and are drawn thicker than they are. So it takes fewer of them to cover the skin.
+    const { elements } = coat.matrixWorld;
+    const size = Math.hypot(elements[4], elements[5], elements[6]);
+    const eye = camera.matrixWorld.elements;
+    const away = Math.hypot(elements[12] - eye[12], elements[13] - eye[13], elements[14] - eye[14]);
+    const enough = ((shared.userData.thick as number) * size) / (away * furUniforms.uPixel.value * THINNEST);
+    shared.instanceCount = Math.round((shared.userData.all as number) * furThickness.value * Math.min(1, Math.max(FEWEST, enough)));
   };
   return coat;
 }

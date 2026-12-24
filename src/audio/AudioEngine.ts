@@ -37,6 +37,7 @@ export class AudioEngine {
   private speechTicket = 0;
   private utterance: Promise<boolean> | null = null;
   private silent = readMuted();
+  private dozing = false;
 
   get muted(): boolean {
     return this.silent;
@@ -70,7 +71,7 @@ export class AudioEngine {
 
   setMuted(muted: boolean): void {
     this.silent = muted;
-    if (this.context && this.master) this.master.gain.setTargetAtTime(muted ? 0 : 1, this.context.currentTime, 0.05);
+    if (this.context && this.master && !this.dozing) this.master.gain.setTargetAtTime(muted ? 0 : 1, this.context.currentTime, 0.05);
     try {
       localStorage.setItem(MUTE_KEY, muted ? '1' : '0');
     } catch {
@@ -80,8 +81,28 @@ export class AudioEngine {
 
   /** Stops everything while the app is in the background. */
   setAsleep(asleep: boolean): void {
-    if (!this.context) return;
+    if (!this.context || this.dozing) return;
     (asleep ? this.context.suspend() : this.context.resume()).catch(() => undefined);
+  }
+
+  /** Fades everything out, and then switches the sound off altogether. */
+  doze(): void {
+    const { context, master } = this;
+    if (!context || !master || this.dozing) return;
+    this.dozing = true;
+    master.gain.setTargetAtTime(0, context.currentTime, FADE);
+    setTimeout(() => {
+      if (this.dozing) context.suspend().catch(() => undefined);
+    }, FADE * 4000);
+  }
+
+  /** The reader is back. */
+  rouse(): void {
+    const { context, master } = this;
+    if (!context || !master || !this.dozing) return;
+    this.dozing = false;
+    context.resume().catch(() => undefined);
+    master.gain.setTargetAtTime(this.silent ? 0 : 1, context.currentTime, FADE / 2);
   }
 
   preload(names: Iterable<string>): void {

@@ -29,13 +29,14 @@ import { applyGrade } from './grade';
 import { Lens } from './Lens';
 import { drawing, madeOf, toyMaterial, toyUniforms } from './matter';
 import { Sky } from './sky';
+import { Strain } from './strain';
 
 const FOV = 28;
 const WHITE = new Color('#ffffff');
 const MOOD_SPEED = 2.4;
 const LAMP_OFFSET = new Vector3(-5.6, 6.6, 4.1);
 /** Share of the hairs drawn at each level of finery. */
-const FUR: Readonly<Record<Finery, number>> = { 0: 1, 1: 0.6, 2: 0.32, 3: 0 };
+const FUR: Readonly<Record<Finery, number>> = { 0: 1, 1: 0.75, 2: 0.4, 3: 0 };
 /** The sky is photographed again when its light has changed by this much. It is a lot of work, so not for every little change. */
 const SKY_STEP = 0.07;
 /** Once the light has come to rest, much less is enough. */
@@ -43,7 +44,9 @@ const SKY_REST = 0.004;
 /** How far the camera swings round to look at the book from another side, in radians. */
 const SWING = { side: 0.15, up: 0.055 };
 /** Sharpest the picture is drawn, in screen pixels for each CSS pixel, and the most pixels in all, in millions, for each level of finery. */
-const SHARPNESS: Readonly<Record<Finery, readonly [most: number, pixels: number]>> = { 0: [3, 3.4], 1: [2.5, 2.4], 2: [2, 1.9], 3: [2, 1.2] };
+const SHARPNESS: Readonly<Record<Finery, readonly [most: number, pixels: number]>> = { 0: [2.5, 2.6], 1: [2, 2], 2: [2, 1.4], 3: [2, 1.1] };
+/** On a very big screen the picture is drawn smaller and stretched, but never by more than this. */
+const LEAST_SHARP = 0.5;
 /** The same, for a computer without a graphics chip. */
 const BY_HAND = 0.6;
 
@@ -65,10 +68,12 @@ const toColours = (mood: LightMood): MoodColours => ({
   keyPower: mood.keyPower,
 });
 
+/** Whatever is behind the book is drawn after it, so that nothing is painted only to be covered up. */
+const BEHIND = { table: 1, cloth: 2, lights: 3 };
+
 /** What is behind the table, far out of focus: a stretch of country under the sky. */
 function makeBackcloth(): Mesh<PlaneGeometry, ShaderMaterial> {
   const material = new ShaderMaterial({
-    depthTest: false,
     depthWrite: false,
     uniforms: { uRoom: { value: new Color() }, uSky: { value: new Color() }, uLand: { value: new Color() }, uNight: toyUniforms.uNight, uTime: toyUniforms.uTime, uShape: { value: new Vector2(1, 1) }, uEdge: { value: 0.3 } },
     vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }',
@@ -104,7 +109,7 @@ function makeBackcloth(): Mesh<PlaneGeometry, ShaderMaterial> {
   });
   const cloth = new Mesh(new PlaneGeometry(2, 2), material);
   cloth.frustumCulled = false;
-  cloth.renderOrder = -10;
+  cloth.renderOrder = BEHIND.cloth;
   return cloth;
 }
 
@@ -135,6 +140,7 @@ function makeTable(): Group {
     plank.translate(0, drop, -TABLE_BACK + i * deep);
     const mesh = new Mesh(madeOf(plank, { colour: tones[i % tones.length] ?? '#8a6443', surface: 'wood', rough: 0.5, along: 'x' }), wood);
     mesh.receiveShadow = true;
+    mesh.renderOrder = BEHIND.table;
     table.add(mesh);
   }
   return table;
@@ -155,8 +161,7 @@ function makeLights(): Mesh<InstancedBufferGeometry, ShaderMaterial> {
   });
   geometry.setAttribute('aSpot', new InstancedBufferAttribute(spots, 4));
   const material = new ShaderMaterial({
-    // Not marked as see-through, or it would be drawn after the book instead of behind it.
-    depthTest: false,
+    // Not marked as see-through, or it would be drawn over the mist and the sparkles.
     depthWrite: false,
     blending: AdditiveBlending,
     uniforms: { uRoom: { value: new Color() }, uNight: toyUniforms.uNight, uTime: toyUniforms.uTime, uSeen: { value: 0 }, uAspect: { value: 1 } },
@@ -187,7 +192,7 @@ function makeLights(): Mesh<InstancedBufferGeometry, ShaderMaterial> {
   });
   const lights = new Mesh(geometry, material);
   lights.frustumCulled = false;
-  lights.renderOrder = -9;
+  lights.renderOrder = BEHIND.lights;
   return lights;
 }
 
@@ -214,6 +219,11 @@ export class Stage {
   private developed: MoodColours | null = null;
   private readonly lens: Lens;
   private readonly pace: Pace;
+  private readonly strain: Strain;
+  /** The graphics chip has too much to do, or time to spare. */
+  private hasNewLook = false;
+  /** This device has nowhere to keep colours brighter than white, so everything is drawn straight onto the screen. */
+  private readonly straight: boolean;
   private readonly mood: MoodColours;
   private target: MoodColours;
   private roaming = 0;
@@ -226,16 +236,21 @@ export class Stage {
   private frames = 0;
 
   constructor(canvas: HTMLCanvasElement, mood: LightMood) {
-    drawing.byHand = !hasChip();
-    this.renderer = new WebGLRenderer({ canvas, antialias: !drawing.byHand, powerPreference: 'high-performance' });
+    const { chip, film } = whatIsThere();
+    drawing.byHand = !chip;
+    this.straight = !chip || !film;
+    // The film has smooth edges already. In a laptop with two graphics chips, the small one will do: the big one is for games, and gets hot.
+    this.renderer = new WebGLRenderer({ canvas, antialias: chip && !film, depth: this.straight, powerPreference: 'low-power' });
     drawing.knows = (material) => Boolean((this.renderer.properties.get(material) as { programs?: Map<string, unknown> }).programs?.size);
     applyGrade();
     this.renderer.toneMapping = CustomToneMapping;
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     this.lens = new Lens(this.renderer);
-    this.pace = new Pace(startingFinery(this.renderer));
+    this.pace = new Pace(startingFinery(film));
+    this.strain = new Strain(this.renderer.getContext() as WebGL2RenderingContext, (effort) => (this.hasNewLook = this.pace.weigh(effort) || this.hasNewLook));
     this.mood = toColours(mood);
     this.target = toColours(mood);
 
@@ -326,7 +341,7 @@ export class Stage {
 
   private setSharpness(): void {
     const [most, pixels] = SHARPNESS[this.finery];
-    const affordable = Math.max(1, Math.sqrt((pixels * 1e6) / (this.width * this.height)));
+    const affordable = Math.max(LEAST_SHARP, Math.sqrt((pixels * 1e6) / (this.width * this.height)));
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, drawing.byHand ? BY_HAND : Math.min(most, affordable)));
     this.renderer.setSize(this.width, this.height, false);
     this.lens.resize();
@@ -396,18 +411,23 @@ export class Stage {
     this.camera.updateMatrixWorld();
   }
 
-  /** `took` is how long the last frame lasted, in seconds. Returns true if the picture has just been made simpler or finer. */
-  render(took: number): boolean {
+  /**
+   * `took` is how long the last frame lasted, in seconds, and `fresh` says that shadows must be exactly in step.
+   * Returns true if the picture has just been made simpler or finer.
+   */
+  render(took: number, fresh = true): boolean {
     this.frames += 1;
-    // Shadows are the dearest part, so simpler devices do not redraw them for every frame.
-    this.renderer.shadowMap.autoUpdate = this.finery < PLAINEST;
-    if (this.finery === PLAINEST && this.frames % (drawing.byHand ? 4 : 2) === 1) this.renderer.shadowMap.needsUpdate = true;
-    if (this.finery < 2) this.lens.render(this.scene, this.camera);
-    else {
+    // Everything is drawn twice where there are shadows, so they are only drawn afresh for every other picture if nobody will notice.
+    const every = drawing.byHand ? 4 : fresh && this.finery < PLAINEST ? 1 : 2;
+    this.renderer.shadowMap.needsUpdate = this.frames % every === 0 || !this.lamp.shadow.map;
+    if (this.straight) {
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.scene, this.camera);
-    }
-    if (!this.pace.note(took)) return false;
+    } else this.lens.render(this.scene, this.camera, this.finery >= 2);
+    if (!drawing.byHand) this.strain.watch();
+    this.hasNewLook = this.pace.note(took) || this.hasNewLook;
+    if (!this.hasNewLook) return false;
+    this.hasNewLook = false;
     this.lamp.shadow.mapSize.setScalar(this.shadowSize);
     this.lamp.shadow.map?.dispose();
     this.lamp.shadow.map = null;
@@ -461,24 +481,28 @@ function hasMoved(from: MoodColours, to: MoodColours, step: number): boolean {
 
 const brightness = ({ room, sky }: MoodColours): number => 0.02 + (room.r + sky.r) * 0.21 + (room.g + sky.g) * 0.72 + (room.b + sky.b) * 0.07;
 
-/** Asks, on a canvas of its own, whether there is a real graphics chip. It has to be known before the first real picture is set up. */
-function hasChip(): boolean {
-  if (new URLSearchParams(location.search).has('look')) return true;
+/**
+ * Asks, on a canvas of its own, whether there is a real graphics chip, and whether it can hold colours brighter than
+ * white. It has to be known before the first real picture is set up.
+ */
+function whatIsThere(): { readonly chip: boolean; readonly film: boolean } {
   const gl = document.createElement('canvas').getContext('webgl2');
   const info = gl?.getExtension('WEBGL_debug_renderer_info');
-  const chip = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  const name = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  const film = Boolean(gl?.getExtension('EXT_color_buffer_float') ?? gl?.getExtension('EXT_color_buffer_half_float'));
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  return !/swiftshader|llvmpipe|software|basic render/i.test(chip);
+  const isAsked = new URLSearchParams(location.search).has('look');
+  return { chip: isAsked || !/swiftshader|llvmpipe|software|basic render/i.test(name), film };
 }
 
 /** A computer that draws without a graphics chip should not be asked for the works. `?look=0` to `?look=3` overrides the guess. */
-function startingFinery(renderer: WebGLRenderer): Finery {
+function startingFinery(film: boolean): Finery {
   const asked = new URLSearchParams(location.search).get('look');
   if (asked && /^[0-3]$/.test(asked)) return Number(asked) as Finery;
   if (drawing.byHand) return PLAINEST;
-  const gl = renderer.getContext();
-  // Without these there is nothing to hold colours brighter than white, so there can be no glow.
-  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return 2;
+  // Without film there can be no glow.
+  if (!film) return 2;
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
-  return memory <= 3 ? 2 : 0;
+  // Not everything at once: the finest look is only for a chip that finds this one easy.
+  return memory <= 3 ? 2 : 1;
 }

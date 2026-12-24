@@ -150,6 +150,11 @@ export class Actor {
     return this.action !== null || this.part?.state === 'on';
   }
 
+  /** Busy, waving, or still on the way home. */
+  get isMoving(): boolean {
+    return this.isBusy || this.beckoning > 0 || this.part?.state === 'off';
+  }
+
   /** Joins a scene. */
   perform(): Part {
     this.action = null;

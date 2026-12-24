@@ -11,6 +11,8 @@ export interface Snapshot {
   spreadsInBook: number;
   textures: number;
   shapes: number;
+  resting: boolean;
+  pictures: number;
 }
 
 export const snapshot = (page: Page): Promise<Snapshot> =>

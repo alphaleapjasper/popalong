@@ -12,13 +12,12 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const finest = () => {
   const { stage } = window.studio;
   stage.pace.current = 0;
-  stage.pace.note = () => false;
+  stage.pace.note = stage.pace.weigh = () => false;
   stage.setSharpness();
   stage.lamp.shadow.mapSize.setScalar(2048);
   stage.lamp.shadow.map?.dispose();
   stage.lamp.shadow.map = null;
-  stage.renderer.shadowMap.autoUpdate = true;
-  stage.renderer.setAnimationLoop(null);
+  window.studio.loop.stop();
   stage.render(0);
 };
 for (const book of books) {
@@ -56,7 +55,7 @@ for (const book of books) {
   await tab.waitForFunction(() => window.popalong?.scene === 'reading' && window.popalong.ready && window.popalong.open > 0.99, null, { timeout: 60000 });
   await tab.addStyleTag({ content: '#app{display:none!important}' });
   for (let page = 1; page <= 5; page += 1) {
-    if (page > 1) await tab.evaluate((n) => { const { stage } = window.studio; stage.pace.current = 3; stage.setSharpness(); stage.renderer.setAnimationLoop((now) => window.studio.frame(now)); window.studio.open.book.turnTo(n); }, page);
+    if (page > 1) await tab.evaluate((n) => { const { stage } = window.studio; stage.pace.current = 3; stage.setSharpness(); window.studio.loop.start(); window.studio.open.book.turnTo(n); }, page);
     await tab.waitForFunction((n) => window.popalong.page === n && window.popalong.ready && window.popalong.open > 0.99 && window.studio.open.book.spread(n).rise.value > 0.99, page, { timeout: 60000 });
     await tab.waitForTimeout(700);
     await tab.evaluate(finest);

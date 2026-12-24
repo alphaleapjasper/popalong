@@ -96,6 +96,7 @@ Every character and prop is sculpted by a short Python function, then baked into
 ```bash
 npm run models             # makes whatever has changed: public/models and src/data/models.json
 npm run models -- cow      # only the cow
+node tools/dev/cost.mjs shelf lion:1    # what one picture costs to draw, part by part
 node tools/dev/cast.mjs sheet.png cow,pig,sheep    # contact sheet of both poses (needs `npm run dev -- --port 5199`)
 ```
 
@@ -138,8 +139,13 @@ For exact word timings, join the finished clips, transcribe the recording, and r
 - Each character is one mesh with one material, face and all. Repeated scenery is drawn in one go.
 - Models and pictures go to the graphics chip one per frame (`src/core/print-queue.ts`), before the page they belong to is
   turned.
-- `src/core/pace.ts` times the frames. If the device cannot keep up, it steps down: first a softer picture with thinner
-  fur, then no lens effects, then simpler shadows and no fur. Add `?look=0` (everything) to `?look=3` (plainest) to the
+- `src/core/tempo.ts` keeps laptops cool. It decides when the next picture is due: 60 a second while a page turns or the
+  bookcase scrolls, 30 while everybody only breathes and looks about, and none at all once nobody has touched anything for
+  a while (15 seconds at the bookcase, 30 in a book). A minute later the music stops too, so that the computer can go to sleep.
+- `src/core/pace.ts` chooses the look. It steps down if the device cannot keep up, and also if the graphics chip needs more
+  than 12 ms for a picture (`src/scene/strain.ts`), because that makes a laptop hot however smooth it is: first a softer
+  picture with thinner fur, then no lens effects, then simpler shadows and no fur. Add `?look=0` (everything) to `?look=3`
+  (plainest) to the
   address to choose for yourself.
 - The light of the sky is worked out again only when it has visibly changed (`Stage.ts`), because that is dear.
 - A computer without a graphics chip gets smooth models in a softer picture, without surfaces, fur or reflections

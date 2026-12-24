@@ -192,8 +192,6 @@ const RELIEF = /* glsl */ `
 #include <normal_fragment_maps>
 normal = normalize(normal - normalMatrix * hide.slope);
 diffuseColor.a = 1.0;
-// Flames are all puffs: there is nothing solid in the middle of a fire.
-if (hide.more.x > 0.8 && vSurf.b > 0.5) discard;
 if (hide.more.x > 0.8) normal = normalize(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0) + 0.7 * normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
 `;
 
@@ -341,7 +339,8 @@ function applyLife(shader: WebGLProgramParametersWithUniforms, rise: IUniform<nu
 
 /** The one material everything is made of. What it looks like is written on the points of each model by the sculptor. */
 export function toyMaterial({ grain: size = 1, instanced = false, rise = { value: 1 }, ...options }: ToyOptions = {}): MeshStandardMaterial {
-  const material = new MeshStandardMaterial({ side: DoubleSide, alphaToCoverage: true, ...options });
+  // Nothing here may be see-through or `discard` anything. Then the graphics chip can leave out whatever is hidden behind something else.
+  const material = new MeshStandardMaterial({ side: DoubleSide, ...options });
   material.onBeforeCompile = (shader) => {
     const head = VERTEX_HEAD.replace('#include <common>', '');
     applyMatter(shader, instanced ? PAINT.replace(WEATHERED, `clayColour *= vTint;\n${WEATHERED}`) : PAINT, instanced ? `${FRAGMENT_HEAD}\nvarying vec3 vTint;\nflat varying vec2 vYaw;` : FRAGMENT_HEAD);

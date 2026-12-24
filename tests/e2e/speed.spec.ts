@@ -119,6 +119,29 @@ test('the scene comes back if the device takes the graphics chip away', async ({
     .toBeLessThan(0.08);
 });
 
+/** How many pictures are drawn in the next second and a half. */
+const picturesDrawn = async (page: Page): Promise<number> => {
+  const { pictures } = await snapshot(page);
+  await page.waitForTimeout(1500);
+  return (await snapshot(page)).pictures - pictures;
+};
+
+test('nothing is drawn while nobody is touching the book, and a touch wakes everybody up', async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // The wait is shorter for readers who prefer less movement.
+  await visit(page);
+  await expect.poll(async () => (await snapshot(page)).resting, { timeout: 90_000 }).toBe(true);
+  expect(await picturesDrawn(page)).toBe(0);
+  await page.getByRole('button', { name: SUN }).click();
+  await pageIsOpen(page, 1);
+  await everybodyIsHere(page);
+  await expect.poll(async () => (await snapshot(page)).resting, { timeout: 90_000 }).toBe(true);
+  expect(await picturesDrawn(page)).toBe(0);
+  await page.keyboard.press('ArrowRight');
+  await pageIsOpen(page, 2);
+  expect((await snapshot(page)).resting).toBe(false);
+});
+
 for (const [look, what] of Object.entries({ 0: 'everything', 1: 'a softer picture with thinner fur', 2: 'no lens', 3: 'no fur, and plain shadows' }))
   test(`draws a scene with ${what}`, async ({ page }) => {
     await page.goto(`./?look=${look}#fire`);
@@ -129,11 +152,12 @@ for (const [look, what] of Object.entries({ 0: 'everything', 1: 'a softer pictur
     const seen = await page.evaluate(async () => {
       interface Backstage {
         step(dt: number): void;
-        stage: { render(took: number): void; renderer: { domElement: HTMLCanvasElement; setAnimationLoop(run: null): void } };
+        loop: { stop(): void };
+        stage: { render(took: number): void; renderer: { domElement: HTMLCanvasElement } };
         open: { book: { turnTo(page: number): void; openAmount: number; spread(page: number): { isUp: boolean } | null }; reader: { tap(id: string): void; show: { isPlaying: boolean } | null } };
       }
       const app = (window as never as { studio: Backstage }).studio;
-      app.stage.renderer.setAnimationLoop(null);
+      app.loop.stop();
       app.open.book.turnTo(5);
       for (let i = 0; i < 8000; i += 1) {
         app.step(1 / 40);
