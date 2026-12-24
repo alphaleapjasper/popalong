@@ -20,7 +20,7 @@ export const grapesBook: BookDef = {
       puppets: [
         { id: 'fox', art: 'fox-hungry', name: 'Hungry fox', x: -0.34, z: 0.58, h: 1.35, move: 'wiggle', sound: 'tummy', word: 'Yum!' },
         { id: 'grapes', art: 'grape-bunch', name: 'Bunch of grapes', x: 0.36, z: 0.06, h: 1.1, lift: 1.3, glued: true, move: 'swing', sound: 'grapes', word: 'Grapes!' },
-        { id: 'bee', art: 'bee', name: 'Bee', x: 0.62, z: 0.6, h: 0.7, lift: 0.5, move: 'fly', sound: 'bee', word: 'Bzzz!' },
+        { id: 'bee', art: 'bee', name: 'Bee', x: 0.62, z: 0.6, h: 0.4, lift: 0.5, move: 'fly', sound: 'bee', word: 'Bzzz!' },
       ],
     },
     {
@@ -65,10 +65,10 @@ export const grapesBook: BookDef = {
       extras: ['grape'],
       mood: MOODS.meadowGolden,
       puppets: [
-        { id: 'squirrel', art: 'squirrel-helper', name: 'Squirrel with grapes', x: 0.36, z: 0.1, h: 1.1, lift: 1.15, glued: true, move: 'wiggle', sound: 'squirrel', word: 'Here you are!' },
+        { id: 'squirrel', art: 'squirrel-helper', name: 'Squirrel with grapes', x: 0.36, z: 0.1, h: 0.95, lift: 1.15, glued: true, move: 'wiggle', sound: 'squirrel', word: 'Here you are!' },
         { id: 'fox', art: 'fox-happy', name: 'Happy fox', x: -0.1, z: 0.6, h: 1.35, move: 'hop', sound: 'munch', word: 'So sweet!' },
         { id: 'crow', art: 'crow', name: 'Crow', x: -0.66, z: 0.56, h: 0.85, move: 'hop', sound: 'crow', word: 'Share?' },
-        { id: 'bee', art: 'bee', name: 'Bee', x: 0.66, z: 0.68, h: 0.68, lift: 0.4, flip: true, move: 'fly', sound: 'bee', word: 'Bzzz!' },
+        { id: 'bee', art: 'bee', name: 'Bee', x: 0.66, z: 0.68, h: 0.4, lift: 0.4, flip: true, move: 'fly', sound: 'bee', word: 'Bzzz!' },
       ],
     },
   ],

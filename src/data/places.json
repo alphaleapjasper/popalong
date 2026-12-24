@@ -668,5 +668,57 @@
   "sky": 0.85,
   "night": 0,
   "print": "place"
+ },
+ "wolf-3": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    -1.09,
+    3.53,
+    -8.86
+   ],
+   "colour": "#fff0d8",
+   "power": 3.66
+  },
+  "sky": 0.943,
+  "night": 0,
+  "print": "place"
+ },
+ "wolf-4": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    8.26,
+    3.6,
+    3.31
+   ],
+   "colour": "#d8deff",
+   "power": 1.81
+  },
+  "sky": 1.011,
+  "night": 0.6,
+  "print": "place"
  }
 }

@@ -65,7 +65,7 @@ export const lionBook: BookDef = {
         { id: 'friends', art: 'lion-friends', name: 'Lion and Mouse together', x: 0, z: 0.48, h: 1.6, move: 'hop', sound: 'lion', word: 'Best friends!' },
         { id: 'meerkat', art: 'meerkat', name: 'Meerkat', x: -0.66, z: 0.56, h: 1.25, move: 'hop', sound: 'cheer', word: 'Hooray!' },
         { id: 'butterfly', art: 'butterfly', name: 'Orange butterfly', x: 0.6, z: 0.34, h: 0.42, lift: 1.0, move: 'fly', sound: 'butterfly', word: 'Flutter!' },
-        { id: 'bird', art: 'bluebird', name: 'Blue bird', x: 0.62, z: 0.78, h: 0.5, flip: true, move: 'hop', sound: 'bluebird', word: 'Tweet!' },
+        { id: 'bird', art: 'bluebird', name: 'Blue bird', x: 0.62, z: 0.78, h: 0.42, flip: true, move: 'hop', sound: 'bluebird', word: 'Tweet!' },
       ],
     },
   ],

@@ -99,7 +99,7 @@ export const seaBook: BookDef = {
           [0.76, 0.72, 0.22],
         ]),
         { id: 'dolphin', art: 'dolphin', name: 'Dolphin', x: 0.42, z: 0.2, h: 1.35, lift: 0.6, move: 'swim', sound: 'dolphin', word: 'Eee-eee!' },
-        { id: 'pufferfish', art: 'pufferfish', name: 'Pufferfish', x: -0.36, z: 0.88, h: 0.56, move: 'grow', sound: 'pufferfish', word: 'Puff!' },
+        { id: 'pufferfish', art: 'pufferfish', name: 'Pufferfish', x: -0.36, z: 0.88, h: 0.5, move: 'grow', sound: 'pufferfish', word: 'Puff!' },
       ],
     },
   ],

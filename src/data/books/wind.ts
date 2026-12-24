@@ -31,7 +31,7 @@ export const windBook: BookDef = {
       puppets: [
         { id: 'wind', art: 'wind', name: 'North Wind', x: 0.52, z: 0.06, h: 1.45, lift: 1.0, move: 'grow', sound: 'wind', word: 'Whoosh!' },
         { id: 'man', art: 'traveller-cold', name: 'Man feeling cold', x: -0.18, z: 0.58, h: 1.55, move: 'wiggle', sound: 'brr', word: 'Brrr!' },
-        { id: 'hat', art: 'hat', name: 'Hat', x: -0.66, z: 0.72, h: 0.72, move: 'fly', sound: 'whoosh', word: 'My hat!' },
+        { id: 'hat', art: 'hat', name: 'Hat', x: -0.66, z: 0.72, h: 0.42, move: 'fly', sound: 'whoosh', word: 'My hat!' },
       ],
     },
     {
@@ -42,7 +42,7 @@ export const windBook: BookDef = {
       puppets: [
         { id: 'wind', art: 'wind-puff', name: 'Tired North Wind', x: 0.48, z: 0.06, h: 1.6, lift: 0.9, move: 'grow', sound: 'wind-big', word: 'WHOOSH!' },
         { id: 'man', art: 'traveller-cold', name: 'Man holding his coat', x: -0.28, z: 0.58, h: 1.55, move: 'wiggle', sound: 'brr', word: 'Brrr!' },
-        { id: 'hat', art: 'hat', name: 'Hat', x: 0.36, z: 0.8, h: 0.72, move: 'spin', sound: 'whoosh', word: 'Tumble!' },
+        { id: 'hat', art: 'hat', name: 'Hat', x: 0.36, z: 0.8, h: 0.42, move: 'spin', sound: 'whoosh', word: 'Tumble!' },
       ],
     },
     {
@@ -54,7 +54,7 @@ export const windBook: BookDef = {
       puppets: [
         { id: 'sun', art: 'sun-awake', name: 'Warm sun', x: -0.4, z: 0.06, h: 1.7, lift: 0.95, move: 'wiggle', sound: 'sun-hello', word: 'Warmer!' },
         { id: 'man', art: 'traveller-warm', name: 'Man taking off his coat', x: 0.18, z: 0.56, h: 1.55, stays: true, move: 'wiggle', sound: 'aah', word: 'Aah, lovely!' },
-        { id: 'tulip', art: 'flower-bud', name: 'Tulip', x: 0.7, z: 0.72, h: 0.95, stays: true, move: 'grow', sound: 'sparkle', word: 'Hello, sun!' },
+        { id: 'tulip', art: 'flower-bud', name: 'Tulip', x: 0.7, z: 0.72, h: 0.7, stays: true, move: 'grow', sound: 'sparkle', word: 'Hello, sun!' },
       ],
     },
     {

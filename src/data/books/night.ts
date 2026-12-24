@@ -43,7 +43,7 @@ export const nightBook: BookDef = {
       puppets: [
         sleeper({ id: 'rabbit', art: 'rabbit', name: 'Bunny', x: -0.52, z: 0.52, h: 0.72, sound: 'rabbit', word: 'Night night' }),
         sleeper({ id: 'mouse', art: 'mouse', name: 'Mouse', x: 0.04, z: 0.8, h: 0.55, sound: 'mouse', word: 'Squeak' }),
-        sleeper({ id: 'hedgehog', art: 'hedgehog', name: 'Hedgehog', x: 0.58, z: 0.6, h: 1.05, sound: 'hedgehog', word: 'Snuffle' }),
+        sleeper({ id: 'hedgehog', art: 'hedgehog', name: 'Hedgehog', x: 0.58, z: 0.6, h: 0.62, sound: 'hedgehog', word: 'Snuffle' }),
       ],
     },
     {
@@ -55,8 +55,8 @@ export const nightBook: BookDef = {
       moodAfter: MOODS.forestNight,
       puppets: [
         sleeper({ id: 'bear', art: 'bear', name: 'Bear', x: -0.3, z: 0.42, h: 1.7, sound: 'bear', word: 'Yaaawn' }),
-        sleeper({ id: 'raccoon', art: 'raccoon', name: 'Raccoon', x: 0.54, z: 0.52, h: 1.2, sound: 'raccoon', word: 'Night night' }),
-        sleeper({ id: 'squirrel', art: 'squirrel', name: 'Squirrel', x: 0.2, z: 0.82, h: 0.95, sound: 'squirrel', word: 'Snooze' }),
+        sleeper({ id: 'raccoon', art: 'raccoon', name: 'Raccoon', x: 0.54, z: 0.52, h: 0.95, sound: 'raccoon', word: 'Night night' }),
+        sleeper({ id: 'squirrel', art: 'squirrel', name: 'Squirrel', x: 0.2, z: 0.82, h: 0.8, sound: 'squirrel', word: 'Snooze' }),
       ],
     },
     {
@@ -66,9 +66,9 @@ export const nightBook: BookDef = {
       mood: MOODS.forestNight,
       moodAfter: MOODS.forestDeepNight,
       puppets: [
-        sleeper({ id: 'frog', art: 'frog-sleepy', name: 'Frog', x: -0.56, z: 0.72, h: 0.95, sound: 'frog-soft', word: 'Ribbit' }),
-        sleeper({ id: 'snail', art: 'snail', name: 'Snail', x: 0.02, z: 0.84, h: 0.8, sound: 'snail', word: 'Shhh' }),
-        sleeper({ id: 'deer', art: 'deer', name: 'Deer', x: 0.42, z: 0.42, h: 1.75, sound: 'deer', word: 'Night night' }),
+        sleeper({ id: 'frog', art: 'frog-sleepy', name: 'Frog', x: -0.56, z: 0.72, h: 0.46, sound: 'frog-soft', word: 'Ribbit' }),
+        sleeper({ id: 'snail', art: 'snail', name: 'Snail', x: 0.02, z: 0.84, h: 0.42, sound: 'snail', word: 'Shhh' }),
+        sleeper({ id: 'deer', art: 'deer', name: 'Deer', x: 0.42, z: 0.42, h: 1.6, sound: 'deer', word: 'Night night' }),
       ],
     },
     {

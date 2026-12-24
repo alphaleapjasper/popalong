@@ -6,16 +6,35 @@ from workshop import toy
 
 @toy
 def cat_branch() -> Model:
-    """What the kitten is sitting on. It fits under the model called "kitten"."""
+    """The tree the kitten is stuck in, down to the ground. It fits under the model called "kitten", which sits on its lowest branch."""
     m = plant("cat-branch", 0.0)
-    line = wander((-0.62, -0.08, 0), (0.55, 0.05, 0), 14, 0.02, 4)
-    line[:, 1] = np.interp(line[:, 0], [-0.62, -0.2, 0.2, 0.55], [-0.085, -0.055, -0.06, 0.05])
-    wood = bark("#6c5844", along="x")
-    m.solid(R, wood, limb(line, 0.062, 0.02, 14, lumps=0.14, seed=4))
-    for i, (j, way) in enumerate(((10, (0.7, 0.6, 0.3)), (11, (0.6, -0.4, 0.5)), (3, (-0.3, 0.8, 0.4)), (12, (0.9, 0.3, -0.3)))):
-        twig = wander(line[j], line[j] + unit(vec(way)) * 0.26, 6, 0.05, 20 + i)
-        m.solid(R, wood, limb(twig, 0.013, 0.004, 6, lumps=0.2))
-        m.solid(R, (SUMMER, SPRING)[i % 2], sprigs(twig, 15, 0.13, 40 + i, "oak", 0.9, 0.2))
+    ground = -3.5
+    wood = bark("#5c4c3c")
+    trunk = wander((-1.25, ground - 0.1, -1.0), (-0.95, 3.1, -1.1), 16, 0.05, 5)
+    blobs = [(-1.0, 3.2, -1.1, 1.15), (0.0, 2.75, -1.0, 0.95), (-2.0, 2.6, -1.0, 0.95), (-0.9, 4.1, -1.2, 0.85), (0.5, 2.0, -1.2, 0.6), (-2.3, 1.75, -1.1, 0.6)]
+    m.solid(R, wood, limb(trunk, 0.24, 0.09, 18, flare=0.16, lumps=0.1, seed=5), *boughs(trunk, 0.24, [b[:3] for b in blobs], 5, 3, low=0.5))
+    line = wander((-1.05, -0.75, -1.02), (1.25, 0.12, 0.05), 18, 0.03, 4)
+    line[:, 1] = np.interp(line[:, 0], [-1.05, -0.55, -0.3, 0.35, 1.25], [-0.75, -0.2, -0.085, -0.075, 0.16])
+    line[:, 2] = np.interp(line[:, 0], [-1.05, -0.4, 0.4, 1.25], [-1.02, -0.12, 0.0, 0.05])
+    m.solid(R, wood, limb(line, 0.12, 0.03, 16, lumps=0.14, seed=4))
+    for i, (j, way) in enumerate(((14, (0.7, 0.6, 0.3)), (15, (0.6, -0.4, 0.5)), (6, (-0.3, 0.8, -0.4)), (17, (0.9, 0.3, -0.3)), (16, (0.3, 0.9, 0.1)))):
+        twig = wander(line[j], line[j] + unit(vec(way)) * 0.42, 6, 0.05, 20 + i)
+        m.solid(R, wood, limb(twig, 0.018, 0.005, 6, lumps=0.2))
+        m.solid(R, (SUMMER, SPRING)[i % 2], sprigs(twig, 22, 0.17, 40 + i, "oak", 0.9, 0.2))
+    for i, leaf in enumerate((leafy("#2c4c1c"), leafy("#3c5c20"))):
+        m.solid(R, leaf, crown(blobs, 1900, 0.19, 7 + i, "oak", droop=0.3, gaps=0.42))
+    return m
+
+
+@toy
+def bell_post() -> Model:
+    """A steel post for the bell called "alarm-bell", down to the floor."""
+    m = Model("bell-post", yaw=0)
+    floor, grey, red = -1.806, Mat("#4c5054", rough=0.42, metal=0.6, fuzz=0, stuff="metal"), Mat("#8c1c14", rough=0.4, fuzz=0, stuff="metal")
+    m.solid(R, grey, block((0.045, 1.24, 0.045), 0.008).moved((0, -0.57, -0.19)), block((0.2, 0.014, 0.2), 0.006).moved((0, floor + 0.014, -0.19)))
+    m.solid(R, red, block((0.2, 0.26, 0.012), 0.006).moved((0, 0.5, -0.14)))
+    for x in (-0.15, 0.15):
+        m.solid(R, grey, *(cylinder(0.018, 0.02, 0.004, 6).moved((x, floor + 0.034, z)) for z in (-0.33, -0.05)))
     return m
 
 

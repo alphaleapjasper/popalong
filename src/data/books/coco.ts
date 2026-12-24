@@ -23,7 +23,7 @@ export const cocoBook: BookDef = {
       mood: MOODS.jungleMorning,
       puppets: [
         { id: 'coco', art: 'coco', name: 'Coco the chameleon', x: 0, z: 0.56, h: 1.5, move: 'wiggle', sound: 'coco', word: 'Hello!' },
-        { id: 'frog', art: 'frog-green', name: 'Green frog', x: -0.64, z: 0.7, h: 1.0, move: 'hop', sound: 'frog', word: 'Green!', colour: 'green' },
+        { id: 'frog', art: 'frog-green', name: 'Green frog', x: -0.64, z: 0.7, h: 0.5, move: 'hop', sound: 'frog', word: 'Green!', colour: 'green' },
         { id: 'butterfly', art: 'butterfly', name: 'Orange butterfly', x: 0.6, z: 0.36, h: 0.62, lift: 0.85, move: 'fly', sound: 'butterfly', word: 'Orange!', colour: 'orange' },
       ],
     },
@@ -60,7 +60,7 @@ export const cocoBook: BookDef = {
         { id: 'coco', art: 'coco', name: 'Coco the chameleon', x: 0.08, z: 0.74, h: 1.35, move: 'wiggle', sound: 'coco', word: 'Hello!' },
         { id: 'flamingo', art: 'flamingo', name: 'Pink flamingo', x: -0.5, z: 0.44, h: 1.7, move: 'wiggle', sound: 'flamingo', word: 'Pink!', colour: 'pink' },
         { id: 'bluebird', art: 'bluebird', name: 'Blue bird', x: 0.34, z: 0.22, h: 0.7, lift: 0.95, move: 'fly', sound: 'bluebird', word: 'Blue!', colour: 'blue' },
-        { id: 'frog', art: 'frog-green', name: 'Green frog', x: 0.7, z: 0.66, h: 1.0, flip: true, move: 'hop', sound: 'frog', word: 'Green!', colour: 'green' },
+        { id: 'frog', art: 'frog-green', name: 'Green frog', x: 0.7, z: 0.66, h: 0.5, flip: true, move: 'hop', sound: 'frog', word: 'Green!', colour: 'green' },
       ],
     },
     {
@@ -72,7 +72,7 @@ export const cocoBook: BookDef = {
         { id: 'coco', art: 'coco-rainbow', name: 'Rainbow Coco', x: 0, z: 0.5, h: 1.75, move: 'hop', sound: 'coco-rainbow', word: 'Rainbow!', colour: 'rainbow' },
         { id: 'strawberry', art: 'strawberry', name: 'Red strawberry', x: -0.72, z: 0.52, h: 1.05, move: 'hop', sound: 'strawberry', word: 'Red!', colour: 'red' },
         { id: 'sunflower', art: 'sunflower', name: 'Yellow sunflower', x: 0.66, z: 0.3, h: 1.75, move: 'wiggle', sound: 'sunflower', word: 'Yellow!', colour: 'yellow' },
-        { id: 'frog', art: 'frog-green', name: 'Green frog', x: -0.4, z: 0.84, h: 0.88, move: 'hop', sound: 'frog', word: 'Green!', colour: 'green' },
+        { id: 'frog', art: 'frog-green', name: 'Green frog', x: -0.4, z: 0.84, h: 0.5, move: 'hop', sound: 'frog', word: 'Green!', colour: 'green' },
         { id: 'blueberries', art: 'blueberries', name: 'Blue blueberries', x: 0.48, z: 0.82, h: 0.88, move: 'hop', sound: 'blueberries', word: 'Blue!', colour: 'blue' },
       ],
     },

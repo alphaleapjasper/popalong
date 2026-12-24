@@ -19,7 +19,7 @@ export const feelBook: BookDef = {
       mood: MOODS.playground,
       puppets: [
         { id: 'elephant', art: 'elephant-happy', name: 'Happy elephant', x: -0.16, z: 0.5, h: 1.6, move: 'hop', sound: 'elephant', word: 'Tra-la-la!', say: 'name-happy' },
-        { id: 'ball', art: 'ball', name: 'Beach ball', x: 0.52, z: 0.7, h: 1.0, move: 'hop', sound: 'bounce', word: 'Boing!' },
+        { id: 'ball', art: 'ball', name: 'Beach ball', x: 0.52, z: 0.7, h: 0.62, move: 'hop', sound: 'bounce', word: 'Boing!' },
         { id: 'butterfly', art: 'butterfly', name: 'Orange butterfly', x: -0.62, z: 0.3, h: 0.45, lift: 0.9, move: 'fly', sound: 'butterfly', word: 'Flutter!' },
       ],
     },
@@ -43,7 +43,7 @@ export const feelBook: BookDef = {
       puppets: [
         { id: 'tiger', art: 'tiger-angry', name: 'Angry tiger', x: -0.2, z: 0.5, h: 1.35, stays: true, move: 'grow', sound: 'breathe', word: 'Phew!', say: 'name-angry' },
         { id: 'windmill', art: 'toy-windmill', name: 'Paper windmill', x: 0.44, z: 0.6, h: 1.3, move: 'wiggle', sound: 'breeze', word: 'Blow!', say: 'name-breathe' },
-        { id: 'ball', art: 'ball', name: 'Beach ball', x: -0.68, z: 0.8, h: 0.8, move: 'hop', sound: 'bounce', word: 'Boing!' },
+        { id: 'ball', art: 'ball', name: 'Beach ball', x: -0.68, z: 0.8, h: 0.62, move: 'hop', sound: 'bounce', word: 'Boing!' },
       ],
     },
     {

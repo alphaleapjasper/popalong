@@ -230,13 +230,13 @@ class Handful {
       scrap.rotation.addScaledVector(scrap.spin, dt);
       if (mist) {
         // Smoke spreads out until it is too thin to see.
-        const old = scrap.age / scrap.life;
+        const old = Math.min(1, scrap.age / scrap.life);
         mist.set(i, scrap.position, scrap.rotation.z, scrap.size * 0.17 * (0.5 + 1.25 * Math.sqrt(old)), scrap.colour, Math.min(1, scrap.age * 12) * (1 - old) ** 1.4 * 1.15);
         return;
       }
       this.helper.position.copy(scrap.position);
       this.helper.rotation.set(scrap.rotation.x, scrap.rotation.y, scrap.rotation.z);
-      const old = scrap.age / scrap.life;
+      const old = Math.min(1, scrap.age / scrap.life);
       const shown = swells ? (0.45 + 1.1 * Math.sqrt(old)) * Math.min(1, (1 - old) * 2.6) : Math.min(1, (scrap.life - scrap.age) * 4);
       this.helper.scale.setScalar(scrap.size * Math.min(1, scrap.age * 14) * shown);
       this.helper.updateMatrix();

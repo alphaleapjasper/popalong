@@ -28,26 +28,6 @@ def bunny(name: str, fur_: Mat, belly: Mat, look: tuple[str, str], *, iris: str 
     return b
 
 
-@toy
-def raccoon() -> Model:
-    grey, dark, pale = coat("#807a72", 0.05), coat("#28221f", 0.03), coat("#ded6c8", 0.034)
-    b = sitter("raccoon", grey, under=pale, high=0.46, plump=1.08, front=(0.044, 0.029), paw_mat=dark, size=0.037)
-    m, c = b.m, b.c
-    head(b, (0, 0.655, 0.12), 8, (0.106, 0.084, 0.086), (0.156, 0.042, 0.042, 0.021), grey, snout=pale, wide=1.2, cheek=0.05, neck=((0, 0.45, 0.04), 0.09, 0.076))
-    jaw(b, (0, -0.054, 0.03), (0, -0.062, 0.118), (0.026, 0.0155), pale, open_=0)
-    lips(b, -0.052, 0.034, 0.055, smile=0.4)
-    nosepad(b, (0, -0.026, 0), (0.0165, 0.0125, 0.012))
-    for s in (-1, 1):  # The mask, and the white brows over it.
-        c.patch(lambda p, s=s: d_ball(p, tuple(b.on_head(s * 0.055, 0.052, 0.05)), (0.062, 0.018, 0.08), (0, 0, s * -10)) + 0.004 * noise(p, 40, 2), pale, on="head")
-        c.patch(lambda p, s=s: d_ball(p, tuple(b.on_head(s * 0.062, 0.006, 0.055)), (0.058, 0.03, 0.08), (0, 0, s * -20)) + 0.004 * noise(p, 40, 4), dark, on="head")
-    c.patch(lambda p: np.maximum(np.abs(p[:, 0]) - 0.012, b.on_head(0, 0, 0.05)[2] - p[:, 2]), dark, on="head")
-    ear(b, (0.07, 0.056, -0.02), 0.07, 0.038, grey, coat("#dcd4c6", 0.02), shape="round", tilt=20, turn_=18, lean=0, cup=1.2, hair=0.6)
-    tail(b, [(0, 0.08, -0.2), (0.18, 0.08, -0.27), (0.31, 0.1, -0.13), (0.31, 0.12, 0.04)], [0.036, 0.05, 0.052, 0.024], [coat("#807a72", 0.06), coat("#28221f", 0.06)] * 5, steps=24)
-    eyes(b, 0.044, 0.008, 0.0175, side=20, iris="#24160e", pupil=36, lid=dark, look=("open", "shut"))
-    curl(m, side=-8, drop=0.4)
-    return m
-
-
 def squirrelly(b: Build, red: Mat, white: Mat, look: tuple[str, str], at: Vec, neck: tuple, down: float = 6) -> None:
     head(b, at, down, (0.072, 0.07, 0.082), (0.122, 0.026, 0.038, 0.022), red, snout=red, wide=1.12, cheek=0.034, neck=neck, k=0.036)
     jaw(b, (0, -0.044, 0.026), (0, -0.05, 0.09), (0.021, 0.013), white, open_=12, tongue=0)

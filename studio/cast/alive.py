@@ -346,6 +346,31 @@ def kitten() -> Model:
 
 
 @toy
+def raccoon() -> Model:
+    """The same body again, in grey, with a mask, a short face and rings round a thick tail."""
+    d = _house_cat("raccoon", "#84786a", "#5c5248", "#d8ccb8", ("open", "shut"), iris="#24160e", yaw=24)
+    p, q = d.p, d.q
+    grey = np.array(Mat("#867a6c").rgb) * (0.8 + 0.55 * d.grain)[:, None]
+    p.rgb = grey.astype(F)
+    p.tint(smooth(d.under, 0.2, 0.7) * p.pull("Coluna4|Pescoco|Clavicula|Coluna3|Coluna2") * 0.8, "#c8bca4", 0.6)
+    p.tint(d.feet + 0.8 * d.shins, "#2c2420", 0.85)
+    face_ = d.face * (1 - d.ear)
+    brow = face_ * smooth(-np.abs(q[:, 1] - 0.52), -0.34, -0.2) * smooth(q[:, 2], -0.9, -0.3)
+    muzzle = face_ * smooth(-np.hypot(q[:, 0] * 0.9, (q[:, 1] + 0.9) * 0.9), -0.68, -0.5) * (q[:, 2] > -0.2)
+    mask = face_ * smooth(-np.abs(q[:, 1] + 0.05 + 0.22 * np.abs(q[:, 0])), -0.42, -0.26) * smooth(-np.abs(q[:, 0]), -1.75, -1.4) * smooth(q[:, 2], -1.2, -0.6)
+    p.tint(brow, "#e4dac8", 0.9).tint(muzzle, "#e4dac8", 0.9).tint(mask, "#1c1614", 0.94)
+    p.tint(face_ * (np.abs(q[:, 0]) < 0.13) * (q[:, 1] > 0.0) * (q[:, 1] < 1.2) * (q[:, 2] > -0.4), "#2c2420", 0.7)
+    p.tint(d.ear * smooth(p.n @ p.face[:, 2], 0.3, 0.7), "#d0c4b0", 0.8)
+    rings = smooth(np.abs(((d.tip * 5.5) % 1) - 0.5) * 2, 0.4, 0.6)
+    p.tint(d.tail * rings, "#1c1614", 0.92)
+    p.thin("Rabo", 1.9)
+    p.long = 0.042 - 0.026 * d.face - 0.022 * d.shins - 0.028 * d.feet + 0.05 * d.tail + 0.016 * p.pull("Pescoco|Coluna")
+    d.finish("#24160e", ("open", "shut"), size=0.92, nose="#1c1412", pupil=34)
+    d.m.pose("b", head=(20, 0, 10))
+    return d.m
+
+
+@toy
 def tiger_angry() -> Model:
     d = Cat("tiger-angry", "tiger-stand", 46, coat("#b8661c", 0.014))
     p, q = d.p, d.q
