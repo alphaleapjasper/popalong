@@ -78,6 +78,7 @@ export const sun: readonly PageActs[] = [
       yield* me.shakeHead(1, 0.5);
       yield* me.goHome({ gait: 'trot', speed: 1.9 });
       me.pose('b');
+      c.sound('purr', 0.7);
       yield* me.squish(0.12);
     }),
     hen: solo(layAnEgg),
@@ -88,7 +89,7 @@ export const sun: readonly PageActs[] = [
       const chick = c.who('chick');
       yield* me.swell(1.22, 0.9);
       me.pose('b');
-      const blow = every(0.05, () => c.puff(me.at(0.35, 0.4), { colours: ['#ffffff', '#fff3cf'], count: 1, size: 1.1, life: 0.8, way: chick.at(0.4).sub(me.at(0.35)).multiplyScalar(1.6), stray: 0.25, gravity: 0 }));
+      const blow = every(0.05, () => c.send('puff', me.at(0.35, 0.4), above(chick.home, 0.3), { colours: ['#ffffff', '#fff3cf'], size: 1.2, life: 0.8, stray: 0.25 }));
       c.sound('breeze', 0.7);
       const from = chick.home;
       const to = above(from, 0, -1.5, 0.1);
@@ -113,7 +114,7 @@ export const sun: readonly PageActs[] = [
         all(over(0.2, (t) => (me.part.squash = 0.12 - 0.28 * t)), me.bend('head', [-20, 0, 0], 0.2), me.shiver(1.5, 1.2), after(0.15, all(sleeper.shiver(1.3, 2), chick.bounce(3, 0.25, 0.34)))),
         every(0.13, () => {
           c.rumble(0.15);
-          c.throw('note', me.at(0.95, 0.3), { colours: ['#ff6f59', '#ffc93c', '#4cb8e8'], count: 1, way: sleeper.at(0.4).sub(me.at(0.95)).multiplyScalar(1.1), stray: 0.35, size: 1.9, life: 1.1, gravity: 0 });
+          c.send('note', me.at(0.95, 0.3), sleeper.at(0.4), { colours: ['#ff6f59', '#ffc93c', '#4cb8e8'], stray: 0.35, size: 1.9, life: 1.1 });
         }),
       );
       yield* all(over(0.3, (t) => (me.part.squash = -0.16 * (1 - t))), me.lean(0, 0, 0.3), me.bend('head', [0, 0, 0], 0.3));
@@ -172,7 +173,7 @@ export const sun: readonly PageActs[] = [
       yield* call(me, 2, 0.32);
     }),
     duck: solo(function* (c, me) {
-      yield* during(lap(c, me, 'waddle', 1.5, 0.9, 0.3), every(0.5, () => c.sound('steps', 0.12)));
+      yield* during(lap(c, me, 'waddle', 1.5, 0.9, 0.3), every(0.5, () => c.beat('steps', 0.12)));
       c.splash(me.feet, 0.8);
       me.pose('b');
       yield* me.shiver(0.7, 2);
@@ -266,7 +267,7 @@ export const sun: readonly PageActs[] = [
       me.pose('b');
       for (const [x, high] of [[0.25, 0.7], [-0.25, 0.9], [0, 0.6]] as const) {
         yield* me.jump({ to: above(me.home, 0, x), high, seconds: 0.62, quick: true });
-        c.sound('bounce', 0.35);
+        c.sound('boing', 0.35);
         c.puff(me.at(0.2), { count: 4, size: 1.2, life: 0.8, stray: 0.7 });
       }
       yield* me.dance(3, 1);

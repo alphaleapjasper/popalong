@@ -98,7 +98,7 @@ export const dino: readonly PageActs[] = [
       me.pose('b');
       yield* wait(0.25);
       for (let i = 0; i < 4; i += 1) {
-        c.sound('munch', 0.35, 0, 0.8);
+        c.beat('munch', 0.5, 0.8, 0.3);
         c.throw('leaf', me.spotOf('head'), { colours: LEAVES, count: 5, way: new Vector3(0, 0.5, 0.2), stray: 0.8, size: 1.3, life: 1.8, gravity: -0.9 });
         yield* me.bend('head', [16, 0, i % 2 ? 6 : -6], 0.16);
         yield* me.bend('head', [-6, 0, 0], 0.16);
@@ -185,8 +185,7 @@ export const dino: readonly PageActs[] = [
       const sea = c.spot(0.1, 0.56);
       yield* me.fly([above(home, 0.35, -0.8, 0.5), above(home, 0.2, -1.2, 1.2), above(sea, 0.12, -0.4, 0.1)], 1.7, { bank: 1.2, curve: curves.in });
       c.splash(sea, 1.4);
-      c.sound('fish', 0.7);
-      yield* me.fly([above(sea, 0.5, 0.9, -0.1), above(home, 0.45, c.wide * 0.95, 0.3), above(home, 0.5, 0.9, -0.3), home], 2.4, { bank: 1.2, curve: curves.out });
+            yield* me.fly([above(sea, 0.5, 0.9, -0.1), above(home, 0.45, c.wide * 0.95, 0.3), above(home, 0.5, 0.9, -0.3), home], 2.4, { bank: 1.2, curve: curves.out });
       yield* me.front(0.4);
     }),
     // Down she goes... and there she is.
@@ -201,8 +200,7 @@ export const dino: readonly PageActs[] = [
         me.part.size = 1;
         me.part.pitch = -0.3;
         c.splash(to, 1.2);
-        c.sound('fish', 0.7);
-        yield* all(over(0.5, (t) => me.put(above(to, down * (1 - t))), curves.over), me.lean(0, 0, 0.5));
+                yield* all(over(0.5, (t) => me.put(above(to, down * (1 - t))), curves.over), me.lean(0, 0, 0.5));
       };
       yield* dive(c.spot(-0.05, 0.6));
       me.pose('b');

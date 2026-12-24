@@ -93,7 +93,6 @@ export const seed: readonly PageActs[] = [
       for (const [x, high] of [[-0.35, 0.4], [0.3, 0.55], [0, 0.8]] as const) {
         yield* me.jump({ to: above(me.home, 0, x, x ? 0.08 : 0), high, seconds: 0.5 + high * 0.25, quick: true });
         c.splash(me.feet, 0.7 + high);
-        c.sound('fish', 0.35);
       }
       me.pose('b');
       yield* me.shiver(0.8, 2.4);
@@ -108,7 +107,7 @@ export const seed: readonly PageActs[] = [
       yield* me.swell(1.25, 0.8, curves.over);
       yield* during(all(me.dance(4, 2.4, 5), after(0.6, sprouting(c, sprout, 1.22))), every(0.045, () => {
         const from = above(me.at(0.35), 0, (random() - 0.5) * 0.6, 0.2);
-        c.throw('bead', from, { colours: SUNSHINE, count: 1, way: above(sprout.at(0.8), 0, (random() - 0.5) * 0.7).sub(from).multiplyScalar(1.25), stray: 0.1, size: 1, life: 0.9, gravity: 0 });
+        c.send('bead', from, above(sprout.at(0.8), 0, (random() - 0.5) * 0.7), { colours: SUNSHINE, size: 1, life: 0.9 });
       }));
       yield* all(me.swell(1, 0.6), sprout.swell(1, 1), sprout.dance(2, 1));
     }),

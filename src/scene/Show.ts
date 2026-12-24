@@ -5,7 +5,7 @@ import { all, curves, over, wait, type Curve, type Script } from '../core/script
 import { factsOf } from '../data/toys';
 import type { Actor, Part } from './Actor';
 import type { Jet } from './Jet';
-import type { Sparkle, Sparkles, Throw } from './Sparkles';
+import { speedFor, type Sparkle, type Sparkles, type Throw } from './Sparkles';
 import type { Stage } from './Stage';
 import { IDLE, Toy } from './Toy';
 import type { World } from './World';
@@ -645,6 +645,13 @@ export class Cast {
     this.show.parts.sparkles.emit(kind, this.world.toRoom(at), how);
   }
 
+  /** Lets something go so that it gets from one place to another, whatever the air does to it. */
+  send(kind: Sparkle, from: Vector3, to: Vector3, how: Throw = {}): void {
+    const life = how.life ?? 1;
+    const way = to.clone().sub(from);
+    this.throw(kind, from, { gravity: 0, stray: 0.1, ...how, life: life * 1.05, way: way.setLength(speedFor(kind, way.length(), life)) });
+  }
+
   /** Soft smoke, dust or steam. */
   puff(at: Vector3, how: Throw = {}): void {
     this.throw('puff', at, { colours: ['#ffffff', '#f1edf6'], size: 1.6, life: 1.1, count: 3, ...how });
@@ -656,6 +663,7 @@ export class Cast {
 
   /** Water flying up. */
   splash(at: Vector3, big = 1): void {
+    this.sound('splash', Math.min(0.9, 0.3 + big * 0.3), 0, 1.25 - Math.min(1.6, big) * 0.2);
     this.throw('drop', at, { colours: ['#8fe0ff', '#d8f6ff', '#5cc0f0'], count: Math.round(16 * big), way: new Vector3(0, 2.2 * Math.sqrt(big), 0.2), stray: 1.1 * Math.sqrt(big), size: 1.35, life: 0.9 });
     this.puff(at, { colours: ['#ffffff', '#dff4ff'], count: Math.round(5 * big), size: 1.2 * big, life: 0.6, way: new Vector3(0, 0.5, 0), stray: 0.7 });
   }
@@ -709,7 +717,12 @@ export class Cast {
   }
 
   sound(name: string, volume = 0.8, delay = 0, rate = 1): void {
-    this.show.sound(name, volume, delay, rate);
+    this.show.sound(name, { volume, delay, rate });
+  }
+
+  /** Just the beginning of a sound: one footstep, one bite, one clap. */
+  beat(name: string, volume = 0.5, rate = 1, length = 0.26): void {
+    this.show.sound(name, { volume, rate, length });
   }
 
   /** A word in big paper letters over somebody's head. */
@@ -746,6 +759,8 @@ export class Show {
   readonly extras = new Set<Extra>();
   private running: Running[] = [];
   private time = 0;
+  /** When each sound was last made. */
+  private readonly heard = new Map<string, number>();
 
   constructor(
     readonly world: World,
@@ -775,8 +790,11 @@ export class Show {
     return true;
   }
 
-  sound(name: string, volume: number, delay: number, rate: number): void {
-    void this.parts.audio.effect(name, { volume, delay, rate });
+  sound(name: string, how: { volume: number; rate: number; delay?: number; length?: number }): void {
+    // Two splashes at the same moment are one splash.
+    if (this.time - (this.heard.get(name) ?? -1) < 0.07) return;
+    this.heard.set(name, this.time);
+    void this.parts.audio.effect(name, how);
   }
 
   drop(extra: Extra): void {
@@ -794,6 +812,16 @@ export class Show {
       this.running = this.running.filter((other) => other !== scene);
       if (scene.cast.follow) this.play(scene.cast.id, scene.cast.follow);
     }
+  }
+
+  /** Whoever is worth watching just now. */
+  get star(): Vector3 | null {
+    const lead = this.running.at(-1)?.cast;
+    return lead ? this.world.toRoom(lead.me.at(0.6)) : null;
+  }
+
+  performs(id: string): boolean {
+    return this.isBusy(id);
   }
 
   get isPlaying(): boolean {

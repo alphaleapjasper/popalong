@@ -37,7 +37,7 @@ function* blastOff(c: Cast, me: Player): Script {
     over(1.25, (t) => {
       part.offset.x = sin(t * 95) * 0.018 * t;
       part.squash = 0.09 * sin(Math.min(1, t * 1.3) * PI);
-      fire.size.set(0.6 + t * 0.7, 0.3 + t * 1.2, 0.6 + t * 0.7);
+      fire.size.set(0.7 + t * 0.9, 0.4 + t * 1.8, 0.7 + t * 0.9);
     }, curves.even),
     cloudsOnTheGround(c, pad, 2.6, 2),
     every(0.1, () => c.rumble(0.22)),
@@ -57,7 +57,7 @@ function* blastOff(c: Cast, me: Player): Script {
       curve: (t) => (t < 0.3 ? 1.9 * t * t : 0.171 + 1.14 * (t - 0.3) + (t > 0.72 ? -0.6 * (t - 0.72) ** 2 * (1 + (t - 0.72) * -1.5) : 0)) / 0.9425,
       along: (t) => {
         part.size = 1 - 0.42 * Math.min(1, Math.max(0, (t - 0.12) * 4)) * Math.min(1, (1 - t) * 4);
-        fire.size.set(1.25, 1.5 + sin(t * 160) * 0.25, 1.25);
+        fire.size.set(1.6, 2.4 + sin(t * 160) * 0.35, 1.6);
       },
     }),
     billow(c, me, 1.9),
@@ -69,7 +69,7 @@ function* blastOff(c: Cast, me: Player): Script {
     over(2.3, (t) => {
       me.put(new Vector3().lerpVectors(from, pad, t));
       part.roll = sin(t * PI * 3) * 0.05 * (1 - t);
-      fire.size.set(1.2 - t * 0.5, 1.3 - t * 0.95 + sin(t * 90) * 0.1, 1.2 - t * 0.5);
+      fire.size.set(1.6 - t * 0.9, 2.3 - t * 1.9 + sin(t * 90) * 0.15, 1.6 - t * 0.9);
     }, curves.out),
     after(0.8, cloudsOnTheGround(c, pad, 1.7, 1)),
     billow(c, me, 1, 0.09),
@@ -106,7 +106,7 @@ function* tripRound(c: Cast, me: Player, places: readonly Vector3[], seconds: nu
 const orbit = (centre: Vector3, r: number, laps: number, tilt = 0.35): Vector3[] =>
   Array.from({ length: Math.round(laps * 8) }, (_, i) => {
     const a = -PI / 2 + (i / 8) * PI * 2;
-    return new Vector3(centre.x + cos(a) * r * -1, centre.y + sin(a) * r * tilt, centre.z - sin(a) * r * 0.75);
+    return new Vector3(centre.x + cos(a) * r * -1, centre.y + sin(a) * r * tilt, Math.max(-1.15, centre.z - sin(a) * r * 0.75));
   });
 
 /** Lights up. When all five are lit, there is no holding the rocket back. */
@@ -200,7 +200,7 @@ export const space: readonly PageActs[] = [
       const flap = me.swing('wingL', [0, 30, 0], 3, 1.8);
       yield* during(all(flap, me.swing('wingR', [0, -30, 0], 3, 1.8), me.lean(-10, 16, 0.4)), every(0.2, () => {
         const from = me.at(0.9);
-        c.throw('star', from, { colours: ['#7ae0ff', '#ffffff'], count: 1, way: earth.at(0.5).sub(from).multiplyScalar(1.5), stray: 0.12, size: 1.1, life: 0.9, gravity: 0 });
+        c.send('star', from, earth.at(0.5), { colours: ['#7ae0ff', '#ffffff'], size: 1.1, life: 0.9 });
         c.sound('tap-light', 0.2, 0, 1.6);
       }));
       yield* all(earth.squish(0.16, 0.7), earth.twirl(1, 0.9), after(0.1, () => c.stars(earth.at(0.9), 10)), me.twirl(1, 0.9));
@@ -212,7 +212,7 @@ export const space: readonly PageActs[] = [
       me.pose('b');
       const land = (): void => {
         c.puff(me.feet, { colours: MOONDUST, count: 7, size: 1.3, life: 1.3, way: new Vector3(0, 0.4, 0), stray: 0.9, gravity: 0 });
-        c.sound('bounce', 0.5, 0, 0.7);
+        c.sound('boing', 0.5, 0, 0.75);
       };
       const hop = function* (to: Vector3, high: number, seconds: number, spin = 0, flip = 0): Script {
         yield* me.jump({ to, high, seconds, spin, flip });

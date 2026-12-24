@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { above, act, after, all, curves, during, every, flight, over, round, snoring, solo, wait, type Act, type Cast, type Player, type Script } from './kit';
 import type { PageActs } from './index';
 
-const { sin, PI, random } = Math;
+const { sin, cos, PI } = Math;
 const STARDUST = ['#fff6cf', '#ffffff', '#ffe9a8'];
 
 /** In and out, very slowly. */
@@ -34,7 +34,7 @@ function* dream(c: Cast, me: Player): Script {
  * Gets ready, lies down, and is tucked in. The blanket stays on for as long as the page is open.
  * `ready` is whatever they do first.
  */
-const bedtime = (ready: (c: Cast, me: Player) => Script, { blanket = 1.05, back = -0.05 }: { blanket?: number; back?: number } = {}): Act =>
+const bedtime = (ready: (c: Cast, me: Player) => Script, { blanket = 1 }: { blanket?: number } = {}): Act =>
   solo(function* (c, me) {
     if (c.count(`asleep ${me.id}`)) {
       yield* dream(c, me);
@@ -45,18 +45,21 @@ const bedtime = (ready: (c: Cast, me: Player) => Script, { blanket = 1.05, back 
     me.keep('b');
     yield* me.squish(0.12, 0.7);
     if (blanket) {
-      const { low, high } = { low: me.home, high: above(me.home, me.tall * 1.5, 0.1, back) };
-      const quilt = c.extra('quilt', me.tall * 0.42 * blanket, high);
+      // Over the back, up to the shoulders.
+      const { scale } = me.actor.fit;
+      const low = above(me.at(0, 0), 0.01, -sin(me.part.heading) * scale * 0.09, -cos(me.part.heading) * scale * 0.09);
+      const high = above(low, me.tall * 1.5, 0.1);
+      const quilt = c.extra('quilt', scale * 0.56 * blanket, high);
       quilt.kept = true;
-      quilt.root.rotation.y = random() * 6;
-      const wide = (me.wide * 0.98) / (quilt.tall * 1.95);
+      quilt.root.rotation.y = me.part.heading;
       c.sound('breeze', 0.35);
       // It sails down like a leaf.
       yield* over(1.5, (t) => {
-        quilt.put(new Vector3().lerpVectors(high, above(low, -0.02, 0, back), t));
+        quilt.put(new Vector3().lerpVectors(high, low, t));
         quilt.at.x += sin(t * PI * 3) * 0.16 * (1 - t);
         quilt.root.rotation.z = sin(t * PI * 3) * 0.2 * (1 - t);
-        quilt.root.scale.set(wide * Math.min(1, t * 4), Math.min(1, t * 4), wide * 0.9 * Math.min(1, t * 4));
+        const grown = Math.min(1, t * 4);
+        quilt.root.scale.set(0.9 * grown, grown, 0.78 * grown);
       }, curves.out);
       c.hearts(me.at(0.8), 3);
       const { x, y, z } = quilt.root.scale;

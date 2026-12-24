@@ -57,6 +57,12 @@ interface Habit {
   readonly gloss?: number;
 }
 
+/** How fast something has to leave to get `far` in `life` seconds, when the air slows it down. */
+export function speedFor(kind: Sparkle, far: number, life: number): number {
+  const { drag } = HABITS[kind];
+  return (far * drag) / (1 - Math.exp(-drag * life));
+}
+
 const HABITS: Readonly<Record<Sparkle, Habit>> = {
   star: { gravity: -4.2, drag: 1.5, size: 1 },
   heart: { gravity: -1.1, drag: 2.1, size: 1.05 },

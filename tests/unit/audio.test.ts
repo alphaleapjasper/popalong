@@ -86,4 +86,12 @@ describe('speaking', () => {
     await settle();
     expect(sources[0]!.from).toBe(1.25);
   });
+
+  it('cuts a sound off when only the beginning is wanted', async () => {
+    const engine = new AudioEngine();
+    engine.unlock();
+    await engine.effect('steps', { length: 0.2 });
+    await engine.effect('steps');
+    expect(sources.map((source) => source.stopped)).toEqual([true, false]);
+  });
 });

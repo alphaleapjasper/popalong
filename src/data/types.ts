@@ -109,8 +109,6 @@ export interface SpreadDef {
   readonly puppets: readonly PuppetDef[];
   /** Models that only turn up in the middle of a scene (see `src/acts`). */
   readonly extras?: readonly string[];
-  /** Sounds those scenes make, besides everybody's own. */
-  readonly noises?: readonly string[];
 }
 
 export interface BookDef {

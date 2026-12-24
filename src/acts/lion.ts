@@ -79,7 +79,7 @@ export const lion: readonly PageActs[] = [
       yield* all(me.bounce(3, 0.16, 0.24), big.squish(0.06, 0.6));
       yield* me.jump({ to: above(big.home, 0, big.wide * 0.6, 0.5), high: 0.4, seconds: 0.5 });
       yield* all(big.bend('head', [-16, 0, 0], 0.55), big.swell(1.1, 0.55), me.turn(-60, 0.3));
-      c.sound('pop', 1);
+      c.sound('sneeze', 1, 0, 0.7);
       c.rumble(0.8);
       c.puff(big.at(0.4, 0.55), { count: 18, size: 1.5, life: 0.8, way: new Vector3(0.7, 0.3, 1.2), stray: 1 });
       yield* all(big.bend('head', [14, 0, 0], 0.09), big.swell(1, 0.15), me.tumble(c.spot(0.82, 0.94), { speed: 2.6, turns: 2, high: 0.5 }));

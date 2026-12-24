@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { above, act, after, all, always, burrow, call, curves, during, every, flight, over, solo, wait, snoring, type Act, type Cast, type Player, type Script } from './kit';
+import { above, act, after, all, always, burrow, call, curves, during, every, flight, over, solo, wait, snoring, within, type Act, type Cast, type Player, type Script } from './kit';
 import type { PageActs } from './index';
 
 const { sin, PI } = Math;
@@ -19,7 +19,7 @@ function* pant(me: Player, breaths = 4): Script {
 
 /** Step. Step. Step. */
 function* plod(c: Cast, me: Player, places: readonly Vector3[], speed = 0.85): Script {
-  yield* during(me.tour(places, { gait: 'step', speed, curve: curves.even }), every(0.42, () => c.sound('steps', 0.3)));
+  yield* during(me.tour(places, { gait: 'step', speed, curve: curves.even }), every(0.42, () => c.beat('steps', 0.3)));
 }
 
 /** On your marks... and the hare is gone, before the flag is all the way down. */
@@ -51,7 +51,7 @@ const tickle: Act = act(['hare'], function* (c, me) {
   const perched = (): Script => always(() => me.put(nose()));
   yield* during(all(me.front(0.2), wait(0.7)), perched());
   yield* during(all(hare.swell(1.09, 0.7), hare.bend('head', [-10, 0, 0], 0.7)), perched());
-  c.sound('pop', 0.9);
+  c.sound('sneeze', 0.9);
   c.puff(nose(), { count: 12, size: 1.3, life: 0.7, way: new Vector3(-0.6, 0.6, 1), stray: 0.8 });
   yield* all(hare.jump({ high: 0.4, seconds: 0.4, quick: true }), hare.swell(1, 0.2), hare.bend('head', [8, 0, 0], 0.1), me.fly([above(nose(), 1.1, -0.4, 0.3), above(home, 0.9, 0.5, 0.2), home], 1.9, { bank: 2 }));
   yield* all(hare.bend('head', [0, 0, 0], 0.4), me.front(0.3), during(wait(1.4), snoring(c, hare, 1, 0.3)));
@@ -113,7 +113,7 @@ export const hare: readonly PageActs[] = [
       const ring = (r: number, laps: number): Vector3[] => Array.from({ length: laps * 6 }, (_, i) => {
         const a = PI * 0.25 + (i / 6) * PI * 2;
         return above(tortoise.home, 0, Math.cos(a) * r, sin(a) * 0.55);
-      }).map((at) => at.setZ(Math.min(1.42, at.z)));
+      }).map((at) => within(c, at));
       yield* during(all(me.tour([...ring(tortoise.wide * 0.95, 2), me.home], { gait: 'gallop', speed: 4.4 }), after(0.5, tortoise.twirl(2, 2.4))), speeding(c, me));
       yield* all(me.front(0.2), tortoise.dance(3, 1.2, 8));
       yield* pant(me);
@@ -136,7 +136,7 @@ export const hare: readonly PageActs[] = [
       const sleeper = c.who('hare');
       me.pose('b');
       const nearby = above(sleeper.home, 0, -0.1, 0.62);
-      yield* during(all(me.tour([above(nearby, 0, -0.7, 0.05), nearby], { gait: 'sneak', speed: 1.05 })), every(0.4, () => c.sound('steps', 0.25)), snoring(c, sleeper, 1, 0.3));
+      yield* during(all(me.tour([above(nearby, 0, -0.7, 0.05), nearby], { gait: 'sneak', speed: 1.05 })), every(0.4, () => c.beat('steps', 0.25)), snoring(c, sleeper, 1, 0.3));
       // Did he move?
       yield* all(sleeper.squish(0.14, 0.7), after(0.1, over(0.3, (t) => (me.part.squash = 0.2 * t))));
       yield* wait(0.5);
@@ -176,7 +176,7 @@ export const hare: readonly PageActs[] = [
       me.pose('b');
       for (let i = 0; i < 3; i += 1) {
         yield* all(me.bend('armL', [-80, 0, 0], 0.13), winner.bend('armR', [-70, 0, 0], 0.13), me.bounce(1, 0.1, 0.24));
-        c.sound('clap', 0.4);
+        c.beat('clap', 0.5, 1, 0.16);
         yield* all(me.bend('armL', [-55, 0, 0], 0.13), winner.bend('armR', [-45, 0, 0], 0.13));
       }
       c.hearts(above(me.at(1), 0.05, 0.3), 6);

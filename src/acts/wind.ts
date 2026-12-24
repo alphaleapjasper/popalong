@@ -15,9 +15,11 @@ function* breatheIn(cloud: Player, big = 1.2, seconds = 0.7): Script {
 const gale = (c: Cast, cloud: Player, onto: () => Vector3, strong = 1): Script =>
   every(0.045 / strong, () => {
     const from = above(cloud.at(0.42), 0, (random() - 0.5) * 0.3, 0.3);
-    const way = above(onto(), (random() - 0.5) * 0.9, (random() - 0.5) * 0.7).sub(from).multiplyScalar(1.5);
-    if (random() < 0.55) c.puff(from, { colours: ['#ffffff', '#e8f1fb'], count: 1, size: 1.1 * strong, life: 0.9, way, stray: 0.1, gravity: 0 });
-    else c.throw('leaf', from, { colours: LEAVES, count: 1, way: way.multiplyScalar(1.2), stray: 0.4, size: 1.3, life: 1.3, gravity: -0.4 });
+    // Past whoever it is aimed at, and off the page.
+    const to = above(onto(), (random() - 0.5) * 0.9, (random() - 0.5) * 0.7);
+    to.add(to.clone().sub(from).multiplyScalar(0.35));
+    if (random() < 0.6) c.send('puff', from, to, { colours: ['#ffffff', '#e8f1fb'], size: 1.2 * strong, life: 1.1 });
+    else c.send('leaf', from, to, { colours: LEAVES, stray: 0.4, size: 1.3, life: 1.2 });
   });
 
 /** Holds on tight, with both hands. */
@@ -39,7 +41,7 @@ const tossed = (hat: Player, places: readonly Vector3[], seconds: number): Scrip
 const warming = (c: Cast, sun: Player, onto: () => Vector3): Script =>
   every(0.05, () => {
     const from = above(sun.at(0.4), 0, (random() - 0.5) * 0.6, 0.25);
-    c.throw('bead', from, { colours: WARM, count: 1, way: above(onto(), 0, (random() - 0.5) * 0.6).sub(from).multiplyScalar(1.2), stray: 0.08, size: 1.1, life: 0.95, gravity: 0 });
+    c.send('bead', from, above(onto(), 0, (random() - 0.5) * 0.6), { colours: WARM, size: 1.1, life: 0.95 });
   });
 
 /** The wind has a go at the man. */

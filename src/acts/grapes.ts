@@ -36,8 +36,8 @@ const peck: Act = act(['fox', 'grapes'], function* (c, me) {
   const { home } = me;
   me.pose('b');
   const side = Math.sign(home.x - grapes.home.x) || 1;
-  const branch = above(grapes.at(0.75), 0, side * grapes.wide * 0.7, 0.2);
-  yield* me.fly([above(home, 0.8, side * 0.1, 0.3), above(branch, 0.3, side * 0.5, 0.2), branch], 1.5, { bank: 1 });
+  const branch = above(grapes.at(0), -me.tall * 0.42, side * (grapes.wide * 0.5 + me.wide * 0.25), 0.15);
+  yield* me.fly([above(home, 0.5, side * 0.1, 0.3), above(branch, 0.1, side * 0.5, 0.2), branch], 1.5, { bank: 1 });
   yield* me.turn(-side * 80, 0.2);
   const hover = (): Script => over(0.6, (t) => (me.part.offset.y = branch.y - me.home.y + sin(t * PI * 4) * 0.05), curves.even);
   yield* all(hover(), me.munch(2, 44, 0.3), sway(c, grapes, 0.8, 8));
@@ -45,7 +45,7 @@ const peck: Act = act(['fox', 'grapes'], function* (c, me) {
   const grape = c.extra('grape', 0.24, grapes.at(0.25, 0.2));
   const target = fox.at(1.02);
   yield* all(grape.toss(target, 0.1, 0.55, 1), fox.bend('head', [-20, 0, 0], 0.3));
-  c.sound('bounce', 0.8);
+  c.sound('boing', 0.7);
   c.stars(fox.at(1.05), 5);
   yield* all(
     fox.squish(0.18, 0.5), fox.bend('head', [14, 0, 0], 0.1),
@@ -55,7 +55,7 @@ const peck: Act = act(['fox', 'grapes'], function* (c, me) {
       yield* wait(0.2);
       yield* grape.vanish(0.25);
     })(),
-    me.fly([above(home, 1, -side * 0.2, 0.3), above(home, 0.4, side * 0.1, 0.1), home], 1.4, { bank: 1 }),
+    me.fly([above(home, 0.6, -side * 0.2, 0.3), above(home, 0.3, side * 0.1, 0.1), home], 1.4, { bank: 1 }),
   );
   yield* all(fox.bend('head', [0, 0, 0], 0.2), fox.shakeHead(2, 0.6), me.front(0.2));
   yield* call(me, 3, 0.26);
@@ -150,13 +150,13 @@ export const grapes: readonly PageActs[] = [
     crow: act(['grapes'], function* (c, me) {
       const fruit = c.who('grapes');
       const { home } = me;
-      const branch = above(fruit.at(0.6), 0, fruit.wide * 0.65, 0.2);
+      const branch = above(fruit.at(0), -me.tall * 0.42, fruit.wide * 0.5 + me.wide * 0.25, 0.15);
       me.pose('b');
-      yield* me.fly([above(home, 0.8, 0.1, 0.3), branch], 1.2, { bank: 1 });
+      yield* me.fly([above(home, 0.5, 0.1, 0.3), branch], 1.2, { bank: 1 });
       yield* me.turn(-80, 0.2);
       for (let i = 0; i < 3; i += 1) {
         yield* all(me.munch(1, 44, 0.32), sway(c, fruit, 0.35, 7));
-        c.sound('munch', 0.4);
+        c.beat('munch', 0.5, 1, 0.35);
         c.throw('drop', fruit.at(0.5, 0, 0.3), { colours: JUICE, count: 6, way: new Vector3(0.2, 0.8, 0.3), stray: 0.8, size: 1, life: 0.7 });
       }
       yield* me.fly([above(home, 0.8, 0.2, 0.3), home], 1.2, { bank: 1 });
@@ -198,7 +198,7 @@ function* share(c: Cast, squirrel: Player, fox: Player): Script {
     const grape = c.extra('grape', 0.26, squirrel.at(0.35, 0.3));
     yield* all(squirrel.lean(0, 0, 0.2), grape.toss(fox.at(0.82, 0.24), 0.35, 0.6, 1), after(0.35, fox.jump({ high: 0.12 + (i % 2) * 0.14, seconds: 0.26, quick: true })));
     grape.root.visible = false;
-    c.sound('munch', 0.6, 0, 1 + i * 0.08);
+    c.beat('munch', 0.6, 1 + i * 0.08, 0.4);
     c.throw('drop', fox.at(0.8, 0.25), { colours: JUICE, count: 7, way: new Vector3(0, 1.1, 0.2), stray: 0.9, size: 1, life: 0.7 });
     squirrel.pose('a');
   }

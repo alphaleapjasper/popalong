@@ -4,6 +4,7 @@ import { readableInks } from '../core/inks';
 import { pickTarget, type Bounds, type Point } from '../core/pick';
 import { startSpread, tapPuppet, type PlayState, type TapResult } from '../core/play';
 import { sentenceStart } from '../core/sentences';
+import { NOISES } from '../data/noises';
 import { COLOUR_INKS, type BookId, type ColourName, type Lesson, type SpreadDef } from '../data/types';
 import type { Actor } from '../scene/Actor';
 import type { Book } from '../scene/Book';
@@ -63,6 +64,7 @@ export class Reader {
   private tidyIn = 0;
   /** The scenes being played on this page. */
   private show: Show | null = null;
+  private isWatching = false;
 
   constructor(book: Book, parts: Parts) {
     this.book = book;
@@ -90,7 +92,7 @@ export class Reader {
     this.play = startSpread(def);
     this.parts.hud.setPage(this.book.def, def, page);
     this.parts.stage.setMood(def.mood);
-    this.parts.audio.preload([...(def.voice ? [def.voice] : []), ...def.puppets.map((p) => p.sound), ...(def.noises ?? []), 'page-turn', 'pop', 'found-all']);
+    this.parts.audio.preload([...(def.voice ? [def.voice] : []), ...def.puppets.map((p) => p.sound), ...NOISES[this.book.def.id], 'page-turn', 'pop', 'found-all']);
   }
 
   /** Everybody goes back to their places. Call it before the page moves. */
@@ -150,12 +152,21 @@ export class Reader {
     if (!def) return;
     if (this.show && this.book.openAmount < OPEN_ENOUGH) this.stopShow();
     this.show?.update(dt);
+    this.watch();
     if (!this.hasRisen && this.book.openAmount > OPEN_ENOUGH && this.book.spread(this.page)?.isUp) this.rise();
     this.parts.hud.setSpokenWord(def.voice && this.spokenPage === this.page ? this.parts.audio.wordAt(def.voice) : -1);
     this.quietFor += dt;
     if (this.hasRisen && this.quietFor > HINT_AFTER) this.hint();
     this.tidyIn -= dt;
     if (this.hasRisen && this.tidyIn < 0) this.placeButtons();
+  }
+
+  /** Everybody who is not in the scene looks at whoever is. */
+  private watch(): void {
+    const star = this.show?.star ?? null;
+    if (!star && !this.isWatching) return;
+    this.isWatching = star !== null;
+    for (const puppet of this.book.spread(this.page)?.puppets ?? []) if (!this.show?.performs(puppet.def.id)) puppet.lookAt(star);
   }
 
   private rise(): void {

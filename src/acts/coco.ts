@@ -9,7 +9,7 @@ const RAINBOW = ['#e2342c', '#f48024', '#f7b500', '#4a9f40', '#347ad6', '#8c52be
 function* lick(c: Cast, coco: Player, count = 2): Script {
   for (let i = 0; i < count; i += 1) {
     coco.pose('b');
-    c.sound('munch', 0.4, 0, 1.2);
+    c.beat('munch', 0.5, 1.2, 0.3);
     yield* all(coco.bend('head', [8, 0, 0], 0.14), coco.stretch('tongue', [1, 1, 1.5], 0.14));
     yield* wait(0.12);
     coco.pose('a');
@@ -71,7 +71,7 @@ function* landOnNose(c: Cast, flier: Player, coco: Player): Script {
   // Ah... ah... tishoo!
   yield* during(all(coco.bend('head', [-14, 0, 0], 0.4), coco.lean(-6, 0, 0.4)), perched());
   coco.pose('b');
-  c.sound('pop', 0.8);
+  c.sound('sneeze', 0.9);
   c.puff(coco.at(0.7, 0.6), { count: 8, size: 1.3, life: 0.7, way: new Vector3(0.6, 0.2, 0.6), stray: 0.7 });
   yield* all(all(coco.bend('head', [18, 0, 0], 0.1), coco.lean(8, 0, 0.1)), flier.fly([above(flier.feet, 0.6, 0.6, 0.2), above(home, 0.4, 0.3, 0.2), home], 1.5, { bank: 2 }));
   coco.pose('a');
@@ -87,7 +87,7 @@ const leapfrog: Act = act(['coco'], function* (c, me) {
   yield* me.go(near, { gait: 'hop', speed: 2 });
   yield* me.jump({ to: coco.at(0.86, -0.1), high: 0.8, seconds: 0.6 });
   yield* all(coco.squish(0.2, 0.4), me.front(0.15));
-  c.sound('bounce', 0.5);
+  c.sound('boing', 0.5);
   yield* me.jump({ to: above(coco.feet, 0, -side * (coco.wide * 0.75 + 0.2), 0.05), high: 0.8, seconds: 0.7, flip: 1 });
   yield* coco.face(me, 0.3);
   yield* lick(c, coco, 1);

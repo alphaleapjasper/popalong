@@ -1,5 +1,6 @@
 import { bookcaseModels } from '../data/bookcase';
 import { LIBRARY } from '../data/library';
+import { NOISES } from '../data/noises';
 import { coverFile, fileSize, modelFile, spreadModels, type FileSize } from '../data/files';
 import type { BookDef } from '../data/types';
 import voices from '../data/voice.json';
@@ -22,7 +23,7 @@ export function bookFiles(book: BookDef, size: FileSize = fileSize()): string[] 
     coverFile(book.cover, size),
     coverFile(`${book.cover}-tall`, size),
     ...book.spreads.flatMap(spreadModels).map((name) => modelFile(name, size)),
-    ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound), ...book.spreads.flatMap((s) => s.noises ?? [])].map(sound),
+    ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound), ...NOISES[book.id]].map(sound),
     ...sharedFiles(size),
   ]);
 }

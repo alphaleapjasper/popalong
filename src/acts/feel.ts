@@ -27,8 +27,7 @@ function* deepBreath(c: Cast, me: Player, onto?: () => Vector3): Script {
   const mouth = (): Vector3 => me.at(0.62, 0.35);
   const blow = every(0.05, () => {
     const from = mouth();
-    const way = onto ? onto().sub(from).multiplyScalar(1.3) : new Vector3(sin(me.part.heading) * 1.4, 0.05, 1.2);
-    c.puff(from, { colours: ['#ffffff', '#e8f4ff'], count: 1, size: 1, life: 0.95, way, stray: 0.2, gravity: 0 });
+    c.send('puff', from, onto ? onto() : above(from, 0, sin(me.part.heading) * 0.7, 0.6), { colours: ['#ffffff', '#e8f4ff'], size: 1.1, life: 0.9, stray: 0.2 });
   });
   c.sound('breeze', 0.6);
   yield* during(all(over(1.2, (t) => (me.part.squash = -0.08 + 0.14 * t)), me.swell(0.96, 1.2), me.bend('head', [10, 0, 0], 0.6)), blow);
@@ -91,7 +90,7 @@ function* comfort(c: Cast, teddy: Player, penguin: Player): Script {
   c.hearts(penguin.at(1), 5);
   for (let i = 0; i < 2; i += 1) {
     yield* penguin.bend('head', [26, 0, 0], 0.16);
-    c.sound('munch', 0.35, 0, 1.2);
+    c.beat('munch', 0.5, 1.2, 0.32);
     yield* penguin.bend('head', [0, 0, 0], 0.18);
   }
   yield* icecream.vanish(0.25);
@@ -138,7 +137,7 @@ export const feel: readonly PageActs[] = [
       elephant.pose('b');
       yield* during(all(elephant.bend('trunk1', [-30, 0, 0], 0.4), elephant.lean(-6, 0, 0.4)), perched());
       c.puff(nose(), { count: 10, size: 1.3, life: 0.7, way: new Vector3(0.4, 0.7, 0.8), stray: 0.8 });
-      c.sound('pop', 0.8);
+      c.sound('sneeze', 0.9, 0, 0.75);
       yield* all(elephant.bend('trunk1', [10, 0, 0], 0.1), elephant.lean(7, 0, 0.1), me.fly([above(nose(), 1, -0.3, 0.5), above(home, 0.5, 0.3, 0.2), home], 1.7, { bank: 2 }));
       yield* all(elephant.bend('trunk1', [0, 0, 0], 0.3), elephant.lean(0, 0, 0.3), me.front(0.3));
     }),

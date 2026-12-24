@@ -108,7 +108,7 @@ export class AudioEngine {
     return loading;
   }
 
-  async effect(name: string, options: { delay?: number; rate?: number; volume?: number } = {}): Promise<void> {
+  async effect(name: string, options: { delay?: number; rate?: number; volume?: number; length?: number } = {}): Promise<void> {
     const buffer = await this.clip(name);
     const channel = this.channels.get('effects');
     if (!buffer || !this.context || !channel) return;
@@ -118,7 +118,12 @@ export class AudioEngine {
     const gain = this.context.createGain();
     gain.gain.value = options.volume ?? 1;
     source.connect(gain).connect(channel);
-    source.start(this.context.currentTime + (options.delay ?? 0));
+    const from = this.context.currentTime + (options.delay ?? 0);
+    source.start(from);
+    if (options.length === undefined) return;
+    // Only the first bit of it, for sounds that come thick and fast.
+    gain.gain.setTargetAtTime(0, from + options.length, 0.03);
+    source.stop(from + options.length + 0.25);
   }
 
   /** The clip being spoken. */

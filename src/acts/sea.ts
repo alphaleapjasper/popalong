@@ -32,7 +32,7 @@ function* crabWalk(c: Cast, me: Player, far: number): Script {
 function* snap(c: Cast, me: Player, count: number): Script {
   for (let i = 0; i < count; i += 1) {
     yield* all(me.bend('armL', [0, 0, 26], 0.1), me.bend('armR', [0, 0, -26], 0.1), over(0.1, (t) => (me.part.offset.y = 0.12 * t)));
-    c.sound('clap', 0.4, 0, 1.3);
+    c.beat('clap', 0.5, 1.3, 0.14);
     c.throw('star', me.at(0.95), { colours: ['#ffffff', '#ffd9a8'], count: 2, way: new Vector3(0, 0.6, 0), stray: 0.7, size: 0.8, life: 0.5 });
     yield* all(me.bend('armL', [0, 0, 0], 0.12), me.bend('armR', [0, 0, 0], 0.12), over(0.12, (t) => (me.part.offset.y = 0.12 * (1 - t))));
   }
@@ -220,8 +220,8 @@ export const sea: readonly PageActs[] = [
       hoop.root.rotation.y = PI / 2 - 0.55;
       yield* hoop.appear(0.4);
       const trip = function* (way: 1 | -1): Script {
-        const from = above(home, -0.75, way * 1.55, 0.35);
-        const to = above(home, -0.75, way * -1.75, 0.35);
+        const from = within(c, above(home, -0.75, way * 1.55, 0.35), 0.1);
+        const to = within(c, above(home, -0.75, way * -1.75, 0.35), 0.1);
         const start = me.feet;
         yield* over(0.5, (t) => {
           me.put(new Vector3().lerpVectors(start, from, t));

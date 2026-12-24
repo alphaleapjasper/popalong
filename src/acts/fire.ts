@@ -82,7 +82,7 @@ function* rescue(c: Cast): Script {
   yield* climber.face(kitten, 0.2);
   const [low, high] = [climber.feet, above(rest, -0.05, 0.32, 0.12)];
   climber.pose('b');
-  yield* during(climber.climb(high, 2.3, 8, 0.42), every(0.29, () => c.sound('steps', 0.25)));
+  yield* during(climber.climb(high, 2.3, 8, 0.42), every(0.29, () => c.beat('steps', 0.25)));
 
   // The kitten hops into those arms, and holds on tight.
   yield* climber.bend('armL', [-75, 0, 10], 0.25);
@@ -103,7 +103,7 @@ function* rescue(c: Cast): Script {
   });
 
   // Slowly, slowly down.
-  yield* during(climber.climb(low, 3, 9, 0.3), held(), every(0.33, () => c.sound('steps', 0.22)));
+  yield* during(climber.climb(low, 3, 9, 0.3), held(), every(0.33, () => c.beat('steps', 0.22)));
   const lawn = c.spot(-0.3, 0.86);
   yield* during(climber.jump({ to: above(lawn, 0, 0.3), high: 0.45, seconds: 0.55 }), held());
   yield* during(climber.turn(10, 0.3), held());
@@ -117,6 +117,7 @@ function* rescue(c: Cast): Script {
     kitten.part.heading = 0.4 * (1 - t);
   });
   c.sound('aww', 0.6);
+  c.sound('purr', 0.9, 0.7);
   kitten.pose('b');
   c.hearts(kitten.at(1), 7);
   yield* all(
@@ -193,7 +194,7 @@ export const fire: readonly PageActs[] = [
         left.turn.x = -Math.max(0, cos(t)) * 0.3 * near;
         right.turn.x = -Math.max(0, -cos(t)) * 0.3 * near;
       };
-      yield* during(me.tour([c.spot(0.62, 0.8), c.spot(0.4, 0.98), c.spot(0.12, 0.82), me.home], { gait: 'glide', speed: 1.35 }, (t) => steps(t * 34, Math.min(1, (1 - t) * 8))), every(0.32, () => c.sound('steps', 0.4)));
+      yield* during(me.tour([c.spot(0.62, 0.8), c.spot(0.4, 0.98), c.spot(0.12, 0.82), me.home], { gait: 'glide', speed: 1.35 }, (t) => steps(t * 34, Math.min(1, (1 - t) * 8))), every(0.32, () => c.beat('steps', 0.4)));
       yield* me.front(0.2);
       // Hats off!
       yield* all(me.jump({ high: 0.35, seconds: 0.5 }), over(0.7, (t) => {
