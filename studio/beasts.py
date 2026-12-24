@@ -34,6 +34,10 @@ class Beast:
     split: float = 0
     #: For machines: edges sharper than this stay sharp, in degrees.
     hard: float = 0
+    #: How many times the skin is made rounder: once turns every face into four.
+    round: int = 0
+    #: Bones that hold an eyeball: where they are and how big is kept, for the studio's own eyes, but not the ball itself.
+    sees: str = ""
     #: The objects that are its eyes: only their places are kept, for the studio's own eyes, which can blink.
     eyes: str = ""
     #: How many points each eyeball has, when they are loose pieces of the same object as the skin.
@@ -63,6 +67,12 @@ def both(*pose):
             out.append((name, (x, y, z)))
     return tuple(out)
 
+
+#: Who comes from Rocketbox, and what they are called there.
+FOLK = {
+    "boy": "Children/Male_Child_01", "girl": "Children/Female_Child_01", "firefighter-dark": "Professions/Fire_Male_01", "firefighter-tan": "Professions/Fire_Male_06",
+    "firefighter-light": "Professions/Fire_Male_03", "countryman": "Professions/Wood_Male_01", "cook": "Professions/Chef_Female_01", "man": "Adults/Male_Adult_14",
+}
 
 LIONESS = dict(drop="Ico|Object_9|Object_10", eyes="Object_10", tail="Rabo", against="Pescoco|Cabeca|Maxilar|Coluna|root")
 #: The jaw is wide open in the model.
@@ -128,6 +138,8 @@ FLAMINGO = dict(against="hips|neck|head", drop="", bones=(
 BEASTS: dict[str, Beast] = {
     "train": Beast(tris=36000, detail=4096, relief=0.006, hard=42, split=0.06),
     "sailboat": Beast(tris=12000, turn=180, detail=2048, relief=0.01, hard=45),
+    # People and farm animals from Microsoft's Rocketbox. They stand as they were made, with their arms out: studio/cast/folk.py poses them.
+    **{who: Beast(tris=30000, round=2, detail=2048, relief=0.02, sees="[LR]Eye$") for who in FOLK},
     "digger": Beast(tris=26000, keep=r"Object_[234]$", detail=4096, relief=0.012),
     "dumptruck": Beast(tris=24000, turn=90, detail=4096, relief=0.012),
     "police-car": Beast(tris=30000, turn=90, drop="Anthena|Engine_bay|inner|Inner|Doorcard|SUSPENSION|suspension|Sweepers", detail=4096, relief=0.012, split=0.03, hard=38),

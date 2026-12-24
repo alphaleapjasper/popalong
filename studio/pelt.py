@@ -41,6 +41,8 @@ class Pelt:
     groups: list[tuple[str, str]] = field(default_factory=list)
     #: What each part of a machine was made of, by the name its maker gave it.
     stuff: list[str] = field(default_factory=list)
+    #: Which bone each of its own bones hangs from, or -1.
+    above: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=int))
     #: Which way the head is turned: its own left, up and forwards.
     face: np.ndarray = field(default_factory=lambda: np.eye(3, dtype=F))
 
@@ -94,6 +96,18 @@ class Pelt:
         """Which points belong to parts whose maker called their material this."""
         return np.isin(self.part, [i for i, n in enumerate(self.stuff) if re.search(pattern, n)])
 
+    def calm(self, where: np.ndarray, times: int = 3) -> np.ndarray:
+        """The same patch without specks and ragged edges: every point goes along with most of its neighbours."""
+        key = np.unique(np.round(self.v, 4), axis=0, return_inverse=True)[1].ravel()
+        count = key.max() + 1
+        share = np.bincount(key, where.astype(F), count) / np.bincount(key, minlength=count)
+        a = np.concatenate([self.f[:, [0, 1]], self.f[:, [1, 2]], self.f[:, [2, 0]]])
+        i, j = key[a[:, 0]], key[a[:, 1]]
+        near = np.maximum(np.bincount(i, minlength=count), 1)
+        for _ in range(times):
+            share = (np.bincount(i, share[j], count) / near + share) / 2
+        return share[key] > 0.5
+
     def pull(self, pattern: str) -> np.ndarray:
         """How much each point belongs to the animal's own bones with these names, from 0 to 1."""
         return self.weight[:, [i for i, n in enumerate(self.names) if re.search(pattern, n)]].sum(axis=1)
@@ -101,6 +115,44 @@ class Pelt:
     def at(self, pattern: str) -> np.ndarray:
         """Where one of the animal's own bones begins."""
         return self.joints[next(i for i, n in enumerate(self.names) if re.search(pattern, n)), :3]
+
+    def settle(self, turns: dict[str, np.ndarray], shifts: dict[str, Sequence[float]] | None = None) -> "Pelt":
+        """Moves its own skeleton, every bone about its own joint and with all that hang from it. The skin follows, and this is how it stands from now on."""
+        n = len(self.names)
+        turn_, move = np.tile(np.eye(3), (n, 1, 1)), np.zeros((n, 3))
+        for what, into in ((turns, turn_), (shifts or {}, move)):
+            for pattern, much in what.items():
+                hits = [i for i, name in enumerate(self.names) if re.search(pattern, name)]
+                if not hits:
+                    raise KeyError(f"{self.name} has no bone like {pattern}")
+                for i in hits:
+                    into[i] = much
+        done_r, done_t = np.zeros((n, 3, 3)), np.zeros((n, 3))
+        known: set[int] = set()
+
+        def solve(i: int) -> None:
+            if i in known:
+                return
+            j, up = self.joints[i, :3], int(self.above[i])
+            r, t = turn_[i], j - turn_[i] @ j + move[i]
+            if up >= 0:
+                solve(up)
+                r, t = done_r[up] @ r, done_r[up] @ t + done_t[up]
+            done_r[i], done_t[i] = r, t
+            known.add(i)
+
+        for i in range(n):
+            solve(i)
+        r, t = np.einsum("vb,bij->vij", self.weight, done_r), self.weight @ done_t
+        self.v = (np.einsum("vij,vj->vi", r, self.v) + t).astype(F)
+        self.n = unit(np.einsum("vij,vj->vi", r, self.n)).astype(F)
+        self.lie = np.einsum("vij,vj->vi", r, self.lie).astype(F)
+        head = next((i for i, name in enumerate(self.names) if re.search("[Hh]ead", name)), 0)
+        self.eyes = self.eyes.copy()
+        self.eyes[:, :3] = self.eyes[:, :3] @ done_r[head].T + done_t[head]
+        self.face = (done_r[head] @ self.face).astype(F)
+        self.joints = np.hstack([np.einsum("bij,bj->bi", done_r, self.joints[:, :3]) + done_t, np.einsum("bij,bj->bi", done_r, self.joints[:, 3:])]).astype(F)
+        return self
 
     def belong(self, name: str, where: np.ndarray) -> "Pelt":
         """Makes these points part of one of the stiff bones."""
@@ -180,6 +232,7 @@ def pelt(m: Model, found: str, groups: Sequence[tuple[str, str]], coat: Mat, *, 
     eyes = z["eyes"] * scale
     lie = weight @ joints[:, 3:]
     p = Pelt(found, v, n, z["f"].astype(np.int64), z["rgb"].astype(F) / 255, np.full(len(v), coat.hair, dtype=F), lie, np.zeros(len(v), dtype=np.int64), [coat], z["part"], eyes, names, joints, weight)
+    p.above = z["above"].astype(int) if "above" in z else p.above
     p.stuff = [str(q) for q in z["stuff"]] if "stuff" in z else []
     for name, pattern in groups:
         parent, _, own = name.rpartition(".")

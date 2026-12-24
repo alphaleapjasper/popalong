@@ -125,11 +125,22 @@ def islands(mesh) -> list[list[int]]:
     return list(out.values())
 
 
+#: Pictures that lie beside a model rather than in it, by the name of their material.
+PICTURES: dict[str, Path] = {}
+
+
 class Paint:
     """The colours of a material, blurred a little, so that one point stands for the patch of coat around it."""
 
     def __init__(self, material, size: int) -> None:
-        self.image, self.flat = None, np.array([0.5, 0.5, 0.5], dtype=np.float32)
+        self.image, self.flat, self.holes = None, np.array([0.5, 0.5, 0.5], dtype=np.float32), None
+        if material and material.name in PICTURES:
+            picture = bpy.data.images.load(str(PICTURES[material.name]))
+            self.image = self.load(picture, size)
+            self.holes = self.load(picture, size, slice(3, 4))
+            if self.holes.min() > 0.4:
+                self.holes = None
+            return
         node = next((n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None) if material and material.use_nodes else None
         if not node:
             if material and material.node_tree and (picture := next((n for n in material.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None)):
@@ -148,19 +159,27 @@ class Paint:
                     todo += list(n.inputs)
 
     @staticmethod
-    def load(image, size: int) -> np.ndarray:
+    def load(image, size: int, what: slice = slice(0, 3)) -> np.ndarray:
         w, h = image.size
         px = np.empty(w * h * 4, dtype=np.float32)
         image.pixels.foreach_get(px)
-        px = px.reshape(h, w, 4)[..., :3]
+        px = px.reshape(h, w, 4)[..., what]
         f = max(1, w // size)
-        return px[: h // f * f, : w // f * f].reshape(h // f, f, w // f, f, 3).mean(axis=(1, 3))
+        return px[: h // f * f, : w // f * f].reshape(h // f, f, w // f, f, px.shape[2]).mean(axis=(1, 3))
 
     def at(self, u: float, v: float) -> np.ndarray:
         if self.image is None:
             return self.flat
         h, w, _ = self.image.shape
         return self.image[int((v % 1) * h) % h, int((u % 1) * w) % w]
+
+    def there(self, uv: list) -> bool:
+        """Whether there is anything at the middle of a triangle: hair is cut out of a picture."""
+        if self.holes is None:
+            return True
+        h, w, _ = self.holes.shape
+        u, v = np.mean(uv, axis=0)
+        return bool(self.holes[int((v % 1) * h) % h, int((u % 1) * w) % w, 0] > 0.5)
 
 
 def finer(spec: Beast) -> None:
@@ -237,7 +256,14 @@ def main() -> None:
     name, source = sys.argv[1:3]
     spec = BEASTS[name]
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=source)
+    if source.endswith(".fbx"):
+        bpy.ops.import_scene.fbx(filepath=source)
+        for picture in (Path(source).parent.parent / "Textures").glob("*_color*.tga"):  # A second head is called "A" in one place or the other.
+            PICTURES[picture.stem.replace("_color", "")] = picture
+            if (called := re.fullmatch(r"([a-z]+\d+)_(\w+)_color_(\w)", picture.stem)):
+                PICTURES[f"{called[1]}_{called[3].upper()}_{called[2]}"] = picture
+    else:
+        bpy.ops.import_scene.gltf(filepath=source)
     scene = bpy.context.scene
     rig = next((o for o in scene.objects if o.type == "ARMATURE"), None)
     if rig and spec.still:
@@ -266,6 +292,10 @@ def main() -> None:
         socket = holder, [inside @ Vector((p[0], -p[2], p[1])), inside @ Vector(((0 if spec.bones else 2 * middle[0]) - p[0], -p[2], p[1]))]
     if rig:
         bend(rig, spec)
+    if spec.round:
+        for o in chosen(spec):
+            more = o.modifiers.new("round", "SUBSURF")
+            more.levels, more.uv_smooth = spec.round, "PRESERVE_BOUNDARIES"
     if spec.split:
         finer(spec)
     graph = bpy.context.evaluated_depsgraph_get()
@@ -288,20 +318,27 @@ def main() -> None:
         weight = np.zeros((len(v), max(1, len(names))), dtype=np.float32)
         if names:
             called = [g.name for g in o.vertex_groups]
-            for i, p in enumerate(o.data.vertices):
+            for i, p in enumerate(whole.vertices if spec.round else o.data.vertices):
                 for g in p.groups:
                     if called[g.group] in order:
                         weight[i, order[called[g.group]]] += g.weight
         total, count = np.zeros((len(v), 3), dtype=np.float32), np.zeros(len(v), dtype=np.float32)
+        solid = []
         for t in whole.loop_triangles:
             material = o.material_slots[t.material_index].material if o.material_slots else None
             key = material.name if material else ""
             if key not in paints:
                 paints[key] = Paint(material, spec.detail)
+            solid.append(paints[key].there([uv.data[corner].uv for corner in t.loops] if uv else [(0, 0)]))
             for corner, at in zip(t.loops, t.vertices):
                 total[at] += paints[key].at(*(uv.data[corner].uv if uv else (0, 0)))
                 count[at] += 1
-        tris = np.array([t.vertices for t in whole.loop_triangles], dtype=np.int64)
+        tris = np.array([t.vertices for t in whole.loop_triangles], dtype=np.int64)[np.array(solid)]
+        for n in [n for n in names if spec.sees and re.search(spec.sees, n)]:
+            ball = weight[:, order[n]] > 0.5
+            low_, high_ = v[ball].min(axis=0), v[ball].max(axis=0)
+            balls.append([*((low_ + high_) / 2), (high_ - low_).max() / 2])
+            tris = tris[~ball[tris].all(axis=1)]
         if spec.ball or spec.least:
             keep, floor_ = np.ones(len(v), dtype=bool), v[:, 2].min() + 0.14 * np.ptp(v[:, 2])
             for island in islands(whole):
@@ -343,13 +380,14 @@ def main() -> None:
     size, middle = fitted(v[seen], trailing[seen])
     v = (v - middle) / size
 
+    near = 0.00004 if spec.round else 0.0004
     # Every point's own way out. Points that were split along the seams of the pictures belong together.
     whose = np.concatenate(parts)
     face_n = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]])
     smooth = np.zeros_like(v)
     for k in range(3):
         np.add.at(smooth, f[:, k], face_n)
-    _, same = np.unique(np.round(v / 0.0004).astype(np.int64), axis=0, return_inverse=True)
+    _, same = np.unique(np.round(v / near).astype(np.int64), axis=0, return_inverse=True)
     pooled = np.zeros((same.max() + 1, 3), dtype=np.float32)
     np.add.at(pooled, same.ravel(), smooth)
     smooth = pooled[same.ravel()]
@@ -363,7 +401,7 @@ def main() -> None:
     scene.collection.objects.link(o)
     bpy.context.view_layer.objects.active = o
     weld = o.modifiers.new("weld", "WELD")
-    weld.merge_threshold = 0.0004
+    weld.merge_threshold = near
     less = o.modifiers.new("less", "DECIMATE")
     graph = bpy.context.evaluated_depsgraph_get()
     less.ratio = 1
@@ -404,6 +442,7 @@ def main() -> None:
     pick = np.argsort(-weight, axis=1)[:, :6]
     top = np.take_along_axis(weight, pick, axis=1)
     joints = np.zeros((len(names), 6), dtype=np.float32)
+    above = np.array([order[b.parent.name] if b.parent else -1 for b in rig.data.bones] if rig else [], dtype=np.int16)
     stand = lambda p: FLIP @ ((np.array(turn @ rig.matrix_world @ p) - middle) / size)  # noqa: E731
     for i, n in enumerate(names):
         pb = rig.pose.bones[n]
@@ -428,7 +467,7 @@ def main() -> None:
     out = HERE / "found" / f"{name}.npz"
     np.savez_compressed(
         out, v=(nv @ FLIP.T).astype(np.float32), n=np.round(normal @ FLIP.T * 127).astype(np.int8), f=nf.astype(np.uint16 if len(nv) < 65536 else np.uint32),
-        rgb=np.round(np.clip(colour, 0, 1) * 255).astype(np.uint8), part=part, pick=pick.astype(np.uint8), top=np.round(top * 255).astype(np.uint8), names=np.array(names), joints=joints, eyes=eyes, stuff=np.array(stuff),
+        rgb=np.round(np.clip(colour, 0, 1) * 255).astype(np.uint8), part=part, pick=pick.astype(np.uint8), top=np.round(top * 255).astype(np.uint8), names=np.array(names), joints=joints, eyes=eyes, stuff=np.array(stuff), above=above,
     )
     print(f"{name}: {len(nf)} of {len(f)} triangles, {len(nv)} points, {len(eyes)} eyes, {out.stat().st_size // 1024} KB, size {np.round((high - low) / size, 2)}")
 
