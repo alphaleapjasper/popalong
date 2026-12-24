@@ -429,7 +429,7 @@ class Studio:
         scene = self.scene
         scene.render.engine = "CYCLES"
         c = scene.cycles
-        c.device, c.samples, c.use_adaptive_sampling, c.adaptive_threshold = "CPU", 20 if draft else 44, True, 0.04
+        c.device, c.samples, c.use_adaptive_sampling, c.adaptive_threshold = "CPU", 20 if draft else 32, True, 0.05
         c.use_denoising, c.denoiser, c.denoising_input_passes = True, "OPENIMAGEDENOISE", "RGB_ALBEDO_NORMAL"
         c.max_bounces, c.transparent_max_bounces, c.transmission_bounces = 6, 12, 4
         c.caustics_reflective = c.caustics_refractive = False

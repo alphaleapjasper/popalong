@@ -139,14 +139,11 @@ For exact word timings, join the finished clips, transcribe the recording, and r
 - Models and pictures go to the graphics chip one per frame (`src/core/print-queue.ts`), before the page they belong to is
   turned.
 - `src/core/pace.ts` times the frames. If the device cannot keep up, it steps down: first a softer picture with thinner
-  fur, then no lens effects, then simpler shadows and no fur. Add `?look=0` (everything) to `?look=3` (plainest) to the address to choose for yourself.
+  fur, then no lens effects, then simpler shadows and no fur. Add `?look=0` (everything) to `?look=3` (plainest) to the
+  address to choose for yourself.
+- The light of the sky is worked out again only when it has visibly changed (`Stage.ts`), because that is dear.
 - A computer without a graphics chip gets smooth models in a softer picture, without surfaces, fur or reflections
   (`drawing.byHand` in `src/scene/matter.ts`).
-
-## Thanks
-
-The photorealistic edition follows the method of [Squirrel View](https://github.com/Zambrini/squirrel-view-opus-5-6) by
-Zambrini. See [THIRD-PARTY.md](THIRD-PARTY.md).
 - Everything a book puts on the graphics chip is taken off again when the book goes back. A test checks this.
 - Only what is in view has to arrive before the bookcase opens. The rest follows, nearest first (`src/core/errands.ts`).
 - When the reader stops scrolling, the first page of each book in view is fetched, unless their browser is saving data.
@@ -169,7 +166,9 @@ If your family enjoys Popalong, you can [buy me a coffee](https://buymeacoffee.c
 ## Credits
 
 Narration, music and most sound effects were made with [ElevenLabs](https://elevenlabs.io) (elevenlabs.io) and Eleven
-Music. Pictures were made with Muse.
+Music. The photorealistic edition follows the method of
+[Squirrel View](https://github.com/Zambrini/squirrel-view-opus-5-6) by Zambrini (see [THIRD-PARTY.md](THIRD-PARTY.md)). The
+pictures of the first edition, in `art/paper-edition`, were made with Muse.
 
 ## License
 
