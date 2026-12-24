@@ -23,8 +23,8 @@ def take(name):
     if not quick and not tall and only in (None, 'around'):  # The light is the same in both.
         hidden = [o for o in sc.objects if o.get('book')]
         for o in hidden: o.visible_camera = False
-        c = camera(0, 30, 1, 0, 512, 256); c.location = at(0, 0.95, 0.2); c.rotation_euler = (math.pi / 2, 0, -math.pi / 2); c.data.type = 'PANO'; c.data.panorama_type = 'EQUIRECTANGULAR'
-        sc.cycles.samples = 28; f.file_format = 'HDR'; r.filepath = f'{out}/around'; bpy.ops.render.render(write_still=True); bpy.data.objects.remove(c)
+        c = camera(0, 30, 1, 0, 256, 128); c.location = at(0, 0.95, 0.2); c.rotation_euler = (math.pi / 2, 0, -math.pi / 2); c.data.type = 'PANO'; c.data.panorama_type = 'EQUIRECTANGULAR'
+        sc.cycles.samples = 44; f.file_format = 'HDR'; r.filepath = f'{out}/around'; bpy.ops.render.render(write_still=True); bpy.data.objects.remove(c)
         for o in hidden: o.visible_camera = True
     if only in (None, 'place'):
         c = camera(PITCH, math.degrees(2 * math.atan(high / 2)), FAR, middle / high, int(PIXELS[0] * share), int(PIXELS[1] * share))
