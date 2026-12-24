@@ -95,6 +95,24 @@ def prickly(name: str, standing: bool, look: tuple[str, str]) -> Build:
     return b
 
 
+def _luna(p: np.ndarray, rgb: np.ndarray) -> np.ndarray:
+    """The real face of the moon, from the globe by SebastianSosnowski: every sea and crater where it belongs."""
+    from pathlib import Path
+
+    from PIL import Image
+    from scipy.ndimage import map_coordinates
+
+    sheet = np.asarray(Image.open(Path(__file__).parents[1] / "found/luna.webp").convert("RGB"), dtype=F) / 255
+    high, wide = sheet.shape[:2]
+    d = unit(p - vec((0, 0.52, 0)))
+    at = np.stack([(0.5 - np.arcsin(np.clip(d[:, 1], -1, 1)) / np.pi) * (high - 1), (0.5 + np.arctan2(d[:, 0], d[:, 2]) / (2 * np.pi)) * wide])
+    seen = np.stack([map_coordinates(sheet[..., i], at, order=1, mode="grid-wrap") for i in range(3)], axis=1)
+    # The seas are fainter where its own face is, or they would look like a black eye.
+    face = np.clip(1.5 - np.hypot(d[:, 0] / 0.6, (d[:, 1] + 0.05) / 0.5), 0, 1)[:, None] * (d[:, 2:] > 0)
+    tone = (seen / 0.56) ** (1.5 - 0.7 * face)
+    return np.clip(rgb * np.clip(tone, 0.2, 1.4), 0, 1)
+
+
 @toy
 def moon() -> Model:
     m = Model("moon", yaw=0)
@@ -103,22 +121,15 @@ def moon() -> Model:
     m.traits["floats"] = 1
     pale = Mat("#e4dcc6", rough=0.95, glow=0.52, fuzz=0, stuff="regolith")
     crease = Mat("#847a68", rough=0.95, glow=0.2, fuzz=0, stuff="regolith")
-    c = m.clay(k=0.04, detail=130, tris=9000)
+    c = m.clay(k=0.04, detail=190, tris=30000)
     b = Build(m, c, vec((0, 0.52, 0)), np.eye(3, dtype=F))
     c.ball("head", (0, 0.52, 0), 0.34, pale)
     c.ball("head", (0, 0.49, 0.32), (0.034, 0.045, 0.04), pale, k=0.06)
     for s in (-1, 1):
         c.ball("head", (s * 0.16, 0.44, 0.24), (0.09, 0.07, 0.06), pale, k=0.08)
         c.ball("head", (s * 0.12, 0.6, 0.275), (0.08, 0.024, 0.04), pale, k=0.05)
-    g = np.random.default_rng(3)
-    for i in range(38):
-        d = unit(g.normal(size=3) + vec((0, 0.1, 0.35)))
-        if abs(d[0]) < 0.7 and -0.8 < d[1] < 0.5 and d[2] > 0:
-            continue
-        q = 0.012 + 0.06 * g.random() ** 2.5
-        c.cut(lambda p, d=d, q=q: d_ball(p, tuple(vec((0, 0.52, 0)) + d * (0.34 + q * 0.55)), q), q * 0.4)
-    # The dark seas keep to the edges. On the face they would look like a beard.
-    c.patch(lambda p: np.maximum(0.1 - 0.4 * noise(p, 3.4, 6), 0.29 - np.hypot(p[:, 0], p[:, 1] - 0.5)), Mat("#b8ae98", rough=0.95, glow=0.52, fuzz=0, stuff="regolith"))
+    c.dye = _luna
+    c.bumps.append(lambda p: 0.0016 * noise(p, 34, 5, 3))
     puff_ = m.clay(k=0.03, detail=120, tris=5200, joint=0.01)
     from nature import vapour, VAPOUR
 

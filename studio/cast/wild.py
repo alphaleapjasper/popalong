@@ -4,6 +4,7 @@ from __future__ import annotations
 import math
 
 from clay import noise
+from growth import leafy, leaves
 from kinds import *  # noqa: F403
 from pelt import Pelt, look, pelt, smooth
 from workshop import toy
@@ -276,6 +277,33 @@ def baby_trike() -> Model:
     eyes_ = [tuple(at + (vec(q) * vec((1, 1, 0.82)) - at) * vec((1.22, 1.16, 1.1))) for q in ((-0.02, 0.71, 0.72), (-0.2, 0.71, 0.7))]
     _trike_eyes(m, p, eyes_, 0.028, ("open", "wide"))
     m.pose("b", body=dict(r=(-6, 0, 0)), legFL=(-34, 0, 0), kneeFL=(46, 0, 0), head=(-6, 0, 8), tail1=(0, 26, 0))
+    return m
+
+
+@toy
+def brachiosaurus() -> Model:
+    """After the long-necked one by PusztaiAndras. The leaves it finds are the studio's own."""
+    m = Model("brachiosaurus", yaw=48)
+    p = pelt(m, "longneck", SCANNED, Mat("#ffffff", rough=0.72, fuzz=0, stuff="leather"))
+    m.traits["quad"] = 1
+    light = (p.rgb @ vec((0.35, 0.4, 0.25)))[:, None]
+    p.rgb = (p.rgb * vec((1.1, 1.0, 0.86)) * 0.6 + np.array(Mat("#7c7c5c").rgb) * light * 1.7 * 0.4).astype(F)
+    p.rgb *= (0.6 + 0.3 * noise(p.v, 12, 3))[:, None]
+    x, y, z = p.v.T
+    back = smooth(p.n[:, 1], 0.2, 0.9)
+    p.tint(back * smooth(noise(p.v, 9, 5) + 0.25 * np.sin(z * 34 + 3 * noise(p.v, 5, 2)), 0.45, 0.75), "#3c4030", 0.5)
+    at = p.v[p.pull("head") > 0.8]
+    mid = (at[:, 0].min() + at[:, 0].max()) / 2
+    look(m, p, iris="#a8701c", white="#2c2014", pupil=30, ring=66, lid=hide("#5c5c48", 0.6), rim=hide("#24241c", 0.5), at=[_on_skin(p, (mid + s * 0.04, 0.966, 0.692), 0.0125) for s in (1, -1)], ways=[(0.97, 0.1, 0.2), (-0.97, 0.1, 0.2)], looks=("open", "soft"))
+    mouth = at[np.argmax(at[:, 2])] + vec((0, -0.018, -0.006))
+    twig = m.bone("leaves", tuple(mouth), "neck.head" if "neck.head" in m.bones else "head")
+    line = curve([tuple(mouth + vec(q)) for q in ((-0.13, 0.0, -0.01), (0, -0.006, 0.012), (0.11, 0.02, 0.0), (0.17, 0.06, -0.01))], 14)
+    m.solid(twig, Mat("#5c4830", rough=0.8, fuzz=0, stuff="bark"), rod([tuple(q) for q in line], [0.006, 0.005, 0.0025], 7, 14))
+    g = np.random.default_rng(5)
+    spots = line[g.integers(0, 15, 64)] + g.normal(0, 0.004, (64, 3))
+    m.solid(twig, leafy("#4c6c28"), leaves(spots.astype(F), unit(g.normal(0, 1, (64, 3)) + vec((0.3, 0.2, 0.1))), 0.055, 4, "oval"))
+    m.only("b", twig)
+    m.pose("b", body=dict(r=(-7, 0, 0)), neck=(-10, 0, 0), head=(10, 0, 6), legFL=(-14, 0, 0), kneeFL=(26, 0, 0), tail1=(4, 16, 0), tail2=(0, 18, 0))
     return m
 
 

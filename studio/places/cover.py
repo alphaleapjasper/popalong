@@ -14,7 +14,7 @@ SIZE, WIDE, VIEW = (840, 1416), 1190 / 1686, 23.4
 #: The page whose place it is, and then: name, across, towards the camera, height, turn, pose, lift, tilt.
 COVERS = {
     'lion': ('lion-1', [('lion-laugh', -0.2, 0.35, 1.52, 18, 'a'), ('mouse-plead', 0.72, 1.7, 0.42, -26, 'b')]),
-    'bus': ('bus-4', [('bus', -0.05, -0.2, 1.75, 40, 'a'), ('bunny-traveller', 0.86, 1.6, 0.56, -22, 'b')]),
+    'bus': ('bus-4', [('bus', 0.02, -0.7, 1.6, 42, 'a'), ('bunny-traveller', -0.62, 1.5, 0.6, 24, 'b')]),
     'fire': ('fire-4', [('fire-engine', 0.1, -0.1, 1.3, 40, 'b'), ('firefighter-hose', -0.86, 1.2, 1.1, 24, 'a'), ('dalmatian', 0.84, 1.75, 0.5, -20, 'b')]),
     'hare': ('hare-2', [('tortoise-ready', 0.52, 1.5, 0.5, 34, 'a'), ('hare-run', -0.32, 0.0, 1.1, 54, 'a')]),
     'grapes': ('grapes-2', [('fox-jump', -0.42, 0.75, 1.34, 26, 'b', 0.06), ('grape-bunch', 0.55, 0.6, 0.7, 0, 'a', 1.3), ('vine-stand', 0.55, 0.5, 2.1, 0, 'a', 1.2)]),
@@ -24,10 +24,10 @@ COVERS = {
     'wind': ('wind-2', [('traveller-cold', 0.0, 0.9, 1.5, 16, 'b')]),
     'night': ('night-2', [('owl', -0.55, 0.5, 0.95, 18, 'a', 0.38), ('log', -0.55, 0.48, 0.5, 8, 'a'), ('fox', 0.42, 1.2, 0.62, -34, 'b'), ('mouse', -0.2, 1.8, 0.24, 26, 'b')]),
     'coco': ('coco-1', [('coco-rainbow', 0.0, 0.75, 1.24, 44, 'a', 0.36), ('log', 0.0, 0.72, 0.5, 4, 'a'), ('frog-green', -0.8, 1.75, 0.4, 30, 'a'), ('butterfly', 0.78, 1.15, 0.42, -24, 'a', 1.3)]),
-    'dino': ('dino-1', [('trex', 0.2, -0.3, 1.9, 34, 'b'), ('triceratops', -0.55, 1.25, 0.8, 30, 'a')]),
+    'dino': ('dino-1', [('trex', 0.3, -0.5, 1.5, 62, 'b'), ('triceratops', -0.5, 1.35, 0.62, 40, 'a')]),
     'space': ('space-4', [('astronaut-bounce', -0.42, 0.9, 1.35, 24, 'b', 0.1), ('moon-buggy', 0.62, -0.4, 0.95, -30, 'a')]),
-    'sea': ('sea-1', [('whale', -0.1, 0.1, 1.5, 36, 'b')]),
-    'feel': ('feel-5', [('elephant-happy', -0.1, -0.3, 1.66, 14, 'a'), ('tiger-angry', 0.84, 1.2, 0.8, -20, 'a'), ('penguin-sad', -0.84, 1.4, 0.66, 22, 'b'), ('bunny-scared', 0.12, 1.85, 0.42, 0, 'b')]),
+    'sea': ('sea-2', [('whale', 0.1, -1.6, 0.95, 52, 'a', 1.15), ('turtle', -0.42, 1.1, 0.5, 40, 'a', 0.5), ('fish', 0.62, 1.5, 0.24, -56, 'a', 0.42), ('fish', 0.88, 1.0, 0.22, -48, 'a', 0.75), ('starfish', 0.3, 1.9, 0.2, 10, 'a')]),
+    'feel': ('feel-5', [('elephant-happy', -0.12, -0.5, 1.5, 34, 'a'), ('tiger-angry', 0.84, 1.2, 0.8, -20, 'a'), ('penguin-sad', -0.84, 1.4, 0.66, 22, 'b'), ('bunny-scared', 0.12, 1.85, 0.42, 0, 'b')]),
 }
 
 class Outdoors(Spot):
@@ -47,9 +47,18 @@ def stand_up(p, name, x, near, tall, yaw=0, pose='a', lift=0.0, tilt=0.0, thick=
     z = p.ground(x, near) + lift - (max(low, 0) * k if low > 0 or lift else 0)
     for data in (mesh, photo.coat_of(name + '-hair', s, thick, most)):
         if data is None: continue
-        if isinstance(data, bpy.types.Curves):  # Sunlight goes through a coat and washes it out, so its own colour starts deeper.
-            shade = data.attributes['shade'].data; c = np.empty(len(shade) * 4, np.float32); shade.foreach_get('color', c); c = c.reshape(-1, 4); c[:, :3] = c[:, :3] ** 1.3 * 0.82; shade.foreach_set('color', c.ravel())
+        if isinstance(data, bpy.types.Curves):
+            shade = data.attributes['shade'].data; c = np.empty(len(shade) * 4, np.float32); shade.foreach_get('color', c); c = c.reshape(-1, 4); c[:, :3] = np.minimum(c[:, :3] * 1.45, 0.85); shade.foreach_set('color', c.ravel())
+            data.materials.clear(); data.materials.append(coat())
         o = bpy.data.objects.new(name, data); o.scale = (k, k, k); o.location = (x, -near, z); o.rotation_euler = (0, math.radians(tilt), math.radians(yaw)); bpy.context.scene.collection.objects.link(o)
+
+def coat():
+    """Fur in full sun: mostly its own colour, some of it shining through, and a little gloss."""
+    if 'coat' in bpy.data.materials: return bpy.data.materials['coat']
+    m = bpy.data.materials.new('coat'); m.use_nodes = True; t = photo.Nodes(m.node_tree); shade = photo.attribute(t, 'shade').outputs['Color']
+    colour = t.mix(t.add('ShaderNodeHairInfo').outputs['Intercept'], t.mix(1.0, shade, (0.6, 0.55, 0.5, 1), 'MULTIPLY'), shade)
+    soft = t.add('ShaderNodeMixShader', {0: 0.3, 1: t.add('ShaderNodeBsdfDiffuse', {'Color': colour}), 2: t.add('ShaderNodeBsdfTranslucent', {'Color': colour})})
+    t.put(m.node_tree.nodes['Material Output'].inputs[0], t.add('ShaderNodeMixShader', {0: 0.12, 1: soft, 2: t.add('ShaderNodeBsdfHair', {'Color': (0.5, 0.42, 0.34, 1)})})); return m
 
 def shoot_cover(book, quick):
     t0 = time.time(); page, cast = COVERS[book]; start(); recipes = {}
@@ -60,6 +69,11 @@ def shoot_cover(book, quick):
     for m in bpy.data.materials:  # People are the size of a doll here, and light goes only as deep into them as into a person.
         if not m.name.startswith('surface-'): continue
         skin = m.node_tree.nodes['Principled BSDF']; skin.inputs['Subsurface Scale'].default_value = 0.004
+        if photo.KINDS[int(m.name.split('-')[1]) % 64]['name'] == 'tress':  # Real hair glints, it does not shine like a helmet.
+            for link in list(skin.inputs['Roughness'].links): m.node_tree.links.remove(link)
+            skin.inputs['Roughness'].default_value = 0.72; skin.inputs['Specular IOR Level'].default_value = 0.12
+        deep = m.node_tree.nodes.new('ShaderNodeGamma'); deep.inputs['Gamma'].default_value = 1.28; paint_ = skin.inputs['Base Color'].links[0].from_socket  # Film washes colours out in full sun.
+        m.node_tree.links.new(paint_, deep.inputs['Color']); m.node_tree.links.new(deep.outputs['Color'], skin.inputs['Base Color'])
         for link in list(skin.inputs['Sheen Weight'].links): m.node_tree.links.remove(link)  # The velvet of toys. Black hair turns white with it.
         skin.inputs['Sheen Weight'].default_value = 0.0
     sc = bpy.context.scene; r = sc.render; f = r.image_settings; c = bpy.data.cameras.new('camera'); eye = bpy.data.objects.new('camera', c); sc.collection.objects.link(eye); sc.camera = eye
@@ -82,4 +96,5 @@ def shoot_cover(book, quick):
     else: done.save(HOME.parent.parent / f'art/photos/cover-{book}.webp', quality=92, method=6)
     print(book, 'took', round(time.time() - t0), 's', flush=True)
 
-for name in [a for a in sys.argv[1:] if not a.startswith('--')]: shoot_cover(name, '--try' in sys.argv)
+if __name__ == '__main__':
+    for name in [a for a in sys.argv[1:] if not a.startswith('--')]: shoot_cover(name, '--try' in sys.argv)

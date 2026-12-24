@@ -25,10 +25,41 @@ HERE = Path(__file__).resolve().parent
 FLIP = np.array([[1, 0, 0], [0, 0, 1], [0, -1, 0]], dtype=np.float32)
 
 
+def peeled(skins: list, least: int):
+    """Makes one skin of a model that has several in the same place, and leaves out its twigs and pebbles."""
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in skins:
+        o.data = o.data.copy()
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = skins[0]
+    if len(skins) > 1:
+        bpy.ops.object.join()
+    one = skins[0]
+    whole = bmesh.new()
+    whole.from_mesh(one.data)
+    seen, spare = set(), []
+    for face in whole.faces:
+        key = tuple(sorted(tuple(round(c, 4) for c in p.co) for p in face.verts))
+        if key in seen:
+            spare.append(face)
+        seen.add(key)
+    bmesh.ops.delete(whole, geom=spare, context="FACES")
+    bmesh.ops.remove_doubles(whole, verts=whole.verts, dist=1e-4)
+    whole.to_mesh(one.data)
+    small = {int(p) for island in islands(one.data) if len(island) < least for p in island}
+    whole.verts.ensure_lookup_table()
+    bmesh.ops.delete(whole, geom=[whole.verts[p] for p in small], context="VERTS")
+    whole.to_mesh(one.data)
+    whole.free()
+    return one
+
+
 def rigged(spec: Beast):
     """Gives an animal without a skeleton one of its own, and joins its skin to it."""
     scene = bpy.context.scene
     skins = chosen(spec)
+    if spec.layers:
+        skins = [peeled(skins, spec.least)]
     balls = [o for o in scene.objects if o.type == "MESH" and spec.eyes and re.search(spec.eyes, o.name) and o not in skins and (not spec.keep or re.search(spec.keep, o.name))]
     corners = np.array([o.matrix_world @ v.co for o in skins for v in o.data.vertices]) @ np.array(upright(spec).to_3x3()).T
     low, high = corners.min(axis=0), corners.max(axis=0)

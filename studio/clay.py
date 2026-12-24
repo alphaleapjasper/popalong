@@ -293,6 +293,8 @@ class Clay:
         self.trims: list[Trim] = []
         self.blushes: list[Blush] = []
         self.bumps: list[Callable[[np.ndarray], np.ndarray]] = []
+        #: Last of all, a photograph or anything else that has a colour for every place: gets the places and the paint, and gives new paint.
+        self.dye: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None
         #: Whether to cut the mesh along every line of paint. Mottled things look the same without, and are much lighter.
         self.exact = True
 

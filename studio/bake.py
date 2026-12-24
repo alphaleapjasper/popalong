@@ -96,6 +96,8 @@ def _bake_clay(model: Model, clay: Clay, order: dict[str, int]) -> Baked:
         t = (blush.amount * t * t * (3 - 2 * t))[:, None]
         tint = np.array(Mat(blush.hex).rgb, dtype=F)
         near, far = near * (1 - t) + tint * t, far * (1 - t) + tint * t
+    if clay.dye:
+        near, far = clay.dye(here, near).astype(F), clay.dye(here, far).astype(F)
     codes = np.array([code(m) for m in mats], dtype=np.uint8)
     kind = np.stack([codes[lo], codes[hi], np.zeros(len(at), np.uint8), np.zeros(len(at), np.uint8)], axis=1)
     # Cloud keeps the size of its puffs where fur keeps its length.

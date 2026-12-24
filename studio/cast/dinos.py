@@ -258,48 +258,6 @@ def dino_egg() -> Model:
 
 
 @toy
-def brachiosaurus() -> Model:
-    skin, dark, pale = scaly("#66705c", 0.55), scaly("#3c4438", 0.55), scaly("#b8b494", 0.55)
-    b = quad("brachiosaurus", skin, high=0.45, long=0.16, chest=(0.135, 0.15, 0.15), rump=(0.13, 0.135, 0.15), stance=(0.66, 0.68), front=(0.066, 0.052, 0.042, 0.042), back=(0.07, 0.05, 0.04, 0.042), foot="round", size=0.049, yaw=52, belly=0.03, tris=11000, detail=190)
-    m, c = b.m, b.c
-    c.exact = False
-    neck = m.bone("neck", (0, 0.42, 0.17), "body")
-    del m.bones["head"]  # It hangs from the neck here, not from the body.
-    m.bone("head", (0, 0.86, 0.3), neck)
-    at = vec((0, 0.905, 0.345))
-    b.skull, b.tilt = at, turn((12, 0, 0))
-    c.tube(["torso", neck, neck, neck, "head"], [(0, 0.34, 0.1), (0, 0.46, 0.2), (0, 0.6, 0.245), (0, 0.76, 0.27), (0, 0.89, 0.32)], [0.125, 0.088, 0.062, 0.047, 0.04], skin, 24, k=0.07)
-    c.ball("head", tuple(at), (0.046, 0.044, 0.062), skin, (12, 0, 0), k=0.02)
-    c.ball("head", tuple(b.on_head(0, 0.032, 0.014)), (0.026, 0.03, 0.03), skin, k=0.024)
-    c.limb("head", tuple(b.on_head(0, -0.012, 0.045)), tuple(b.on_head(0, -0.02, 0.1)), 0.034, 0.03, skin, k=0.02)
-    lips(b, -0.03, 0.04, 0.0, smile=0.25, mat=Mat("#2c2c20", rough=0.5, fuzz=0), thick=0.0026)
-    tail(b, [(0, 0.35, -0.24), (0, 0.24, -0.42), (0, 0.13, -0.58), (0, 0.13, -0.76)], [0.105, 0.058, 0.03, 0.006], skin, apart=False, steps=20, k=0.08)
-    for t in ("FL", "FR", "BL", "BR"):
-        s = 1 if t[1] == "L" else -1
-        _nails(m, f"leg{t}", (s * (0.135 * 0.66 if t[0] == "F" else 0.13 * 0.68), 0, 0.1376 if t[0] == "F" else -0.164), 0.047)
-    c.weather(0.0075, 15, 3, 3, True)
-    lift = _above([(-0.76, 0.13), (-0.42, 0.24), (-0.2, 0.33), (0.2, 0.33)])
-    c.patch(lambda p: 0.05 - lift(p) + 0.09 * noise(p, 7, 4), dark, on=("torso", "tail1", "tail2"))
-    c.patch(lambda p: 0.02 + 0.03 * noise(p, 9, 6) - 0.03 * np.sin(p[:, 1] * 62 + 3 * noise(p, 6, 1)) - 0.25 * np.clip(0.25 - p[:, 2], 0, 0.1), dark, on=neck)
-    c.patch(lambda p: lift(p) + 0.1 + 0.03 * noise(p, 8, 3), pale, on=("torso", "tail1"))
-    c.patch(lambda p: 0.012 - (p[:, 2] - np.interp(p[:, 1], [0.4, 0.6, 0.76, 0.9], [0.25, 0.277, 0.294, 0.33])) + 0.02 * noise(p, 10, 2), pale, on=neck)
-    _spine(c, m, 0.1, -0.7, 22, 0.02, dark)
-    for s in (-1, 1):
-        m.solid("head", NOSE, sphere((0.004, 0.0055, 0.004), 7).moved(c.hit(b.on_head(s * 0.013, 0.036, 0.4), -(b.tilt @ vec((0, 0, 1))))[0]))
-    eyes(b, 0.038 * 0.4 - 0.012 * 0.91, 0.01, 0.0145, side=66, iris="#8c5c1c", white="#2c2014", pupil=34, ring=68, lid=skin, rim=dark, out=0.42, deep=0.4, look=("open", "soft"))
-    twig = m.bone("leaves", (0, 0.86, 0.43), "head")
-    line = curve([(-0.15, 0.885, 0.41), (0.0, 0.872, 0.44), (0.13, 0.9, 0.43), (0.2, 0.95, 0.42)], 14)
-    m.solid(twig, Mat("#5c4830", rough=0.8, fuzz=0, stuff="bark"), rod([tuple(p) for p in line], [0.0075, 0.006, 0.003], 7, 14))
-    g = np.random.default_rng(5)
-    at_ = line[g.integers(0, 15, 60)] + g.normal(0, 0.004, (60, 3))
-    m.solid(twig, leafy("#5c7c30"), leaves(at_.astype(F), unit(g.normal(0, 1, (60, 3)) + vec((0.3, 0.2, 0.1))), 0.07, 4, "oval"))
-    m.only("b", twig)
-    m.pose("a", neck=(10, 0, 0))
-    m.pose("b", neck=(-14, 0, 0), head=(8, 0, 0), tail1=(0, 18, 0), tail2=(0, 18, 0))
-    return m
-
-
-@toy
 def pteranodon() -> Model:
     down, dark, pale = coat("#8c5c3c", 0.02), coat("#4c3020", 0.02), coat("#dcc8a4", 0.022)
     skin = Mat("#a8623c", rough=0.5, fuzz=0.1, stuff="skin")

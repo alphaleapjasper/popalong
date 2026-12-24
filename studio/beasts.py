@@ -44,6 +44,8 @@ class Beast:
     ball: int = 0
     #: Loose pieces with fewer points than this are left out, but for claws: lashes and whiskers are the studio's to make.
     least: int = 0
+    #: It has several skins in the same place, and only one of them is wanted.
+    layers: bool = False
     #: Bones whose hair lies back along them, towards the tail.
     against: str = ""
     #: A skeleton for an animal that came without one: chains of joints, measured on the animal as it stands, one unit tall and
@@ -184,6 +186,11 @@ BEASTS: dict[str, Beast] = {
         ("armL<hips", ((0.0, 0.3, -0.05), (0.32, 0.12, 0))), ("armR<hips", ((-0.28, 0.3, -0.08), (-0.66, 0.1, -0.15))), ("legL<hips", ((0.08, 0.3, -0.7), (0.42, 0.15, -0.73))), ("legR<hips", ((-0.2, 0.3, -0.75), (-0.35, 0.15, -1.05))),
         ("tail<hips", ((-0.02, 0.35, -0.75), (0.1, 0.35, -0.9), (0.36, 0.38, -1.04))),
     )),
+    "longneck": Beast(tris=15000, keep=r"Object_1[012]$", layers=True, least=9000, detail=2048, relief=0.03, bones=(
+        ("hips", ((0, 0.42, 0.075), (0, 0.46, 0.225))), ("spine<hips", ((0, 0.46, 0.225), (0, 0.5, 0.415))), ("neck<spine", ((0.0, 0.54, 0.445), (0.02, 0.68, 0.595), (0.04, 0.83, 0.775), (0.055, 0.92, 0.895))), ("head<neck3", ((0.06, 0.95, 0.915), (0.07, 0.91, 1.035))),
+        ("tail<hips", ((-0.005, 0.4, -0.025), (-0.02, 0.28, -0.245), (-0.03, 0.17, -0.575), (-0.05, 0.06, -1.025))), ("arm*<spine", ((0.09, 0.42, 0.365), (0.105, 0.29, 0.345), (0.115, 0.15, 0.445))),
+        ("legL<hips", ((0.09, 0.4, 0.125), (0.09, 0.2, 0.205), (0.1, 0.03, 0.215))), ("legR<hips", ((-0.09, 0.4, 0.075), (-0.09, 0.2, 0.055), (-0.11, 0.03, 0.025))),
+    ), pose=(("hips", (17, 0, 0)), ("legL", (-17, 0, 0)), ("legR", (-17, 0, 0)), ("armL", (-6, 0, 0)), ("armR", (-6, 0, 0)), ("armL2", (20, 0, 0)), ("armR2", (20, 0, 0)), ("neck", (-24, 0, 0)), ("neck2", (-10, 0, 0)), ("head", (26, 0, 0)), ("tail", (-6, 12, 0)), ("tail2", (0, 26, 0)), ("tail3", (4, 40, 0)))),
     "snail": Beast(tris=9000, detail=4096, relief=0.03, bones=(("hips", ((0, 0.2, -0.5), (0, 0.2, 0.1))), ("head<hips", ((0, 0.3, 0.6), (0, 0.25, 0.98))), ("stalk*<head", ((0.1, 0.42, 0.92), (0.22, 0.88, 1.08))))),
     "suitcase": Beast(tris=5000, drop=r"\.001", detail=2048, relief=0.01, split=0.1, hard=40),
     "scooter": Beast(tris=16000, turn=-90, keep="Object_[23]$", detail=4096, relief=0.01, hard=40, split=0.05),
