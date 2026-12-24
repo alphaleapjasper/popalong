@@ -11,6 +11,8 @@ export const surfaceNumber = (name: SurfaceName): number => SURFACES.findIndex((
 /** Living and weathered things have ragged edges where one colour meets another. Paint does not. */
 const RAGGED: Readonly<Record<string, number>> = { fur: 0.9, fleece: 0.7, feather: 0.7, bark: 0.9, moss: 1, rock: 0.7, skin: 0.5, scales: 0.7, fishscale: 0.5, leaf: 0.4, coral: 0.6, soil: 1, sand: 0.8, regolith: 0.8, plaster: 0.3, wood: 0.15, ember: 0.8 };
 const LAYERS = SURFACES.length;
+/** Perfectly smooth things, such as glass, have no picture. They come last in the list. */
+export const pictured = SURFACES.filter(({ bump }) => bump > 0).map(({ name }) => name);
 /** At most this many are handed to the graphics chip at once. */
 const AT_ONCE = 6;
 
@@ -20,7 +22,7 @@ const side = (): number => (fileSize() === 'small' ? 256 : 512);
 function makeStack(): DataArrayTexture {
   const size = side();
   // Until a surface arrives it is perfectly smooth.
-  const stack = new DataArrayTexture(new Uint8Array(size * size * 4 * LAYERS).fill(128), size, size, LAYERS);
+  const stack = new DataArrayTexture(new Uint8Array(size * size * 4 * pictured.length).fill(128), size, size, pictured.length);
   stack.format = RGBAFormat;
   stack.type = UnsignedByteType;
   stack.wrapS = stack.wrapT = RepeatWrapping;
@@ -28,6 +30,8 @@ function makeStack(): DataArrayTexture {
   stack.minFilter = LinearMipmapLinearFilter;
   stack.generateMipmaps = true;
   stack.anisotropy = 4;
+  // Only layers on this list are handed over, and one that never was is not smooth but pitch black.
+  for (let i = 0; i < pictured.length; i += 1) stack.addLayerUpdate(i);
   stack.needsUpdate = true;
   return stack;
 }
@@ -70,7 +74,7 @@ export async function loadSurfaces(print: (job: () => void) => Promise<void>, fi
   canvas.width = canvas.height = size * 2;
   const pen = canvas.getContext('2d', { willReadFrequently: true });
   if (!pen) return;
-  const names = [...first, ...SURFACES.map((s) => s.name).filter((name) => !first.includes(name))];
+  const names = [...first, ...pictured.filter((name) => !first.includes(name))];
   for (let i = 0; i < names.length; i += AT_ONCE) {
     const some = names.slice(i, i + AT_ONCE);
     const pictures = await Promise.all(

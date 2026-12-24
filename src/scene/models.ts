@@ -1,6 +1,8 @@
 import { BufferAttribute, BufferGeometry, Matrix4, SkinnedMesh, type Bone, type Mesh, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { drawing } from './matter';
+import { surfaceNumber } from './surfaces';
 
 /** How one bone is moved: turned in degrees, shifted, or scaled. */
 export interface BonePose {
@@ -37,6 +39,29 @@ function unpackPoints(geometry: BufferGeometry, by: Matrix4): void {
   for (let i = 0; i < packed.count; i += 1) points.setXYZ(i, packed.getX(i), packed.getY(i), packed.getZ(i));
   geometry.setAttribute('position', points.applyMatrix4(by));
   geometry.computeBoundingSphere();
+}
+
+/** The faces a model came with, before any were taken out. */
+export const allFaces = (geometry: BufferGeometry): BufferAttribute | null => (geometry.userData.faces as BufferAttribute | undefined) ?? geometry.index;
+
+/** Takes out whatever is drawn in another way: flames, which are all puffs with nothing solid in the middle, and window glass. */
+function sortFaces(geometry: BufferGeometry): void {
+  const { index } = geometry;
+  const [kind, surf] = [geometry.getAttribute('_kind'), geometry.getAttribute('_surf')];
+  if (drawing.byHand || !index || !kind || !surf) return;
+  const [vapour, glass] = [surfaceNumber('vapour'), surfaceNumber('glass')];
+  const kept: number[] = [];
+  const panes: number[] = [];
+  for (let i = 0; i < index.count; i += 3) {
+    const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    const isIt = (number: number, also: (corner: number) => boolean = () => true): boolean => corners.filter((corner) => Math.round(kind.getX(corner)) % 64 === number && also(corner)).length > 1;
+    if (isIt(glass)) panes.push(...corners);
+    else if (!isIt(vapour, (corner) => surf.getZ(corner) > 0.5)) kept.push(...corners);
+  }
+  if (kept.length === index.count) return;
+  geometry.userData.faces = index;
+  geometry.setIndex(kept);
+  if (panes.length) geometry.userData.glass = new BufferAttribute(new Uint32Array(panes), 1);
 }
 
 const copies = new WeakMap<BufferGeometry, number>();
@@ -85,11 +110,13 @@ export async function openModel(file: ArrayBuffer): Promise<Model> {
     found.skeleton.calculateInverses();
     found.bindMatrix.identity();
     found.bindMatrixInverse.identity();
+    sortFaces(found.geometry);
     return { mesh: found, bones: first ?? null, notes };
   }
   unpackPoints(found.geometry, found.matrixWorld);
   found.position.set(0, 0, 0);
   found.quaternion.identity();
   found.scale.setScalar(1);
+  sortFaces(found.geometry);
   return { mesh: found, bones: null, notes };
 }

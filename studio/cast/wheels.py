@@ -180,56 +180,6 @@ def _passenger(m: Model, bone: str, at: Vec, yaw: float, who: str, size: float =
 # --- on the road ---------------------------------------------------------------------------------
 
 
-@toy
-def bus() -> Model:
-    m = _car("bus", 46)
-    red, cream = paintwork("#a01812", 0.2), paintwork("#e4d8b8", 0.26)
-    c = _shell(m, 0.01, 170, 7000)
-    long, wide = 0.56, 0.235
-    c.box("torso", (0, 0.5, 0), (wide, 0.4, long), 0.055, red)
-    c.exact = False
-    _band(m, c, cream, lambda p: np.abs(p[:, 1] - 0.552) - 0.019, (-0.26, 0.52, -0.59), (0.26, 0.59, 0.59))
-    for z in (0.33, -0.34):
-        _arch(m, c, wide - 0.02, z, 0.105)
-    _wheels(m, (0.33, -0.34), 0.105, 0.192, 0.036, hub=paintwork("#7c140e", 0.3))
-    for s in (-1, 1):
-        for y, zs in ((0.705, (-0.42, -0.21, 0.0, 0.21, 0.42)), (0.4, (-0.42, -0.21, 0.0, 0.21))):
-            for z in zs:
-                _pane(m, (s * wide, y, z), (0.0045, 0.082, 0.086), bar=0.4)
-        for y in (0.6, 0.502, 0.285, 0.812):
-            _seam(m, [(s * (wide + 0.0004), y, -long + 0.05), (s * (wide + 0.0004), y, long - 0.05)], r=0.0024, mat=cream if y in (0.6, 0.502) else SEAM)
-        _seam(m, [(s * (wide + 0.0004), 0.5, 0.315), (s * (wide + 0.0004), 0.24, 0.315)])
-        _pane(m, (s * wide, 0.4, 0.44), (0.0045, 0.082, 0.062))
-        m.solid("torso", Mat("#d8c8a0", rough=0.5, fuzz=0), block((0.0012, 0.017, 0.17), 0.001).moved((s * (wide + 0.0012), 0.552, 0.02)))
-        g = np.random.default_rng(4)
-        for i in range(12):
-            m.solid("torso", red, block((0.0012, 0.008, 0.0034), 0.0008).moved((s * (wide + 0.0024), 0.552 + g.normal(0, 0.0008), 0.02 + (i - 5.5) * 0.0265 + (0.008 if i > 5 else -0.004))))
-    z = long
-    for x in (-0.105, 0.105):
-        _pane(m, (x, 0.705, z), (0.095, 0.082, 0.0045))
-        _pane(m, (x, 0.41, z), (0.097, 0.078, 0.0045))
-    m.solid("torso", SEAM, block((0.115, 0.028, 0.004), 0.003).moved((0, 0.555, z + 0.001)))
-    for i in range(9):  # Where it is going, in yellow letters on a blind.
-        m.solid("torso", Mat("#f0c848", rough=0.5, glow=0.35, fuzz=0), block((0.0068 if i % 3 else 0.004, 0.0115, 0.0008), 0.0008).moved((-0.082 + i * 0.0205, 0.555, z + 0.0055)))
-    _wipers(m, 0.41, z, 0.13, 0.07, 0)
-    _grille(m, (0, 0.235, z + 0.001), (0.062, 0.058), 9, CHROME)
-    m.solid("torso", GOLD, cylinder(0.0165, 0.003, 0.0015, 24, "z").moved((0, 0.312, z + 0.004)))
-    _lamps(m, 0.155, 0.225, z + 0.004, 0.03)
-    for s in (-1, 1):
-        m.solid("torso", AMBER, sphere((0.012, 0.012, 0.005), 12).moved((s * 0.155, 0.283, z + 0.002)))
-    m.solid("torso", paintwork("#c8c0ac", 0.3), block((0.228, 0.021, 0.02), 0.014).moved((0, 0.125, z)))
-    _plate(m, (0, 0.167, z + 0.004))
-    _plate(m, (0.1, 0.24, -z - 0.002), True, 2, (0, 180, 0))
-    _pane(m, (0, 0.705, -z), (0.17, 0.082, 0.0045))
-    _pane(m, (0, 0.4, -z), (0.15, 0.082, 0.0045))
-    _tail_lamps(m, 0.19, 0.27, -z - 0.002)
-    _mirror(m, wide - 0.012, 0.44, z - 0.03)
-    for i, (z_, y, who) in enumerate(((-0.42, 0.7, "bear"), (-0.21, 0.69, "rabbit"), (0.0, 0.7, "fox"), (0.21, 0.695, "pig"), (-0.42, 0.39, "cat"), (-0.21, 0.395, "duck"), (0.0, 0.39, "mouse"))):
-        _passenger(m, "torso", (-wide - 0.006, y, z_ + 0.004), -74 + (i % 3) * 14, who, 1.12)
-    m.pose("b", body=dict(r=(-3, 0, 0), t=(0, 0.02, 0)))
-    return m
-
-
 def _roof(m: Model, wide: float, y: float, rise: float, reach_: float, z0: float, z1: float, mat: Mat) -> None:
     """A sheet of steel, bent to the shape of a carriage roof."""
     n = 28
@@ -894,27 +844,50 @@ def bear_scooter() -> Model:
 
 @toy
 def bunny_traveller() -> Model:
-    grey, pale, oil = coat("#8c8074", 0.026), coat("#e4dccc", 0.028), Mat("#c8961c", rough=0.3, fuzz=0, stuff="leather")
-    b = upright("bunny-traveller", grey, under=None, top=oil, bottoms=oil, head_y=0.74, plump=1.06, shoulders=0.092, arm_r=(0.036, 0.024), leg_r=(0.05, 0.028), hand=grey, sleeve=oil, shod=oil, size=0.031, foot_size=0.038, claws=None)
+    """A real rabbit that happens to be going somewhere: big hind feet, furry legs, and a waxed coat over the top."""
+    grey, pale = coat("#857563", 0.034), coat("#e6dfd0", 0.036)
+    wax = Mat("#a87414", rough=0.52, fuzz=0.12, stuff="cloth")
+    lined = Mat("#4a3a26", rough=0.85, fuzz=0.3, stuff="cloth")
+    b = upright("bunny-traveller", grey, under=None, top=wax, head_y=0.72, plump=1.1, hips=1.14, shoulders=0.086, arm_r=(0.04, 0.026), leg_r=(0.066, 0.026), hand=grey, sleeve=wax, foot=pale, size=0.031, foot_size=0.04, foot_long=2.5, claws=None)
     m, c = b.m, b.c
-    bunny_head(b, grey, pale, ("open", "soft"), (0, 0.76, 0.03), ((0, 0.6, 0.0), 0.062, 0.05), big=0.98, ear_long=0.25, down=6)
+    bunny_head(b, grey, pale, ("open", "soft"), (0, 0.765, 0.045), ((0, 0.6, 0.0), 0.078, 0.066), big=1.26, ear_long=0.29, down=8)
+    c.patch(lambda p: d_ball(p, tuple(b.on_head(0, -0.075, 0.07)), (0.05, 0.04, 0.09)) + 0.008 * noise(p, 30, 4), pale, on="head")
     c.trim((0, 0.58, 0), 0.14, 0.0, 0.03)
-    # An oilskin coat, buttoned up, with a hood at the back.
-    coat_ = m.clay(k=0.02, detail=120, tris=3600, joint=0.014)
-    coat_.limb("torso", (0, 0.6, 0), (0, 0.42, 0), 0.09, 0.118, oil)
-    coat_.limb("torso", (0, 0.42, 0), (0, 0.24, 0), 0.118, 0.142, oil)
-    hang = lambda p: 0.006 * np.sin(np.arctan2(p[:, 0], p[:, 2]) * 7 + 1) * np.clip((0.44 - p[:, 1]) * 6, 0, 1) + 0.004 * noise(p, 14, 3, 2, True)  # noqa: E731
+    c.trim((0, 0.42, 0), 0.155, 0.0, 0.03)
+    round_ = lambda p: np.arctan2(p[:, 0], p[:, 2])  # noqa: E731
+
+    def hang(p: np.ndarray) -> np.ndarray:
+        """Cloth falls in folds from wherever it is held: the shoulders, the armpits and the buttons."""
+        low = np.clip((0.56 - p[:, 1]) * 3.4, 0, 1)
+        deep = 0.0105 * low * (np.sin(round_(p) * 6 + 1.1 + 1.6 * noise(p, 5, 3, 1)) * 0.6 + np.abs(np.sin(round_(p) * 9.5 + 0.4 + 2.2 * noise(p, 6, 9, 1))) * 0.8 - 0.3)
+        pulled = 0.0
+        for s_ in (-1, 1):
+            q = p - vec((s_ * 0.085, 0.53, 0.02))
+            far = np.linalg.norm(q, axis=1)
+            pulled = pulled + 0.006 * np.sin(np.arctan2(q[:, 1], q[:, 2]) * 7 + 0.6) * np.exp(-((far / 0.085) ** 2))
+        return deep + pulled + 0.0028 * noise(p * vec((1, 0.55, 1)), 22, 5, 3, True) + 0.0012 * noise(p, 60, 2, 2, True)
+
+    coat_ = m.clay(k=0.022, detail=190, tris=9000, joint=0.014)
+    coat_.limb("torso", (0, 0.6, 0), (0, 0.44, 0), 0.092, 0.122, wax)
+    coat_.limb("torso", (0, 0.44, 0), (0, 0.25, 0.0), 0.122, 0.165, wax)
     coat_.bumps.append(hang)
-    coat_.cut(lambda p: p[:, 1] - 0.26, 0.004)
-    coat_.cut(lambda p: np.minimum(d_limb(p, (0, 0.5, 0), (0, 0.42, 0), 0.1, 0.108), d_limb(p, (0, 0.42, 0), (0, 0.2, 0), 0.108, 0.14)) + hang(p), 0.003)
-    hood = m.clay(k=0.02, detail=80, tris=1500, joint=0.01)
-    hood.ring("body", (0, 0.645, -0.004), 0.068, 0.02, oil, rot=(10, 0, 0))
-    hood.ball("body", (0, 0.61, -0.075), (0.066, 0.055, 0.035), oil)
-    hood.weather(0.006, 18, 3, 2)
-    for y in (0.34, 0.41, 0.48, 0.55):
+    coat_.cut(lambda p: p[:, 1] - 0.292 - 0.006 * np.sin(round_(p) * 5), 0.002)
+    coat_.cut(lambda p: np.minimum(d_limb(p, (0, 0.5, 0), (0, 0.44, 0), 0.1, 0.112), d_limb(p, (0, 0.44, 0), (0, 0.2, 0.0), 0.112, 0.163)) + hang(p), 0.002)
+    # It buttons over to one side, with a flap down the front and one on each pocket.
+    coat_.bumps.append(lambda p: -0.0042 * (np.clip((0.03 - np.abs(p[:, 0] - 0.012)) * 500, 0, 1) * (p[:, 2] > 0.02)))
+    for s_ in (-1, 1):
+        at_, out = coat_.hit((s_ * 0.075, 0.395, 1), (0, 0, -1))
+        flap = m.clay(k=0.004, detail=60, tris=420, joint=0.004)
+        flap.box("torso", tuple(at_ + out * 0.001), (0.031, 0.015, 0.0042), 0.004, wax, rot=(-8, s_ * 34, 0))
+        flap.weather(0.0012, 40, 3, 2)
+    hood = m.clay(k=0.024, detail=110, tris=2600, joint=0.012)
+    hood.ring("body", (0, 0.632, 0.002), 0.079, 0.019, wax, rot=(14, 0, 0))
+    hood.ball("body", (0, 0.585, -0.088), (0.078, 0.07, 0.034), wax, (14, 0, 0))
+    hood.bumps.append(lambda p: 0.0055 * noise(p * vec((1, 1.5, 1)), 17, 6, 3, True))
+    hood.patch(lambda p: d_ball(p, (0, 0.65, -0.03), (0.07, 0.03, 0.075)), lined)
+    for y in (0.35, 0.42, 0.49, 0.56):
         p, n = coat_.hit((0.012, y, 1), (0, 0, -1))
-        m.solid("torso", BRASS, block((0.012, 0.0036, 0.003), 0.002).moved(p, facing(n)), ring(0.0075, 0.0018, 14, 6, "z").moved(p + n * 0.003, facing(n)))
-    m.solid("torso", SEAM, rod([tuple(coat_.hit((0.0, y, 1), (0, 0, -1))[0] + vec((0, 0, 0.0004))) for y in np.linspace(0.275, 0.62, 9)], 0.0016, 4, 16))
+        m.solid("torso", hidebound("#3a2412", 0.35), rod([tuple(p + n * 0.003 + vec((-0.012, 0, 0))), tuple(p + n * 0.0045), tuple(p + n * 0.003 + vec((0.012, 0, 0)))], [0.0036, 0.0048, 0.0036], 8, 6))
     tail_ = m.bone("tail1", (0, 0.3, -0.13), "body")
     puff = m.clay(k=0.01, detail=40, tris=500, joint=0.01)
     puff.ball(tail_, (0, 0.33, -0.145), 0.034, wool("#e4dccc", 0.035))

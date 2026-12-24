@@ -1,5 +1,6 @@
 import { Bone, Box3, Euler, Group, Quaternion, Skeleton, SkinnedMesh, Vector3, type Material, type Object3D } from 'three';
 import { furFor } from './Fur';
+import { glassFor } from './Glass';
 import { mistFor } from './Puffs';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import type { BonePose, Model, PoseName } from './models';
@@ -99,6 +100,8 @@ export class Toy {
   private goal: 0 | 1 = 0;
   private look: [number, number] = [0, 0];
   private sway: Spring = still(0);
+  /** For vehicles: what their springs and wheels are doing. */
+  ride: { readonly pitch: number; readonly roll: number; readonly heave: number; readonly steer: number } | null = null;
   private turned = 0;
   private stride = 0;
   private blinkIn = 1 + Math.random() * 4;
@@ -145,6 +148,8 @@ export class Toy {
     if (this.coat) this.root.add(this.coat);
     const mist = mistFor(model, this.mesh);
     if (mist) this.root.add(mist);
+    const glass = glassFor(model, this.mesh);
+    if (glass) this.root.add(glass);
   }
 
   has(trait: string): boolean {
@@ -259,7 +264,11 @@ export class Toy {
   private animate(t: number, { liveliness: alive, walking }: Doing, tapped: number): void {
     const { sin } = Math;
     const torso = this.named.get('torso')?.bone;
-    if (torso) {
+    if (torso && this.ride) {
+      const { pitch, roll, heave } = this.ride;
+      torso.position.y -= heave;
+      torso.quaternion.multiply(extra.setFromEuler(euler.set(pitch, 0, roll)));
+    } else if (torso) {
       const breath = sin(t * 2.1) * 0.012 * alive;
       torso.scale.x *= 1 - breath * 0.6;
       torso.scale.y *= 1 + breath;
@@ -282,7 +291,11 @@ export class Toy {
 
     this.walk(walking);
     this.habits(t, alive, tapped);
-    for (const { bone, name } of this.joints) if (name.startsWith('wheel')) bone.rotateX(this.turned);
+    for (const { bone, name } of this.joints) {
+      if (!name.startsWith('wheel')) continue;
+      if (this.ride && name.startsWith('wheel0')) bone.rotateY(this.ride.steer);
+      bone.rotateX(this.turned);
+    }
     if (this.has('swims'))
       for (const [side, sign] of [['L', 1], ['R', -1]] as const) this.twist(`arm${side}`, Z, sign * sin(t * 2.8) * 0.28 * alive);
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dressingFor, roleOf } from '../../src/data/bookcase';
 import { findBook, LIBRARY } from '../../src/data/library';
 import { BOOK_IDS } from '../../src/data/types';
+import { PLACES } from '../../src/data/places';
 
 describe('the library', () => {
   it('has three shelves of five books, each with five spreads', () => {
@@ -28,7 +29,8 @@ describe('the library', () => {
       for (const spread of book.spreads)
         for (const p of spread.puppets) {
           expect(Math.abs(p.x)).toBeLessThanOrEqual(0.8);
-          expect(p.z).toBeGreaterThanOrEqual(0);
+          // The scenery stands at the back, unless the page is out in a real place, where all of it is free.
+          expect(p.z).toBeGreaterThanOrEqual(spread.scenery in PLACES ? -0.45 : 0);
           expect(p.z).toBeLessThanOrEqual(0.9);
         }
   });

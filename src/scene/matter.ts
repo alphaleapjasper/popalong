@@ -192,8 +192,6 @@ const RELIEF = /* glsl */ `
 #include <normal_fragment_maps>
 normal = normalize(normal - normalMatrix * hide.slope);
 diffuseColor.a = 1.0;
-// Flames are all puffs: there is nothing solid in the middle of a fire.
-if (hide.more.x > 0.8 && vSurf.b > 0.5) discard;
 if (hide.more.x > 0.8) normal = normalize(normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0) + 0.7 * normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
 `;
 
@@ -226,6 +224,8 @@ export const FINISH = /* glsl */ `
   reflectedLight.indirectDiffuse *= crease;
   reflectedLight.indirectSpecular *= open * open;
   reflectedLight.directDiffuse *= mix(vec3(1.0), crease, 0.35);
+  // A rivet in the sun may glint, but not twinkle like a star.
+  reflectedLight.directSpecular = min(reflectedLight.directSpecular, vec3(1.5));
   // The down on fur, felt and moss catches the light round the edges.
   float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
   reflectedLight.indirectDiffuse += uRim * clayColour * edge * saturate(normal.y * 0.5 + 0.6) * open * vSurf.a * 0.55;
@@ -341,7 +341,8 @@ function applyLife(shader: WebGLProgramParametersWithUniforms, rise: IUniform<nu
 
 /** The one material everything is made of. What it looks like is written on the points of each model by the sculptor. */
 export function toyMaterial({ grain: size = 1, instanced = false, rise = { value: 1 }, ...options }: ToyOptions = {}): MeshStandardMaterial {
-  const material = new MeshStandardMaterial({ side: DoubleSide, alphaToCoverage: true, ...options });
+  // Nothing here may be see-through or `discard` anything. Then the graphics chip can leave out whatever is hidden behind something else.
+  const material = new MeshStandardMaterial({ side: DoubleSide, ...options });
   material.onBeforeCompile = (shader) => {
     const head = VERTEX_HEAD.replace('#include <common>', '');
     applyMatter(shader, instanced ? PAINT.replace(WEATHERED, `clayColour *= vTint;\n${WEATHERED}`) : PAINT, instanced ? `${FRAGMENT_HEAD}\nvarying vec3 vTint;\nflat varying vec2 vYaw;` : FRAGMENT_HEAD);

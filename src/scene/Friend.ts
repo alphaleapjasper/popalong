@@ -56,6 +56,10 @@ export class Friend {
     this.excitement = 1;
   }
 
+  get isBusy(): boolean {
+    return this.excitement > 0;
+  }
+
   update(dt: number, time: number, calm: boolean): void {
     this.excitement = Math.max(0, this.excitement - dt / TAP_SECONDS);
     const busy = this.excitement > 0;

@@ -95,3 +95,22 @@ export function fitView(points: readonly Vec3[], lens: Lens, clear: ClearMargins
   const centre = clear.bottom - clear.top;
   return { distance: far, bounds, shiftY: centre - (bounds.top + bounds.bottom) / 2 };
 }
+
+/** Share of the window's width that an open book may fill in a real place, so that there is some of the place to see. */
+const ROOM = 0.8;
+
+/**
+ * For a camera that has to stay where the place was photographed: zooms until the book fits, and shifts the lens so that
+ * the book stands just above the words, with the world behind it.
+ */
+export function zoomView(points: readonly Vec3[], { pitch, aspect, far }: { readonly pitch: number; readonly aspect: number; readonly far: number }, clear: ClearMargins, edges: { readonly left: number; readonly right: number; readonly bottom: number; readonly top: number }): { readonly fov: number; readonly shiftY: number } {
+  const b = project(points, { fov: 90, pitch, aspect: 1 }, far);
+  const wide = (2 * ROOM * aspect) / (b.right - b.left);
+  const tall = (2 - (clear.top + clear.bottom) * 2) / (b.top - b.bottom);
+  // Never further out than the picture reaches, with a little to spare for looking round.
+  const least = Math.max((aspect * 1.08) / Math.min(-edges.left, edges.right), 2.1 / (edges.top - edges.bottom));
+  const scale = Math.max(least, Math.min(wide, tall));
+  const wanted = -1 + 2 * clear.bottom + 0.05 - b.bottom * scale;
+  const shiftY = Math.min(-1 - edges.bottom * scale, Math.max(1 - edges.top * scale, wanted));
+  return { fov: (360 / Math.PI) * Math.atan(1 / scale), shiftY };
+}

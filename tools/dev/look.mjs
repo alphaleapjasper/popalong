@@ -26,13 +26,14 @@ for (const shot of shots) {
     tab.on('pageerror', (e) => problems.push(e.message));
     await tab.goto(`http://localhost:${flag('port', '5199')}/?look=3${book === 'shelf' ? '' : `#${book}`}`);
     await tab.waitForFunction(() => window.studio?.stage, null, { timeout: 60000 });
+    await tab.waitForFunction(() => !window.studio.dressing, null, { timeout: 60000 });
     if (book === 'shelf') await tab.waitForSelector('html.ready', { state: 'attached', timeout: 90000 });
     else await tab.waitForFunction(() => window.popalong.scene === 'reading' && window.popalong.ready, null, { timeout: 90000 });
     open = book;
   }
   await tab.evaluate(async ({ book, page, tap, after }) => {
     const app = window.studio;
-    app.stage.renderer.setAnimationLoop(null);
+    app.loop.stop();
     const pass = async (seconds, done = () => false) => {
       for (let i = 0; i < seconds * 30 && !done(); i += 1) {
         app.step(1 / 30);
@@ -57,12 +58,11 @@ for (const shot of shots) {
   const picture = await tab.evaluate(({ look, dpr }) => {
     const { stage } = window.studio;
     stage.pace.current = look;
-    stage.pace.note = () => false;
+    stage.pace.note = stage.pace.weigh = () => false;
     window.sharpness = dpr;
     stage.lamp.shadow.mapSize.setScalar(look < 2 ? 2048 : 1024);
     stage.lamp.shadow.map?.dispose();
     stage.lamp.shadow.map = null;
-    stage.renderer.shadowMap.autoUpdate = true;
     stage.setSharpness();
     if (window.popalong.scene === 'reading') stage.lens.tilt = 1;
     stage.render(0);

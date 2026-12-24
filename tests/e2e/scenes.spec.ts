@@ -9,7 +9,7 @@ const LONGEST = 18.5;
 /** Enough of the app to play every scene without waiting for it. */
 interface Backstage {
   step(dt: number): void;
-  stage: { renderer: { setAnimationLoop(run: null): void } };
+  loop: { stop(): void };
   open: { book: { turnTo(page: number): void; openAmount: number; spread(page: number): World | null }; reader: { tap(id: string): void; show: { isPlaying: boolean } | null } };
 }
 interface World {
@@ -39,7 +39,7 @@ for (const [shape, viewport] of Object.entries(SHAPES))
         const app = (window as never as { studio: Backstage }).studio;
         const ready = (): boolean => (window as never as { popalong: { ready: boolean } }).popalong.ready;
         // From here on, time only passes when it is told to.
-        app.stage.renderer.setAnimationLoop(null);
+        app.loop.stop();
         const { book, reader } = app.open;
         const problems: string[] = [];
         for (let page = 1; page <= 5; page += 1) {

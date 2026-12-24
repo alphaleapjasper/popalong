@@ -96,6 +96,7 @@ Every character and prop is sculpted by a short Python function, then baked into
 ```bash
 npm run models             # makes whatever has changed: public/models and src/data/models.json
 npm run models -- cow      # only the cow
+node tools/dev/cost.mjs shelf lion:1    # what one picture costs to draw, part by part
 node tools/dev/cast.mjs sheet.png cow,pig,sheep    # contact sheet of both poses (needs `npm run dev -- --port 5199`)
 ```
 
@@ -133,13 +134,37 @@ pages, and saves the timing that lights up each word as it is read. It stops wit
 
 For exact word timings, join the finished clips, transcribe the recording, and run `tools/align_words.py`.
 
+## Real places
+
+A page can be set in a real place instead of on the table. So far that is the first page of *Beep Beep, Big Red Bus!*, on wide
+screens. The place is built from scans and photographs of real things, drawn once with film-quality light, and shown as a
+picture that knows how far away everything in it is (`src/scene/Place.ts`). Only the book, the characters and their shadows are
+drawn live, and they are lit by the same place. Such a page is about a quarter of the work of an ordinary one.
+
+```bash
+python3 studio/places/fetch.py hdri:golden_gate_hills:8k texture:asphalt_02:2k model:tree_small_02:1k   # the lists are in town.py
+python3 studio/places/town.py                                   # builds the place, about a minute
+python3 studio/places/plates.py town shots around 1             # its light; then the same for "page", and for "place" (20 minutes)
+python3 studio/places/develop.py shots public/places/bus-1      # a little haze and contrast, and small files
+python3 studio/find.py bus-regent model.glb                     # takes a real model apart, for studio/cast/found.py to paint
+node tools/dev/film.mjs frames bus:1:bus --port=5203            # films a scene, to check how it moves
+```
+
+Vehicles sit on springs and steer (`src/core/chassis.ts`): they dip when they brake, lean out of corners, and never squash or hop.
+Everything that is made from other people's work is listed in [THIRD-PARTY.md](THIRD-PARTY.md).
+
 ## How it stays quick
 
 - Each character is one mesh with one material, face and all. Repeated scenery is drawn in one go.
 - Models and pictures go to the graphics chip one per frame (`src/core/print-queue.ts`), before the page they belong to is
   turned.
-- `src/core/pace.ts` times the frames. If the device cannot keep up, it steps down: first a softer picture with thinner
-  fur, then no lens effects, then simpler shadows and no fur. Add `?look=0` (everything) to `?look=3` (plainest) to the
+- `src/core/tempo.ts` keeps laptops cool. It decides when the next picture is due: 60 a second while a page turns or the
+  bookcase scrolls, 30 while everybody only breathes and looks about, and none at all once nobody has touched anything for
+  a while (15 seconds at the bookcase, 30 in a book). A minute later the music stops too, so that the computer can go to sleep.
+- `src/core/pace.ts` chooses the look. It steps down if the device cannot keep up, and also if the graphics chip needs more
+  than 12 ms for a picture (`src/scene/strain.ts`), because that makes a laptop hot however smooth it is: first a softer
+  picture with thinner fur, then no lens effects, then simpler shadows and no fur. Add `?look=0` (everything) to `?look=3`
+  (plainest) to the
   address to choose for yourself.
 - The light of the sky is worked out again only when it has visibly changed (`Stage.ts`), because that is dear.
 - A computer without a graphics chip gets smooth models in a softer picture, without surfaces, fur or reflections

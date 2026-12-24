@@ -20,7 +20,7 @@ import {
 } from 'three';
 import table from '../data/surfaces.json';
 import { drawing, toyUniforms, TO_LINEAR } from './matter';
-import type { Model } from './models';
+import { allFaces, type Model } from './models';
 
 /** The longest hair there can be, in model units. Cloud keeps the size of its puffs where fur keeps its length. */
 const HAIR_MOST = 0.25;
@@ -78,7 +78,7 @@ function gather(source: BufferGeometry): Puffs | null {
     if (!from) return null;
     return Float32Array.from({ length: from.count * size }, (_, i) => from.getComponent(Math.floor(i / size), i % size));
   };
-  const { index } = source;
+  const index = allFaces(source);
   const kind = source.getAttribute('_kind');
   if (!index || !kind) return null;
   const misty = (i: number): boolean => table[Math.round(kind.getX(i)) % 64]?.name === 'vapour';

@@ -178,6 +178,8 @@ ${FOCUS}
 void main() {
   float far = farness(vUv), own = softness(far);
   vec4 sum = texture2D(uFrom, vUv);
+  // Most of the picture is in focus, and the blur would never be seen there.
+  if (own < 0.012) { gl_FragColor = vec4(sum.rgb / sum.a, own); return; }
   float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
   for (int i = 1; i < 34; i++) {
     float r = sqrt(float(i) / 33.0);
@@ -229,6 +231,19 @@ void main() {
 }
 `;
 
+/** For simpler devices: only the film itself, without anything a lens does to it. */
+const PRINT = /* glsl */ `
+uniform sampler2D uSharp;
+varying vec2 vUv;
+${SOUND}
+void main() {
+  vec3 c = texture2D(uSharp, vUv).rgb;
+  gl_FragColor = vec4(isSound(c) ? c : vec3(0.0), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}
+`;
+
 const pass = (fragmentShader: string, names: readonly string[]): ShaderMaterial =>
   new ShaderMaterial({
     vertexShader: FULL_SCREEN,
@@ -256,6 +271,7 @@ export class Lens {
   private readonly gather = pass(GATHER, ['uFrom', 'uStep', 'uDepth', 'uRange', 'uFocus', 'uTilt']);
   private readonly bokeh = pass(BOKEH, ['uFrom', 'uStep', 'uDepth', 'uRange', 'uFocus', 'uTilt']);
   private readonly develop = pass(DEVELOP, ['uCreases', 'uSharp', 'uSoft', 'uGlowing', 'uGlowPower', 'uGrainPower', 'uFrame', 'uDepth', 'uRange', 'uFocus', 'uTilt']);
+  private readonly print = pass(PRINT, ['uSharp']);
   private film: WebGLRenderTarget | null = null;
   private shade: WebGLRenderTarget[] = [];
   private soft: WebGLRenderTarget[] = [];
@@ -275,8 +291,9 @@ export class Lens {
     this.dispose();
   }
 
-  private load(): WebGLRenderTarget {
-    if (this.film) return this.film;
+  private load(plain: boolean): WebGLRenderTarget {
+    if (this.film && plain === !this.shade.length) return this.film;
+    this.dispose();
     const { x: width, y: height } = this.renderer.getDrawingBufferSize(new Vector2());
     const target = (shrunk: number, extra = {}): WebGLRenderTarget =>
       new WebGLRenderTarget(Math.max(2, Math.round(width / shrunk)), Math.max(2, Math.round(height / shrunk)), {
@@ -286,6 +303,7 @@ export class Lens {
         depthBuffer: false,
         ...extra,
       });
+    if (plain) return (this.film = target(1, { depthBuffer: true, samples: 4 }));
     const depth = new DepthTexture(Math.max(2, width), Math.max(2, height), UnsignedIntType);
     this.film = target(1, { depthBuffer: true, samples: 4, depthTexture: depth });
     this.shade = [target(2, { type: UnsignedByteType }), target(2, { type: UnsignedByteType })];
@@ -309,10 +327,12 @@ export class Lens {
     this.run(this.shrink, { uFrom: from, uStep: new Vector2(1 / size.width, 1 / size.height), uOnlyBright: onlyBright ? 1 : 0 }, to);
   }
 
-  render(scene: Scene, camera: PerspectiveCamera): void {
-    const film = this.load();
+  /** `plain` leaves out everything but the picture. */
+  render(scene: Scene, camera: PerspectiveCamera, plain = false): void {
+    const film = this.load(plain);
     this.renderer.setRenderTarget(film);
     this.renderer.render(scene, camera);
+    if (plain) return this.run(this.print, { uSharp: film.texture }, null);
     const [rough, smooth] = this.shade as [WebGLRenderTarget, WebGLRenderTarget];
     const size = new Vector2(rough.width, rough.height);
     this.run(this.creases, { uDepth: film.depthTexture, uUnproject: camera.projectionMatrixInverse, uSize: size, uReach: this.reach, uLens: camera.projectionMatrix.elements[5] * 0.5 }, rough);
@@ -320,8 +340,11 @@ export class Lens {
     const [half, sorted, blurred] = this.soft as [WebGLRenderTarget, WebGLRenderTarget, WebGLRenderTarget];
     this.smaller(film.texture, film, half, false);
     const lens = { uDepth: film.depthTexture, uRange: new Vector2(camera.near, camera.far), uFocus: this.focus, uTilt: this.tilt };
-    this.run(this.gather, { uFrom: film.texture, uStep: new Vector2(1 / film.width, 1 / film.height), ...lens }, sorted);
-    this.run(this.bokeh, { uFrom: sorted.texture, uStep: new Vector2(half.height / 540 / half.width, 1 / 540), ...lens }, blurred);
+    const isOpen = this.tilt > 0.01;
+    if (isOpen) {
+      this.run(this.gather, { uFrom: film.texture, uStep: new Vector2(1 / film.width, 1 / film.height), ...lens }, sorted);
+      this.run(this.bokeh, { uFrom: sorted.texture, uStep: new Vector2(half.height / 540 / half.width, 1 / 540), ...lens }, blurred);
+    }
     this.glow.forEach((to, i) => {
       const from = i ? this.glow[i - 1] : half;
       if (from) this.smaller(from.texture, from, to, i === 0);
@@ -335,7 +358,7 @@ export class Lens {
     }
     this.run(
       this.develop,
-      { uCreases: smooth.texture, uSharp: film.texture, uSoft: blurred.texture, uGlowing: above.texture, uGlowPower: 0.05, uGrainPower: 0.05, uFrame: (this.frame = (this.frame + 1) % 61), ...lens },
+      { uCreases: smooth.texture, uSharp: film.texture, uSoft: (isOpen ? blurred : half).texture, uGlowing: above.texture, uGlowPower: 0.05, uGrainPower: 0.05, uFrame: (this.frame = (this.frame + 1) % 61), ...lens },
       null,
     );
   }

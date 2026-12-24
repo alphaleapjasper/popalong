@@ -257,6 +257,11 @@ button {
   animation: ready 1.1s cubic-bezier(0.3, 0, 0.3, 1) infinite;
 }
 
+/* It carries on where it left off as soon as anybody stirs. */
+.next.still {
+  animation-play-state: paused;
+}
+
 @keyframes ready {
   0%,
   55%,

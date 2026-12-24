@@ -147,7 +147,13 @@ export class Reader {
     void audio.speak(voice, 0.25, from);
   }
 
-  update(dt: number): void {
+  /** Somebody is still in the middle of something. */
+  get isBusy(): boolean {
+    return !this.hasRisen || (this.show?.isPlaying ?? false) || (this.book.spread(this.page)?.puppets.some((puppet) => puppet.isMoving) ?? false);
+  }
+
+  /** `sociable` if somebody may wave to the reader. */
+  update(dt: number, sociable = true): void {
     const def = this.spreadDef;
     if (!def) return;
     if (this.show && this.book.openAmount < OPEN_ENOUGH) this.stopShow();
@@ -156,7 +162,7 @@ export class Reader {
     if (!this.hasRisen && this.book.openAmount > OPEN_ENOUGH && this.book.spread(this.page)?.isUp) this.rise();
     this.parts.hud.setSpokenWord(def.voice && this.spokenPage === this.page ? this.parts.audio.wordAt(def.voice) : -1);
     this.quietFor += dt;
-    if (this.hasRisen && this.quietFor > HINT_AFTER) this.hint();
+    if (sociable && this.hasRisen && this.quietFor > HINT_AFTER) this.hint();
     this.tidyIn -= dt;
     if (this.hasRisen && this.tidyIn < 0) this.placeButtons();
   }
@@ -238,7 +244,8 @@ export class Reader {
 
   private sprinkle(puppet: Actor, big: boolean): void {
     const { calm, sparkles, stage } = this.parts;
-    if (calm) return;
+    // Nothing flies out of real things.
+    if (calm || this.book.spread(this.page)?.place) return;
     const { id, theme } = this.book.def;
     const kinds = SPARKLES[id];
     const colours = kinds.includes('drop') ? [...WATER_COLOURS, ...theme.letters] : theme.letters;
@@ -264,14 +271,14 @@ export class Reader {
     for (const puppet of this.book.spread(this.page)?.puppets ?? []) puppet.lookAt(at);
     if (calm) return;
     stage.pat(at, 1);
-    sparkles.burst(at, SPARKLES[this.book.def.id], this.book.def.theme.letters, 8, 0.55);
+    if (!this.book.spread(this.page)?.place) sparkles.burst(at, SPARKLES[this.book.def.id], this.book.def.theme.letters, 8, 0.55);
   }
 
   /** After a quiet moment, something nobody has tapped yet gives a little wave. */
   private hint(): void {
     this.quietFor = HINT_AFTER - 4.5;
     const spread = this.book.spread(this.page);
-    const waiting = spread?.puppets.filter((p) => !this.play.found.includes(p.def.id) && !p.isBusy) ?? [];
+    const waiting = spread?.puppets.filter((p) => !this.play.found.includes(p.def.id) && !p.isBusy && (!spread.place || p.isAlive)) ?? [];
     waiting[Math.floor(Math.random() * waiting.length)]?.beckon();
     for (const puppet of spread?.puppets ?? []) puppet.lookAt(null);
   }

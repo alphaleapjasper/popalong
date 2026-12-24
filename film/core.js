@@ -85,7 +85,7 @@ export const pen = sheet.getContext('2d', { willReadFrequently: true });
 export const stage = new Stage(canvas, { room: '#d9d2c4', sky: '#fffaf0', ground: '#d8d0c4', key: '#fff6e4', ambient: 2, keyPower: 1.8 });
 export const { renderer, camera, scene } = stage;
 [stage.width, stage.height] = [W * SCALE, H * SCALE];
-stage.pace.note = () => false;
+stage.pace.note = stage.pace.weigh = () => false;
 stage.setSharpness = () => {
   renderer.setPixelRatio(1);
   renderer.setSize(W * SCALE, H * SCALE, false);

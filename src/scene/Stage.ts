@@ -9,6 +9,7 @@ import {
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Mesh,
+  PMREMGenerator,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
@@ -19,8 +20,9 @@ import {
   Vector2,
   Vector3,
   WebGLRenderer,
+  type WebGLRenderTarget,
 } from 'three';
-import { fitView, spreadPoints, type BookFormat, type ClearMargins } from '../core/layout';
+import { fitView, spreadPoints, zoomView, type BookFormat, type ClearMargins } from '../core/layout';
 import { Pace, PLAINEST, type Finery } from '../core/pace';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import type { LightMood } from '../data/types';
@@ -28,14 +30,16 @@ import { furThickness, furUniforms } from './Fur';
 import { applyGrade } from './grade';
 import { Lens } from './Lens';
 import { drawing, madeOf, toyMaterial, toyUniforms } from './matter';
+import type { Place } from './Place';
 import { Sky } from './sky';
+import { Strain } from './strain';
 
 const FOV = 28;
 const WHITE = new Color('#ffffff');
 const MOOD_SPEED = 2.4;
 const LAMP_OFFSET = new Vector3(-5.6, 6.6, 4.1);
 /** Share of the hairs drawn at each level of finery. */
-const FUR: Readonly<Record<Finery, number>> = { 0: 1, 1: 0.6, 2: 0.32, 3: 0 };
+const FUR: Readonly<Record<Finery, number>> = { 0: 1, 1: 0.75, 2: 0.4, 3: 0 };
 /** The sky is photographed again when its light has changed by this much. It is a lot of work, so not for every little change. */
 const SKY_STEP = 0.07;
 /** Once the light has come to rest, much less is enough. */
@@ -43,7 +47,9 @@ const SKY_REST = 0.004;
 /** How far the camera swings round to look at the book from another side, in radians. */
 const SWING = { side: 0.15, up: 0.055 };
 /** Sharpest the picture is drawn, in screen pixels for each CSS pixel, and the most pixels in all, in millions, for each level of finery. */
-const SHARPNESS: Readonly<Record<Finery, readonly [most: number, pixels: number]>> = { 0: [3, 3.4], 1: [2.5, 2.4], 2: [2, 1.9], 3: [2, 1.2] };
+const SHARPNESS: Readonly<Record<Finery, readonly [most: number, pixels: number]>> = { 0: [2.5, 2.6], 1: [2, 2], 2: [2, 1.4], 3: [2, 1.1] };
+/** On a very big screen the picture is drawn smaller and stretched, but never by more than this. */
+const LEAST_SHARP = 0.5;
 /** The same, for a computer without a graphics chip. */
 const BY_HAND = 0.6;
 
@@ -65,10 +71,12 @@ const toColours = (mood: LightMood): MoodColours => ({
   keyPower: mood.keyPower,
 });
 
+/** Whatever is behind the book is drawn after it, so that nothing is painted only to be covered up. */
+const BEHIND = { table: 1, cloth: 2, lights: 3 };
+
 /** What is behind the table, far out of focus: a stretch of country under the sky. */
 function makeBackcloth(): Mesh<PlaneGeometry, ShaderMaterial> {
   const material = new ShaderMaterial({
-    depthTest: false,
     depthWrite: false,
     uniforms: { uRoom: { value: new Color() }, uSky: { value: new Color() }, uLand: { value: new Color() }, uNight: toyUniforms.uNight, uTime: toyUniforms.uTime, uShape: { value: new Vector2(1, 1) }, uEdge: { value: 0.3 } },
     vertexShader: 'varying vec2 vAt; void main() { vAt = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }',
@@ -104,7 +112,7 @@ function makeBackcloth(): Mesh<PlaneGeometry, ShaderMaterial> {
   });
   const cloth = new Mesh(new PlaneGeometry(2, 2), material);
   cloth.frustumCulled = false;
-  cloth.renderOrder = -10;
+  cloth.renderOrder = BEHIND.cloth;
   return cloth;
 }
 
@@ -135,6 +143,7 @@ function makeTable(): Group {
     plank.translate(0, drop, -TABLE_BACK + i * deep);
     const mesh = new Mesh(madeOf(plank, { colour: tones[i % tones.length] ?? '#8a6443', surface: 'wood', rough: 0.5, along: 'x' }), wood);
     mesh.receiveShadow = true;
+    mesh.renderOrder = BEHIND.table;
     table.add(mesh);
   }
   return table;
@@ -155,8 +164,7 @@ function makeLights(): Mesh<InstancedBufferGeometry, ShaderMaterial> {
   });
   geometry.setAttribute('aSpot', new InstancedBufferAttribute(spots, 4));
   const material = new ShaderMaterial({
-    // Not marked as see-through, or it would be drawn after the book instead of behind it.
-    depthTest: false,
+    // Not marked as see-through, or it would be drawn over the mist and the sparkles.
     depthWrite: false,
     blending: AdditiveBlending,
     uniforms: { uRoom: { value: new Color() }, uNight: toyUniforms.uNight, uTime: toyUniforms.uTime, uSeen: { value: 0 }, uAspect: { value: 1 } },
@@ -187,7 +195,7 @@ function makeLights(): Mesh<InstancedBufferGeometry, ShaderMaterial> {
   });
   const lights = new Mesh(geometry, material);
   lights.frustumCulled = false;
-  lights.renderOrder = -9;
+  lights.renderOrder = BEHIND.lights;
   return lights;
 }
 
@@ -214,6 +222,11 @@ export class Stage {
   private developed: MoodColours | null = null;
   private readonly lens: Lens;
   private readonly pace: Pace;
+  private readonly strain: Strain;
+  /** The graphics chip has too much to do, or time to spare. */
+  private hasNewLook = false;
+  /** This device has nowhere to keep colours brighter than white, so everything is drawn straight onto the screen. */
+  private readonly straight: boolean;
   private readonly mood: MoodColours;
   private target: MoodColours;
   private roaming = 0;
@@ -224,18 +237,27 @@ export class Stage {
   private quake = 0;
   private seat = { distance: 10, pitch: 0.5 };
   private frames = 0;
+  /** The real place the book is open in, if there is one, and the light in it. */
+  private place: { readonly place: Place; readonly light: WebGLRenderTarget } | null = null;
+  private shape: { readonly format: BookFormat; readonly clear: ClearMargins } | null = null;
+  private fov = FOV;
 
   constructor(canvas: HTMLCanvasElement, mood: LightMood) {
-    drawing.byHand = !hasChip();
-    this.renderer = new WebGLRenderer({ canvas, antialias: !drawing.byHand, powerPreference: 'high-performance' });
+    const { chip, film } = whatIsThere();
+    drawing.byHand = !chip;
+    this.straight = !chip || !film;
+    // The film has smooth edges already. In a laptop with two graphics chips, the small one will do: the big one is for games, and gets hot.
+    this.renderer = new WebGLRenderer({ canvas, antialias: chip && !film, depth: this.straight, powerPreference: 'low-power' });
     drawing.knows = (material) => Boolean((this.renderer.properties.get(material) as { programs?: Map<string, unknown> }).programs?.size);
     applyGrade();
     this.renderer.toneMapping = CustomToneMapping;
     this.renderer.toneMappingExposure = 1;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
     this.lens = new Lens(this.renderer);
-    this.pace = new Pace(startingFinery(this.renderer));
+    this.pace = new Pace(startingFinery(film));
+    this.strain = new Strain(this.renderer.getContext() as WebGL2RenderingContext, (effort) => (this.hasNewLook = this.pace.weigh(effort) || this.hasNewLook));
     this.mood = toColours(mood);
     this.target = toColours(mood);
 
@@ -306,37 +328,69 @@ export class Stage {
   resize(width: number, height: number, format: BookFormat, clear: ClearMargins): void {
     this.width = width;
     this.height = height;
-    this.setSharpness();
+    this.shape = { format, clear };
     const aspect = width / height;
-    const view = fitView(spreadPoints(format), { fov: FOV, pitch: format.pitch, aspect }, clear);
+    const { place } = this.place ?? {};
+    let view: { distance: number; shiftY: number };
+    if (place) {
+      const { pitch, far, frame } = place.def;
+      const zoom = zoomView(spreadPoints({ ...format, sceneryHeight: 1.7 }), { pitch: (pitch * Math.PI) / 180, aspect, far }, clear, frame);
+      this.fov = zoom.fov;
+      view = { distance: far, shiftY: zoom.shiftY };
+      this.seat = { distance: far, pitch: (pitch * Math.PI) / 180 };
+    } else {
+      this.fov = FOV;
+      view = fitView(spreadPoints(format), { fov: FOV, pitch: format.pitch, aspect }, clear);
+      this.seat = { distance: view.distance, pitch: format.pitch };
+    }
     this.lensShift = view.shiftY;
-    this.seat = { distance: view.distance, pitch: format.pitch };
+    this.camera.fov = this.fov;
+    this.setSharpness();
     this.camera.aspect = aspect;
     this.lights.material.uniforms.uAspect!.value = aspect;
     this.camera.setViewOffset(width, height, 0, (view.shiftY * height) / 2, width, height);
     this.camera.updateProjectionMatrix();
     this.roaming = 0;
     this.placeCamera();
-    this.lens.focus.x = view.distance - 0.35;
+    // Out in the open everything is a long way off, and the lens has less to throw out of focus.
+    if (place) this.lens.focus.set(view.distance, 6, 3.4, 0.0045);
+    else this.lens.focus.set(view.distance - 0.35, 1.75, 1.95, 0.34);
     // The country begins where the table ends.
     this.backcloth.material.uniforms.uEdge!.value = new Vector3(0, 0, -TABLE_BACK).project(this.camera).y;
-    furUniforms.uPixel.value = (2 * Math.tan((FOV * Math.PI) / 360)) / (height * this.renderer.getPixelRatio());
+    furUniforms.uPixel.value = (2 * Math.tan((this.fov * Math.PI) / 360)) / (height * this.renderer.getPixelRatio());
     this.backcloth.material.uniforms.uShape!.value.set(Math.min(1.25, Math.max(0.7, aspect * 0.8)), 1);
+  }
+
+  /** Opens the book in a real place, or back on the table. */
+  visit(place: Place | null): void {
+    if (place === (this.place?.place ?? null)) return;
+    this.place?.place.root.removeFromParent();
+    this.place?.light.dispose();
+    this.place = null;
+    if (place) {
+      const maker = new PMREMGenerator(this.renderer);
+      this.place = { place, light: maker.fromEquirectangular(place.around) };
+      maker.dispose();
+      this.scene.add(place.root);
+    }
+    for (const thing of [this.table, this.backcloth, this.lights]) thing.visible = !place;
+    this.dressSet();
+    if (this.shape) this.resize(this.width, this.height, this.shape.format, this.shape.clear);
   }
 
   private setSharpness(): void {
     const [most, pixels] = SHARPNESS[this.finery];
-    const affordable = Math.max(1, Math.sqrt((pixels * 1e6) / (this.width * this.height)));
+    const affordable = Math.max(LEAST_SHARP, Math.sqrt((pixels * 1e6) / (this.width * this.height)));
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, drawing.byHand ? BY_HAND : Math.min(most, affordable)));
     this.renderer.setSize(this.width, this.height, false);
     this.lens.resize();
     furThickness.value = FUR[this.finery];
-    furUniforms.uPixel.value = (2 * Math.tan((FOV * Math.PI) / 360)) / (this.height * this.renderer.getPixelRatio());
+    furUniforms.uPixel.value = (2 * Math.tan((this.fov * Math.PI) / 360)) / (this.height * this.renderer.getPixelRatio());
   }
 
   /** Height in pixels of something one unit tall, one unit away. Sizes the motes in the air. */
   get pixelsPerUnit(): number {
-    return (this.height * this.renderer.getPixelRatio()) / (2 * Math.tan((FOV * Math.PI) / 360));
+    return (this.height * this.renderer.getPixelRatio()) / (2 * Math.tan((this.fov * Math.PI) / 360));
   }
 
   /** Leans in for a moment, when something delightful happens. */
@@ -383,8 +437,10 @@ export class Stage {
 
   private placeCamera(): void {
     const { distance, pitch } = this.seat;
-    const side = this.swung[0] * SWING.side * this.roaming;
-    const up = clamp(pitch + this.swung[1] * SWING.up * this.roaming, 0.2, 1.3);
+    // A place looks right from where it was photographed, so there the reader only leans a little.
+    const share = this.place ? 0.26 : 1;
+    const side = this.swung[0] * SWING.side * this.roaming * share;
+    const up = clamp(pitch + this.swung[1] * SWING.up * this.roaming * share, this.place ? 0.12 : 0.2, 1.3);
     const far = distance * (1 - clamp(this.push.at, -0.05, 0.09));
     this.camera.position.set(Math.sin(side) * Math.cos(up) * far, Math.sin(up) * far, Math.cos(side) * Math.cos(up) * far);
     this.camera.lookAt(0, 0, 0);
@@ -396,18 +452,23 @@ export class Stage {
     this.camera.updateMatrixWorld();
   }
 
-  /** `took` is how long the last frame lasted, in seconds. Returns true if the picture has just been made simpler or finer. */
-  render(took: number): boolean {
+  /**
+   * `took` is how long the last frame lasted, in seconds, and `fresh` says that shadows must be exactly in step.
+   * Returns true if the picture has just been made simpler or finer.
+   */
+  render(took: number, fresh = true): boolean {
     this.frames += 1;
-    // Shadows are the dearest part, so simpler devices do not redraw them for every frame.
-    this.renderer.shadowMap.autoUpdate = this.finery < PLAINEST;
-    if (this.finery === PLAINEST && this.frames % (drawing.byHand ? 4 : 2) === 1) this.renderer.shadowMap.needsUpdate = true;
-    if (this.finery < 2) this.lens.render(this.scene, this.camera);
-    else {
+    // Everything is drawn twice where there are shadows, so they are only drawn afresh for every other picture if nobody will notice.
+    const every = drawing.byHand ? 4 : fresh && this.finery < PLAINEST ? 1 : 2;
+    this.renderer.shadowMap.needsUpdate = this.frames % every === 0 || !this.lamp.shadow.map;
+    if (this.straight) {
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.scene, this.camera);
-    }
-    if (!this.pace.note(took)) return false;
+    } else this.lens.render(this.scene, this.camera, this.finery >= 2);
+    if (!drawing.byHand) this.strain.watch();
+    this.hasNewLook = this.pace.note(took) || this.hasNewLook;
+    if (!this.hasNewLook) return false;
+    this.hasNewLook = false;
     this.lamp.shadow.mapSize.setScalar(this.shadowSize);
     this.lamp.shadow.map?.dispose();
     this.lamp.shadow.map = null;
@@ -421,6 +482,17 @@ export class Stage {
   }
 
   private applyMood(): void {
+    if (this.place) {
+      const { sun, sky } = this.place.place.def;
+      this.scene.environment = this.place.light.texture;
+      this.scene.environmentIntensity = sky;
+      this.hemisphere.intensity = 0;
+      this.lamp.color.set(sun.colour);
+      this.lamp.intensity = sun.power;
+      toyUniforms.uNight.value = 0;
+      toyUniforms.uRim.value.setScalar(0.12);
+      return;
+    }
     const { room, sky, ground, key, ambient, keyPower } = this.mood;
     const night = smoothstep(0.2, 0.05, room.r * 0.2126 + room.g * 0.7152 + room.b * 0.0722);
     toyUniforms.uNight.value = night;
@@ -461,24 +533,28 @@ function hasMoved(from: MoodColours, to: MoodColours, step: number): boolean {
 
 const brightness = ({ room, sky }: MoodColours): number => 0.02 + (room.r + sky.r) * 0.21 + (room.g + sky.g) * 0.72 + (room.b + sky.b) * 0.07;
 
-/** Asks, on a canvas of its own, whether there is a real graphics chip. It has to be known before the first real picture is set up. */
-function hasChip(): boolean {
-  if (new URLSearchParams(location.search).has('look')) return true;
+/**
+ * Asks, on a canvas of its own, whether there is a real graphics chip, and whether it can hold colours brighter than
+ * white. It has to be known before the first real picture is set up.
+ */
+function whatIsThere(): { readonly chip: boolean; readonly film: boolean } {
   const gl = document.createElement('canvas').getContext('webgl2');
   const info = gl?.getExtension('WEBGL_debug_renderer_info');
-  const chip = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  const name = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  const film = Boolean(gl?.getExtension('EXT_color_buffer_float') ?? gl?.getExtension('EXT_color_buffer_half_float'));
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  return !/swiftshader|llvmpipe|software|basic render/i.test(chip);
+  const isAsked = new URLSearchParams(location.search).has('look');
+  return { chip: isAsked || !/swiftshader|llvmpipe|software|basic render/i.test(name), film };
 }
 
 /** A computer that draws without a graphics chip should not be asked for the works. `?look=0` to `?look=3` overrides the guess. */
-function startingFinery(renderer: WebGLRenderer): Finery {
+function startingFinery(film: boolean): Finery {
   const asked = new URLSearchParams(location.search).get('look');
   if (asked && /^[0-3]$/.test(asked)) return Number(asked) as Finery;
   if (drawing.byHand) return PLAINEST;
-  const gl = renderer.getContext();
-  // Without these there is nothing to hold colours brighter than white, so there can be no glow.
-  if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return 2;
+  // Without film there can be no glow.
+  if (!film) return 2;
   const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
-  return memory <= 3 ? 2 : 0;
+  // Not everything at once: the finest look is only for a chip that finds this one easy.
+  return memory <= 3 ? 2 : 1;
 }

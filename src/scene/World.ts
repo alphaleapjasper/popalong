@@ -23,6 +23,9 @@ import { factsOf } from '../data/toys';
 import type { SpreadDef } from '../data/types';
 import { Actor, type ActorParts } from './Actor';
 import type { ArtFolder, ArtLoader } from './art';
+import { pageShade, Place, printedPage } from './Place';
+import { BOARD_THICKNESS } from './Book';
+import { pageGeometry, pageMaterial } from './paper';
 import { drawing, flatPage, propShadow, retire, toyMaterial, type Curl } from './matter';
 import { sowGrass } from './grass';
 import { makeHills } from './hills';
@@ -79,6 +82,9 @@ interface Bent {
   readonly twist: number;
 }
 
+/** How deep the pages are under a photographed one. */
+const PILE = 0.16;
+
 /** The little world that grows out of two facing pages. */
 export class World {
   readonly root = new Group();
@@ -98,6 +104,8 @@ export class World {
   private readonly rubbish: { dispose(): void }[];
   private space = 0;
   private swell: Spring = still(0);
+  /** The real place round this page, if it has one. */
+  readonly place: Place | null;
   /** While its parts are being handed to the graphics chip, it is there but too small to see. */
   private warming = false;
 
@@ -115,7 +123,9 @@ export class World {
     readonly terrain: Terrain;
     readonly extras: World['extras'];
     readonly paint: MeshStandardMaterial;
+    readonly place: Place | null;
   }) {
+    this.place = parts.place;
     this.puppets = parts.puppets;
     this.format = parts.format;
     this.terrain = parts.terrain;
@@ -161,7 +171,10 @@ export class World {
     const set = SETS[def.scenery];
     if (!set) throw new Error(`Nobody has designed the scenery "${def.scenery}".`);
     const seed = seedOf(def.scenery);
-    const terrain = makeTerrain(set.land ?? {}, format);
+    const wantsPlace = !drawing.byHand && format.name === 'wide' && Place.has(def.scenery);
+    // On a photographed page the ground is flat, and slopes down to the street beyond the edge of the book.
+    const lower = -(BOARD_THICKNESS * 1.4);
+    const terrain: Terrain = wantsPlace ? { ...makeTerrain({}, format), height: (x) => lower * smoothstep(format.pageWidth - 0.7, format.pageWidth + 2.1, Math.abs(x)) } : makeTerrain(set.land ?? {}, format);
     const rise = { value: 0 };
     const curls = { left: flatPage(format.pageWidth), right: flatPage(format.pageWidth) };
     const rubbish: { dispose(): void }[] = [];
@@ -175,11 +188,16 @@ export class World {
     const names = [...new Set(spots.map((s) => s.prop))];
     const toyPaint = keep(toyMaterial());
     const parts: ActorParts = { terrain, format, material: toyPaint, blob: blob() };
-    const [models, puppets, extras] = await Promise.all([
+    const [models, puppets, extras, place] = await Promise.all([
       Promise.all(names.map((name) => art.model(name))),
       Promise.all(def.puppets.map((p, i) => Actor.create(p, homes[i] ?? new Vector3(), 0.3 + i * 0.07, art, parts))),
       Promise.all((def.extras ?? []).map(async (name) => [name, await art.model(name)] as const)),
+      wantsPlace ? Place.visit(def.scenery) : null,
     ]);
+    if (place) {
+      keep(place);
+      for (const texture of place.textures) await art.printTexture(texture);
+    }
 
     // Ground first: painted, then pressed into shape.
     const shades: Shade[] = spots.filter((s) => s.lift < 0.3 && footprint(s) > 0.1 && !AIRY.has(s.prop)).map((s) => ({ x: s.x, z: s.z, r: footprint(s) }));
@@ -188,7 +206,31 @@ export class World {
     const scenery: [Side, Object3D][] = [];
     const land: Mesh[] = [];
     const open = isWater(set.ground);
-    for (const side of ['left', 'right'] as const) {
+    if (place) {
+      const sheet = pageGeometry(format.pageWidth, format.pageDepth, 0);
+      for (const geometry of [sheet.back, sheet.edge]) geometry.dispose();
+      keep(sheet.front);
+      const left = keep(sheet.front.clone());
+      left.scale(-1, 1, 1).getIndex()?.array.reverse();
+      const pile = pageGeometry(format.pageWidth, format.pageDepth, PILE);
+      for (const geometry of [pile.front, pile.back]) geometry.dispose();
+      const piles = { right: keep(pile.edge), left: keep(pile.edge.clone()) };
+      piles.left.scale(-1, 1, 1).getIndex()?.array.reverse();
+      left.getAttribute('normal').array.fill(0).forEach((_, i, list) => void (i % 3 === 1 && (list[i] = 1)));
+      for (const side of ['left', 'right'] as const) {
+        const print = new Mesh(side === 'left' ? left : sheet.front, keep(printedPage(place.page, side, curls[side])));
+        const shade = new Mesh(side === 'left' ? left : sheet.front, keep(pageShade()));
+        shade.receiveShadow = true;
+        shade.position.y = 0.006;
+        // The pages under it, seen from the edge.
+        const pile = new Mesh(side === 'left' ? piles.left : piles.right, keep(pageMaterial(curls[side], undefined, true)));
+        pile.position.y = -PILE / 2 - 0.001;
+        pile.receiveShadow = true;
+        for (const mesh of [print, shade, pile]) mesh.frustumCulled = false;
+        scenery.push([side, print], [side, shade], [side, pile]);
+      }
+    }
+    for (const side of place ? [] : (['left', 'right'] as const)) {
       const material = keep<Material>(open ? waterMaterial(set.ground, curls[side], true) : groundMaterial(picture, set.ground, curls[side], rise));
       const mesh = new Mesh(keep(landGeometry(side, terrain, detail)), material);
       mesh.receiveShadow = true;
@@ -197,7 +239,7 @@ export class World {
       land.push(mesh);
       scenery.push([side, mesh]);
     }
-    const pond = open ? null : pondGeometry(set, format, WATER_LEVEL);
+    const pond = open || place ? null : pondGeometry(set, format, WATER_LEVEL);
     if (pond) {
       const water = new Mesh(keep(pond), keep(waterMaterial(set.ground, flatPage(format.pageWidth), false)));
       water.receiveShadow = true;
@@ -205,14 +247,14 @@ export class World {
       scenery.push(['middle', water]);
     }
     const distant = keep(toyMaterial({ grain: 2.6 }));
-    const hills = (set.ridges ?? []).map((ridge) => makeHills(ridge, set.ground, def.mood, format, terrain, distant, keep, detail));
+    const hills = (place ? [] : (set.ridges ?? [])).map((ridge) => makeHills(ridge, set.ground, def.mood, format, terrain, distant, keep, detail));
     for (const hill of hills) scenery.push(['middle', hill]);
 
     const propPaint = keep(toyMaterial({ instanced: true, rise }));
     const shadow = keep(propShadow(rise));
     names.forEach((name, i) => {
       const model = models[i];
-      if (!model) return;
+      if (!model || place) return;
       for (const side of SIDES) {
         const mine = spots.filter((s) => s.prop === name && s.side === side);
         if (mine.length) for (const thing of plant(model, mine, propPaint, shadow, terrain, seed + i, keep, rise)) scenery.push([side, thing]);
@@ -227,15 +269,15 @@ export class World {
     };
     const density = drawing.byHand ? 0.1 : detail > 0.8 ? 1 : 0.6;
     for (const side of ['left', 'right'] as const) {
-      const lawn = sowGrass({ kind: set.ground, terrain, side, seed: seed + (side === 'left' ? 31 : 67), density, paint: propPaint, room });
+      const lawn = place ? null : sowGrass({ kind: set.ground, terrain, side, seed: seed + (side === 'left' ? 31 : 67), density, paint: propPaint, room });
       if (!lawn) continue;
       keep(lawn.geometry);
       keep(lawn);
       scenery.push([side, lawn]);
     }
     const size = { width: format.pageWidth, height: format.sceneryHeight, depth: format.pageDepth / 2 };
-    const motes = (set.air ?? []).map((air) => keep(new Motes(air, size, seed, rise)));
-    return new World({ puppets, scenery, land, hills, motes, curls, rise, rubbish, folder: art, format, terrain, extras: new Map(extras), paint: toyPaint });
+    const motes = (place ? [] : (set.air ?? [])).map((air) => keep(new Motes(air, size, seed, rise)));
+    return new World({ puppets, scenery, land, hills, motes, curls, rise, rubbish, folder: art, format, terrain, extras: new Map(extras), paint: toyPaint, place });
   }
 
   /** Hands everything to the graphics chip a little at a time, so that turning to this page never stutters. */

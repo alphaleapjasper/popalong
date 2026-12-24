@@ -29,3 +29,22 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Real things and places
+
+The vehicles and surroundings of the pages that are set in a real place are made from models and photographs of real ones.
+
+These are under the [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/) licence. They have been
+made simpler, painted and lit again, and the surroundings have been turned into pictures:
+
+| What | By |
+| --- | --- |
+| [AEC Regent III](https://sketchfab.com/3d-models/b5748f1728cd48d09b7eed65cfbca4da) | ReneKoh |
+| [Victorian Street Lantern](https://sketchfab.com/3d-models/4c23a8c8d15c45118c4879e3712eb5b7) | Shaddy |
+| [Nivelles House 2](https://sketchfab.com/3d-models/65523e6f1e3c46d9930aa727a457cf0f), [8](https://sketchfab.com/3d-models/c833292dba6e4d41a750d03471ac52c3) and [9](https://sketchfab.com/3d-models/9a6bbcb6da704592b368e29b87cac11d) | Lost_Gecko |
+| [Troyes Shop 3](https://sketchfab.com/3d-models/f3631f00c3b949e99bf5f26b9b445edc), [4](https://sketchfab.com/3d-models/cdd17184ae804b4a9ae611c01eed1011) and [6](https://sketchfab.com/3d-models/e02bb836aa7d4bc5be71ecd1392a0d10) | Lost_Gecko |
+| [Brussels House 1](https://sketchfab.com/3d-models/b79775c5152e4d0d803d048acab1daac), [Dijon House 1](https://sketchfab.com/3d-models/4b83e5dfcef540a8b5595f925a5d66d4) and [Fagnolle Church](https://sketchfab.com/3d-models/ae5bcac872ac47f9b644e08aeb19f936) | Lost_Gecko |
+
+The skies, trees, grass, flowers and ground are scans and photographs from [Poly Haven](https://polyhaven.com), which gives them
+away without conditions (CC0): Golden Gate Hills, Asphalt 02, Pavement 02, Cobblestone Floor 04, Leafy Grass, Tree Small 02,
+Island Tree 02, Shrub 02, Grass Medium 01 and 02, Dandelion 01 and Flower Gazania.

@@ -392,6 +392,11 @@ export class Hud {
     return { middle: heading.offsetTop + heading.offsetHeight * 0.54, height: heading.offsetHeight * 1.02, share: heading.offsetWidth / window.innerWidth * 1.04 };
   }
 
+  /** Nothing on the page may move by itself while the picture is at rest, or the whole screen would have to be put together again and again. */
+  setResting(resting: boolean): void {
+    this.next.classList.toggle('still', resting);
+  }
+
   /** Hides the printed title once the wooden one is up. It still holds the space, and screen readers still read it. */
   setTitleSculpted(sculpted: boolean): void {
     this.masthead.classList.toggle('sculpted', sculpted);

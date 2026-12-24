@@ -34,7 +34,7 @@ for (const [r, scene] of scenes.entries()) {
   // From here on, time only passes when it is told to.
   await page.evaluate(async (n) => {
     const app = window.studio;
-    app.stage.renderer.setAnimationLoop(null);
+    app.loop.stop();
     if (n > 1) app.open.reader.stopShow();
     app.open.book.turnTo(n);
     for (let i = 0; i < 4000; i += 1) {

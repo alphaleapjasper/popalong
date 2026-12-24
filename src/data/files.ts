@@ -18,7 +18,7 @@ export const fileSize = (): FileSize => (typeof screen === 'undefined' ? 'full' 
  * Saved copies are shown before new ones are fetched, so a picture that has changed needs a new address, or readers would
  * see the old one again. Raise this when models, covers or surfaces change.
  */
-const EDITION = 3;
+const EDITION = 4;
 const edition = `?v=${EDITION}`;
 
 /** Tall covers, for upright phones and tablets, come in one size. */
@@ -29,6 +29,10 @@ export const modelFile = (name: string, size: FileSize = fileSize()): string => 
 
 /** A material such as bark or brick. Phones get them half the size. */
 export const surfaceFile = (name: string, size: FileSize = fileSize()): string => `./surfaces/${size}/${name}.webp${edition}`;
+
+/** A real place round a page: its picture, what is printed on the page, how far away everything is, and the light. */
+export const PLACE_PARTS = ['place.webp', 'page.webp', 'depth.bin', 'around.hdr'] as const;
+export const placeFile = (scenery: string, part: (typeof PLACE_PARTS)[number]): string => `./places/${scenery}/${part}${edition}`;
 
 /** Every model on the scenery of a page. */
 export function setModels(scenery: string): string[] {
