@@ -392,7 +392,7 @@ export class Hud {
     return { middle: heading.offsetTop + heading.offsetHeight * 0.54, height: heading.offsetHeight * 1.02, share: heading.offsetWidth / window.innerWidth * 1.04 };
   }
 
-  /** Hides the printed title once the clay one is up. It still holds the space, and screen readers still read it. */
+  /** Hides the printed title once the wooden one is up. It still holds the space, and screen readers still read it. */
   setTitleSculpted(sculpted: boolean): void {
     this.masthead.classList.toggle('sculpted', sculpted);
   }

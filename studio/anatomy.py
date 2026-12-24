@@ -157,7 +157,7 @@ def eyes(b: Build, x: float, y: float, r: float, *, side: float = 20, iris: str 
         m.solid(eye, EYEBALL, _eyeball(r, iris, white, pupil, ring).moved(at, frame))
         m.solid(eye, GLINT, sphere((r * 0.13, r * 0.13, r * 0.05), 7).moved(at + frame @ vec((-0.32 * r, 0.42 * r, 0.86 * r)), frame))
         # The lids are two half shells that slide over the ball.
-        skin = lid or rim
+        skin = replace(lid or rim, hair=0.0)  # Lids are bare, or their hair would hang over the eyes.
         top = m.bone(f"lid{t}{tag}", at, bone)
         raised = 40
         shell = _lid(r * 1.1).moved(rot=(0, 0, 0))

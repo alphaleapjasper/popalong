@@ -139,12 +139,12 @@ def _tortoise(name: str, standing: bool, look: tuple[str, str]) -> Build:
     eyes(b, 0.046, 0.013, 0.0185, side=54, iris="#5c3c1c", pupil=32, lid=skin, look=look)
     cap = fabric("#34568c")
     hat = m.clay(k=0.012, detail=90, tris=2600, joint=0.01)
-    hat.ball("head", tuple(b.on_head(0, 0.026, -0.008)), (0.079, 0.064, 0.086), cap, (down, 0, 0))
-    hat.disc("head", tuple(b.on_head(0, 0.034, 0.078)), 0.06, 0.0045, 0.004, cap, rot=(down + 10, 0, 0), k=0.014)
+    hat.ball("head", tuple(b.on_head(0, 0.036, -0.012)), (0.078, 0.06, 0.084), cap, (down, 0, 0))
+    hat.disc("head", tuple(b.on_head(0, 0.05, 0.066)), 0.058, 0.0045, 0.004, cap, rot=(down + 10, 0, 0), k=0.014)
     to = np.linalg.inv(b.tilt)
-    hat.cut(lambda p: ((p - b.skull) @ to.T)[:, 1] - 0.029 + 0.05 * ((p - b.skull) @ to.T)[:, 2], 0.003)
+    hat.cut(lambda p: ((p - b.skull) @ to.T)[:, 1] - 0.045 + 0.05 * ((p - b.skull) @ to.T)[:, 2], 0.003)
     hat.bumps.append(lambda p: 0.0012 * np.cos(np.arctan2(p[:, 0], ((p - b.skull) @ to.T)[:, 2]) * 8) ** 12 * -1)
-    m.solid("head", cap, sphere(0.0085, 10).moved(b.on_head(0, 0.091, -0.008)))
+    m.solid("head", cap, sphere(0.0085, 10).moved(b.on_head(0, 0.097, -0.012)))
     return b
 
 
@@ -370,6 +370,7 @@ def _vest_fox(name: str, look: tuple[str, str], open_: float = 22, shut: float =
     v = m.clay(k=0.02, detail=110, tris=4200, joint=0.012)
     v.limb("torso", (0, 0.41, 0.0), (0, 0.575, 0.0), 0.113, 0.1, green, k=0.03)
     v.ball("torso", (0, 0.6, 0.0), (0.108, 0.052, 0.088), green)
+    v._add([("torso", green, lambda p: np.maximum(np.maximum(b.c.distance(p) - 0.009, p[:, 1] - 0.632), np.abs(p[:, 0]) - 0.098))], None, vec((-0.13, 0.38, -0.13)), vec((0.13, 0.65, 0.13)))
     v.weather(0.0045, 13, 3, 3, True)
     v.cut(lambda p: np.maximum(np.abs(p[:, 0]) - 0.012 - 0.3 * np.clip(p[:, 1] - 0.45, 0, 1), -p[:, 2]), 0.004)
     v.cut(lambda p: p[:, 1] - 0.395 + 0.24 * np.clip(p[:, 2] - 0.05, 0, 1) - 0.0 * p[:, 0], 0.004)
@@ -615,13 +616,6 @@ def lion_net() -> Model:
         for i in range(n):
             a0 = i * 2 * math.pi / n
             m.solid(net, rope, rod([drape(a0 + way * t * 1.35, t) for t in np.linspace(0, 1, 11)], 0.0068, 5, 18))
-    for i in range(n):  # A knot wherever two ropes cross.
-        for j in range(1, 8):
-            t = j / 8.6
-            for shift in (0, 1):
-                a0 = i * 2 * math.pi / n + math.pi / n * (j % 2)
-                if shift == 0:
-                    m.solid(net, rope, sphere(0.0115, 5).moved(drape(a0, t)))
     m.solid(net, rope, rod([drape(a, 1.0) for a in np.linspace(0, 2 * math.pi, 25)], 0.0125, 8, 60))
     m.pose("a", head=(8, 0, -4))
     m.pose("b", head=(-6, 0, 8), armR=(-34, 0, -14), net=dict(s=(1.03, 1.02, 1.03)))

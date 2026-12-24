@@ -273,7 +273,7 @@ export class App {
     ]);
   }
 
-  /** Printed letters stand in for the title until the clay ones are ready. */
+  /** Printed letters stand in for the title until the wooden ones are ready. */
   private sculptTitle(shelf: Shelf): void {
     this.hud.setTitleSculpted(false);
     shelf.raiseTitle(this.hud.titleRoom).then(() => {

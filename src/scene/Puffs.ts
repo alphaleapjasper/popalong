@@ -1,5 +1,6 @@
 import {
   BufferAttribute,
+  Color,
   DataTexture,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
@@ -149,14 +150,14 @@ const still: IUniform<number> = { value: 1 };
 let tufts: DataTexture | null = null;
 
 /** Mist: soft scraps that always face the reader, each one lit as if it were round. */
-function puffMaterial(planted: boolean, rise: IUniform<number>): MeshStandardMaterial {
+function puffMaterial(planted: boolean, rise: IUniform<number>, fades = false): MeshStandardMaterial {
   const material = new MeshStandardMaterial({ transparent: true, depthWrite: false, roughness: 1, metalness: 0 });
   tufts ??= makeTufts();
   const picture = tufts;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, { uTime: toyUniforms.uTime, uTufts: { value: picture }, uRise: rise });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nattribute vec3 aRoot;\nattribute vec4 aUp;\nattribute vec4 aCoat;\nattribute float aFire;\nvarying float vFire;\n${planted ? 'attribute vec3 aDrift;\nuniform float uRise;' : ''}\nuniform float uTime;\nvarying vec2 vCorner;\nvarying vec2 vTuft;\nvarying vec4 vMist;`)
+      .replace('#include <common>', `#include <common>\nattribute vec3 aRoot;\nattribute vec4 aUp;\nattribute vec4 aCoat;\nattribute float aFire;\nvarying float vFire;\n${planted ? 'attribute vec3 aDrift;\nuniform float uRise;' : ''}\nuniform float uTime;\nvarying vec2 vCorner;\nvarying vec2 vTuft;\nvarying vec4 vMist;\n${fades ? 'attribute float aFade;' : ''}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize(aUp.xyz);')
       .replace('#include <begin_vertex>', planted
         ? 'vec3 transformed = aRoot;\ntransformed.y += sin(uTime * 0.7 + aDrift.y) * aDrift.z;'
@@ -175,6 +176,7 @@ function puffMaterial(planted: boolean, rise: IUniform<number>): MeshStandardMat
         // Flames climb, thin out and are gone, over and over again.
         float life = fract(uTime * (0.9 + 0.7 * aUp.w) + aUp.w * 7.0);
         vMist = vec4(aCoat.rgb, step(0.002, size) * mix(1.0, smoothstep(0.0, 0.16, life) * (1.0 - life) * 1.7, aFire));
+        ${fades ? 'vMist.a *= aFade;' : ''}
         vFire = aFire;
         mvPosition.xyz += aFire * mat3(modelViewMatrix) * vec3(sin(uTime * 5.0 + aUp.w * 40.0) * 0.012, life * life * aCoat.w * 2.3, 0.0);
         size *= mix(1.0, 1.15 - 0.75 * life, aFire);
@@ -202,7 +204,7 @@ function puffMaterial(planted: boolean, rise: IUniform<number>): MeshStandardMat
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vFire * diffuseColor.rgb * (2.6 + 5.0 * tuft.g * tuft.g * tuft.r);\ndiffuseColor.rgb *= 1.0 - vFire;')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular *= 0.0;\nreflectedLight.indirectSpecular *= 0.0;\nreflectedLight.indirectDiffuse *= 1.12;');
   };
-  material.customProgramCacheKey = () => (planted ? 'mist-many' : 'mist');
+  material.customProgramCacheKey = () => (fades ? 'mist-loose' : planted ? 'mist-many' : 'mist');
   return material;
 }
 
@@ -267,6 +269,49 @@ export function mistOver(model: Model, places: readonly Hung[], rise: IUniform<n
   mist.frustumCulled = false;
   mist.renderOrder = 3;
   return mist;
+}
+
+/** Smoke, dust and steam that a scene lets go. Every scrap can be put somewhere else each frame. */
+export class LooseMist {
+  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial>;
+  private readonly puffs: Puffs;
+  private readonly fade: Float32Array;
+  private readonly spare = new Color();
+
+  constructor(private readonly most: number) {
+    const many = most * 2;
+    this.puffs = { count: many, root: new Float32Array(many * 3), up: new Float32Array(many * 4), coat: new Float32Array(many * 4), joint: new Float32Array(0), weight: new Float32Array(0), fire: new Float32Array(many) };
+    for (let i = 0; i < many; i += 1) this.puffs.up.set([0, 1, 0.3, (i * 0.6180339) % 1], i * 4);
+    this.fade = new Float32Array(many);
+    const shape = shapeOf(this.puffs, new Float32Array(many * 3));
+    shape.setAttribute('aFade', new InstancedBufferAttribute(this.fade, 1));
+    shape.instanceCount = 0;
+    this.mesh = new Mesh(shape, puffMaterial(true, still, true));
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    this.mesh.renderOrder = 4;
+  }
+
+  /** Two tufts make one puff, so that no two look the same. */
+  set(i: number, at: Vector3, turn: number, size: number, colour: Color, thick: number): void {
+    if (i >= this.most) return;
+    const { root, coat } = this.puffs;
+    const { r, g, b } = this.spare.copy(colour).convertLinearToSRGB();
+    for (const side of [0, 1]) {
+      const k = i * 2 + side;
+      const [a, off] = [turn + side * Math.PI, size * 0.42];
+      root.set([at.x + Math.cos(a) * off, at.y + Math.sin(a) * off * 0.7, at.z + (side - 0.5) * off], k * 3);
+      coat.set([r, g, b, size * (side ? 0.8 : 1)], k * 4);
+      this.fade[k] = thick;
+    }
+  }
+
+  show(count: number): void {
+    const { geometry } = this.mesh;
+    geometry.instanceCount = Math.min(count, this.most) * 2;
+    this.mesh.visible = count > 0;
+    for (const name of ['aRoot', 'aCoat', 'aFade']) (geometry.getAttribute(name) as InstancedBufferAttribute).needsUpdate = true;
+  }
 }
 
 /** Takes a mist off the graphics chip. */

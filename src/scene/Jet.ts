@@ -64,7 +64,7 @@ export class Jet {
   private readonly uniforms = { uFrom: { value: this.from }, uTo: { value: this.to }, uArc: { value: 0.5 }, uHead: { value: 0 }, uTail: { value: 0 }, uWide: { value: 0.05 }, uFlow: { value: 0 } };
 
   constructor() {
-    const material = new MeshStandardMaterial({ color: '#2fa8f0', roughness: 0.12, emissive: '#1f8fdc', emissiveIntensity: 0.4 });
+    const material = new MeshStandardMaterial({ color: '#a9bfc8', roughness: 0.06, envMapIntensity: 1.5, transparent: true });
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, this.uniforms);
       shader.vertexShader = shader.vertexShader
@@ -79,7 +79,11 @@ export class Jet {
           // Streaks of foam, rushing along it.
           float streak = sin(vRound * 3.0 + sin(vAlong * 9.0) * 2.0) * 0.5 + 0.5;
           float run = sin(vAlong * 46.0 - uFlow * 30.0 + vRound * 2.0) * 0.5 + 0.5;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), smoothstep(0.45, 1.0, streak * run) * 0.85);`,
+          float foam = smoothstep(0.3, 0.95, streak * run + vAlong * 0.35);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.96), foam);
+          // The further it goes, the more holes the air tears in it.
+          float torn = sin(vAlong * 83.0 - uFlow * 37.0 + vRound * 4.0) * sin(vAlong * 31.0 - uFlow * 21.0 - vRound * 3.0);
+          diffuseColor.a = mix(0.5, 0.96, foam) * smoothstep(-0.9 + 1.5 * vAlong, 0.1 + vAlong, torn + 0.75);`,
         );
     };
     material.customProgramCacheKey = () => 'jet';

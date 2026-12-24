@@ -3,7 +3,7 @@ import '@fontsource/andika/latin-700.css';
 import '@fontsource/lilita-one/latin-400.css';
 import { PrintQueue } from '../src/core/print-queue.ts';
 import { ArtLoader } from '../src/scene/art.ts';
-import { toyMaterial, toyUniforms } from '../src/scene/clay.ts';
+import { toyMaterial, toyUniforms } from '../src/scene/matter.ts';
 import { openModel } from '../src/scene/models.ts';
 import { Sparkles } from '../src/scene/Sparkles.ts';
 import { Stage } from '../src/scene/Stage.ts';
@@ -229,7 +229,7 @@ export function paint(colour = '#ffffff') {
       const before = material.onBeforeCompile;
       material.onBeforeCompile = (shader, gl) => {
         before(shader, gl);
-        shader.fragmentShader = shader.fragmentShader.replace('float roughnessFactor = vSurf.r;', 'clayColour *= diffuse;\nfloat roughnessFactor = vSurf.r;');
+        shader.fragmentShader = shader.fragmentShader.replace('float roughnessFactor = ', 'clayColour *= diffuse;\nfloat roughnessFactor = ');
       };
       material.customProgramCacheKey = () => 'toy-tinted';
     }

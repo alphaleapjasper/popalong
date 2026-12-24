@@ -60,6 +60,8 @@ export class Book {
   /** Where along its edge the page was last taken hold of: 1 at the reader's corner, -1 at the far one. */
   grab = 0.85;
   private gone = false;
+  /** How brightly the cover is lit. It is dimmer down where the evening is. */
+  private readonly lit = { value: 1 };
 
   constructor(def: BookDef, aspect: number, art: ArtLoader, detail = 1) {
     this.def = def;
@@ -70,6 +72,11 @@ export class Book {
     this.leaves = createLeaves(def.spreads.length);
     this.build();
     this.pose();
+  }
+
+  /** Tells the cover how light it is where the book stands. */
+  set daylight(share: number) {
+    this.lit.value = share;
   }
 
   /** Narrow books have a cover of their own, with nobody cut off at the sides. */
@@ -96,9 +103,10 @@ export class Book {
     // The picture has its own light in it already, so it shines by itself. The room only adds the gloss of a laminated board book.
     const paint = new MeshPhysicalMaterial({ map: picture, color: '#0c0c0c', roughness: 1, specularIntensity: 0, clearcoat: 0.2, clearcoatRoughness: 0.2, envMapIntensity: 0.12 });
     paint.onBeforeCompile = (shader) => {
+      shader.uniforms.uLit = this.lit;
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${UNGRADE}`)
-        .replace('#include <emissivemap_fragment>', '// A cover is all fine detail, so it leans towards the sharper copy.\ntotalEmissiveRadiance += ungraded(texture2D(map, vMapUv, -0.7).rgb);');
+        .replace('#include <common>', `#include <common>\nuniform float uLit;\n${UNGRADE}`)
+        .replace('#include <emissivemap_fragment>', '// A cover is all fine detail, so it leans towards the sharper copy.\ntotalEmissiveRadiance += min(ungraded(texture2D(map, vMapUv, -0.7).rgb), vec3(1.5)) * uLit;');
     };
     paint.customProgramCacheKey = () => 'cover';
     this.materials.push(paint);

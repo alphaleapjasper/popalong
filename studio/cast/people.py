@@ -438,7 +438,7 @@ def gardener() -> Model:
         cut_ = g.integers(6, 10)
         m.solid(pour, WATER, rod([tuple(p) for p in pts[:cut_]], [0.0024, 0.0019], 5, 6))
         for p in pts[cut_ + 1:]:
-            m.solid(pour, WATER, sphere((0.0026, 0.0055, 0.0026), 5).moved(p + g.normal(0, 0.003, 3)))
+            m.solid(pour, WATER, sphere((0.0026, 0.0055, 0.0026), 5).moved(p + g.normal(0, 1, 3) * vec((0.003, 0.014, 0.003))))
     m.only("b", pour)
     reach(b, "a", "R", (-0.08, 0.5, 0.19))
     reach(b, "b", "R", (-0.06, 0.58, 0.2))

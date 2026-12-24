@@ -1,4 +1,4 @@
-import { Group, Vector3, type MeshStandardMaterial, type PerspectiveCamera } from 'three';
+import { Color, Group, Vector3, type MeshStandardMaterial, type PerspectiveCamera } from 'three';
 import { bookcase, type Bookcase, type Screen } from '../core/bookcase';
 import { dressingFor, PEEKERS, type FriendDef } from '../data/bookcase';
 import { fitToy } from '../data/toys';
@@ -21,6 +21,12 @@ const BOOK_TURN = 0.13;
 const BOARDS = { across: 0.07, down: 0.14 };
 /** How far the books stand out from the wall, as a share of their height. */
 const STANDOFF = 0.1;
+
+/** How brightly a cover shows in light of this colour. Never so dim that the title cannot be read. */
+function daylight(light: string): number {
+  const { r, g, b } = new Color(light);
+  return Math.min(1, 0.5 + 0.55 * Math.sqrt(r * 0.21 + g * 0.72 + b * 0.07));
+}
 const PEEK_SECONDS = 1.6;
 const PEEK_EVERY = 2.8;
 /** Shelves further off the screen than this are not drawn. */
@@ -103,6 +109,7 @@ export class Shelf {
       const spot = plan.books[i];
       const band = spot && wall.bands[spot.shelf];
       if (!band) return;
+      book.daylight = daylight((dressing.views[spot.shelf] ?? dressing.floor).light);
       const at = new Vector3(ruler.x(spot.x), ruler.y(spot.foot), plan.bookHeight * ruler.unit * STANDOFF);
       this.slots.push(this.stand(book, at, (plan.bookHeight * ruler.unit) / down, spot.foot - plan.bookHeight / 2, band.group));
       const [top, bottom] = [spot.foot - plan.bookHeight, spot.foot];

@@ -21,7 +21,7 @@ interface Letter {
   delay: number;
 }
 
-/** The name over the bookcase, in fat clay letters that hop when they are tapped. */
+/** The name over the bookcase, in fat painted wooden letters that hop when they are tapped. */
 export class Title {
   readonly root = new Group();
   private letters: Letter[] = [];

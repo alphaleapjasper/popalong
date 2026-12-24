@@ -143,17 +143,41 @@ float softness(float far) {
 }
 `;
 
-/** Out-of-focus points spread into discs, the shape of the opening in a lens. */
-const BOKEH = /* glsl */ `
+/**
+ * Half the size, for the blur to start from. Sharp things are left out as far as possible, or the light of a star would
+ * leak into the sky round it and be spread over a wide disc. Colours come multiplied by how much they count.
+ */
+const GATHER = /* glsl */ `
 uniform sampler2D uFrom;
 uniform vec2 uStep;
 varying vec2 vUv;
 ${SOUND}
 ${FOCUS}
+float soft(vec2 o) { return softness(farness(vUv + o * uStep)); }
+void main() {
+  vec4 sum = vec4(0.0);
+  float most = 0.0;
+  for (int i = 0; i < 4; i++) {
+    vec2 o = vec2(i % 2 == 0 ? -0.5 : 0.5, i < 2 ? -0.5 : 0.5);
+    float s = min(min(soft(o), soft(o * 3.0)), min(soft(o * vec2(3.0, 1.0)), soft(o * vec2(1.0, 3.0))));
+    vec3 c = texture2D(uFrom, vUv + o * uStep).rgb;
+    float w = isSound(c) ? 0.01 + s : 0.0;
+    sum += vec4(clamp(c, 0.0, 24.0) * w, w);
+    most = max(most, w);
+  }
+  gl_FragColor = sum.a > 0.0 ? sum * most / sum.a : vec4(0.0, 0.0, 0.0, 0.0001);
+}
+`;
+
+/** Out-of-focus points spread into discs, the shape of the opening in a lens. */
+const BOKEH = /* glsl */ `
+uniform sampler2D uFrom;
+uniform vec2 uStep;
+varying vec2 vUv;
+${FOCUS}
 void main() {
   float far = farness(vUv), own = softness(far);
-  vec4 sum = vec4(texture2D(uFrom, vUv).rgb, 1.0);
-  if (!isSound(sum.rgb)) sum.rgb = vec3(0.0);
+  vec4 sum = texture2D(uFrom, vUv);
   float spin = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
   for (int i = 1; i < 34; i++) {
     float r = sqrt(float(i) / 33.0);
@@ -163,8 +187,9 @@ void main() {
     // Sharp things in front do not smear over the blur behind them.
     float reach = there > far + 0.15 ? min(soft, own) : soft;
     float w = smoothstep(r - 0.12, r + 0.04, reach);
-    vec3 c = texture2D(uFrom, uv).rgb;
-    if (isSound(c)) sum += vec4(min(c, vec3(24.0)) * (1.0 + 0.5 * smoothstep(1.0, 3.0, max(c.r, max(c.g, c.b)))), 1.0) * w;
+    vec4 c = texture2D(uFrom, uv);
+    // Bright points stay bright when they spread.
+    sum += vec4(c.rgb * (1.0 + 0.5 * smoothstep(1.0, 3.0, max(c.r, max(c.g, c.b)) / max(c.a, 0.001))), c.a) * w;
   }
   gl_FragColor = vec4(sum.rgb / sum.a, own);
 }
@@ -228,6 +253,7 @@ export class Lens {
   private readonly spread = pass(SPREAD, ['uFrom', 'uOver', 'uStep']);
   private readonly creases = pass(CREASES, ['uDepth', 'uUnproject', 'uSize', 'uReach', 'uLens']);
   private readonly smooth = pass(SMOOTH, ['uFrom', 'uStep']);
+  private readonly gather = pass(GATHER, ['uFrom', 'uStep', 'uDepth', 'uRange', 'uFocus', 'uTilt']);
   private readonly bokeh = pass(BOKEH, ['uFrom', 'uStep', 'uDepth', 'uRange', 'uFocus', 'uTilt']);
   private readonly develop = pass(DEVELOP, ['uCreases', 'uSharp', 'uSoft', 'uGlowing', 'uGlowPower', 'uGrainPower', 'uFrame', 'uDepth', 'uRange', 'uFocus', 'uTilt']);
   private film: WebGLRenderTarget | null = null;
@@ -263,7 +289,7 @@ export class Lens {
     const depth = new DepthTexture(Math.max(2, width), Math.max(2, height), UnsignedIntType);
     this.film = target(1, { depthBuffer: true, samples: 4, depthTexture: depth });
     this.shade = [target(2, { type: UnsignedByteType }), target(2, { type: UnsignedByteType })];
-    this.soft = [target(2), target(2)];
+    this.soft = [target(2), target(2), target(2)];
     this.glow = Array.from({ length: GLOW_LEVELS }, (_, i) => target(4 * 2 ** i));
     this.bloom = Array.from({ length: GLOW_LEVELS - 1 }, (_, i) => target(4 * 2 ** i));
     return this.film;
@@ -291,10 +317,11 @@ export class Lens {
     const size = new Vector2(rough.width, rough.height);
     this.run(this.creases, { uDepth: film.depthTexture, uUnproject: camera.projectionMatrixInverse, uSize: size, uReach: this.reach, uLens: camera.projectionMatrix.elements[5] * 0.5 }, rough);
     this.run(this.smooth, { uFrom: rough.texture, uStep: new Vector2(1 / size.x, 1 / size.y) }, smooth);
-    const [half, blurred] = this.soft as [WebGLRenderTarget, WebGLRenderTarget];
+    const [half, sorted, blurred] = this.soft as [WebGLRenderTarget, WebGLRenderTarget, WebGLRenderTarget];
     this.smaller(film.texture, film, half, false);
     const lens = { uDepth: film.depthTexture, uRange: new Vector2(camera.near, camera.far), uFocus: this.focus, uTilt: this.tilt };
-    this.run(this.bokeh, { uFrom: half.texture, uStep: new Vector2(half.height / 540 / half.width, 1 / 540), ...lens }, blurred);
+    this.run(this.gather, { uFrom: film.texture, uStep: new Vector2(1 / film.width, 1 / film.height), ...lens }, sorted);
+    this.run(this.bokeh, { uFrom: sorted.texture, uStep: new Vector2(half.height / 540 / half.width, 1 / 540), ...lens }, blurred);
     this.glow.forEach((to, i) => {
       const from = i ? this.glow[i - 1] : half;
       if (from) this.smaller(from.texture, from, to, i === 0);

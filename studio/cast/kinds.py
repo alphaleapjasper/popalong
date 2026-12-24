@@ -290,6 +290,8 @@ def add_hair(b: Build, hex: str, style: str, hat: float | None = None) -> None:
     if low:
         h.cut(lambda p: p[:, 1] - low + 0.024 * np.clip(-p[:, 2] / 0.09, -0.4, 1), 0.006)
     crown = vec((0.012, 0.985, -0.035))
+    if style == "short":  # Cut above the eyebrows.
+        h.mow(lambda p: np.maximum(0.02 - p[:, 2], p[:, 1] - 0.965), 0.42, 0.03)
     if hat:
         h.cut(lambda p: hat - p[:, 1], 0.004)
         h.mow(lambda p: hat - 0.03 - p[:, 1], 0.35, 0.02)
