@@ -432,7 +432,7 @@ def volcano() -> Model:
     puff = m.clay(k=0.05, detail=80, tris=2600, joint=0.01)
     for i in range(16):
         t = i / 15
-        puff.ball(smoke, (0.04 * math.sin(i * 2.1) * (1 + t) + 0.07 * t, 0.66 + 0.32 * t, 0.03 * math.cos(i * 1.6)), 0.05 + 0.055 * math.sin(min(1, t * 1.3) * 2.2), Mat("#a49c98", rough=1, fuzz=1, stuff="vapour"))
+        puff.ball(smoke, (0.05 * math.sin(i * 2.1) * (0.6 + t) + 0.2 * t**1.6, 0.64 + 0.42 * t, 0.04 * math.cos(i * 1.6)), 0.03 + 0.062 * t**0.8, Mat("#%02x%02x%02x" % tuple(int(q + 62 * t) for q in (74, 68, 66)), rough=1, fuzz=1, stuff="vapour"))
     for i in range(100):  # A fountain of lava, breaking into drops.
         a, u = i * 2.4, g.random()
         out, up = 0.04 + 0.3 * u, 0.3 * g.uniform(0.5, 1.15)
