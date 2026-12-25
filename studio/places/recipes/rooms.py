@@ -38,6 +38,6 @@ def playroom(p):
 
 @place('feel-4')
 def bedroom(p):
-    room(p, (.24, .3, .44), 'wood_floor', (.2, .32, .7), rug=(.7, .74, 1.0), night=True); p.exposure, p.sun_power, p.sun_colour, p.night = 1.5, .5, '#8fb0ff', .8; p.photo_sun = .2
+    room(p, (.24, .3, .44), 'wood_floor', (.2, .32, .7), rug=(.7, .74, 1.0), night=True); p.exposure, p.sun_power, p.sun_colour, p.night = 2.7, .5, '#8fb0ff', .8; p.photo_sun, p.fill = .2, 1.6
     for thing, x, z, tall, turn in (('GothicBed_01', 4.6, -3.2, 3.2, -90), ('painted_wooden_nightstand', -4.6, -4.4, 1.3, 0), ('vintage_oil_lamp', -4.6, -4.4, .6, 0), ('wooden_bookshelf_worn', -7.2, -4.6, 3.0, 0), ('painted_wooden_chair_02', 7.8, -1.8, 1.6, -60), ('wicker_basket_01', -3.4, -4.2, .5, 0)): p.put(thing, x, z, tall=tall, turn=turn, alive_=False, sink=-1.3 if thing == 'vintage_oil_lamp' else 0)
     l = bpy.data.lights.new('bedside', 'POINT'); l.energy = 130; l.color = (1, .62, .28); l.shadow_soft_size = .16; o = bpy.data.objects.new('bedside', l); o.location = at(-4.5, 2.15, -4.0); bpy.context.scene.collection.objects.link(o)

@@ -101,6 +101,19 @@ export function photograph(picture: Texture, fades = false): ShaderMaterial {
   });
 }
 
+/** Catches the shadows that fall beside the book. In the evening they are longer than the ground that catches them, so they fade away. */
+function fadingShade(): ShadowMaterial {
+  const material = new ShadowMaterial({ color: new Color('#0a0d16'), opacity: SHADE, depthWrite: false });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vLying;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLying = position.xy;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vLying;')
+      .replace('opacity * ( 1.0 - getShadowMask() )', 'opacity * ( 1.0 - getShadowMask() ) * smoothstep(-4.3, -1.6, vLying.y) * smoothstep(8.8, 5.5, abs(vLying.x))');
+  };
+  material.customProgramCacheKey = () => 'fading-shade';
+  return material;
+}
+
 /** A real place all round the book. It was drawn beforehand, light and all, so showing it costs next to nothing. */
 export class Place {
   readonly root = new Group();
@@ -121,7 +134,7 @@ export class Place {
     this.view.frustumCulled = false;
     this.view.renderOrder = 1;
     // Everything else in the picture has its shadows already. Only whatever is alive still needs one.
-    const shade = new Mesh(new PlaneGeometry(18, 9), new ShadowMaterial({ color: new Color('#0a0d16'), opacity: SHADE, depthWrite: false }));
+    const shade = new Mesh(new PlaneGeometry(18, 9), fadingShade());
     shade.rotation.x = -Math.PI / 2;
     shade.position.set(0, 0.05, 0.6);
     shade.receiveShadow = true;
