@@ -903,6 +903,32 @@
   "night": 0,
   "print": "place"
  },
+ "hare-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -8.13,
+    3.45,
+    3.77
+   ],
+   "colour": "#ffeed3",
+   "power": 4.08
+  },
+  "sky": 1.011,
+  "night": 0,
+  "print": "place"
+ },
  "hare-4": {
   "pitch": 10,
   "far": 12.4,
