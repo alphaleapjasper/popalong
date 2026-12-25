@@ -15,8 +15,9 @@ interface Backstage {
 interface Spot { x: number; y: number; z: number }
 interface Film {
   isBusy: boolean;
+  beckon(id: string): void;
   targets(width: number, height: number): { id: string; bounds: { left: number; right: number; top: number; bottom: number } }[];
-  pip: { helmetIsOn: boolean; root: { position: Spot }; hands: Record<'L' | 'R', { hand: { getWorldPosition(into: unknown): Spot } }>; helmet: { position: { constructor: new () => unknown } } };
+  pip: { helmetIsOn: boolean; look: { goal: Spot }; root: { position: Spot }; hands: Record<'L' | 'R', { hand: { getWorldPosition(into: unknown): Spot } }>; helmet: { position: { constructor: new () => unknown } } };
   bot: { place: Spot };
   rocket: { height: number; clock: number };
 }
@@ -88,12 +89,18 @@ test.describe('a page that is made like a film', () => {
       seen.robot = await play('robot', () => (far = Math.max(far, Math.hypot(film.bot.place.x - from.x, film.bot.place.z - from.z))));
       seen.robotWent = far;
       seen.robotIsBack = Math.hypot(film.bot.place.x - from.x, film.bot.place.z - from.z);
-      seen.pip = await play('pip');
+      // She was just being shown where the rocket is. Now she minds her own business: she looks at her helmet, and not into the distance.
+      film.beckon('rocket');
+      let away = 0;
+      seen.pip = await play('pip', (seconds) => { if (seconds > 0.1) away = Math.max(away, Math.hypot(film.pip.look.goal.x, film.pip.look.goal.z)); });
+      seen.pipLookedAway = away;
       seen.helmetIsOn = film.pip.helmetIsOn;
       seen.pipAgain = await play('pip');
       let high = 0;
       let highest = 0;
       let fell = false;
+      // Nobody has to wait until they have finished pointing at it.
+      film.beckon('rocket');
       seen.rocket = await play('rocket', () => {
         const { height, clock } = film.rocket;
         // It only ever goes up. When it is out of sight, the next one stands on the pad.
@@ -111,6 +118,7 @@ test.describe('a page that is made like a film', () => {
       expect(seen[id], id).toBeLessThan(LONGEST);
     }
     expect(seen).toMatchObject({ helmetIsOn: true, rocketFell: false, nextRocket: true });
+    expect(seen.pipLookedAway).toBeLessThan(6);
     expect(seen.robotWent).toBeGreaterThan(1.5);
     expect(seen.robotIsBack).toBeLessThan(0.15);
     expect(seen.rocketWent).toBeGreaterThan(450);

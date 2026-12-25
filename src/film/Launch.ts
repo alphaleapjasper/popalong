@@ -26,6 +26,9 @@ const HAZE_COLOUR = new Color(0.42, 0.30, 0.31);
 /** What stays in view while nothing happens, in degrees above and below the horizon. */
 const REST = { top: 18.4, bottom: -20.2 };
 
+/** What somebody does only to be friendly, or to show the way. It never keeps a scene waiting. */
+const SMALL_TALK = ['look', 'wave', 'hello'];
+
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
 async function picture(url: string, soft = true): Promise<Texture> {
@@ -283,9 +286,11 @@ export class Launch implements Shot {
 
   tap(id: string): boolean {
     if (this.scripts.some((s) => s.id === id || s.id === 'rocket')) return false;
-    // Whoever was only saying hello stops doing so.
     const script = id === 'pip' ? this.pipDoes() : id === 'robot' ? this.botDoes() : id === 'rocket' ? this.lift() : null;
-    if (!script || (id === 'rocket' && (this.isBusy || this.rocket.clock >= 0))) return false;
+    if (!script || (id === 'rocket' && (this.scripts.some((s) => !SMALL_TALK.includes(s.id)) || this.rocket.clock >= 0))) return false;
+    // Whoever was only looking at something, or saying hello, stops doing so. Or it would go on underneath, and turn their heads away.
+    this.scripts = this.scripts.filter((s) => s.id !== 'look' && s.id !== 'wave');
+    if (this.pip.isActing) this.pip.stop();
     this.scripts.push({ id, script });
     return true;
   }
@@ -293,9 +298,9 @@ export class Launch implements Shot {
   beckon(id: string): void {
     if (this.isBusy) return;
     if (id === 'robot') this.scripts.push({ id: 'hello', script: this.bot.wave('L', 1.2) });
-    else if (id === 'pip') this.scripts.push({ id: 'hello', script: this.pip.act('wave', 1) });
+    else if (id === 'pip') this.scripts.push({ id: 'wave', script: this.pip.act('wave', 1) });
     // When it is the rocket's turn, they both look round at it.
-    else this.scripts.push({ id: 'hello', script: this.lookRound() });
+    else this.scripts.push({ id: 'look', script: this.lookRound() });
   }
 
   private *lookRound(): Script {

@@ -307,6 +307,13 @@ export class Pip {
     this.playing = null;
   }
 
+  /** Breaks off whatever she was doing, and lets her stand again. */
+  stop(): void {
+    this.playing?.fadeOut(0.3);
+    this.clips.get('idle')?.reset().fadeIn(0.3).play();
+    this.playing = null;
+  }
+
   get isActing(): boolean {
     return this.playing !== null;
   }
