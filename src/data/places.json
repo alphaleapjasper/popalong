@@ -1033,6 +1033,32 @@
   "night": 0,
   "print": "place"
  },
+ "sea-2": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    -3.2,
+    8.6,
+    2.4
+   ],
+   "colour": "#d8fbff",
+   "power": 2.95
+  },
+  "sky": 1.161,
+  "night": 0,
+  "print": "place"
+ },
  "seed-1": {
   "pitch": 10,
   "far": 12.4,
