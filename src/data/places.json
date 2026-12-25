@@ -331,6 +331,32 @@
   "night": 0,
   "print": "place"
  },
+ "dino-4": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    -5.58,
+    5.06,
+    -5.95
+   ],
+   "colour": "#fff5e1",
+   "power": 3.68
+  },
+  "sky": 0.911,
+  "night": 0,
+  "print": "place"
+ },
  "fire-1": {
   "pitch": 10,
   "far": 12.4,
