@@ -1,6 +1,8 @@
 """Tools for building real places at their true size, and for photographing them. Used by the shots next to it."""
+import json
 import math
 import os
+import struct
 from functools import cache
 from pathlib import Path
 
@@ -25,6 +27,14 @@ def start():
     s.cycles.caustics_reflective = s.cycles.caustics_refractive = False
     s.cycles.sample_clamp_indirect = 8
     s.render.use_persistent_data = True
+
+
+@cache
+def inside(name):
+    """The pictures inside a model that was fetched, in the order in which it names them."""
+    file = next((FOUND / name).glob('*.glb')); raw = file.read_bytes(); long = struct.unpack_from('<I', raw, 12)[0]; book = json.loads(raw[20:20 + long]); body = 20 + long + 8
+    views = [book['bufferViews'][i['bufferView']] for i in book['images']]
+    return [raw[body + v.get('byteOffset', 0):body + v.get('byteOffset', 0) + v['byteLength']] for v in views]
 
 
 def bring(name):

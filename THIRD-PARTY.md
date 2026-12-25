@@ -85,8 +85,12 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Lynx Helicopter](https://sketchfab.com/3d-models/9028fe1f38a74a789a023300e034efd3), scanned from a real one | artfletch |
 | [Tortoise](https://sketchfab.com/3d-models/031b140380654dedb3b18e7cdd8c190c) | dalez92 |
 | [Ladybird](https://sketchfab.com/3d-models/9b46e54611c543f3aeeacd2580994c34) | suttonj94 |
+| [Space suit](https://sketchfab.com/3d-models/bdc42075279746dab4c8b54784276a20), with badges of our own | IgorSholopov |
+| [SATURN V & LAUNCH COMPLEX](https://sketchfab.com/3d-models/61b48e7a6c384e17ae1681c50d8e67b6), the tower and the launch pad | adastra |
+| [Space Launch System (SLS)](https://sketchfab.com/3d-models/8f4714d8ea4f44f983efa8ae2a53e0de), painted and without its emblems | clarence365 |
+| [Wheeled Robot](https://sketchfab.com/3d-models/6701a4f2603a44bdbd9139967025858b) | milinam2002 |
 
-The people, the way they move (`src/data/motion.json`), the cow, the sheep, the deer, the pig, the duck and the small birds come from
+The people, the way they move (`src/data/motion.json` and `public/films`), the cow, the sheep, the deer, the pig, the duck and the small birds come from
 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), under the MIT licence:
 
 ```text
@@ -113,6 +117,10 @@ SOFTWARE.
 
 The Earth in the sky of the space book is [the photograph the crew of Apollo 17 took of
 it](https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg) in 1972. Pictures by NASA are in the public domain.
+
+The film response of the pages that are made like a film (`src/film/look.ts`) uses Benjamin Wrensch's
+[small fit of AgX](https://iolite-engine.com/blog_posts/minimal_agx_implementation), the way of developing pictures by Troy Sobotka.
+It is under the MIT licence, Copyright (c) 2024 Missing Deadlines (Benjamin Wrensch), with the same words as above.
 
 Everything else in the real places is from [Poly Haven](https://polyhaven.com), which gives its scans and photographs away without
 conditions (CC0): the skies, the trees, grass and flowers, the rocks and the ground, the walls and floors, and the furniture and

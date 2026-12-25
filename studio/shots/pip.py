@@ -3,6 +3,7 @@ Rocketbox. python3 studio/shots/pip.py <microsoft-rocketbox> <out.glb>
 
 The bones are set where the joints of the suit are, each turned the way it is in the recordings when her limbs point as they do in the
 suit. After that, a recorded turn means the same to her as it did to the person who made it."""
+import io
 import math
 import os
 import re
@@ -18,7 +19,7 @@ from mathutils.bvhtree import BVHTree
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from kit import FOUND, bring, link, mesh_of  # noqa: E402
+from kit import bring, inside, link, mesh_of  # noqa: E402
 
 BOX, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 WORK = OUT.parent / 'pip-maps'; WORK.mkdir(parents=True, exist_ok=True)
@@ -93,7 +94,7 @@ def badges():
 
 def suit_maps():
     """The colours of the suit, twice as fine as they came, with our own badges, and dirt where a suit gets dirty."""
-    from_ = lambda n: Image.open(FOUND.parent / 'suit' / f'Image_{n}.png').convert('RGB')
+    from_ = lambda n: Image.open(io.BytesIO(inside('a-suit')[n])).convert('RGB')
     c = from_(23).resize((2048, 2048), Image.LANCZOS); orm = from_(24); d = ImageDraw.Draw(c); cloth = (177, 177, 177)
     d.ellipse((2 * 377 - 54, 2 * 655 - 54, 2 * 377 + 54, 2 * 655 + 54), fill=cloth); d.ellipse((2 * 531 - 50, 2 * 652 - 50, 2 * 531 + 50, 2 * 652 + 50), fill=cloth)
     for q in ([(736, 740), (800, 697), (846, 744), (826, 770), (756, 784)], [(606, 670), (626, 670), (646, 736), (636, 740), (606, 706)]): d.polygon([(2 * x, 2 * y) for x, y in q], fill=cloth)
@@ -116,7 +117,7 @@ def part_maps():
         sheet = Image.new('RGB', (2048, 2048), ((128, 128, 128), (255, 160, 0), (128, 128, 255))[k])
         for x, y, size, maps in CELLS.values():
             if maps[k] is None: continue
-            i = Image.open(FOUND.parent / 'suit' / f'Image_{maps[k]}.png').convert('RGB').resize((size, size), Image.LANCZOS)
+            i = Image.open(io.BytesIO(inside('a-suit')[maps[k]])).convert('RGB').resize((size, size), Image.LANCZOS)
             if k == 0 and maps[0] == 12: i = Image.fromarray(np.clip(np.asarray(i).astype(np.float32) * 1.12, 0, 255).astype(np.uint8))
             sheet.paste(i, (x, y))
         sheet.save(WORK / f'parts-{what}.png')
@@ -160,7 +161,7 @@ def places(rig):
     """Where every bone starts in the suit, and which way it is turned there."""
     W = rig.matrix_world; at = {n: W @ bone_in(rig.data, n).head_local for n in KEPT}; was = {n: turn_of(W @ bone_in(rig.data, n).matrix_local) for n in KEPT}
     goal = {n: Vector(p) for n, p in JOINTS.items()}; goal |= {n.replace('L ', 'R ', 1): mirrored(p) for n, p in JOINTS.items() if n.startswith('L ')}
-    glove = np.load(FOUND.parent / 'glove.npy'); tip = Vector(glove[np.argsort(((glove - np.array(JOINTS['L Hand'])) ** 2).sum(1))[-120:]].mean(0))
+    tip = Vector((.6495, .0758, -.019))  # Where the fingers of its gloves end.
     turned = {}
     for n in KEPT:
         swing = Quaternion()

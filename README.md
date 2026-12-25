@@ -54,6 +54,7 @@ sites are public to everyone, and always on `https`, so offline reading works.
 - `src/scene` draws it all with Three.js. `Toy.ts` brings a model to life, `World.ts` grows a scene out of a page,
   `matter.ts` is the material everything is made of, `Fur.ts` grows coats and `Puffs.ts` clouds, `sky.ts` lights it all, and
   `Lens.ts` is the camera: depth of field, film and grain.
+- `src/film` has the pages that are made like a film.
 - `src/app` runs the bookcase, page turning and taps.
 - `studio` is where the models are sculpted, their surfaces are grown and the covers are photographed.
 - `tools` turns recordings into web files. `tools/dev` has screenshots and contact sheets.
@@ -154,6 +155,28 @@ python3 studio/places/make.py lion-1 --tall && python3 studio/places/develop.py 
 The recipes are in `studio/places/recipes`, one short function for every page. The very first place, the town square of the red bus,
 has scripts of its own: `studio/places/town.py` and `plates.py`. `studio/places/kit.py` has the skies, the ground, the
 grass, the water and everything else they are made of. The scans are fetched the first time they are needed.
+
+## Pages that are made like a film
+
+The first page of the space book is no longer a pop-up. It is a film set that the reader stands in: a launch site of its true size,
+an astronaut, a robot, and a rocket that is flown by its engines. The book opens, and the page opens into it (`src/film`).
+
+- What never changes was drawn once by a path tracer, all round the camera and with the full range of light. The camera can turn and
+  zoom but not walk, so it always fits exactly. The light of the engines was drawn separately, and is added as they burn.
+- Everything that is alive is drawn live, in the same light: `Pip.ts` keeps her feet on the ground and her hands on what she holds,
+  `Bot.ts` balances on one wheel, `Rocket.ts` flies by thrust and weight, `Smoke.ts` is lit from six sides, and puddles
+  show whoever is there. `Darkroom.ts` develops it all like film.
+- `Launch.ts` is the director: who does what, when, and what the camera makes of it. `Projector.ts` fades films in over the book.
+- `src/data/files.ts` says which pages have one. Without a graphics chip, a page is a pop-up as before.
+
+```bash
+export FOUND=studio/places/.found           # the models in THIRD-PARTY.md: a-suit, a-complex, a-sls and a-wheelbot, each with a model.glb
+python3 studio/shots/pip.py <microsoft-rocketbox> made/pip.glb      # and bot.py, rocket.py, smoke.py, sound.py
+python3 studio/shots/launch.py made/shot/plate 4104 2356 56 --plate # and --near, --pool, --fire, --high, --around
+python3 studio/shots/print.py made/shot public/films/space-1/full   # and .../small .5 for phones
+node studio/shots/pack.mjs made public/films/space-1 pip bot rocket
+node tools/dev/shot.mjs strip.png --tap=rocket --at=1,3,6,10,14     # pictures of a scene (needs `npm run dev -- --port 5199`)
+```
 
 ## Real animals and people
 
