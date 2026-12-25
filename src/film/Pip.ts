@@ -3,6 +3,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { all, curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import { aligned, faceAs, reach, turnBy } from './limbs';
+import { tame } from './look';
 
 const { PI, atan2, cos, max, min, sin } = Math;
 const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
@@ -88,7 +89,10 @@ export class Pip {
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false;
       if (o.morphTargetDictionary) { this.faces.push(o); o.morphTargetInfluences?.fill(0); }
-      o.material = this.finish(o.material as MeshStandardMaterial);
+      const material = this.finish(o.material as MeshStandardMaterial);
+      // The visor and the metal may flash. Cloth, skin and hair may not.
+      tame(material, material.name === 'parts' || material.name === 'ring' ? 14 : material.name === 'hair' || material.name === 'knot' ? 0.8 : 2.6);
+      o.material = material;
     });
     this.helmet = scene.getObjectByName('helmet') as Object3D;
     this.knot = scene.getObjectByName('knot') ?? null;

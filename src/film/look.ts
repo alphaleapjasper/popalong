@@ -1,3 +1,4 @@
+import type { Material } from 'three';
 /**
  * How light becomes a picture. studio/shots/lab.py does the same to whatever was drawn beforehand, so that nobody can tell what is
  * alive and what is not. Everything until the very last step is light, not colour.
@@ -29,3 +30,13 @@ export const HAZE = /* glsl */ `
   uniform float uHazeFar;
   vec3 hazed(vec3 light, float far) { return mix(light, uHaze, min(1.0 - exp(-far / uHazeFar), 0.93)); }
 `;
+
+/** Keeps the sun on a thin edge from being so bright that the edge breaks up into white dots. Chain it after anything else a material does to its shader. */
+export function tame(material: Material, most: number): void {
+  const before = material.onBeforeCompile.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.rgb *= min(1.0, ${most.toFixed(2)} / max(0.001, max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b))));`);
+  };
+  material.customProgramCacheKey = () => `${material.name}-${most}`;
+}

@@ -2,6 +2,7 @@ import { Bone, Color, Group, Mesh, Quaternion, Vector3, type MeshStandardMateria
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, still, type Spring } from '../core/spring';
+import { tame } from './look';
 
 const { PI, atan2, cos, hypot, sin, tan } = Math;
 const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
@@ -68,6 +69,7 @@ export class Bot {
         this.uniforms = shader.uniforms as { uLens: { value: number } };
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uLens;').replace('#include <emissivemap_fragment>', 'float green = smoothstep(0.05, 0.22, diffuseColor.g - max(diffuseColor.r, diffuseColor.b * 0.92));\ntotalEmissiveRadiance = vec3(0.10, 1.0, 0.72) * green * uLens * 5.0;');
       };
+      tame(material, 7);
       this.glow.push(material);
     });
     for (const s of SIDES) for (let i = 0; i < LINKS; i += 1) this.swing[s].push([still(0), still(0)]);
