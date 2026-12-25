@@ -767,9 +767,9 @@
     7.22
    ],
    "colour": "#cddbff",
-   "power": 1.96
+   "power": 3.3
   },
-  "sky": 1.011,
+  "sky": 1.7,
   "night": 1.0,
   "print": "place"
  },
@@ -793,9 +793,9 @@
     -1.35
    ],
    "colour": "#cddbff",
-   "power": 2.11
+   "power": 3.67
   },
-  "sky": 1.011,
+  "sky": 1.76,
   "night": 1.0,
   "print": "place"
  },
@@ -819,9 +819,9 @@
     -7.9
    ],
    "colour": "#cddbff",
-   "power": 2.27
+   "power": 4.87
   },
-  "sky": 1.011,
+  "sky": 2.167,
   "night": 1.0,
   "print": "place"
  },
@@ -845,9 +845,9 @@
     4.03
    ],
    "colour": "#cddbff",
-   "power": 2.27
+   "power": 3.95
   },
-  "sky": 1.011,
+  "sky": 1.76,
   "night": 1.0,
   "print": "place"
  },
