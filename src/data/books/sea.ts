@@ -37,9 +37,9 @@ export const seaBook: BookDef = {
       extras: ['pearl'],
       mood: MOODS.seaSurface,
       puppets: [
-        ...crowd({ art: 'whale', name: 'Whale', h: 1.95, move: 'swim', sound: 'whale', word: 'Whoosh!' }, [[0.02, 0.36]]),
-        { id: 'starfish', art: 'starfish', name: 'Starfish', x: -0.66, z: 0.8, h: 0.85, move: 'spin', sound: 'starfish', word: 'Twinkle!' },
-        { id: 'clam', art: 'clam', name: 'Clam', x: 0.66, z: 0.8, h: 0.85, move: 'grow', sound: 'clam', word: 'Pop!' },
+        ...crowd({ art: 'whale', name: 'Whale', h: 1.95, move: 'swim', sound: 'whale', word: 'Whoosh!' }, [[-0.04, 0.02]]),
+        { id: 'starfish', art: 'starfish', name: 'Starfish', x: -0.72, z: 0.86, h: 0.65, move: 'spin', sound: 'starfish', word: 'Twinkle!' },
+        { id: 'clam', art: 'clam', name: 'Clam', x: 0.76, z: 0.86, h: 0.58, move: 'grow', sound: 'clam', word: 'Pop!' },
       ],
     },
     {

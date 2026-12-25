@@ -133,7 +133,7 @@ def whale() -> Model:
         ("tail1", r"Head\.0(09|17|04|12|08)_"), ("tail1.tail2", r"Head\.0(16|06|14|10|18|19|20|21|22|23|24)_"),
     ]
     p = pelt(m, "whale", groups, Mat("#ffffff", rough=0.22, fuzz=0, stuff="skin"), pivots={"head": "Head_R", "torso": "Master", "armL": r"Head\.027", "armR": r"Head\.028", "tail1": r"Head\.009", "tail2": r"Head\.016"})
-    m.traits["quad"] = 1
+    m.traits["quad"] = m.traits["vast"] = 1
     pale = p.rgb.min(axis=1) > 0.4
     p.rgb = np.where(pale[:, None], p.rgb * 0.95, p.rgb * vec((0.9, 1.05, 1.22)) * (0.9 + 0.3 * noise(p.v, 5, 3))[:, None]).astype(F)
     p.bare(pale, Mat("#ffffff", rough=0.8, fuzz=0, stuff="plaster"))

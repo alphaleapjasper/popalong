@@ -16,7 +16,7 @@ def ocean(p, level=0.0, size=70, waves=1.0, wind=6.0, seed=1, deep=(.006, .03, .
 
 @place('sea-1')
 def surface(p):
-    p.sky('simons_town_rocks', look=0.56, ev=1.75, sun=2.8, colour=(1, .93, .8)); p.haze, p.mist, p.thick = [0.78, 0.86, 0.9], 70, 0.42
+    p.sky('simons_town_rocks', look=0.56, ev=1.75, sun=2.8, colour=(1, .93, .8)); p.fill = 2.4; p.haze, p.mist, p.thick = [0.78, 0.86, 0.9], 70, 0.42
     sea, water = ocean(p, waves=0.34, wind=7, seed=2); p.height = lambda x, z: 0; p.book(water, (.02, .1, .2))
     p.strew(['coast_rocks_01', 'coast_rocks_05'], 7, -15, 15, -20, -6, (1.0, 2.6), sink=0.35, alive_=False, clear=lambda x, z: abs(x) < 4)
 

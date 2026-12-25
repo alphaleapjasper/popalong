@@ -10,6 +10,8 @@ export interface ToyFacts {
   readonly triangles: number;
   /** A real animal on all fours, which is as long as it is. */
   readonly long?: boolean;
+  /** There is nothing bigger in the book, and it may take up most of the page. */
+  readonly vast?: boolean;
   readonly a: { readonly low: Triple; readonly high: Triple };
   readonly b: { readonly low: Triple; readonly high: Triple };
 }
@@ -28,6 +30,8 @@ export const hasModel = (name: string): boolean => name in FACTS;
 const WIDEST = 1.5;
 /** Real animals on all fours are long, tail and all, but none may take up more than half the open book. */
 const LONGEST = 3;
+/** Unless it is a whale. */
+const VAST = 4.3;
 
 export interface Fit {
   readonly scale: number;
@@ -42,13 +46,13 @@ export interface Fit {
 
 /** Works out how big to make a model so that it stands `height` tall. */
 export function fitToy(name: string, height: number): Fit {
-  const { a, b, yaw, long } = factsOf(name);
+  const { a, b, yaw, long, vast } = factsOf(name);
   // Moles and worms go below ground, which is where they should stay.
   const bottom = Math.max(0, a.low[1]);
   const [w, h, d] = [a.high[0] - a.low[0], a.high[1] - bottom, a.high[2] - a.low[2]];
   const turn = (yaw * Math.PI) / 180;
   const across = Math.abs(w * Math.cos(turn)) + Math.abs(d * Math.sin(turn));
-  const scale = Math.min(height / h, (long ? LONGEST : height * WIDEST) / across);
+  const scale = Math.min(height / h, (vast ? VAST : long ? LONGEST : height * WIDEST) / across);
   const tapped = (b.high[1] - bottom) / h;
   return { scale, foot: -bottom * scale, width: across * scale, height: h * scale, stretch: Math.max(1, tapped) };
 }

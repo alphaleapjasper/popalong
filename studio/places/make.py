@@ -34,7 +34,7 @@ def take(name):
         sc.view_layers[0].use_pass_z = True; f.media_type = 'MULTI_LAYER_IMAGE'; f.file_format = 'OPEN_EXR_MULTILAYER'; f.color_depth = '16'; stem = f'{out}/{kept}' if quick else f'{out}/place'
         r.filepath = stem; bpy.ops.render.render(write_still=True)
         f.media_type = 'IMAGE'; f.file_format = 'PNG'; f.color_mode = 'RGB'; f.color_depth = '8'; bpy.data.images['Render Result'].save_render(f'{stem}.png')
-    spec = {'pitch': PITCH, 'far': FAR, 'frame': FRAME, 'grid': GRID, 'book': [at_.wide, at_.deep], 'sun': {'at': [round(v, 2) for v in at_.lamp], 'colour': at_.sun_colour, 'power': round(1.27 * (at_.sun_power + at_.photo_sun) * 2 ** (at_.exposure - 0.95) * 0.5, 2)}, 'sky': round(0.85 * 2 ** (at_.exposure - 0.95), 3), 'night': at_.night, 'print': 'place', 'haze': at_.haze, 'mist': at_.mist, 'thick': at_.thick, 'clear_to': at_.clear_to}
+    spec = {'pitch': PITCH, 'far': FAR, 'frame': FRAME, 'grid': GRID, 'book': [at_.wide, at_.deep], 'sun': {'at': [round(v, 2) for v in at_.lamp], 'colour': at_.sun_colour, 'power': round(1.27 * (at_.sun_power + at_.photo_sun) * 2 ** (at_.exposure - 0.95) * 0.5, 2)}, 'sky': round(0.85 * 2 ** (at_.exposure - 0.95) * at_.fill, 3), 'night': at_.night, 'print': 'place', 'haze': at_.haze, 'mist': at_.mist, 'thick': at_.thick, 'clear_to': at_.clear_to}
     json.dump({'name': kept, 'top': at_.top, **spec}, open(f'{out}/{kept if quick else "place"}.json', 'w'))
     print(name, 'took', round(time.time() - t0), 's', flush=True)
 
