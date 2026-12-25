@@ -130,12 +130,13 @@ export const bus: readonly PageActs[] = [
       const { home } = me;
       const wake = every(0.16, () => c.throw('drop', me.at(0.05, -0.4), { colours: ['#d8f6ff', '#8fe0ff'], count: 3, way: new Vector3(0, 0.9, 0), stray: 0.5, life: 0.5 }));
       yield* during(me.tour([above(home, 0, 0.75, 0.1), above(home, 0, 0.35, 0.22), above(home, 0, -0.9, 0.18), above(home, 0, -1.2, 0), above(home, 0, -0.5, -0.1), home], { gait: 'glide', speed: 1.35 }, (t) => {
-        me.part.roll = sin(t * PI * 9) * 0.15;
-        me.part.offset.y += Math.max(0, sin(t * PI * 9)) * 0.09;
+        // The faster it goes, the more it feels the waves.
+        me.part.pitch = sin(t * PI * 7) * 0.045 * sin(t * PI);
+        me.part.offset.y += sin(t * PI * 7 - 0.8) * 0.018 * sin(t * PI);
       }), wake);
-      me.part.roll = 0;
+      me.part.pitch = 0;
       c.splash(me.at(0, 0.3), 0.7);
-      yield* all(me.front(0.3), me.bounce(1, 0.2));
+      yield* me.front(0.8);
     }),
     // Look, one wheel!
     bear: solo(function* (c, me) {
@@ -251,14 +252,12 @@ export const bus: readonly PageActs[] = [
       const up = above(home, c.sky * 0.3, -0.4, 0.2);
       yield* during(over(2.2, (t) => {
         me.put(new Vector3().lerpVectors(home, up, t));
-        me.part.offset.x += sin(t * PI * 3) * 0.14;
-        me.part.roll = sin(t * PI * 3) * 0.08;
+        me.part.offset.x += sin(t * PI * 1.5) * 0.12 * t;
       }), every(0.1, () => c.throw('star', me.at(0.35), { colours: ['#ffe05a', '#ff9a3c'], way: new Vector3(0, 0.9, 0), stray: 0.15, size: 0.7, life: 0.4 })), me.twirl(1, 2.2));
       me.pose('a');
       yield* over(3, (t) => {
         me.put(new Vector3().lerpVectors(up, home, t));
-        me.part.offset.x += sin(t * PI * 4) * 0.2 * (1 - t);
-        me.part.roll = sin(t * PI * 4) * -0.1 * (1 - t);
+        me.part.offset.x += -sin(t * PI * 1.5 + PI / 2) * 0.12 * (1 - t);
       });
     }),
     bus: act(['bunny'], function* (c, me) {

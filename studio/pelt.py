@@ -43,6 +43,8 @@ class Pelt:
     stuff: list[str] = field(default_factory=list)
     #: Which bone each of its own bones hangs from, or -1.
     above: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=int))
+    #: How each of its own bones has been turned since its skin was taken.
+    spun: np.ndarray | None = None
     #: Which way the head is turned: its own left, up and forwards.
     face: np.ndarray = field(default_factory=lambda: np.eye(3, dtype=F))
 
@@ -143,6 +145,7 @@ class Pelt:
 
         for i in range(n):
             solve(i)
+        self.spun = done_r if self.spun is None else done_r @ self.spun
         r, t = np.einsum("vb,bij->vij", self.weight, done_r), self.weight @ done_t
         self.v = (np.einsum("vij,vj->vi", r, self.v) + t).astype(F)
         self.n = unit(np.einsum("vij,vj->vi", r, self.n)).astype(F)

@@ -1,36 +1,32 @@
 """Real animals: bodies modelled or scanned from life by other people (see studio/beasts.py), with coats grown in the studio."""
 from __future__ import annotations
 
+import math
 import re
 
+import frames
 from fable import _below, _grey_mouse, _hare
 from found import CHROME, PANE, RUBBER, gloss
 from kinds import *  # noqa: F403
-from pelt import Pelt, look, noise, pelt, smooth
+from pelt import FOUND, Pelt, look, noise, pelt, smooth
+from stance import fitting, hold
 from workshop import toy
 
 CLEAR = Mat("#ffffff", rough=0.4, fuzz=0, stuff="leather")
 
 # --- dogs, and their relations -------------------------------------------------------------------
 
-DOG_BONES = [
-    ("body", ""), ("torso", "COG|pelvis|spine|chest|corrective|breathe|root"), ("neck", "neck_"), ("neck.head", "head_jnt|nose|nostril|eye|brow|_lid|squint|upperlip|mouth_corner|whisker"),
-    ("head.jaw", "jaw|tongue|lower_lip"), ("head.earL", "L_ear"), ("head.earR", "R_ear"),
-    ("armL", "L_clavicle|L_shoulder"), ("armL.elbowL", "L_elbow|L_wrist|L_hand|LF_"), ("armR", "R_clavicle|R_shoulder"), ("armR.elbowR", "R_elbow|R_wrist|R_hand|RF_"),
-    ("legL", "L_hip|l_leg"), ("legL.kneeL", "L_knee|L_ankle|L_foot|LB_"), ("legR", "R_hip|r_leg"), ("legR.kneeR", "R_knee|R_ankle|R_foot|RB_"),
-    ("tail1", "tail_[123]_"), ("tail1.tail2", "tail_"),
-]
-DOG_PIVOTS = {"armL": "L_shoulder", "armR": "R_shoulder", "torso": "spine_1", "legL": "L_hip", "legR": "R_hip"}
 HEAD, FEET, SHINS = "head_jnt|jaw|nose|nostril|eye|brow|_lid|squint|lip|mouth|tongue|ear|whisker", "hand|foot|toes|pinkie|ring|_mid_|index", "elbow|wrist|knee|ankle"
 
 
 class Dog:
     """One of the family: its body, and the places on it that a coat is painted by."""
 
-    def __init__(self, name: str, found: str, yaw: float, hair: Mat) -> None:
+    def __init__(self, name: str, stance: str, yaw: float, hair: Mat) -> None:
         self.m = Model(name, yaw=yaw)
-        self.p = p = pelt(self.m, found, DOG_BONES, hair, pivots=DOG_PIVOTS)
-        self.m.traits["quad"] = 1
+        self.p = p = pelt(self.m, "dog-stand", frames.DOG.groups, hair, scale=fitting(stance, "dog-stand"), pivots=frames.DOG.pivots)
+        self.m.traits |= {"quad": 1, "habit": "wolf" if name == "wolf" else "fox" if name.startswith("fox") else "dog"}
+        hold(self.m, stance, "dog-stand")
         self.old = p.rgb.copy()
         self.q = p.turned("head_jnt", on="nose|nostril")
         self.face = p.pull(HEAD)
@@ -74,9 +70,9 @@ class Dog:
         return m
 
 
-def _fox(name: str, found: str, looks: tuple[str, str], yaw: float) -> Dog:
+def _fox(name: str, stance: str, looks: tuple[str, str], yaw: float) -> Dog:
     """A red fox: a finer, narrower dog with big ears, black stockings and a brush."""
-    d = Dog(name, found, yaw, coat("#a8521e", 0.03))
+    d = Dog(name, stance, yaw, coat("#a8521e", 0.03))
     p, q = d.p, d.q
     body = p.pull("COG|pelvis|spine|chest|corrective|breathe|root|neck_|clavicle|shoulder|hip")
     p.shape(body, p.at("spine_1"), (0.76, 1, 1))
@@ -234,22 +230,14 @@ def dog() -> Model:
 
 # --- cats ----------------------------------------------------------------------------------------
 
-LION_BONES = [
-    ("body", ""), ("torso", "Coluna|root"), ("neck", "Pescoco1|Pescoco2"), ("neck.head", "Pescoco3|Cabeca"), ("head.jaw", "Maxilar"), ("head.earL", r"Orelha\.L"), ("head.earR", r"Orelha\.R"),
-    ("armL", r"(Clavicula|Braco)\.L"), ("armL.elbowL", r"(Antebraco|Mao\d)\.L"), ("armR", r"(Clavicula|Braco)\.R"), ("armR.elbowR", r"(Antebraco|Mao\d)\.R"),
-    ("legL", r"Femur\.L"), ("legL.kneeL", r"(Canela|Metatarso|Pe)\.L"), ("legR", r"Femur\.R"), ("legR.kneeR", r"(Canela|Metatarso|Pe)\.R"),
-    ("tail1", "Rabo[1-4](_|$)"), ("tail1.tail2", "Rabo"),
-]
-LION_PIVOTS = {"armL": r"Braco\.L", "armR": r"Braco\.R", "torso": "Coluna2", "head": "Pescoco3"}
-
-
 class Cat:
     """A lioness, made into one of her cousins."""
 
-    def __init__(self, name: str, found: str, yaw: float, hair: Mat) -> None:
+    def __init__(self, name: str, found: str, stance: str, yaw: float, hair: Mat) -> None:
         self.m = Model(name, yaw=yaw)
-        self.p = p = pelt(self.m, found, LION_BONES, hair, pivots=LION_PIVOTS)
-        self.m.traits["quad"] = 1
+        self.p = p = pelt(self.m, found, frames.LION.groups, hair, scale=fitting(stance, found), pivots=frames.LION.pivots)
+        self.m.traits |= {"quad": 1, "habit": {"tiger-angry": "lion", "raccoon": "raccoon"}.get(name, "cat")}
+        hold(self.m, stance, found)
         self.old = p.rgb.copy()
         self.whisker = (np.abs(p.rgb * 255 - vec((211, 205, 200))) < 1.5).all(axis=1)
         self.face, self.ear = p.pull("Cabeca|Maxilar|Orelha"), p.pull("Orelha")
@@ -302,7 +290,7 @@ class Cat:
 
 def _house_cat(name: str, back: str, dark: str, pale: str, looks: tuple[str, str], *, iris: str, yaw: float, young: float = 1.0) -> Cat:
     """A cat is a small lioness with a round face, great big eyes and tall ears."""
-    d = Cat(name, "cat-sit", yaw, coat(back, 0.026))
+    d = Cat(name, "cat-stand", "cat-sit", yaw, coat(back, 0.026))
     p, q = d.p, d.q
     centre = (p.eyes[0, :3] + p.eyes[1, :3]) / 2
     muzzle = smooth(q[:, 2], 0.05, 1.0) * d.face * (1 - d.ear)
@@ -372,7 +360,7 @@ def raccoon() -> Model:
 
 @toy
 def tiger_angry() -> Model:
-    d = Cat("tiger-angry", "tiger-stand", 46, coat("#b8661c", 0.014))
+    d = Cat("tiger-angry", "tiger", "tiger-stand", 46, coat("#b8661c", 0.014))
     p, q = d.p, d.q
     p.rgb = np.tile(np.array(Mat("#b8661e").rgb, dtype=F), (len(p.v), 1)) * (0.94 + 0.24 * d.grain)[:, None]
     p.tint(smooth(d.under, 0.05, 0.6) + 0.7 * smooth(np.abs(p.n[:, 0]) * -1 + 0.4, 0, 0.4) * d.shins, "#efe8da")
@@ -389,13 +377,13 @@ def tiger_angry() -> Model:
 
 # --- birds ---------------------------------------------------------------------------------------
 
-BIRD_BONES = [("body", ""), ("torso", "hips"), ("neck", "neck"), ("neck.head", "head"), ("wingL", "wingL"), ("wingR", "wingR"), ("legL", "legL"), ("legR", "legR"), ("tail1", "tail")]
-
-
 def _bird(name: str, found: str, yaw: float, down: Mat, *, scale: float = 1.0) -> tuple[Model, Pelt]:
     """Its feathers are the ones it had. They lie close, with a little down between them."""
     m = Model(name, yaw=yaw)
-    return m, pelt(m, found, BIRD_BONES, down, scale=scale)
+    frame = {"penguin": frames.PENGUIN, "flamingo": frames.FLAMINGO}.get(found, frames.OWL if found == "owl" else frames.BIRD)
+    if found != "owl":  # Which only ever sits, or flies.
+        m.traits["habit"] = found
+    return m, pelt(m, found, frame.groups, down, scale=scale, pivots=frame.pivots)
 
 
 @toy
@@ -418,6 +406,15 @@ def hen() -> Model:
 def penguin_sad() -> Model:
     """A black-footed penguin, scanned from a real one."""
     m, p = _bird("penguin-sad", "penguin", -14, plume("#1c1a20", 0.007))
+    # Only the flippers go with the flippers, and not half its belly.
+    for side, a, b in (("L", (0.15, 0.56, 0.07), (0.245, 0.29, 0.24)), ("R", (-0.14, 0.53, -0.01), (-0.24, 0.2, 0.01))):
+        a_, b_ = vec(a), vec(b)
+        t = np.clip((p.v - a_) @ (b_ - a_) / ((b_ - a_) @ (b_ - a_)), 0, 1)
+        far = np.linalg.norm(p.v - a_ - t[:, None] * (b_ - a_), axis=1)
+        i, trunk = p.names.index(f"wing{side}"), p.names.index("hips")
+        lost = p.weight[:, i] * smooth(far, 0.045, 0.072)
+        p.weight[:, i] -= lost
+        p.weight[:, trunk] += lost
     p.grade((0.98, 0.96, 0.92), 1.12)
     beak_ = (p.v[:, 0] < -0.115) & (p.v[:, 1] > 0.8)
     p.bare(beak_, Mat("#ffffff", rough=0.34, fuzz=0)).bare(p.v[:, 1] < 0.045, Mat("#ffffff", rough=0.5, fuzz=0, stuff="scales"))
@@ -452,6 +449,12 @@ def owl() -> Model:
 def crow() -> Model:
     """An American crow, scanned from a real one."""
     m, p = _bird("crow", "crow", 42, plume("#16161c", 0.01))
+    # What was left of the branch it was sitting on, a little way below its feet.
+    twig = (p.v[:, 1] < 0.11) & (p.v[:, 2] > 0.12)
+    p.f = p.f[~twig[p.f].any(axis=1)]
+    p.shift((0, -0.115, 0))
+    for own, _ in p.groups:
+        m.bones[own].at = m.bones[own].at + vec((0, -0.115, 0))
     p.grade((0.72, 0.72, 0.82), 1.1)
     leg_ = p.pull("leg") > 0.5
     p.bare(leg_, Mat("#ffffff", rough=0.45, fuzz=0, stuff="scales"))
@@ -462,6 +465,13 @@ def crow() -> Model:
     middle = tip + (top - tip) * 0.62 + vec((0, 0, -0.02))
     spots = [p.v[np.argmin(np.linalg.norm(p.v - (middle + vec((s * 0.2, 0.02, 0.0))), axis=1))] for s in (1, -1)]
     look(m, p, iris="#0c0a0a", white="#0c0a0a", pupil=60, ring=70, lid=hide("#1c1a1e", 0.6), at=[(*q, 0.027) for q in spots], ways=[(1, 0.1, 0.35), (-1, 0.1, 0.35)], looks=("open", "wide"), deep=0.2)
+    # Its toes were lost in the scan: three forwards and one back, each with a claw.
+    horn_ = Mat("#1c1a1e", rough=0.5, fuzz=0, stuff="scales")
+    for t in "LR":
+        at = p.at(f"leg{t}4") * vec((1, 0, 1)) + vec((0, 0.022, 0))
+        for turn_, long in ((-28, 0.2), (0, 0.25), (28, 0.2), (180, 0.17)):
+            way = vec((math.sin(math.radians(turn_)), 0, math.cos(math.radians(turn_))))
+            m.solid(f"toe{t}", horn_, rod([at + vec((0, 0.02, 0)), at + way * long * 0.5 + vec((0, 0.006, 0)), at + way * long * 0.86, at + way * long + vec((0, -0.016, 0))], [0.02, 0.017, 0.013, 0.003], 7, 10))
     m.pose("a", neck=(-22, 0, 0), head=(-26, 0, 0))
     m.pose("b", neck=(-34, 0, 0), head=(-34, 0, 6), wingL=(0, 0, 34), wingR=(0, 0, -34))
     return m
@@ -525,7 +535,7 @@ def rooster() -> Model:
 @toy
 def rabbit() -> Model:
     m, _ = _hare("rabbit", "hare-nap", ("open", "shut"), 36, back_="#84766a", dark="#443c36", side_="#9c8874", pale="#e4dccc", iris="#3c2414", tame=True)
-    m.pose("b", torso=dict(s=(1.03, 1.03, 1.0)), head=(5, 0, 5))
+    m.pose("b", ribs=dict(s=(1.03, 1.03, 1.0)), head=(5, 0, 5))
     return m
 
 
@@ -541,7 +551,7 @@ def bunny_scared() -> Model:
 def mouse() -> Model:
     """The field mouse of the night wood."""
     m, _ = _grey_mouse("mouse", "mouse-beg", ("open", "shut"), 34)
-    m.pose("b", head=(14, 0, 4), torso=dict(s=(1.03, 0.98, 1.03)))
+    m.pose("b", head=(14, 0, 4), ribs=dict(s=(1.03, 0.98, 1.03)))
     return m
 
 
@@ -549,12 +559,11 @@ def mouse() -> Model:
 def horse() -> Model:
     """A bay mare, after the horse by Amitesh Nandan."""
     m = Model("horse", yaw=52)
-    groups = [("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("legFL", "armL$"), ("legFL.kneeFL", "armL"), ("legFR", "armR$"), ("legFR.kneeFR", "armR"), ("legBL", "legL2?$"), ("legBL.kneeBL", "legL"), ("legBR", "legR2?$"), ("legBR.kneeBR", "legR"), ("tail1", "tail$"), ("tail1.tail2", "tail")]
-    p = pelt(m, "horse", groups, coat("#7c4a28", 0.007))
-    m.traits["quad"] = 1
+    p = pelt(m, "horse", frames.HORSE.groups, coat("#7c4a28", 0.007), pivots=frames.HORSE.pivots)
+    m.traits |= {"quad": 1, "habit": "horse"}
     light = np.clip((p.rgb @ vec((0.4, 0.4, 0.2))) / 0.55, 0.5, 1.25)[:, None]
     p.rgb = np.array(Mat("#80451f").rgb, dtype=F) * light * (0.96 + 0.16 * noise(p.v, 9, 3))[:, None]
-    legs = p.pull("arm|leg")
+    legs = p.pull("arm|leg|blade")
     p.tint(legs * smooth(-p.v[:, 1], -0.36, -0.22), "#17110e", 0.94)
     head_ = p.pull("head")
     p.tint(head_ * smooth(-(p.v[:, 1] - 0.79 + 0.4 * (0.56 - p.v[:, 2])), -0.02, 0.05), "#2c1c14", 0.8)
@@ -619,17 +628,63 @@ def turtle() -> Model:
     look(m, p, iris="#1c1410", white="#1c1410", pupil=50, ring=80, lid=hide("#4c4030", 0.5), at=[(*q, 0.017) for q in spots], ways=[(1, 0.15, 0.4), (-1, 0.15, 0.4)], looks=("open", "soft"))
     m.pose("b", neck=(-8, 0, 0), head=(-6, 0, 6), armL=(0, 0, 34), armR=(0, 0, -34), body=(-8, 0, 0))
     m.traits["quad"] = 1
-    m.traits["swims"] = 1
+    m.traits |= {"swims": 1, "strokes": "turtle"}
     return m
+
+
+#: Its legs, from front to back: where hip, knee and tip are to the left and towards the nose, measured on the scan.
+CRAB_LEGS = {
+    "0L": ((0.46, -0.12), (0.83, 0.06), (0.79, 0.29)), "1L": ((0.36, -0.29), (0.93, -0.2), (0.69, -0.35)), "2L": ((0.3, -0.39), (0.83, -0.46), (0.53, -0.8)), "3L": ((0.22, -0.45), (0.62, -0.4), (0.43, -0.92)),
+    "0R": ((-0.5, -0.12), (-0.98, 0.03), (-1.07, 0.19)), "1R": ((-0.4, -0.29), (-1.13, -0.24), (-1.04, -0.36)), "2R": ((-0.34, -0.38), (-0.88, -0.42), (-0.65, -0.86)), "3R": ((-0.26, -0.44), (-0.69, -0.57), (-0.26, -0.95)),
+}
+
+
+def _crab_legs() -> dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]]:
+    """The eight legs of the crab: which points are theirs, how far along each one is (1 at the knee, 2 at the tip), and where hip, knee and tip are."""
+    with np.load(FOUND / "crab.npz") as box:
+        v = box["v"].astype(float)
+    out = ((v[:, 0] / 0.47) ** 2 + ((v[:, 2] + 0.12) / 0.33) ** 2 > 1) & (v[:, 2] < 0.34) & ~((v[:, 2] > 0.02) & (np.abs(v[:, 0]) < 0.72)) & ~((v[:, 1] > 0.62) & (v[:, 2] > 0.02))
+    ends, far, along = {}, [], []
+    for name, line in CRAB_LEGS.items():
+        joints = []
+        for k, (x, z) in enumerate(line):  # As high as the leg is there. A tip is as low as it goes.
+            near = np.hypot(v[:, 0] - x, v[:, 2] - z) < 0.075
+            joints.append(np.array([x, v[near][:, 1].min() if k == 2 else np.median(v[near][:, 1]), z]))
+        ends[name] = joints
+        hip, knee, tip = joints
+        a, b = knee - hip, tip - knee
+        s1, s2 = np.clip((v - hip) @ a / (a @ a), 0, 1), np.clip((v - knee) @ b / (b @ b), 0, 1)
+        d1, d2 = np.linalg.norm(v - hip - s1[:, None] * a, axis=1), np.linalg.norm(v - knee - s2[:, None] * b, axis=1)
+        far.append(np.minimum(d1, d2))
+        along.append(np.where(d1 < d2, s1, 1 + s2))
+    whose = np.argmin(far, axis=0)
+    return {name: (np.flatnonzero(out & (whose == i) & (far[i] < (0.13 if name[0] == "0" else 0.18))), along[i][out & (whose == i) & (far[i] < (0.13 if name[0] == "0" else 0.18))], *ends[name]) for i, name in enumerate(CRAB_LEGS)}
 
 
 @toy
 def crab() -> Model:
     """After the scan of a real one shared by nebulousflynn. The eyes on stalks are new."""
     m = Model("crab", yaw=14)
-    p = pelt(m, "crab", [("body", ""), ("torso", "shell"), ("head", "face"), ("armL", "left"), ("armR", "right")], Mat("#ffffff", rough=0.34, fuzz=0, stuff="leather"), scale=0.62, bones={"shell": (0, 0.42, 0), "face": (0, 0.46, 0.1), "left": (0.24, 0.44, 0.1), "right": (-0.24, 0.44, 0.1)})
-    claws_ = p.v[:, 2] > 0.13
+    legs = _crab_legs()
+    groups = [("body", ""), ("torso", "shell"), ("head", "face"), ("armL", "left"), ("armR", "right")]
+    stiff = {"shell": (0, 0.42, 0), "face": (0, 0.46, 0.1), "left": (0.24, 0.44, 0.1), "right": (-0.24, 0.44, 0.1)}
+    for name, (_, _, hip, knee, _) in legs.items():
+        groups += [(f"walk{name}", f"upper{name}"), (f"walk{name}.shin{name}", f"lower{name}")]
+        stiff |= {f"upper{name}": tuple(hip), f"lower{name}": tuple(knee)}
+    p = pelt(m, "crab", groups, Mat("#ffffff", rough=0.34, fuzz=0, stuff="leather"), scale=0.62, bones=stiff)
+    for name, (mine, along, _, _, tip) in legs.items():
+        i, j = p.names.index(f"upper{name}"), p.names.index(f"lower{name}")
+        low, root_ = smooth(along, 0.9, 1.1), smooth(-along, -0.12, 0.0)
+        p.weight[mine] = 0
+        p.weight[mine, 0], p.weight[mine, i], p.weight[mine, j] = root_, (1 - low) * (1 - root_), low
+        m.traits.setdefault("scuttles", {})[name] = [round(float(q) * 0.62, 4) for q in tip]  # type: ignore[attr-defined]
+    walks = np.zeros(len(p.v), dtype=int)
+    for i, (mine, along, *_) in enumerate(legs.values()):
+        walks[mine] = np.where(along > 0.3, i + 1, 0)
+    claws_ = (p.v[:, 2] > 0.13) & (walks == 0)
     p.belong("left", claws_ & (p.v[:, 0] > 0.0)).belong("right", claws_ & (p.v[:, 0] <= 0.0))
+    # In the scan the legs had grown together with whatever they touched.
+    p.f = p.f[(walks[p.f] == walks[p.f][:, :1]).all(axis=1) | ((walks[p.f].min(axis=1) == 0) & (np.ptp(p.v[p.f], axis=1).max(axis=1) < 0.03) & ~claws_[p.f].any(axis=1))]
     p.grade((1.02, 0.62, 0.42), 1.25)
     p.tint(smooth(p.n[:, 1], 0.2, 0.9) * (np.abs(p.v[:, 0]) < 0.32) * ~claws_, "#8c2c18", 0.6)
     for s, t in LR:  # Eyes on stalks.
@@ -661,18 +716,12 @@ def seahorse() -> Model:
     p.tint(green * 1.0, "#b8843c")
     p.grade((1.12, 0.8, 0.44), 1.2)
     p.tint(smooth(noise(p.v, 16, 3), 0.05, 0.35), "#c05c1c", 0.5)
-    m.traits["swims"] = 1
+    m.traits |= {"swims": 1, "strokes": "seahorse"}
     m.pose("b", head=(0, 0, 10), tail1=(0, 0, -18))
     return m
 
 
 # --- dinosaurs -----------------------------------------------------------------------------------
-
-DINO_BONES = [
-    ("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("head.jaw", "jaw"), ("armL", "armL"), ("armR", "armR"),
-    ("legL", "legL$"), ("legL.kneeL", "legL"), ("legR", "legR$"), ("legR.kneeR", "legR"), ("tail1", "tail2?$"), ("tail1.tail2", "tail"),
-]
-
 
 def _on_skin(p: Pelt, x: float, y: float, z: float, r: float) -> list[tuple[float, float, float, float]]:
     """A pair of eyes, put on the skin nearest to where they should be."""
@@ -683,8 +732,8 @@ def _on_skin(p: Pelt, x: float, y: float, z: float, r: float) -> list[tuple[floa
 def trex() -> Model:
     """After the Tyrannosaurus by PAndras."""
     m = Model("trex", yaw=48)
-    p = pelt(m, "trex", DINO_BONES, Mat("#ffffff", rough=0.56, fuzz=0, stuff="scales"))
-    m.traits["quad"] = 1
+    p = pelt(m, "trex", frames.REX.groups, Mat("#ffffff", rough=0.56, fuzz=0, stuff="scales"), pivots=frames.REX.pivots)
+    m.traits |= {"quad": 1, "habit": "rex"}
     p.grade((1.5, 1.4, 1.2), 1.06)
     p.tint(smooth(p.n[:, 1], 0.1, 0.8) * smooth(noise(p.v * vec((1, 0.5, 1)), 6, 4), -0.02, 0.25) * (1 - p.pull("jaw")), "#3c3020", 0.62)
     bony = (p.rgb.min(axis=1) > 0.62) & (p.pull("head|jaw") > 0.5)
@@ -700,8 +749,8 @@ def trex() -> Model:
 def baby_rex() -> Model:
     """A chick of a tyrannosaur, in its first down: a large head, large eyes and a short tail."""
     m = Model("baby-rex", yaw=40)
-    p = pelt(m, "trex", DINO_BONES, coat("#8c7448", 0.05))
-    m.traits["quad"] = 1
+    p = pelt(m, "trex", frames.REX.groups, coat("#8c7448", 0.05), pivots=frames.REX.pivots)
+    m.traits |= {"quad": 1, "habit": "rex"}
     p.grade((1.5, 1.4, 1.2), 1.06)
     p.tint(smooth(p.n[:, 1], 0.1, 0.8) * smooth(noise(p.v * vec((1, 0.5, 1)), 6, 4), -0.02, 0.25) * (1 - p.pull("jaw")), "#3c3020", 0.62)
     bony = (p.rgb.min(axis=1) > 0.62) & (p.pull("head|jaw") > 0.5)
@@ -737,9 +786,8 @@ def baby_rex() -> Model:
 def stegosaurus() -> Model:
     """After the Stegosaurus by PAndras."""
     m = Model("stegosaurus", yaw=54)
-    groups = [("legFL", "armL$"), ("legFL.kneeFL", "armL"), ("legFR", "armR$"), ("legFR.kneeFR", "armR"), ("legBL", "legL$"), ("legBL.kneeBL", "legL"), ("legBR", "legR$"), ("legBR.kneeBR", "legR")]
-    p = pelt(m, "stegosaurus", [g for g in DINO_BONES if g[0].split(".")[-1] not in ("armL", "armR", "legL", "legR", "kneeL", "kneeR", "jaw")] + groups, Mat("#ffffff", rough=0.6, fuzz=0, stuff="scales"))
-    m.traits["quad"] = 1
+    p = pelt(m, "stegosaurus", frames.PILLARS.groups, Mat("#ffffff", rough=0.6, fuzz=0, stuff="scales"), pivots=frames.PILLARS.pivots)
+    m.traits |= {"quad": 1, "habit": "dinosaur"}
     plate = smooth(p.rgb[:, 0] - p.rgb[:, 1], 0.02, 0.09) * (p.v[:, 1] > 0.5)
     first = p.rgb.copy()
     light = np.clip((first @ vec((0.35, 0.4, 0.25))) / 0.2, 0.55, 1.5)[:, None]
@@ -754,7 +802,7 @@ def stegosaurus() -> Model:
 
 # --- more of the farm and the wood ---------------------------------------------------------------
 
-FOUR_BONES = [("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("legFL", "armL$"), ("legFL.kneeFL", "armL"), ("legFR", "armR$"), ("legFR.kneeFR", "armR"), ("legBL", "legL$"), ("legBL.kneeBL", "legL"), ("legBR", "legR$"), ("legBR.kneeBR", "legR"), ("tail1", "tail")]
+
 
 
 BEAR_BONES = [("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("head.jaw", "jaw"), ("armL", "armL$"), ("armL.elbowL", "armL"), ("armR", "armR$"), ("armR.elbowR", "armR"), ("legL", "legL$"), ("legL.kneeL", "legL"), ("legR", "legR$"), ("legR.kneeR", "legR")]
@@ -956,6 +1004,7 @@ def balloon() -> Model:
     m.only("b", fire_)
     m.pose("b", torso=dict(s=(1.03, 1.03, 1.03)))
     m.traits["floats"] = 1
+    m.traits["craft"] = "bag"
     return m
 
 
@@ -970,6 +1019,7 @@ def sailboat() -> Model:
     m.pose("a", body=(0, 0, 3))
     m.pose("b", body=(0, 0, -5))
     m.traits["bobs"] = 1
+    m.traits["craft"] = "hull"
     return m
 
 
@@ -1033,6 +1083,7 @@ def plane() -> Model:
     _puffs(m, puff, ((0, 0.5, -1.85, 0.07), (0.03, 0.5, -2.05, 0.1), (-0.03, 0.48, -2.3, 0.12)), STEAM, 1600)
     m.only("b", puff)
     m.pose("b", body=(-14, 0, 12))
+    m.traits["craft"] = "wing"
     return m
 
 
@@ -1058,4 +1109,5 @@ def helicopter() -> Model:
     p.tint((top | tail_) * 1.0, "#3c4044", 0.7)
     m.traits["spinblades"], m.traits["spinback"], m.traits["hovers"] = "y", "x", 1
     m.pose("b", body=(10, 0, 6))
+    m.traits["craft"] = "rotor"
     return m

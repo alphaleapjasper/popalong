@@ -41,7 +41,7 @@ def jellyfish() -> Model:
     body = m.bone("body", (0, 0.6, 0))
     m.bone("torso", (0, 0.6, 0), body)
     m.bone("head", (0, 0.6, 0), body)
-    m.traits["swims"] = 1
+    m.traits |= {"swims": 1, "strokes": "jellyfish"}
     glass = Mat("#ffffff", rough=0.12, glow=0.12, fuzz=0.25, stuff="leaf")
     seg, rows = 104, 26
     a = np.linspace(0, 2 * np.pi, seg + 1)

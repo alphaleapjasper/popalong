@@ -11,7 +11,9 @@ def _coco(name: str, skin: Mat, pale: Mat, dark: Mat, rainbow: bool = False) -> 
     m = Model(name, yaw=54)
     body = m.bone("body", (0, 0.36, 0))
     torso = m.bone("torso", (0, 0.36, 0), body)
+    m.bone("hips", (0, 0.36, -0.1), body)
     m.bone("head", (0, 0.5, 0.18), body)
+    m.traits |= {"real": 1, "habit": "chameleon"}
     c = m.clay(k=0.05, detail=190, tris=17000, joint=0.022)
     b = Build(m, c)
     # Tall and narrow, like a leaf on edge.
@@ -36,10 +38,12 @@ def _coco(name: str, skin: Mat, pale: Mat, dark: Mat, rainbow: bool = False) -> 
         c.limb("head" if i < 7 else torso, p + vec((0, 0.008, 0)), p - vec((0, 0.017, 0.006)), 0.0065, 0.002, pale, k=0.004)
     for s, t in LR:
         for z, n, lean in ((0.13, "F", 0.05), (-0.2, "B", -0.05)):
-            g = m.bone(f"leg{n}{t}", (s * 0.07, 0.36, z), body)
-            elbow, wrist = (s * 0.17, 0.235, z + lean), (s * 0.135, 0.075, z + 0.02)
+            elbow, wrist = (s * 0.17, 0.235, z + lean), (s * 0.135, 0.06, z + 0.02)
+            g = m.bone(f"leg{n}{t}", (s * 0.07, 0.36, z), torso if n == "F" else "hips")
             c.limb(g, (s * 0.06, 0.37, z), elbow, 0.044, 0.027, skin, k=0.03)
+            g = m.bone(f"knee{n}{t}", elbow, g)
             c.limb(g, elbow, wrist, 0.027, 0.021, skin, k=0.012)
+            g = m.bone(f"{'paw' if n == 'F' else 'toe'}{t}", wrist, g)
             for toe in (-1, 1):  # Toes grown together in bundles, for gripping twigs.
                 c.limb(g, wrist, (s * 0.135 + toe * 0.036, 0.022, z + 0.05), 0.02, 0.0185, skin, k=0.01)
                 for e in (-1, 0, 1):
@@ -92,7 +96,7 @@ def _coco(name: str, skin: Mat, pale: Mat, dark: Mat, rainbow: bool = False) -> 
     else:
         m.hidden["a"].add(tongue)
         m.hidden["b"].add(tongue)
-        m.pose("b", body=dict(r=(-20, 0, 0), t=(0, 0.06, 0)), legFL=(-40, 0, 20), legFR=(-40, 0, -20), head=(6, 0, 8), tail2=(0, 0, 24))
+        m.pose("b", body=dict(r=(-20, 0, 0), t=(0, 0.06, 0)), head=(6, 0, 8), tail2=(0, 0, 24))
     del r
     return m
 

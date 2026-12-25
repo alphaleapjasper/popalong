@@ -19,6 +19,32 @@
   "sky": 0.85,
   "print": "page"
  },
+ "bus-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    6.7,
+    6.51,
+    2.19
+   ],
+   "colour": "#fff7e9",
+   "power": 3.43
+  },
+  "sky": 0.85,
+  "night": 0,
+  "print": "place"
+ },
  "bus-2": {
   "pitch": 10,
   "far": 12.4,
@@ -31,6 +57,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    6.7,
+    6.51,
+    2.19
+   ],
+   "colour": "#fff7e9",
+   "power": 3.43
+  },
+  "sky": 0.85,
+  "night": 0,
+  "print": "place"
+ },
+ "bus-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -71,6 +123,32 @@
   "night": 0,
   "print": "place"
  },
+ "bus-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -4.5,
+    2.04,
+    -8.23
+   ],
+   "colour": "#fff5e3",
+   "power": 3.68
+  },
+  "sky": 0.911,
+  "night": 0,
+  "print": "place"
+ },
  "bus-4": {
   "pitch": 10,
   "far": 12.4,
@@ -83,6 +161,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    6.7,
+    6.51,
+    2.19
+   ],
+   "colour": "#fff7e9",
+   "power": 3.43
+  },
+  "sky": 0.85,
+  "night": 0,
+  "print": "place"
+ },
+ "bus-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -123,6 +227,32 @@
   "night": 0,
   "print": "place"
  },
+ "bus-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    9.48,
+    1.5,
+    0.12
+   ],
+   "colour": "#ffd8ab",
+   "power": 3.66
+  },
+  "sky": 1.288,
+  "night": 0,
+  "print": "place"
+ },
  "coco-1": {
   "pitch": 10,
   "far": 12.4,
@@ -135,6 +265,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    6.47,
+    6.91,
+    1.61
+   ],
+   "colour": "#fff6e1",
+   "power": 5.39
+  },
+  "sky": 1.244,
+  "night": 0,
+  "print": "place"
+ },
+ "coco-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -175,6 +331,32 @@
   "night": 0,
   "print": "place"
  },
+ "coco-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    1.13,
+    7.35,
+    6.07
+   ],
+   "colour": "#fff7e6",
+   "power": 5.58
+  },
+  "sky": 1.244,
+  "night": 0,
+  "print": "place"
+ },
  "coco-3": {
   "pitch": 10,
   "far": 12.4,
@@ -187,6 +369,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -5.02,
+    5.91,
+    -5.66
+   ],
+   "colour": "#ffeecd",
+   "power": 5.39
+  },
+  "sky": 1.244,
+  "night": 0,
+  "print": "place"
+ },
+ "coco-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -227,6 +435,32 @@
   "night": 0,
   "print": "place"
  },
+ "coco-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -5.85,
+    7.56,
+    0.86
+   ],
+   "colour": "#fff9eb",
+   "power": 5.98
+  },
+  "sky": 1.43,
+  "night": 0,
+  "print": "place"
+ },
  "coco-5": {
   "pitch": 10,
   "far": 12.4,
@@ -239,6 +473,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -1.34,
+    6.67,
+    -6.77
+   ],
+   "colour": "#fff5de",
+   "power": 5.58
+  },
+  "sky": 1.244,
+  "night": 0,
+  "print": "place"
+ },
+ "coco-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -279,6 +539,32 @@
   "night": 0,
   "print": "place"
  },
+ "dino-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    4.34,
+    5.37,
+    6.67
+   ],
+   "colour": "#fff0d6",
+   "power": 3.94
+  },
+  "sky": 0.976,
+  "night": 0,
+  "print": "place"
+ },
  "dino-2": {
   "pitch": 10,
   "far": 12.4,
@@ -305,6 +591,32 @@
   "night": 0,
   "print": "place"
  },
+ "dino-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -0.85,
+    4.21,
+    -8.59
+   ],
+   "colour": "#ffebc7",
+   "power": 7.88
+  },
+  "sky": 1.953,
+  "night": 0,
+  "print": "place"
+ },
  "dino-3": {
   "pitch": 10,
   "far": 12.4,
@@ -317,6 +629,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -5.4,
+    3.53,
+    -7.11
+   ],
+   "colour": "#fff0d6",
+   "power": 6.18
+  },
+  "sky": 1.532,
+  "night": 0,
+  "print": "place"
+ },
+ "dino-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -357,6 +695,32 @@
   "night": 0,
   "print": "place"
  },
+ "dino-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -5.58,
+    5.06,
+    -5.95
+   ],
+   "colour": "#fff5e1",
+   "power": 3.68
+  },
+  "sky": 0.911,
+  "night": 0,
+  "print": "place"
+ },
  "dino-5": {
   "pitch": 10,
   "far": 12.4,
@@ -369,6 +733,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -3.68,
+    1.5,
+    -8.74
+   ],
+   "colour": "#ffc38e",
+   "power": 4.42
+  },
+  "sky": 1.48,
+  "night": 0,
+  "print": "place"
+ },
+ "dino-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -409,6 +799,32 @@
   "night": 0,
   "print": "place"
  },
+ "feel-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    6.34,
+    4.95,
+    5.23
+   ],
+   "colour": "#fff6e9",
+   "power": 3.55
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
  "feel-2": {
   "pitch": 10,
   "far": 12.4,
@@ -421,6 +837,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -1.13,
+    3.28,
+    -8.95
+   ],
+   "colour": "#ffe9cd",
+   "power": 2.54
+  },
+  "sky": 0.85,
+  "night": 0,
+  "print": "place"
+ },
+ "feel-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -461,6 +903,32 @@
   "night": 0,
   "print": "place"
  },
+ "feel-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -8.4,
+    4.6,
+    1.2
+   ],
+   "colour": "#fff0d8",
+   "power": 1.69
+  },
+  "sky": 0.943,
+  "night": 0,
+  "print": "place"
+ },
  "feel-4": {
   "pitch": 10,
   "far": 12.4,
@@ -487,6 +955,32 @@
   "night": 0.8,
   "print": "place"
  },
+ "feel-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -8.4,
+    4.6,
+    1.2
+   ],
+   "colour": "#8fb0ff",
+   "power": 1.5
+  },
+  "sky": 4.574,
+  "night": 0.8,
+  "print": "place"
+ },
  "feel-5": {
   "pitch": 10,
   "far": 12.4,
@@ -499,6 +993,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -5.55,
+    5.13,
+    -5.92
+   ],
+   "colour": "#fff6e9",
+   "power": 3.31
+  },
+  "sky": 0.821,
+  "night": 0,
+  "print": "place"
+ },
+ "feel-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -539,6 +1059,32 @@
   "night": 0,
   "print": "place"
  },
+ "fire-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    7.9,
+    4.8,
+    2.59
+   ],
+   "colour": "#fff7eb",
+   "power": 5.98
+  },
+  "sky": 1.334,
+  "night": 0,
+  "print": "place"
+ },
  "fire-2": {
   "pitch": 10,
   "far": 12.4,
@@ -551,6 +1097,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    1.02,
+    5.13,
+    8.05
+   ],
+   "colour": "#fff6e9",
+   "power": 3.43
+  },
+  "sky": 0.85,
+  "night": 0,
+  "print": "place"
+ },
+ "fire-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -591,6 +1163,32 @@
   "night": 0,
   "print": "place"
  },
+ "fire-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    6.77,
+    6.43,
+    2.22
+   ],
+   "colour": "#fff9ee",
+   "power": 3.55
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
  "fire-4": {
   "pitch": 10,
   "far": 12.4,
@@ -603,6 +1201,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    7.72,
+    5.13,
+    2.51
+   ],
+   "colour": "#fff6e9",
+   "power": 3.43
+  },
+  "sky": 0.85,
+  "night": 0,
+  "print": "place"
+ },
+ "fire-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -643,6 +1267,32 @@
   "night": 0,
   "print": "place"
  },
+ "fire-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    5.18,
+    1.5,
+    -7.94
+   ],
+   "colour": "#ffd6a4",
+   "power": 3.79
+  },
+  "sky": 1.334,
+  "night": 0,
+  "print": "place"
+ },
  "grapes-1": {
   "pitch": 10,
   "far": 12.4,
@@ -655,6 +1305,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -2.11,
+    6.19,
+    -7.02
+   ],
+   "colour": "#fff5e1",
+   "power": 3.55
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
+ "grapes-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -695,6 +1371,32 @@
   "night": 0,
   "print": "place"
  },
+ "grapes-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -6.76,
+    6.19,
+    -2.85
+   ],
+   "colour": "#fff5e1",
+   "power": 3.55
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
  "grapes-3": {
   "pitch": 10,
   "far": 12.4,
@@ -707,6 +1409,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    6.88,
+    5.87,
+    -3.23
+   ],
+   "colour": "#ffebcd",
+   "power": 3.68
+  },
+  "sky": 0.911,
+  "night": 0,
+  "print": "place"
+ },
+ "grapes-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -747,6 +1475,32 @@
   "night": 0,
   "print": "place"
  },
+ "grapes-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    1.15,
+    2.04,
+    9.31
+   ],
+   "colour": "#f3f7ff",
+   "power": 1.41
+  },
+  "sky": 1.046,
+  "night": 0,
+  "print": "place"
+ },
  "grapes-5": {
   "pitch": 10,
   "far": 12.4,
@@ -759,6 +1513,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    9.31,
+    1.5,
+    -1.81
+   ],
+   "colour": "#ffdbab",
+   "power": 3.59
+  },
+  "sky": 1.202,
+  "night": 0,
+  "print": "place"
+ },
+ "grapes-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -799,6 +1579,32 @@
   "night": 0,
   "print": "place"
  },
+ "hare-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -7.04,
+    6.51,
+    0.44
+   ],
+   "colour": "#fff6e9",
+   "power": 3.43
+  },
+  "sky": 0.85,
+  "night": 0,
+  "print": "place"
+ },
  "hare-2": {
   "pitch": 10,
   "far": 12.4,
@@ -811,6 +1617,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    8.9,
+    2.15,
+    -2.88
+   ],
+   "colour": "#fff6e9",
+   "power": 3.42
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
+ "hare-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -851,6 +1683,32 @@
   "night": 0,
   "print": "place"
  },
+ "hare-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -8.13,
+    3.45,
+    3.77
+   ],
+   "colour": "#ffeed3",
+   "power": 4.08
+  },
+  "sky": 1.011,
+  "night": 0,
+  "print": "place"
+ },
  "hare-4": {
   "pitch": 10,
   "far": 12.4,
@@ -863,6 +1721,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    8.02,
+    1.5,
+    -5.05
+   ],
+   "colour": "#ffdeb3",
+   "power": 4.04
+  },
+  "sky": 1.288,
+  "night": 0,
+  "print": "place"
+ },
+ "hare-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -903,6 +1787,32 @@
   "night": 0,
   "print": "place"
  },
+ "hare-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    8.86,
+    1.5,
+    -3.38
+   ],
+   "colour": "#ffdbab",
+   "power": 4.04
+  },
+  "sky": 1.288,
+  "night": 0,
+  "print": "place"
+ },
  "lion-1": {
   "pitch": 10,
   "far": 12.4,
@@ -915,6 +1825,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    8.43,
+    3.53,
+    -2.94
+   ],
+   "colour": "#ffeed3",
+   "power": 4.69
+  },
+  "sky": 1.122,
+  "night": 0,
+  "print": "place"
+ },
+ "lion-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -955,6 +1891,32 @@
   "night": 0,
   "print": "place"
  },
+ "lion-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    3.01,
+    7.48,
+    5.21
+   ],
+   "colour": "#fff7eb",
+   "power": 3.42
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
  "lion-3": {
   "pitch": 10,
   "far": 12.4,
@@ -967,6 +1929,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    9.47,
+    1.5,
+    0.4
+   ],
+   "colour": "#ffe9c7",
+   "power": 4.52
+  },
+  "sky": 1.122,
+  "night": 0,
+  "print": "place"
+ },
+ "lion-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1007,6 +1995,32 @@
   "night": 0,
   "print": "place"
  },
+ "lion-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    1.38,
+    6.91,
+    6.52
+   ],
+   "colour": "#fff5e1",
+   "power": 5.98
+  },
+  "sky": 1.43,
+  "night": 0,
+  "print": "place"
+ },
  "lion-5": {
   "pitch": 10,
   "far": 12.4,
@@ -1019,6 +2033,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    3.85,
+    1.5,
+    -8.67
+   ],
+   "colour": "#ffcd97",
+   "power": 4.7
+  },
+  "sky": 1.43,
+  "night": 0,
+  "print": "place"
+ },
+ "lion-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1059,6 +2099,32 @@
   "night": 0.7,
   "print": "place"
  },
+ "night-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -3.97,
+    2.65,
+    8.33
+   ],
+   "colour": "#ffcdba",
+   "power": 1.66
+  },
+  "sky": 1.011,
+  "night": 0.7,
+  "print": "place"
+ },
  "night-2": {
   "pitch": 10,
   "far": 12.4,
@@ -1071,6 +2137,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    3.36,
+    5.37,
+    7.22
+   ],
+   "colour": "#cddbff",
+   "power": 3.3
+  },
+  "sky": 1.7,
+  "night": 1.0,
+  "print": "place"
+ },
+ "night-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1111,6 +2203,32 @@
   "night": 1.0,
   "print": "place"
  },
+ "night-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    7.23,
+    6.17,
+    -1.35
+   ],
+   "colour": "#cddbff",
+   "power": 3.68
+  },
+  "sky": 1.76,
+  "night": 1.0,
+  "print": "place"
+ },
  "night-4": {
   "pitch": 10,
   "far": 12.4,
@@ -1132,6 +2250,32 @@
    ],
    "colour": "#cddbff",
    "power": 4.87
+  },
+  "sky": 2.167,
+  "night": 1.0,
+  "print": "place"
+ },
+ "night-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    2.6,
+    4.8,
+    -7.9
+   ],
+   "colour": "#cddbff",
+   "power": 4.86
   },
   "sky": 2.167,
   "night": 1.0,
@@ -1163,6 +2307,32 @@
   "night": 1.0,
   "print": "place"
  },
+ "night-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -5.6,
+    6.67,
+    4.03
+   ],
+   "colour": "#cddbff",
+   "power": 3.94
+  },
+  "sky": 1.76,
+  "night": 1.0,
+  "print": "place"
+ },
  "sea-1": {
   "pitch": 10,
   "far": 12.4,
@@ -1175,6 +2345,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    4.08,
+    2.72,
+    -8.26
+   ],
+   "colour": "#fff6e6",
+   "power": 5.97
+  },
+  "sky": 3.552,
+  "night": 0,
+  "print": "place"
+ },
+ "sea-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1215,6 +2411,32 @@
   "night": 0,
   "print": "place"
  },
+ "sea-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -3.2,
+    8.6,
+    2.4
+   ],
+   "colour": "#d8fbff",
+   "power": 2.95
+  },
+  "sky": 1.161,
+  "night": 0,
+  "print": "place"
+ },
  "sea-3": {
   "pitch": 10,
   "far": 12.4,
@@ -1227,6 +2449,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -3.2,
+    8.6,
+    2.4
+   ],
+   "colour": "#d8fbff",
+   "power": 2.95
+  },
+  "sky": 1.161,
+  "night": 0,
+  "print": "place"
+ },
+ "sea-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1267,6 +2515,32 @@
   "night": 0.6,
   "print": "place"
  },
+ "sea-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -3.2,
+    8.6,
+    2.4
+   ],
+   "colour": "#d8fbff",
+   "power": 2.09
+  },
+  "sky": 1.642,
+  "night": 0.6,
+  "print": "place"
+ },
  "sea-5": {
   "pitch": 10,
   "far": 12.4,
@@ -1279,6 +2553,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    0.0,
+    1.83,
+    -9.42
+   ],
+   "colour": "#ffcd9c",
+   "power": 3.84
+  },
+  "sky": 1.43,
+  "night": 0,
+  "print": "place"
+ },
+ "sea-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1319,6 +2619,32 @@
   "night": 0,
   "print": "place"
  },
+ "seed-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    3.25,
+    3.9,
+    8.15
+   ],
+   "colour": "#ffeed3",
+   "power": 3.32
+  },
+  "sky": 1.011,
+  "night": 0,
+  "print": "place"
+ },
  "seed-2": {
   "pitch": 10,
   "far": 12.4,
@@ -1331,6 +2657,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -5.27,
+    7.13,
+    -3.67
+   ],
+   "colour": "#eef6ff",
+   "power": 1.08
+  },
+  "sky": 1.202,
+  "night": 0,
+  "print": "place"
+ },
+ "seed-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1371,6 +2723,32 @@
   "night": 0,
   "print": "place"
  },
+ "seed-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    3.21,
+    8.64,
+    2.67
+   ],
+   "colour": "#fff5de",
+   "power": 3.55
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
  "seed-4": {
   "pitch": 10,
   "far": 12.4,
@@ -1383,6 +2761,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    6.79,
+    6.42,
+    2.19
+   ],
+   "colour": "#fff6e3",
+   "power": 3.8
+  },
+  "sky": 0.943,
+  "night": 0,
+  "print": "place"
+ },
+ "seed-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1423,6 +2827,32 @@
   "night": 0,
   "print": "place"
  },
+ "seed-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    8.88,
+    3.6,
+    0.57
+   ],
+   "colour": "#ffe6bd",
+   "power": 4.08
+  },
+  "sky": 1.011,
+  "night": 0,
+  "print": "place"
+ },
  "space-1": {
   "pitch": 10,
   "far": 12.4,
@@ -1435,6 +2865,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -9.28,
+    2.32,
+    0.75
+   ],
+   "colour": "#ffd8ca",
+   "power": 0.7
+  },
+  "sky": 0.667,
+  "night": 0.5,
+  "print": "place"
+ },
+ "space-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1475,6 +2931,32 @@
   "night": 0.9,
   "print": "place"
  },
+ "space-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -1.42,
+    6.17,
+    -7.22
+   ],
+   "colour": "#d8e6ff",
+   "power": 1.2
+  },
+  "sky": 2.668,
+  "night": 0.9,
+  "print": "place"
+ },
  "space-3": {
   "pitch": 10,
   "far": 12.4,
@@ -1487,6 +2969,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -6.4,
+    5.0,
+    5.2
+   ],
+   "colour": "#fffaf3",
+   "power": 2.5
+  },
+  "sky": 0.88,
+  "night": 0.8,
+  "print": "place"
+ },
+ "space-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1527,6 +3035,32 @@
   "night": 0.5,
   "print": "place"
  },
+ "space-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -7.6,
+    4.2,
+    3.4
+   ],
+   "colour": "#fffbf5",
+   "power": 3.1
+  },
+  "sky": 0.74,
+  "night": 0.5,
+  "print": "place"
+ },
  "space-5": {
   "pitch": 10,
   "far": 12.4,
@@ -1539,6 +3073,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -6.4,
+    5.0,
+    5.2
+   ],
+   "colour": "#fff5ee",
+   "power": 2.5
+  },
+  "sky": 0.88,
+  "night": 0.8,
+  "print": "place"
+ },
+ "space-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1579,6 +3139,32 @@
   "night": 1.0,
   "print": "place"
  },
+ "sun-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    6.01,
+    5.91,
+    4.6
+   ],
+   "colour": "#bad3ff",
+   "power": 1.39
+  },
+  "sky": 1.244,
+  "night": 1.0,
+  "print": "place"
+ },
  "sun-2": {
   "pitch": 10,
   "far": 12.4,
@@ -1591,6 +3177,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -8.99,
+    3.28,
+    0.72
+   ],
+   "colour": "#eedbff",
+   "power": 1.17
+  },
+  "sky": 1.122,
+  "night": 0.55,
+  "print": "place"
+ },
+ "sun-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1631,6 +3243,32 @@
   "night": 0.2,
   "print": "place"
  },
+ "sun-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    8.95,
+    2.0,
+    -2.85
+   ],
+   "colour": "#ffd3ba",
+   "power": 2.16
+  },
+  "sky": 1.202,
+  "night": 0.2,
+  "print": "place"
+ },
  "sun-4": {
   "pitch": 10,
   "far": 12.4,
@@ -1643,6 +3281,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    9.01,
+    1.5,
+    -2.96
+   ],
+   "colour": "#ffd8a8",
+   "power": 3.53
+  },
+  "sky": 1.244,
+  "night": 0,
+  "print": "place"
+ },
+ "sun-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1683,6 +3347,32 @@
   "night": 0,
   "print": "place"
  },
+ "sun-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    8.59,
+    3.28,
+    2.76
+   ],
+   "colour": "#ffe6c0",
+   "power": 4.38
+  },
+  "sky": 1.046,
+  "night": 0,
+  "print": "place"
+ },
  "wind-1": {
   "pitch": 10,
   "far": 12.4,
@@ -1695,6 +3385,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    8.92,
+    1.96,
+    2.96
+   ],
+   "colour": "#fff5e3",
+   "power": 3.66
+  },
+  "sky": 0.943,
+  "night": 0,
+  "print": "place"
+ },
+ "wind-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1735,6 +3451,32 @@
   "night": 0,
   "print": "place"
  },
+ "wind-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    3.32,
+    4.8,
+    -7.62
+   ],
+   "colour": "#f3f9ff",
+   "power": 1.18
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
  "wind-3": {
   "pitch": 10,
   "far": 12.4,
@@ -1747,6 +3489,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    2.99,
+    6.17,
+    -6.72
+   ],
+   "colour": "#e9f3ff",
+   "power": 0.61
+  },
+  "sky": 0.74,
+  "night": 0,
+  "print": "place"
+ },
+ "wind-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1787,6 +3555,32 @@
   "night": 0,
   "print": "place"
  },
+ "wind-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    6.7,
+    6.51,
+    2.19
+   ],
+   "colour": "#fff3d8",
+   "power": 3.81
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
  "wind-5": {
   "pitch": 10,
   "far": 12.4,
@@ -1799,6 +3593,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    -4.5,
+    2.04,
+    -8.23
+   ],
+   "colour": "#fff6e9",
+   "power": 3.55
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
+ "wind-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1839,6 +3659,32 @@
   "night": 0,
   "print": "place"
  },
+ "wolf-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -4.5,
+    2.04,
+    -8.23
+   ],
+   "colour": "#fff6e9",
+   "power": 3.42
+  },
+  "sky": 0.88,
+  "night": 0,
+  "print": "place"
+ },
  "wolf-2": {
   "pitch": 10,
   "far": 12.4,
@@ -1851,6 +3697,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    2.22,
+    6.43,
+    -6.77
+   ],
+   "colour": "#fff6e9",
+   "power": 3.3
+  },
+  "sky": 0.85,
+  "night": 0,
+  "print": "place"
+ },
+ "wolf-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [
@@ -1891,6 +3763,32 @@
   "night": 0,
   "print": "place"
  },
+ "wolf-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -1.09,
+    3.53,
+    -8.86
+   ],
+   "colour": "#fff0d8",
+   "power": 3.66
+  },
+  "sky": 0.943,
+  "night": 0,
+  "print": "place"
+ },
  "wolf-4": {
   "pitch": 10,
   "far": 12.4,
@@ -1917,6 +3815,32 @@
   "night": 0.6,
   "print": "place"
  },
+ "wolf-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    8.26,
+    3.6,
+    3.31
+   ],
+   "colour": "#d8deff",
+   "power": 1.81
+  },
+  "sky": 1.011,
+  "night": 0.6,
+  "print": "place"
+ },
  "wolf-5": {
   "pitch": 10,
   "far": 12.4,
@@ -1929,6 +3853,32 @@
   "grid": [
    288,
    166
+  ],
+  "sun": {
+   "at": [
+    2.34,
+    1.9,
+    -9.12
+   ],
+   "colour": "#ffdeb3",
+   "power": 3.9
+  },
+  "sky": 1.244,
+  "night": 0,
+  "print": "place"
+ },
+ "wolf-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
   ],
   "sun": {
    "at": [

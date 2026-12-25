@@ -5,28 +5,19 @@ import math
 from typing import Sequence
 
 from anatomy import feathers
+import frames
 from clay import noise
 from kinds import *  # noqa: F403
 from pelt import Pelt, look, pelt, smooth
 from workshop import toy
 
 LR = ((1, "L"), (-1, "R"))
-FOUR = [
-    ("body", ""), ("torso", "Spine"), ("neck", "Neck"), ("neck.head", "Head|Eye"), ("head.jaw", "Mouth"), ("head.earL", "Ear L"), ("head.earR", "Ear R"),
-    ("legFL", " L (Clavicle|UpperArm)"), ("legFL.kneeFL", " L (Forearm|Hand|Finger)"), ("legFR", " R (Clavicle|UpperArm)"), ("legFR.kneeFR", " R (Forearm|Hand|Finger)"),
-    ("legBL", " L Thigh"), ("legBL.kneeBL", " L (Calf|Foot|Toe)"), ("legBR", " R Thigh"), ("legBR.kneeBR", " R (Calf|Foot|Toe)"),
-]
-FOUR_PIVOTS = {"legFL": " L UpperArm", "legFR": " R UpperArm", "neck": "Neck$", "torso": "Spine$", "head": "Head$"}
-TWO = [
-    ("body", ""), ("torso", "Spine"), ("neck", "Neck"), ("neck.head", "Head"), ("head.jaw", "Mouth"), ("foldL", " L (Clavicle|UpperArm|Forearm|Hand|Finger)"), ("foldR", " R (Clavicle|UpperArm|Forearm|Hand|Finger)"),
-    ("legL", " L (Thigh|Calf|HorseLink)"), ("legL.footL", " L (Foot|Toe)"), ("legR", " R (Thigh|Calf|HorseLink)"), ("legR.footR", " R (Foot|Toe)"), ("tail1", "Tail"),
-]
 
 
-def _beast(name: str, found: str, yaw: float, hair: Mat, *, tail: bool = True, scale: float = 1.0) -> tuple[Model, Pelt]:
+def _beast(name: str, found: str, yaw: float, hair: Mat, frame: frames.Frame, *, scale: float = 1.0) -> tuple[Model, Pelt]:
     m = Model(name, yaw=yaw)
-    p = pelt(m, found, [*FOUR, *([("tail1", "Tail1?$"), ("tail1.tail2", "Tail")] if tail else [])], hair, scale=scale, pivots=FOUR_PIVOTS)
-    m.traits["quad"] = 1
+    p = pelt(m, found, frame.groups, hair, scale=scale, pivots=frame.pivots)
+    m.traits |= {"quad": 1, "habit": name if name != "lamb" else "sheep"}
     face_ = p.pull("Head|Mouth|Eye")
     p.long *= 1 - 0.65 * face_
     p.long *= 1 - 0.5 * p.pull("Hand|Finger|Foot|Toe|Ear")
@@ -43,7 +34,7 @@ def _ways(up: float = 0.08, ahead: float = 0.45) -> list[tuple[float, float, flo
 
 @toy
 def cow() -> Model:
-    m, p = _beast("cow", "cow", 50, coat("#ffffff", 0.007))
+    m, p = _beast("cow", "cow", 50, coat("#ffffff", 0.007), frames.TAILED)
     p.grade((1.3, 1.24, 1.2), 0.96)
     x, y, z = p.v.T
     head_ = p.pull("Head|Mouth") > 0.5
@@ -63,7 +54,7 @@ def cow() -> Model:
 
 
 def _ewe(name: str, yaw: float, young: bool = False) -> tuple[Model, Pelt]:
-    m, p = _beast(name, "sheep", yaw, Mat("#ffffff", rough=0.95, fuzz=0.6, stuff="fleece", hair=0.03 if young else 0.045), scale=1.0)
+    m, p = _beast(name, "sheep", yaw, Mat("#ffffff", rough=0.95, fuzz=0.6, stuff="fleece", hair=0.03 if young else 0.045), frames.DOCKED)
     light = p.rgb @ vec((0.35, 0.4, 0.25))
     shins = p.pull("Hand|Finger|Foot|Toe") + p.pull("Forearm|Calf") * smooth(-p.v[:, 1], -0.36, -0.26)
     face_ = p.pull("Head|Mouth") * smooth(p.v[:, 2], 0.36, 0.44)
@@ -115,7 +106,7 @@ def lamb() -> Model:
 @toy
 def deer() -> Model:
     """A roe deer, that lies down to sleep."""
-    m, p = _beast("deer", "deer", 46, coat("#ffffff", 0.01), tail=False)
+    m, p = _beast("deer", "deer", 46, coat("#ffffff", 0.01), frames.BARN)
     p.grade((1.72, 1.4, 1.16), 0.98)
     x, y, z = p.v.T
     rump = (z < -0.86) & (y > 0.42) & (y < 0.7)
@@ -138,7 +129,7 @@ def deer() -> Model:
 
 @toy
 def pig() -> Model:
-    m, p = _beast("pig", "porker", 48, hide("#ffffff", 0.5, 0.007))
+    m, p = _beast("pig", "porker", 48, hide("#ffffff", 0.5, 0.007), frames.DOCKED)
     p.grade((1.22, 1.12, 1.1), 0.94)
     head_ = p.pull("Head|Mouth") > 0.5
     nose = p.v[head_][p.v[head_][:, 2].argmax()]
@@ -156,7 +147,9 @@ def pig() -> Model:
 
 def _fowl(name: str, found: str, yaw: float, down: Mat, scale: float = 1.0) -> tuple[Model, Pelt]:
     m = Model(name, yaw=yaw)
-    p = pelt(m, found, TWO, down, scale=scale, pivots={"foldL": " L UpperArm", "foldR": " R UpperArm", "neck": "Neck$"})
+    frame = frames.MALLARD if found == "mallard" else frames.FARM_BIRD
+    p = pelt(m, found, frame.groups, down, scale=scale, pivots=frame.pivots)
+    m.traits["habit"] = {"mallard": "duck", "sparrow": "songbird"}[found]
     p.long *= 1 - 0.6 * p.pull("Head|Mouth")
     p.long *= 1 - p.pull("Forearm|Hand|Finger") * 0.8
     return m, p
@@ -166,7 +159,7 @@ def open_wings(m: Model, p: Pelt, long: float, dark: Mat, light: Mat, under: Mat
     """Wings for flying. They open when it calls out, and as long as it is in the air."""
     for s, t in LR:
         root = p.at(f" {t} UpperArm") + vec((s * 0.02, 0.01, 0.0))
-        wing = m.bone(f"wing{t}", tuple(root), "body")
+        wing = m.bone(f"wing{t}", tuple(root), "torso")
         # From the shoulder out to the wrist, and the feathers fan from there.
         n1, n2 = 9, 9
         a = np.linspace(0, 1, n1)

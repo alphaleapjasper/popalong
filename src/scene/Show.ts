@@ -1,5 +1,7 @@
-import { CatmullRomCurve3, Group, Mesh, Vector3 } from 'three';
+import { CatmullRomCurve3, CubicBezierCurve3, Group, Mesh, Vector3 } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
+import type { Pace } from '../core/gaits';
+import type { ClipName } from '../core/motion';
 import { MOVE_SECONDS } from '../core/moves';
 import { all, curves, over, wait, type Curve, type Script } from '../core/script';
 import { factsOf } from '../data/toys';
@@ -77,6 +79,13 @@ export interface Flying {
 const TOY = { lift: 1, rock: 1, leap: 1 };
 const PERSON = { lift: 0, rock: 0.25, leap: 0.34 };
 const BEAST = { lift: 0.4, rock: 0.45, leap: 0.7 };
+/** Real legs do all of that by themselves. */
+const LEGS = { lift: 0, rock: 0, leap: 0.7 };
+const WALKER = { lift: 0, rock: 0, leap: 0.34 };
+/** What each way of going asks of real legs, and how low it keeps the body. */
+const ASKS: Readonly<Partial<Record<Gait, { readonly pace: Pace | null; readonly crouch?: number }>>> = {
+  waddle: { pace: 'walk' }, trot: { pace: 'trot' }, gallop: { pace: 'gallop' }, hop: { pace: 'trot' }, lope: { pace: 'gallop' }, stomp: { pace: 'walk' }, sneak: { pace: 'walk', crouch: 0.5 }, crawl: { pace: 'walk', crouch: 0.85 },
+};
 /** What only makes sense in a paper world. */
 const PAPER: ReadonlySet<Sparkle> = new Set<Sparkle>(['star', 'heart', 'note', 'zed', 'paper']);
 
@@ -106,6 +115,7 @@ export class Player {
 
   /** People and animals made from real ones move like them: no hopping along, no rocking from side to side, no somersaults. */
   private get calm(): { readonly lift: number; readonly rock: number; readonly leap: number } {
+    if (this.toy.legs) return this.toy.has('folk') ? WALKER : LEGS;
     if (!this.actor.isReal) return TOY;
     return this.toy.has('folk') ? PERSON : BEAST;
   }
@@ -158,9 +168,24 @@ export class Player {
     this.actor.lookAt(at);
   }
 
+  /** Gets up, if it was sitting or lying down. */
+  *rise(): Script {
+    const { toy, part } = this;
+    if (!toy.carriage || toy.carriage.up > 0.9) return;
+    part.isUp = true;
+    yield* wait(0.34);
+  }
+
   *turn(degrees: number, seconds = 0.4): Script {
     const from = this.part.heading;
     const to = degrees * RADIANS;
+    const { legs } = this.toy;
+    if (legs && this.part.walks) {
+      const far = abs(atan2(sin(to - from), cos(to - from)));
+      // Four feet have to come round with it. The bigger they are, the longer that takes.
+      if (far > 0.35) yield* this.rise();
+      seconds = max(seconds, far * legs.unhurried);
+    }
     yield* over(seconds, (t) => (this.part.heading = swung(from, to, t)));
   }
 
@@ -250,16 +275,40 @@ export class Player {
     yield* this.swing('head', [0, 32, 0], count, seconds);
   }
 
+  /** Does what a real person did, with whichever hand is free. Says whether there was one. */
+  *gesture(name: ClipName, seconds = 9): Generator<void, boolean, number> {
+    const { person } = this.toy;
+    if (!person || !this.part.walks) return false;
+    const free = (['R', 'L'] as const).find((side) => person.isFree(side));
+    if (!free) return false;
+    yield* wait(min(seconds, person.play(name, 0.05, free === 'L') - 0.3));
+    person.rest();
+    yield* wait(0.25);
+    return true;
+  }
+
   /** Waves hello with an arm or a wing. */
   *wave(seconds = 1.1, arm = this.toy.hasPart('armL') ? 'armL' : 'wingL'): Script {
+    if (yield* this.gesture('wave', seconds + 1.2)) return;
+    if (this.toy.carriage && arm.startsWith('arm')) return yield* this.paw(seconds);
     const way = arm.endsWith('R') ? -1 : 1;
     yield* this.bend(arm, [0, 0, 118 * way], 0.32);
     yield* this.swing(arm, [0, 0, 20], 2.5, seconds);
     yield* this.bend(arm, [0, 0, 0], 0.25);
   }
 
+  /** An animal says hello by lifting a paw and pawing the air. */
+  private *paw(seconds: number): Script {
+    const raise = this.toy.carriage?.up ?? 1 ? -34 : -52;
+    yield* all(this.bend('armR', [raise, 0, 0], 0.3), this.bend('elbowR', [-24, 0, 0], 0.3), this.bend('head', [-6, 0, 6], 0.3));
+    yield* all(this.swing('armR', [13, 0, 0], 2, seconds), this.swing('wristR', [22, 0, 0], 2, seconds));
+    yield* all(this.bend('armR', [0, 0, 0], 0.3), this.bend('elbowR', [0, 0, 0], 0.3), this.bend('head', [0, 0, 0], 0.3));
+  }
+
   /** Both arms up in the air, bouncing. */
   *cheer(count = 3, high = 0.28): Script {
+    if (yield* this.gesture('cheer', 0.9 + count * 0.5)) return;
+    if (this.toy.carriage) return yield* all(this.bounce(min(2, count), high), this.swing('head', [-10, 0, 0], count, 0.9));
     const up = all(this.bend('armL', [0, 0, 125], 0.2), this.bend('armR', [0, 0, -125], 0.2));
     yield* all(up, this.bounce(count, high));
     yield* all(this.bend('armL', [0, 0, 0], 0.25), this.bend('armR', [0, 0, 0], 0.25));
@@ -310,17 +359,23 @@ export class Player {
     const { part, actor } = this;
     const from = this.feet;
     const far = hypot(to.x - from.x, to.z - from.z);
-    const round = turns ?? max(1, Math.round(far / (this.tall * 2.6)));
+    // What is round goes over as much ground as there is all the way round it, and not an inch more.
+    // A ball stays however it ends up. Anybody else has to finish the right way up.
+    const isBall = actor.def.art === 'ball';
+    const exact = far / (this.tall * PI);
+    const round = isBall ? exact : turns ?? max(1, Math.round(exact));
     const way = Math.sign(to.x - from.x) || 1;
     part.pivot = 0.5;
     part.walks = false;
     const clear = [from.y - actor.groundAt(from.x, from.z), to.y - actor.groundAt(to.x, to.z)] as const;
     yield* over(max(0.5, far / (speed * PACE)), (t) => {
       const at = new Vector3().lerpVectors(from, to, t);
-      at.y = actor.groundAt(at.x, at.z) + clear[0] + (clear[1] - clear[0]) * t + abs(sin(t * round * PI * 2)) * high * this.tall;
+      at.y = actor.groundAt(at.x, at.z) + clear[0] + (clear[1] - clear[0]) * t + abs(sin(t * round * PI * 2)) * high * this.tall * (isBall ? (1 - t) ** 1.5 : 1);
       this.put(at);
       part.roll = -way * round * PI * 2 * t;
-    });
+      // It hops lower and lower, and rolls until the ground has slowed it down.
+    }, isBall ? (t) => 1 - (1 - t) ** 1.8 : curves.smooth);
+    if (isBall) actor.lie(-way * round * PI * 2);
     part.roll = part.pivot = 0;
     part.walks = true;
   }
@@ -359,6 +414,7 @@ export class Player {
     const way: Step = GAITS[gait];
     const { part, actor } = this;
     const heading = atan2(to.x - from.x, to.z - from.z) + (backwards ? PI : 0);
+    if (this.toy.legs && part.walks) return yield* this.walk(to, heading, far, { gait, speed, faces, backwards, curve });
     const ground = (at: Vector3): number => actor.groundAt(at.x, at.z);
     const clear = [from.y - ground(from), to.y - ground(to)] as const;
     const at = new Vector3();
@@ -384,6 +440,37 @@ export class Player {
     if (gait === 'lope') this.leap(PI / 2, 0);
   }
 
+  /** Goes to a place on real legs: gets up, turns if it has to, and sets off the way it is facing, in a curve. */
+  private *walk(to: Vector3, heading: number, far: number, { gait = 'step', speed = 1.2, faces, backwards, curve }: Going): Script {
+    const { part, actor, toy } = this;
+    const asks = ASKS[gait];
+    yield* this.rise();
+    const from = this.feet;
+    const off = atan2(sin(heading - part.heading), cos(heading - part.heading));
+    if (faces && (abs(off) > 1.5 || far < this.tall)) yield* this.turn((part.heading + off * (far < this.tall ? 1 : 0.55)) / RADIANS, 0.2);
+    part.pace = asks?.pace ?? null;
+    const [out, way] = [part.heading + (backwards ? PI : 0), heading + (backwards ? PI : 0)];
+    const path = new CubicBezierCurve3(
+      from, faces ? new Vector3(from.x + sin(out) * far * 0.32, from.y, from.z + cos(out) * far * 0.32) : new Vector3().lerpVectors(from, to, 1 / 3),
+      new Vector3(to.x - sin(way) * far * 0.34, to.y, to.z - cos(way) * far * 0.34), to,
+    );
+    const ground = (at: Vector3): number => actor.groundAt(at.x, at.z);
+    const clear = [from.y - ground(from), to.y - ground(to)] as const;
+    let steps = 0;
+    const heavy = gait === 'stomp';
+    if (toy.carriage) toy.carriage.walker.onStep = heavy ? () => (steps += 1) % 2 && this.c.thud(this.feet, 0.35) : null;
+    yield* over(max(0.4, path.getLength() / (speed * PACE)), (t) => {
+      const at = path.getPointAt(min(1, t));
+      const going = path.getTangentAt(min(1, t));
+      at.y = ground(at) + clear[0] + (clear[1] - clear[0]) * t;
+      this.put(at);
+      if (faces) part.heading = atan2(going.x, going.z) + (backwards ? PI : 0);
+      part.crouch = (asks?.crouch ?? 0) * min(1, t * 6, (1 - t) * 6);
+    }, curve);
+    if (toy.carriage) toy.carriage.walker.onStep = null;
+    part.pace = null;
+  }
+
   /** Hind legs push off together and reach forward to land, the body follows, and the ears come last. `phase` runs from 0 to PI in one leap. */
   private leap(phase: number, near: number): void {
     const rising = cos(phase) * near;
@@ -397,11 +484,16 @@ export class Player {
 
   /** Goes round through several places without stopping. */
   *tour(places: readonly Vector3[], { gait = 'step', speed = 1.2, curve = curves.smooth, backwards = false }: Going = {}, along?: (t: number, dt: number) => void): Script {
+    const { part, actor, toy } = this;
+    const legs = part.walks ? toy.legs : null;
+    if (legs) {
+      yield* this.rise();
+      part.pace = ASKS[gait]?.pace ?? null;
+    }
     const start = this.feet;
     const path = new CatmullRomCurve3([start, ...places], false, 'centripetal');
     const far = path.getLength();
     const way: Step = GAITS[gait];
-    const { part, actor } = this;
     const last = places.at(-1) ?? start;
     // Things in the air, or on the water, keep their height above whatever is below.
     const clear = [start.y - actor.groundAt(start.x, start.z), last.y - actor.groundAt(last.x, last.z)] as const;
@@ -415,7 +507,7 @@ export class Player {
       const big = min(1.3, 0.55 + this.tall * 0.35);
       at.y = actor.groundAt(at.x, at.z) + clear[0] + (clear[1] - clear[0]) * t + abs(sin(phase)) * way.lift * this.calm.lift * big * near;
       this.put(at);
-      part.heading = swung(part.heading, atan2(going.x, going.z) + (backwards ? PI : 0), 1 - Math.exp(-10 * dt));
+      part.heading = swung(part.heading, atan2(going.x, going.z) + (backwards ? PI : 0), 1 - Math.exp(-(legs ? 3 / legs.unhurried : 10) * dt));
       part.roll = sin(phase) * way.roll * this.calm.rock * near;
       part.pitch = sin(phase * 2) * way.pitch * this.calm.rock * near;
       part.squash = way.give ? max(0, cos(phase * 2)) * way.give * near : 0;
@@ -425,6 +517,7 @@ export class Player {
       if (gait === 'stomp') this.c.thud(this.feet, 0.35);
     }, curve);
     part.roll = part.pitch = part.squash = 0;
+    part.pace = null;
   }
 
   /** Drives through several places like a real vehicle: it only ever goes where it is pointing. `speeds` is how hard it goes, from 0 to 1, at each share of the way. */
@@ -451,6 +544,8 @@ export class Player {
   *fly(places: readonly Vector3[], seconds: number, { lead = 'nose', bank = 0.5, curve = curves.smooth, along }: Flying = {}): Script {
     const { part, toy } = this;
     const path = new CatmullRomCurve3([this.feet, ...places], false, 'centripetal');
+    // A helicopter leans by itself, the way its blades pull it.
+    const leaning = toy.kind('craft') === 'rotor' ? 0.25 : bank;
     const airborne = toy.airborne;
     toy.airborne = true;
     const walks = part.walks;
@@ -467,7 +562,7 @@ export class Player {
         const turning = dt > 0 ? atan2(sin(part.heading - was), cos(part.heading - was)) / dt : 0;
         was = part.heading;
         part.pitch += (-asin(max(-1, min(1, going.y))) * 0.75 * near - part.pitch) * share;
-        part.roll += (max(-0.9, min(0.9, -turning * 0.32 * bank)) * near - part.roll) * share;
+        part.roll += (max(-0.9, min(0.9, -turning * 0.32 * leaning)) * near - part.roll) * share;
       } else if (lead === 'head') {
         // Its top points the way it is going, and its face stays towards the reader.
         const up = new Vector3(going.x, max(0.12, going.y + 0.35), going.z).normalize().lerp(new Vector3(0, 1, 0), 1 - near).normalize();
@@ -503,6 +598,36 @@ export class Player {
     this.part.walks = true;
   }
 
+  /** The same on real legs: they fold, push off, gather in the air, and take the landing. */
+  private *leapTo(from: Vector3, to: Vector3, rise: number, seconds: number, quick: boolean): Script {
+    const { part, toy, actor } = this;
+    yield* this.rise();
+    const deep = quick ? 0.5 : 0.75;
+    // No higher than its kind can, unless it has to get up onto something.
+    const most = toy.carriage ? Math.max(toy.carriage.spring * actor.fit.scale, Math.max(0, to.y - from.y) * 0.35) : rise;
+    if (most < 0.01 && from.distanceTo(to) < 0.05) {
+      // It can only pretend: down on its knees, and up again with a thump.
+      yield* over(0.3, (t) => (part.crouch = 0.45 * t), curves.smooth);
+      yield* over(0.22, (t) => (part.crouch = 0.45 - 0.55 * t), curves.out);
+      yield* over(0.25, (t) => (part.crouch = -0.1 * (1 - t)));
+      return;
+    }
+    rise = Math.min(rise, most);
+    yield* over(quick ? 0.12 : 0.24, (t) => (part.crouch = deep * t), curves.out);
+    yield* over(0.09, (t) => (part.crouch = deep * (1 - t) - 0.12 * t), curves.in);
+    part.aloft = true;
+    // Whatever goes up comes down at the same rate, however high it is.
+    const far = hypot(to.x - from.x, to.z - from.z);
+    yield* over(max(0.16, 2 * Math.sqrt((2 * rise) / 7.5), far / 3.4, Math.min(seconds * 0.8, 0.25 + rise)), (t) => {
+      const at = new Vector3().lerpVectors(from, to, t);
+      at.y += rise * 4 * t * (1 - t);
+      this.put(at);
+      part.crouch = 0;
+    }, curves.even);
+    part.aloft = false;
+    yield* wait(quick ? 0.1 : 0.26);
+  }
+
   /** Crouches, leaps and lands. */
   *jump({ to = this.feet, high = 0.6, seconds = 0.6, spin = 0, flip = 0, quick = false }: { to?: Vector3; high?: number; seconds?: number; spin?: number; flip?: number; quick?: boolean } = {}): Script {
     const { part, calm } = this;
@@ -510,6 +635,7 @@ export class Player {
     // Up onto something has to clear its edge. Anything else is only as high as a real one can jump.
     const rise = Math.max(high * calm.leap, Math.max(0, to.y - from.y) * 0.35);
     const [turns, rolls] = calm === TOY ? [spin, flip] : [0, 0];
+    if (this.toy.legs && part.walks) return yield* this.leapTo(from, to, rise, seconds, quick);
     if (!quick) yield* over(0.13, (t) => (part.squash = 0.2 * t));
     const heading = part.heading;
     if (rolls) part.pivot = 0.5;

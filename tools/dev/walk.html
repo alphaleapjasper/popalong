@@ -1,0 +1,128 @@
+<!doctype html>
+<meta charset="utf-8" />
+<base href="/" />
+<title>Treadmill</title>
+<style>body { margin: 0; background: #888; } canvas { display: block; }</style>
+<canvas id="c"></canvas>
+<script type="module">
+  // Film strips of animals on the move, seen from the side over a floor with marks on it.
+  // walk.html?names=dog,cat&speed=2&pace=trot&frames=10&every=0.08&cell=320&view=side
+  import * as THREE from 'three';
+  import { toyMaterial, toyUniforms } from '/src/scene/matter.ts';
+  import { applyGrade } from '/src/scene/grade.ts';
+  import { furUniforms } from '/src/scene/Fur.ts';
+  import { Sky } from '/src/scene/sky.ts';
+  import { loadSurfaces } from '/src/scene/surfaces.ts';
+  import { openModel } from '/src/scene/models.ts';
+  import { Toy } from '/src/scene/Toy.ts';
+
+  const ask = new URLSearchParams(location.search);
+  const names = (ask.get('names') ?? '').split(',').filter(Boolean);
+  const frames = Number(ask.get('frames') ?? 10);
+  const cols = Number(ask.get('cols') ?? frames);
+  const every = Number(ask.get('every') ?? 0.08);
+  const cell = Number(ask.get('cell') ?? 320);
+  const warm = Number(ask.get('warm') ?? 1.6);
+  const paces = (ask.get('pace') ?? '').split(',');
+  const speeds = (ask.get('speed') ?? '2').split(',').map(Number);
+  const runs = names.flatMap((name) => speeds.map((speed, i) => ({ name, speed, pace: paces[i] || null })));
+  const rows = runs.length * Math.ceil(frames / cols);
+  const renderer = new THREE.WebGLRenderer({ canvas: document.querySelector('#c'), antialias: true, preserveDrawingBuffer: true });
+  const high = Math.round(cell * Number(ask.get('tall') ?? 0.8));
+  renderer.setSize(cell * cols, high * rows);
+  applyGrade();
+  renderer.toneMapping = THREE.CustomToneMapping;
+  await loadSurfaces(async (job) => job());
+  renderer.shadowMap.enabled = true;
+  renderer.setScissorTest(true);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#8fa3b4');
+  const key = new THREE.DirectionalLight('#fff0d8', 3.4);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.normalBias = 0.012;
+  Object.assign(key.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 0.1, far: 14 });
+  scene.environment = new Sky(renderer, new THREE.Vector3(3, 5, 2)).photograph({ zenith: new THREE.Color('#5c94d0'), horizon: new THREE.Color('#d8e0dc'), ground: new THREE.Color('#5e683c'), sun: new THREE.Color('#fff0d8').multiplyScalar(3.6), night: 0 });
+  scene.add(key, key.target);
+  const picture = document.createElement('canvas');
+  picture.width = picture.height = 256;
+  const pen = picture.getContext('2d');
+  pen.fillStyle = '#9a9284'; pen.fillRect(0, 0, 256, 256);
+  pen.strokeStyle = '#5c564c'; pen.lineWidth = 4;
+  for (let i = 0; i <= 4; i += 1) { pen.beginPath(); pen.moveTo(i * 64, 0); pen.lineTo(i * 64, 256); pen.moveTo(0, i * 64); pen.lineTo(256, i * 64); pen.stroke(); }
+  const map = new THREE.CanvasTexture(picture);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(100, 100); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(100, 100).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map, roughness: 0.9 }));
+  ground.receiveShadow = true;
+  scene.add(ground);
+  toyUniforms.uRim.value.set('#d8e0dc');
+  furUniforms.uPixel.value = (2 * Math.tan(12 * Math.PI / 180)) / cell;
+  const material = toyMaterial();
+  const camera = new THREE.PerspectiveCamera(24, cell / high, 0.1, 60);
+  const failed = [];
+  const slips = {};
+  let row = 0;
+  for (const { name, speed, pace } of runs) {
+    try {
+      const file = await (await fetch(`${ask.get('from') ?? '/public/models/'}${name}.glb`)).arrayBuffer();
+      const toy = new Toy(await openModel(file), material);
+      const stage = new THREE.Group();
+      stage.rotation.order = 'YXZ';
+      stage.add(toy.root);
+      scene.add(stage);
+      const dt = 1 / 60;
+      let [time, z, shot] = [0, 0, 0];
+      const side = ask.get('side') === '1';
+      const lifted = Number(ask.get('lift') ?? 0);
+      const spin = Number(ask.get('spin') ?? 0);
+      const [outward, inward] = [new THREE.Matrix4(), new THREE.Matrix4()];
+      let worst = 0;
+      const start = Number(ask.get('start') ?? 0.4);
+      const stop = Number(ask.get('stop') ?? 999);
+      const gesture = ask.get('play');
+      let isPlaying = false;
+      while (shot < frames) {
+        if (gesture && !isPlaying && time > 0.2) { toy.person?.play(gesture, 0, ask.get('mirror') === '1'); isPlaying = true; }
+        const v = speed * Math.max(0, Math.min(1, (time - start) / 0.5)) * Math.max(0, Math.min(1, (stop - time) / 0.4));
+        z += v * dt;
+        stage.position.set(side ? z : 0, lifted, side ? 0 : z);
+        stage.rotation.y = time > start ? spin * (time - start) : 0;
+        stage.updateMatrix();
+        toy.root.updateMatrix();
+        outward.multiplyMatrices(stage.matrix, toy.root.matrix);
+        inward.copy(outward).invert();
+        toy.update(dt, time, { rolling: 0, walking: v > 0.05 ? 1 : 0, steps: v > 0.05 ? { often: v / 0.6, long: 0.6 } : null, gaze: [0, 0], liveliness: 1, pace: v, facing: stage.rotation.y, isUp: time > 0.1 && time < stop + 0.6, carried: { inward, outward, scale: 1, x: side ? z : 0, z: side ? 0 : z, heading: stage.rotation.y, ground: () => 0, aloft: false, rising: 0, pace, crouch: Number(ask.get('crouch') ?? 0), onFeet: true } }, 0);
+        time += dt;
+        if (time < warm + shot * every) continue;
+        stage.updateMatrixWorld(true);
+        const tall = Number(ask.get('zoom') ?? 1) * 1.15;
+        const angle = Number(ask.get('view') ?? 90) * Math.PI / 180;
+        const far = 4.4 * tall;
+        const eye = Number(ask.get('eye') ?? 0.7);
+        camera.position.set(Math.sin(angle) * far + stage.position.x, eye + lifted, stage.position.z + Math.cos(angle) * far);
+        camera.lookAt(stage.position.x, 0.5 * tall * 0.8 + lifted, stage.position.z);
+        key.position.set(3 + stage.position.x, 6, stage.position.z + 2); key.target.position.set(stage.position.x, 0, stage.position.z); key.target.updateMatrixWorld();
+        const x = shot % cols;
+        const y = rows - 1 - (row * Math.ceil(frames / cols) + Math.floor(shot / cols));
+        renderer.setViewport(x * cell, y * high, cell, high);
+        renderer.setScissor(x * cell, y * high, cell, high);
+        renderer.render(scene, camera);
+        shot += 1;
+        if (toy.carriage) for (const { foot, toe } of toy.carriage.limbs) {
+          if (foot.air >= 0) continue;
+          const at = toe.bone.getWorldPosition(new THREE.Vector3());
+          worst = Math.max(worst, Math.hypot(at.x - foot.at.x, at.z - foot.at.z));
+        }
+      }
+      slips[`${name} ${speed} ${pace ?? ''}`] = [Number(worst.toFixed(3)), toy.carriage ? Object.fromEntries(Object.entries(toy.carriage.walker.way).map(([k, v]) => [k, typeof v === 'number' ? Number(v.toFixed(2)) : v.map((q) => Number(q.toFixed(2)))])) : null, toy.carriage ? Number(toy.carriage.short.toFixed(3)) : 0];
+      if (toy.scuttler) slips[name] = toy.scuttler.legs.map(({ foot, lower, tip }) => { const at = lower.localToWorld(tip.clone()); return [foot.air.toFixed(1), at.x - foot.at.x, at.y, at.z - foot.at.z].map((q) => typeof q === 'number' ? Number(q.toFixed(3)) : q); });
+      scene.remove(stage);
+      toy.dispose();
+    } catch (e) {
+      failed.push(`${name}: ${e.stack}`);
+    }
+    row += 1;
+  }
+  window.sheet = { failed, slips };
+  document.documentElement.classList.add('done');
+</script>

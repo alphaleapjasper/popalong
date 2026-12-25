@@ -1,4 +1,4 @@
-// Films a scene of the running app, frame by frame: node tools/dev/film.mjs <out-dir> <book:page:tap> [--seconds=6] [--size=960x600] [--look=1] [--rate=25] [--from=0] [--to=999] [--port=5199]
+// Films a scene of the running app, frame by frame: node tools/dev/film.mjs <out-dir> <book:page:tap> [--seconds=6] [--size=960x600] [--look=1] [--rate=25] [--every=1] [--from=0] [--to=999] [--port=5199]
 // Writes numbered JPEGs. Several copies can each film a part of it at the same time, with --from and --to.
 import { chromium } from 'playwright-core';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -7,7 +7,7 @@ const [out, what, ...rest] = process.argv.slice(2);
 const flag = (name, fallback) => rest.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
 const [book, page, tap] = what.split(':');
 const [width, height] = flag('size', '960x600').split('x').map(Number);
-const [rate, seconds, from, to] = [flag('rate', 25), flag('seconds', 6), flag('from', 0), flag('to', 1e6)].map(Number);
+const [rate, seconds, from, to, every] = [flag('rate', 25), flag('seconds', 6), flag('from', 0), flag('to', 1e6), flag('every', 1)].map(Number);
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const tab = await browser.newPage({ viewport: { width, height } });
@@ -47,7 +47,7 @@ for (let n = 0; n < seconds * rate && n < to; n += 1) {
     if (!wanted) return null;
     stage.render(0);
     return stage.renderer.domElement.toDataURL('image/jpeg', 0.93);
-  }, { rate, wanted: n >= from });
+  }, { rate, wanted: n >= from && n % every === 0 });
   if (shot) writeFileSync(`${out}/${String(n).padStart(4, '0')}.jpg`, Buffer.from(shot.split(',')[1], 'base64'));
 }
 await browser.close();

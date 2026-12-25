@@ -172,10 +172,28 @@ node tools/dev/film.mjs frames wolf:2:baker --port=5203   # films a scene, to ch
 - People are posed by saying where their hands and feet go (`Folk.reach` and `Folk.step` in `studio/cast/folk.py`), so a hand
   closes round a crook, a rung or a hose.
 - What is real does not squash, hop or turn somersaults, and paper stars and hearts stay out of real places
-  (`src/scene/Show.ts`). Legs bend, and feet stay where they are put down (`src/core/stride.ts`).
-- Vehicles sit on springs and steer (`src/core/chassis.ts`): they dip when they brake and lean out of corners.
+  (`src/scene/Show.ts`).
 
 Use only work whose maker allows it, and write their name in [THIRD-PARTY.md](THIRD-PARTY.md).
+
+## How everybody moves
+
+Nobody slides, and hardly anything is a fixed animation. The app works out every step as it happens, from what the real thing does.
+
+- **Animals** have their real joints. `src/core/gaits.ts` knows how tall, quick and springy each kind is, and how it changes from a
+  walk to a trot to a gallop as it hurries. `src/core/walker.ts` puts each foot down in one place and keeps it there,
+  `src/core/legs.ts` bends the leg to reach it, and `src/scene/Carriage.ts` moves the back, shoulders, neck, ears and tail along.
+- **People** move the way real people did when they were recorded: `studio/motion.py` turns the recordings of Rocketbox into
+  `src/data/motion.json`. `src/scene/Person.ts` blends them by speed, keeps the feet on the ground, and plays gestures.
+- **What swims** has its own stroke (`src/core/strokes.ts`), and crabs go sideways on eight legs (`src/scene/Scuttler.ts`).
+- **Vehicles** sit on springs and steer (`src/core/chassis.ts`). Helicopters, planes, boats and balloons have weight
+  (`src/core/craft.ts`): they tip to go forwards, bank or heel in a turn, and rock when they stop.
+- `studio/frames.py` says where the joints of each kind of skeleton are. `studio/stance.py` lets an animal that was scanned sitting
+  or lying down stand up.
+
+```bash
+node tools/dev/walk.mjs strip.png dog,cat --speed=0.5,1.2,2.5    # film strips from the side (needs `npm run dev -- --port 5199`)
+```
 
 ## How it stays quick
 

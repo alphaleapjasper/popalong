@@ -98,7 +98,7 @@ def rigged(spec: Beast):
     share_ = sum(map(len, alone.values())) / sum(len(o.data.vertices) for o in skins)
     print(f"{share_:.0%} of the points found no bone by themselves")
     # If that is more than a few teeth, none of them can be trusted: neighbours would follow different bones, and the skin would crack.
-    scanned = share_ > 0.1
+    scanned = share_ > spec.loose
     for o in skins:
         if scanned:
             o.vertex_groups.clear()

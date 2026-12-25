@@ -60,11 +60,15 @@ function* rescue(c: Cast): Script {
   const perch = kitten.home;
   climber.hide('ladder');
 
-  // "Help!" The truck backs up to the tree.
-  yield* all(kitten.shiver(0.9, 1.4), climber.face(kitten, 0.4), after(0.2, climber.wave(0.4)));
+  // "Help!" The truck does not wait until it has finished crying, and backs up to the tree.
   const parking = c.spot(-0.1, 0.4);
-  c.sound('fire-engine', 0.5);
-  yield* truck.go(parking, { gait: 'roll', speed: 1.8 });
+  yield* all(
+    kitten.shiver(0.9, 1.4),
+    climber.face(kitten, 0.4),
+    after(0.2, climber.wave(0.4)),
+    after(0.45, () => c.sound('fire-engine', 0.5)),
+    after(0.45, truck.go(parking, { gait: 'roll', speed: 1.8 })),
+  );
   yield* truck.turn(-78, 0.35);
 
   // Up goes the ladder, and out.
@@ -103,7 +107,7 @@ function* rescue(c: Cast): Script {
   });
 
   // Slowly, slowly down.
-  yield* during(climber.climb(low, 3, 9, 0.3), held(), every(0.33, () => c.beat('steps', 0.22)));
+  yield* during(climber.climb(low, 2.7, 9, 0.3), held(), every(0.33, () => c.beat('steps', 0.22)));
   const lawn = c.spot(-0.3, 0.86);
   yield* during(climber.jump({ to: above(lawn, 0, 0.3), high: 0.45, seconds: 0.55 }), held());
   yield* during(climber.turn(10, 0.3), held());
