@@ -2021,6 +2021,32 @@
   "night": 0,
   "print": "place"
  },
+ "seed-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -5.27,
+    7.13,
+    -3.67
+   ],
+   "colour": "#eef6ff",
+   "power": 1.08
+  },
+  "sky": 1.202,
+  "night": 0,
+  "print": "place"
+ },
  "seed-3": {
   "pitch": 10,
   "far": 12.4,
