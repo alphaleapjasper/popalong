@@ -433,6 +433,12 @@ def owl() -> Model:
     """A great horned owl, scanned from a real one."""
     m, p = _bird("owl", "owl", 20, plume("#7c5c3c", 0.016))
     p.grade((1.36, 1.24, 1.08), 1.02)
+    # The lamp of the museum left it rather purple. An owl is tawny and grey, with fine dark bars.
+    light = p.rgb @ vec((0.35, 0.45, 0.2))
+    warm = np.clip(1.4 * noise(p.v, 7, 4, 3) + 0.5, 0, 1)[:, None]
+    tawny = (vec((1.18, 0.96, 0.68)) * warm + vec((1.06, 0.98, 0.86)) * (1 - warm)) * light[:, None]
+    bars = smooth(np.sin(p.v[:, 1] * 95 + 5 * noise(p.v, 9, 2) + 3 * np.abs(p.v[:, 0]) * 10), 0.35, 0.95) * smooth(light, 0.25, 0.45)
+    p.rgb = ((p.rgb * 0.2 + tawny * 0.8) * (1 - 0.34 * bars)[:, None]).astype(F)
     # Its head is turned a little to its right, and so are its eyes.
     a, b = p.eyes
     a, b = [p.v[np.argmin(np.linalg.norm((p.v - vec(e)) * vec((1, 1, 0.3)), axis=1))] for e in (a[:3], a[:3] + vec((-0.14, 0, -0.02)))]
