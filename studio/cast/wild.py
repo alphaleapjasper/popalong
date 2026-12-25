@@ -329,13 +329,30 @@ def plesiosaur() -> Model:
 def snail() -> Model:
     """After the one by misfit410."""
     m = Model("snail", yaw=56)
-    p = pelt(m, "snail", [("body", ""), ("torso", "hips"), ("head", "head"), ("head.earL", "stalkL"), ("head.earR", "stalkR")], Mat("#ffffff", rough=0.2, fuzz=0, stuff="skin"))
-    m.traits["quad"] = 1
+    stalks = {t: ((s * 0.1, 0.4, 0.78), (s * 0.26, 0.87, 0.93)) for s, t in LR}
+    # The foot in five pieces, that melt into each other. The shell rides on the middle one.
+    line = {"mid": 0.0, "front": 0.38, "face": 0.68, "rear": -0.5, "tip": -0.98}
+    p = pelt(m, "snail", [("body", "mid"), ("shell", "house"), ("neck", "front"), ("neck.head", "face"), ("head.earL", "stalkL"), ("head.earR", "stalkR"), ("trail1", "rear"), ("trail1.trail2", "tip")], Mat("#ffffff", rough=0.2, fuzz=0, stuff="skin"), bones={
+        "mid": (0, 0.1, 0), "house": (0, 0.2, -0.3), "front": (0, 0.2, 0.2), "face": (0, 0.24, 0.56), "stalkL": stalks["L"][0], "stalkR": stalks["R"][0], "rear": (0, 0.08, -0.2), "tip": (0, 0.06, -0.8),
+    })
     shell_ = p.made("Shell")
-    p.belong("hips", shell_)
+    z = p.v[:, 2]
+    p.weight[:] = 0
+    for bone, up, down in (("tip", None, (-0.95, -0.65)), ("rear", (-0.95, -0.65), (-0.4, -0.05)), ("mid", (-0.4, -0.05), (0.12, 0.36)), ("front", (0.12, 0.36), (0.48, 0.68)), ("face", (0.48, 0.68), None)):
+        p.weight[:, p.names.index(bone)] = (smooth(z, *up) if up else 1) * (1 - smooth(z, *down) if down else 1)
+    for t, (root_, end) in stalks.items():
+        a, b = vec(root_), vec(end)
+        along = (p.v - a) @ (b - a) / ((b - a) @ (b - a))
+        off = np.linalg.norm(p.v - a - np.clip(along, 0, 1)[:, None] * (b - a), axis=1)
+        mine = smooth(along, 0.0, 0.16) * (off < 0.12)
+        p.weight *= (1 - mine)[:, None]
+        p.weight[:, p.names.index(f"stalk{t}")] += mine
+    p.belong("house", shell_)
+    m.traits["quad"] = 1
+    m.traits["crawls"] = 1
     p.bare(shell_, Mat("#ffffff", rough=0.22, fuzz=0, stuff="plain"))
     p.rgb = np.where(shell_[:, None], np.clip(p.rgb * vec((1.25, 1.05, 0.8)), 0, 1), p.rgb * vec((1.25, 1.08, 0.86))).astype(F)
-    m.pose("b", head=dict(t=(0, -0.05, -0.2), r=(16, 0, 0)), earL=dict(s=(1, 0.35, 1)), earR=dict(s=(1, 0.35, 1)))
+    m.pose("b", neck=(4, 0, 0), head=dict(t=(0, -0.05, -0.16), r=(12, 0, 0)), earL=dict(s=(0.75, 0.35, 0.75)), earR=dict(s=(0.75, 0.35, 0.75)))
     return m
 
 

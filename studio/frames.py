@@ -73,6 +73,11 @@ HORSE = quadruped(
     "hips", "spine", "spine", [("torso.neck", "neck$"), ("neck.nape", "neck2$"), ("nape.head", "head")],
     ("blade*$", "arm*$", "arm*2$", "arm*3$", "arm*4$"), ("leg*$", "leg*2$", "leg*3$", "leg*4$"), ["tail$", "tail2$", "tail"], hoofed=True,
 )
+#: A bear walks on the soles of its feet, as people do.
+BEAR = quadruped(
+    "hips", "spine", "spine", [("torso.neck", "neck"), ("neck.head", "head"), ("head.jaw", "jaw")],
+    ("", "arm*$", "arm*2$", "", "arm*3$"), ("leg*$", "leg*2$", "", "leg*3$"), [],
+)
 #: Pillars rather than springs: an elephant has knees at both ends, and no hocks.
 PILLARS = quadruped(
     "hips", "spine", "spine", [("torso.neck", "neck"), ("neck.head", "head")],

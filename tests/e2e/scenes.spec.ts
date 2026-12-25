@@ -70,7 +70,17 @@ for (const [shape, viewport] of Object.entries(SHAPES))
             }
             if (seconds > longest) problems.push(`${name} takes ${seconds.toFixed(1)} seconds`);
             for (const [who, far] of away) if (far > 0.3 && !may.includes(name)) problems.push(`${name}: ${who} leaves the page by ${far.toFixed(2)}`);
-            for (let i = 0; i < 80; i += 1) app.step(1 / 40);
+            // Whoever went all the way round does not turn all the way back.
+            const turned = new Map(world.puppets.map((puppet) => [puppet, { was: puppet.stage.rotation.y, far: 0 }]));
+            for (let i = 0; i < 80; i += 1) {
+              app.step(1 / 40);
+              for (const [{ stage }, seen] of turned) {
+                const by = stage.rotation.y - seen.was;
+                seen.far += Math.abs(Math.atan2(Math.sin(by), Math.cos(by)));
+                seen.was = stage.rotation.y;
+              }
+            }
+            for (const [{ def: who }, { far }] of turned) if (far > 4.5) problems.push(`${name}: ${who.id} spins round when it is over`);
             for (const puppet of world.puppets) if (puppet.part) problems.push(`${name}: ${puppet.def.id} does not get home`);
             if (def.stays && world.puppets.find((p) => p.def.id === def.id)?.pose !== 'b') problems.push(`${name} forgets to stay that way`);
           }

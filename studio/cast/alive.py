@@ -9,7 +9,7 @@ from fable import _below, _grey_mouse, _hare
 from found import CHROME, PANE, RUBBER, gloss
 from kinds import *  # noqa: F403
 from pelt import FOUND, Pelt, look, noise, pelt, smooth
-from stance import fitting, hold
+from stance import Posture, fitting, hold
 from workshop import toy
 
 CLEAR = Mat("#ffffff", rough=0.4, fuzz=0, stuff="leather")
@@ -805,16 +805,21 @@ def stegosaurus() -> Model:
 
 
 
-BEAR_BONES = [("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("head.jaw", "jaw"), ("armL", "armL$"), ("armL.elbowL", "armL"), ("armR", "armR$"), ("armR.elbowR", "armR"), ("legL", "legL$"), ("legL.kneeL", "legL"), ("legR", "legR$"), ("legR.kneeR", "legR")]
-
-
-def _bear(m: Model, looks: tuple[str, str], scale: float = 1.0, shift: Sequence[float] = (0, 0, 0)) -> Pelt:
-    """A brown bear, sitting. After the bear by Pebegou."""
-    p = pelt(m, "bear-sit", BEAR_BONES, coat("#5c3c24", 0.055), scale=scale)
+def _bear(m: Model, looks: tuple[str, str], stance: str = "bear-sit", big: float = 0.0, seat: Sequence[float] = (0, 0, 0)) -> Pelt:
+    """A brown bear, sitting. After the bear by Pebegou. If it is on something, `big` is how tall it would be standing up, and `seat` where its hips are."""
+    skin = "bear-four" if stance == "bear-sit" else stance
+    scale, shift = 1.0, vec((0, 0, 0))
+    if big:
+        bare_ = pelt(Model("rest"), skin, [("body", "")], Mat("#ffffff"))
+        hips, loin = (bare_.joints[bare_.names.index(n), :3] for n in ("hips", "spine"))
+        scale = big * 0.21 / float(np.linalg.norm(loin - hips))
+        shift = vec(seat) - hips * scale
+    p = pelt(m, skin, frames.BEAR.groups, coat("#5c3c24", 0.055), scale=scale * fitting(stance, skin), pivots=frames.BEAR.pivots)
+    sits = Posture(p, stance, skin)
     first = p.rgb.copy()
     grain = noise(p.v / scale, 20, 3)
     p.rgb = np.array(Mat("#64401f").rgb, dtype=F) * (0.86 + 0.5 * grain)[:, None]
-    p.tint(smooth(p.v[:, 1] / scale, 0.35, 0.8) * smooth(grain, -0.05, 0.3), "#9c6c3c", 0.6).tint(p.pull("arm|leg") * 0.8, "#3c2616", 0.7)
+    p.tint(smooth(sits.v[:, 1] / scale, 0.35, 0.8) * smooth(grain, -0.05, 0.3), "#9c6c3c", 0.6).tint(p.pull("arm|leg") * 0.8, "#3c2616", 0.7)
     mine = p.v[p.pull("head") > 0.5]
     nose = mine[mine[:, 2].argmax()]
     near = np.linalg.norm(p.v - nose, axis=1) / scale
@@ -828,9 +833,10 @@ def _bear(m: Model, looks: tuple[str, str], scale: float = 1.0, shift: Sequence[
     p.tint(near < 0.032, "#17110f").bare(near < 0.03, Mat("#ffffff", rough=0.3, fuzz=0, stuff="leather"))
     p.seat(0.5)
     p.shift(shift)
-    for own in (name.split(".")[-1] for name, _ in BEAR_BONES):
+    for own in (name.split(".")[-1] for name, _ in frames.BEAR.groups):
         m.bones[own].at = m.bones[own].at + vec(shift)
     look(m, p, iris="#3c2010", pupil=36, ring=70, size=1.5, side=34, up=4, lid=hide("#3c2818", 0.6), looks=looks)
+    hold(m, stance, skin)
     return p
 
 
@@ -839,6 +845,8 @@ def bear() -> Model:
     """Sitting down for the night."""
     m = Model("bear", yaw=22)
     _bear(m, ("half", "shut"))
+    m.traits["habit"] = "bear"
+    m.bright |= {"hips", "ribs"}
     m.pose("a", neck=(6, 0, 0), head=(6, 0, 3))
     m.pose("b", neck=(12, 0, 0), head=(14, 0, 8), jaw=(16, 0, 0), armR=(-24, 0, 0))
     return m
@@ -849,24 +857,24 @@ def bear_scooter() -> Model:
     """A bear on a yellow scooter, which is after the one by Pavlo Holubov."""
     k = 0.92
     m = Model("bear-scooter", yaw=58)
-    m.bone("body", (0, 0.5, -0.1))
-    ride = pelt(m, "scooter", [("scooter", ""), ("wheel0", "wheel0"), ("wheel1", "wheel1")], Mat("#ffffff", rough=0.3, fuzz=0, stuff="gloss"), scale=k, bones={"wheel0": (0, 0.175, 0.62), "wheel1": (0, 0.175, -0.43), "deck": (0, 0.2, 0)})
+    m.bone("body", (0, 0, 0))  # It leans over about the line its tyres are on.
+    ride = pelt(m, "scooter", [("scooter", ""), ("wheel0", "wheel0"), ("wheel1", "wheel1"), ("stand", "stand")], Mat("#ffffff", rough=0.3, fuzz=0, stuff="gloss"), scale=k, bones={"wheel0": (0, 0.175, 0.62), "wheel1": (0, 0.175, -0.43), "stand": (0, 0.2, 0.085), "deck": (0, 0.2, 0)})
     mirrors = (ride.v[:, 1] / k > 0.87) & (np.abs(ride.v[:, 0]) / k > 0.16)
     ride.f = ride.f[~mirrors[ride.f].any(axis=1)]
-    ride.weight[:] = np.array([0, 0, 1], dtype=F)
+    ride.weight[:] = 0
+    ride.weight[:, ride.names.index("deck")] = 1
     q = ride.v / k
+    ride.belong("stand", (np.abs(q[:, 0]) > 0.125) & (q[:, 1] < 0.2) & (q[:, 2] > 0.0) & (q[:, 2] < 0.12))
     for i, z in enumerate((0.62, -0.43)):
         dark = ride.rgb.max(axis=1) < 0.3
         ride.belong(f"wheel{i}", (np.hypot(q[:, 1] - 0.175, q[:, 2] - z) < 0.19) & (np.abs(q[:, 0]) < 0.075) & (dark | (np.hypot(q[:, 1] - 0.175, q[:, 2] - z) < 0.11)))
     tyre = (ride.rgb.max(axis=1) < 0.26)
     grey = (np.ptp(ride.rgb, axis=1) < 0.1) & (ride.rgb.min(axis=1) > 0.3)
     ride.bare(tyre, RUBBER).bare(grey, Mat("#ffffff", rough=0.22, metal=0.8, fuzz=0, stuff="gloss"))
-    _bear(m, ("open", "open"), 0.96, (0, 0.5, -0.02))
-    for s, t in LR:
-        m.pose("a", **{f"arm{t}": (-13, s * -6, 0), f"elbow{t}": (4, 0, 0), f"leg{t}": (8, 0, 0)})
-        m.pose("b", **{f"arm{t}": (-13, s * -6, 0), f"elbow{t}": (4, 0, 0), f"leg{t}": (8, 0, 0)})
+    _bear(m, ("open", "open"), "bear-ride", 1.6, (0, 0.803, -0.12))
     m.pose("b", head=(-8, 0, 0), jaw=(14, 0, 0))
     m.traits["axles"], m.traits["wheel"], m.traits["drives"], m.traits["quad"] = round(1.05 * k, 3), round(0.175 * k, 3), 1, 1
+    m.traits["bike"] = 1
     return m
 
 

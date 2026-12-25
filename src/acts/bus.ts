@@ -142,13 +142,21 @@ export const bus: readonly PageActs[] = [
     bear: solo(function* (c, me) {
       me.pose('b');
       const puffs = (): Script => every(0.1, () => c.dust(me.at(0.02, -0.3), 1));
-      yield* during(me.tour([c.spot(0, 0.86), c.spot(0.5, 0.82), c.spot(0.66, 0.6)], { gait: 'glide', speed: 2.4 }), puffs());
-      yield* me.turn(-85, 0.2);
-      yield* during(all(me.go(c.spot(0.05, 0.7), { gait: 'glide', speed: 2.2 }), me.lean(-34, 0, 0.35)), puffs());
-      yield* all(me.jump({ to: c.spot(-0.62, 0.7), high: 0.75, seconds: 0.75, quick: true }), me.lean(0, 0, 0.7));
-      c.thud(me.feet, 0.3);
-      yield* me.goHome({ gait: 'glide', speed: 2 });
-      yield* me.wave(0.5);
+      const half = (me.toy.trait('axles') * me.actor.fit.scale) / 2;
+      const round = [c.spot(-0.05, 0.76), c.spot(0.42, 0.86), c.spot(0.6, 0.74), c.spot(0.42, 0.6), c.spot(-0.1, 0.62), c.spot(-0.5, 0.6), c.spot(-0.68, 0.72), c.spot(-0.56, 0.84), c.spot(-0.3, 0.8), c.spot(0, 0.72), me.home];
+      yield* during(me.drive(round.slice(0, -3), 4.6, curves.smooth, (t) => {
+        // Up on its back wheel, which stays on the road.
+        const up = 0.3 * sin(PI * Math.max(0, Math.min(1, (t - 0.44) / 0.2)));
+        me.part.pitch = -up;
+        me.part.offset.y += sin(up) * half;
+      }), puffs());
+      me.part.pitch = 0;
+      yield* me.go(me.home, { gait: 'roll', speed: 1.4 });
+      yield* me.front(0.4);
+      // One paw off the handlebars, just for a moment.
+      yield* all(me.bend('armR', [-62, 0, -24], 0.35), me.bend('jaw', [14, 0, 0], 0.3));
+      yield* me.swing('armR', [0, 0, 16], 2, 0.7);
+      yield* all(me.bend('armR', [0, 0, 0], 0.35), me.bend('jaw', [0, 0, 0], 0.3));
     }),
   },
   {

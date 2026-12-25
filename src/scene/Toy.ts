@@ -7,6 +7,7 @@ import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/sprin
 import { armAt, dipAt, HALF_ROUND, spreadOf, stepAt } from '../core/stride';
 import { Carriage, type Carried } from './Carriage';
 import { Person } from './Person';
+import { Crawler } from './Crawler';
 import { Scuttler } from './Scuttler';
 import { Swimmer } from './Swimmer';
 import type { BonePose, Model, PoseName } from './models';
@@ -148,6 +149,7 @@ export class Toy {
   readonly person: Person | null;
   /** For crabs, and for whatever swims. */
   readonly scuttler: Scuttler | null;
+  readonly crawler: Crawler | null;
   readonly swimmer: Swimmer | null;
   /** What it takes along in its mouth, and where that is. */
   private readonly carries: readonly (readonly [string, Vector3])[];
@@ -155,6 +157,10 @@ export class Toy {
   /** 0 is resting in its stance, 1 is up on its feet. */
   private risen: Spring;
   private turned = 0;
+  /** How far the stand of a scooter is folded away. */
+  private folded = 0;
+  /** How far the wings of a beetle are out. */
+  private unfolded: Spring = still(0);
   private stride = 0;
   private blinkIn = 1 + Math.random() * 4;
   private glanceIn = 1 + Math.random() * 3;
@@ -206,6 +212,7 @@ export class Toy {
     if (this.carriage) this.carriage.up = this.risen.at;
     this.person = Person.for(this.named, this.traits);
     this.scuttler = Scuttler.for(this.named, this.traits.scuttles);
+    this.crawler = Crawler.for(this.named, this.traits.crawls);
     this.swimmer = Swimmer.for(this.named, this.traits.strokes, (name, by) => this.turn(name, by));
     this.root.add(top, this.mesh);
     this.coat = furFor(model, this.mesh);
@@ -223,7 +230,7 @@ export class Toy {
 
   /** Whatever carries it over the ground by itself, if it has that. */
   get legs(): { readonly unhurried: number } | null {
-    return this.carriage ?? this.person ?? this.scuttler;
+    return this.carriage ?? this.person ?? this.scuttler ?? this.crawler;
   }
 
   has(trait: string): boolean {
@@ -258,6 +265,7 @@ export class Toy {
     this.blend = pull(this.blend, this.goal, 13, 0.46, dt);
     this.sway = pull(this.sway, clamp(sideways * 0.16, -0.7, 0.7), 11, 0.3, dt);
     this.turned += doing.rolling * FULL_TURN * dt;
+    this.folded = ease(this.folded, Math.abs(doing.rolling) > 0.02 ? 1 : 0, 5, dt);
     this.stride += doing.steps ? doing.steps.often * HALF_ROUND * dt : doing.walking * dt * 11;
     this.lookAbout(dt, doing);
     const k = clamp(this.blend.at, -0.25, 1.25);
@@ -271,6 +279,8 @@ export class Toy {
     carriage?.update(dt, doing.carried ?? null);
     this.person?.update(dt, doing.carried ?? null);
     this.scuttler?.update(dt, doing.carried ?? null);
+    this.crawler?.update(dt, doing.carried ?? null);
+    this.unfolded = pull(this.unfolded, this.airborne ? 1 : 0, 13, 0.85, dt);
     this.swimmer?.update(dt, doing.pace ?? 0, doing.facing ?? null);
     this.animate(t, doing, clamp(this.blend.at));
     for (const [name, limb] of this.limbs) this.pull(name, limb);
@@ -367,8 +377,8 @@ export class Toy {
   private animate(t: number, { liveliness: alive, walking, steps }: Doing, tapped: number): void {
     const { sin } = Math;
     const torso = this.named.get('torso')?.bone;
-    // A car rocks on its wheels. What flies or floats rocks as a whole.
-    const borne = this.has('craft') ? this.named.get('body')?.bone : torso;
+    // A car rocks on its wheels. What flies, floats or rides on two wheels leans over as a whole.
+    const borne = this.has('craft') || this.has('bike') ? this.named.get('body')?.bone : torso;
     if (borne && this.ride) {
       const { pitch, roll, heave } = this.ride;
       borne.position.y -= heave;
@@ -404,12 +414,15 @@ export class Toy {
       this.twist('tail2', Y, sin(t * beat - 0.9) * wag * 1.2 * alive + this.sway.at);
     }
     this.scuttler?.apply(this.named.get('body')?.bone, t);
+    this.crawler?.apply(t, alive, tapped);
+    if (this.has('beetle')) this.unfold(t, alive);
     if (this.legs) this.stride = 0;
     else if (steps) this.stepOut(walking, spreadOf(steps.long));
     else this.walk(walking);
     this.habits(t, alive, tapped);
     // Nobody can fly with folded wings.
     if (this.airborne && this.traits.opens) for (const side of ['L', 'R']) this.named.get(`wing${side}`)?.bone.scale.setScalar(1);
+    if (this.has('bike')) this.named.get('stand')?.bone.rotateX(this.folded * 1.45);
     for (const { bone, name } of this.joints) {
       if (!name.startsWith('wheel')) continue;
       if (this.ride && name.startsWith('wheel0')) bone.rotateY(this.ride.steer);
@@ -418,6 +431,21 @@ export class Toy {
     if (this.has('swims') && !this.swimmer)
       for (const [side, sign] of [['L', 1], ['R', -1]] as const) this.twist(`arm${side}`, Z, sign * sin(t * 2.8) * 0.28 * alive);
 
+  }
+
+  /** A beetle keeps its wings folded up under two hard cases. They have to open before it can fly, and it does not close them until it has landed. */
+  private unfold(t: number, alive: number): void {
+    const { max, sin } = Math;
+    const open = clamp(this.unfolded.at, 0, 1.08);
+    const out = smoothstep(0.45, 1, open);
+    const beat = sin(t * 61);
+    for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
+      this.twist(`wing${side}`, Y, sign * -0.92 * open);
+      this.twist(`wing${side}`, Z, sign * (0.46 * open + 0.03 * beat * out * alive));
+      this.named.get(`fly${side}`)?.bone.scale.setScalar(max(0.001, out));
+      this.twist(`fly${side}`, Y, sign * 1.15 * (1 - out));
+      this.twist(`fly${side}`, Z, sign * (0.25 + 0.75 * beat * alive) * out);
+    }
   }
 
   /** How far a scene has lifted both its front paws, from 0 to 1. Nobody can do that without standing up. */

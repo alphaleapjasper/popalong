@@ -43,6 +43,7 @@ const bedtime = (ready: (c: Cast, me: Player) => Script, { blanket = 1 }: { blan
     yield* ready(c, me);
     yield* yawn(me);
     me.keep('b');
+    yield* me.settle();
     yield* me.squish(0.12, 0.7);
     if (blanket) {
       // Over the back, up to the shoulders.
@@ -129,7 +130,7 @@ export const night: readonly PageActs[] = [
   {
     rabbit: bedtime(function* (_c, me) {
       yield* me.bounce(2, 0.22, 0.5);
-    }),
+    }, { blanket: 1.6 }),
     mouse: bedtime(function* (c, me) {
       yield* me.tour(round(c, me, 0.6, 0.3), { gait: 'scuttle', speed: 1.5 });
       yield* me.front(0.2);
@@ -148,15 +149,19 @@ export const night: readonly PageActs[] = [
         yield* dream(c, me);
         return;
       }
-      yield* all(me.bend('armL', [0, 0, 128], 0.5), me.bend('armR', [0, 0, -128], 0.5), me.lean(-7, 0, 0.5), me.bend('head', [-26, 0, 0], 0.6), over(0.6, (t) => (me.part.squash = -0.13 * t)));
-      yield* during(all(me.shiver(1.1, 1.2), ...friends.map((friend, i) => after(0.4 + i * 0.25, friend.actor.pose === 'a' ? yawn(friend) : friend.squish(0.08, 0.6)))), every(0.12, () => {
+      // Sitting up, with its nose in the air and its mouth wide open.
+      yield* all(me.bend('head', [-24, 0, 0], 0.7), me.bend('jaw', [22, 0, 0], 0.7), me.bend('armL', [-34, 0, 26], 0.7), me.bend('armR', [-34, 0, -26], 0.7));
+      yield* during(all(me.swing('jaw', [5, 0, 0], 5, 1.2), me.swing('head', [2, 0, 0], 6, 1.2), ...friends.map((friend, i) => after(0.4 + i * 0.25, friend.actor.pose === 'a' ? yawn(friend) : friend.squish(0.08, 0.6)))), every(0.12, () => {
         c.rumble(0.12);
         c.puff(me.at(0.8, 0.3), { count: 1, size: 0.9, life: 0.7, way: new Vector3(0.3, 0.1, 1.1), stray: 0.2, gravity: 0 });
       }));
-      yield* all(me.bend('armL', [0, 0, 0], 0.5), me.bend('armR', [0, 0, 0], 0.5), me.lean(0, 0, 0.5), me.bend('head', [0, 0, 0], 0.4), over(0.5, (t) => (me.part.squash = -0.13 * (1 - t))));
+      yield* all(me.bend('head', [0, 0, 0], 0.5), me.bend('jaw', [0, 0, 0], 0.35), me.bend('armL', [0, 0, 0], 0.5), me.bend('armR', [0, 0, 0], 0.5));
+      // Then down on all fours, and once round, to find the very best spot.
+      yield* me.tour(round(c, me, 0.62, 0.5), { gait: 'step', speed: 1.15 });
+      yield* me.front(0.5);
       me.keep('b');
-      c.thud(me.home, 0.35);
-      yield* me.squish(0.12, 0.7);
+      yield* me.settle(1.1);
+      c.thud(me.home, 0.2);
       yield* during(breathe(me, 3, 1.6, 0.07), snoring(c, me));
     }),
     raccoon: bedtime(turnRound),

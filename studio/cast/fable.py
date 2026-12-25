@@ -4,7 +4,7 @@ from forest import bunny_head, foxy, mousey, prickly, squirrelly
 from growth import bark, blades, bloom, cluster, leafy, leaves, limb, petal, scatter, sprigs, wander
 from jungle import _leaf_on
 from kinds import *  # noqa: F403
-from pelt import Pelt, look, noise, pelt, smooth
+from pelt import FOUND, Pelt, look, noise, pelt, smooth
 from stance import Posture, fitting, hold
 from workshop import toy
 
@@ -52,7 +52,7 @@ def _hare(name: str, stance: str, looks: tuple[str, str], yaw: float, *, back_: 
     p.long += p.pull("tail") * 0.02
     p.bare(np.linalg.norm(p.v - nose, axis=1) < 0.014, Mat("#ffffff", rough=0.4, fuzz=0.1, stuff="leather"))
     p.tint(np.linalg.norm(p.v - nose, axis=1) < 0.014, "#7c4c40")
-    look(m, p, iris=iris, pupil=30, ring=74, size=1.0, side=72, up=8, deep=0.1, lid=Mat("#7c5c3a", rough=0.7, fuzz=0.2, stuff="skin"), looks=looks)
+    look(m, p, iris=iris, pupil=30, ring=74, size=1.0, side=72, up=8, deep=0.24 if looks[0] == "shut" else 0.1, lid=coat("#a8824e", 0.01) if looks[0] == "shut" else Mat("#7c5c3a", rough=0.7, fuzz=0.2, stuff="skin"), looks=looks)
     hair = Mat("#e8e0d4", rough=0.4, fuzz=0)
     r = np.random.default_rng(5)
     for q in (1, -1):
@@ -142,21 +142,70 @@ def tortoise_win() -> Model:
     return m
 
 
+def _ladybird_legs() -> dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]]:
+    """The six legs of the ladybird, which are loose pieces of the model: the thigh, everything below it, and where hip, knee and tip are."""
+    with np.load(FOUND / "ladybird.npz") as box:
+        v, f = box["v"].astype(float), box["f"]
+    same = np.unique(np.round(v, 4), axis=0, return_inverse=True)[1].ravel()
+    of = np.arange(same.max() + 1)
+    while True:
+        low = of.copy()
+        np.minimum.at(low, same[f].ravel(), np.repeat(of[same[f]].min(axis=1), 3))
+        if (low == of).all():
+            break
+        of = low[low]
+    whole = of[same]
+    pieces = [whole == i for i in np.unique(whole)]
+    legs: dict[str, tuple[list[np.ndarray], list[np.ndarray]]] = {f"{row}{t}": ([], []) for row in range(3) for t in "LR"}
+    for mine in pieces:
+        (x, y, z), n = v[mine].mean(axis=0), int(mine.sum())
+        if n > 1000 or (np.abs(v[mine][:, 0]).max() < 0.25 and z > 0.5):
+            continue  # The body, the eyes and the feelers.
+        is_thigh = n > 150
+        row = (0 if z > 0.2 else 1 if z > -0.2 else 2) if is_thigh else (0 if z > 0.3 else 1 if z > -0.2 else 2)
+        legs[f"{row}{'L' if x > 0 else 'R'}"][0 if is_thigh else 1].append(mine)
+    out = {}
+    for name, (thigh, rest) in legs.items():
+        up, low = np.any(thigh, axis=0), np.any(rest, axis=0)
+        wide = np.abs(v[:, 0])
+        hip = v[up & (wide < np.percentile(wide[up], 12))].mean(axis=0)
+        far = np.linalg.norm(v - hip, axis=1)
+        knee = v[up & (far > np.percentile(far[up], 88))].mean(axis=0)
+        reach = np.linalg.norm(v - knee, axis=1)
+        tip = v[np.flatnonzero(low)[reach[low].argmax()]]
+        out[name] = (np.flatnonzero(up), np.flatnonzero(low), hip, knee, tip)
+    return out
+
+
 @toy
 def ladybird() -> Model:
     """After the ladybird by suttonj94."""
     m = Model("ladybird", yaw=34)
-    p = pelt(m, "ladybird", [("body", ""), ("torso", "case"), ("head", "front"), ("wingL", "left"), ("wingR", "right")], Mat("#ffffff", rough=0.16, fuzz=0, stuff="plain"), bones={"case": (0, 0.4, 0), "front": (0, 0.5, 0.45), "left": (0.05, 0.86, 0.2), "right": (-0.05, 0.86, 0.2)})
+    legs = _ladybird_legs()
+    groups = [("body", ""), ("torso", "case"), ("head", "front"), ("wingL", "left"), ("wingR", "right"), ("head.earL", "feelL"), ("head.earR", "feelR")]
+    stiff = {"case": (0, 0.4, 0), "front": (0, 0.5, 0.45), "left": (0.05, 0.86, 0.2), "right": (-0.05, 0.86, 0.2), "feelL": (0.09, 0.32, 0.6), "feelR": (-0.09, 0.32, 0.6)}
+    for name, (_, _, hip, knee, _) in legs.items():
+        groups += [(f"walk{name}", f"upper{name}"), (f"walk{name}.shin{name}", f"lower{name}")]
+        stiff |= {f"upper{name}": tuple(hip), f"lower{name}": tuple(knee)}
+    p = pelt(m, "ladybird", groups, Mat("#ffffff", rough=0.16, fuzz=0, stuff="plain"), bones=stiff)
     # The red cases over its wings, down to the edge where they meet the body.
     shell = (p.v[:, 2] < 0.2) & (p.v[:, 1] > 0.33 + 0.12 * np.clip(-p.v[:, 2] - 0.6, 0, 1)) & (np.abs(p.v[:, 0]) < 0.66)
     p.belong("case", ~shell).belong("front", ~shell & (p.v[:, 2] > 0.42) & (np.abs(p.v[:, 0]) < 0.36)).belong("left", shell & (p.v[:, 0] >= 0)).belong("right", shell & (p.v[:, 0] < 0))
+    feelers = (p.v[:, 2] > 0.57) & (p.v[:, 1] < 0.35) & (np.abs(p.v[:, 0]) > 0.075) & (np.abs(p.v[:, 0]) < 0.21)
+    p.belong("feelL", feelers & (p.v[:, 0] > 0)).belong("feelR", feelers & (p.v[:, 0] < 0))
+    for name, (thigh, rest, _, _, tip) in legs.items():
+        p.belong(f"upper{name}", thigh).belong(f"lower{name}", rest)
+        # It was modelled with its front legs in the air. On the ground they belong beside its head.
+        where = [round(float(q), 4) for q in tip] + ([round(float(np.sign(tip[0])) * 0.6, 4), 0.72] if name[0] == "0" else [])
+        m.traits.setdefault("scuttles", {})[name] = where  # type: ignore[attr-defined]
     p.grade((1.0, 0.84, 0.72), 1.25)
     for s, t in LR:
         under = m.bone(f"fly{t}", (s * 0.08, 0.7, 0.1), "body")
-        _membrane(m, under, (s * 0.08, 0.7, 0.1), s, 1.0, 0.36, -0.35)
-        m.only("b", under)
-        m.pose("b", **{f"wing{t}": (0, s * -52, s * 26)})
-    m.traits["flutters"] = 12
+        _membrane(m, under, (s * 0.08, 0.7, 0.1), s, 1.25, 0.42, -0.35)
+        for which in "ab":  # Folded away. The app takes them out when it flies.
+            m.pose(which, **{under: dict(s=(0.001, 0.001, 0.001))})
+    m.traits["beetle"] = 1
+    m.pose("b", head=(-6, 0, 0))
     return m
 
 

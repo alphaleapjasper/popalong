@@ -119,7 +119,7 @@ export class Actor {
     this.yaw = factsOf(def.art).yaw * (def.flip ? -1 : 1) * RADIANS;
     this.facing = this.yaw;
     this.resting = def.startsTapped ? 'b' : 'a';
-    this.chassis = toy.has('drives') ? new Chassis((toy.trait('axles') || 0.6) * this.fit.scale) : null;
+    this.chassis = toy.has('drives') ? new Chassis((toy.trait('axles') || 0.6) * this.fit.scale, toy.has('bike')) : null;
     const craft = toy.kind('craft');
     this.craft = craft ? new Craft(craft as CraftKind) : null;
     toy.strike(this.resting, true);
@@ -238,6 +238,8 @@ export class Actor {
   private recover(part: Part, dt: number): void {
     const share = 1 - Math.exp(-6 * dt);
     part.since += dt;
+    // Whoever has gone all the way round faces the same way as before. There is nothing to unwind.
+    part.heading = this.yaw + Math.atan2(Math.sin(part.heading - this.yaw), Math.cos(part.heading - this.yaw));
     if (part.state === 'off') {
       part.offset.multiplyScalar(1 - share);
       part.heading = turnTowards(part.heading, this.yaw, share);
@@ -356,7 +358,8 @@ export class Actor {
       this.wasOff.copy(part.offset);
       const pace = moved / this.fit.height;
       const onTwoLegs = this.toy.has('folk');
-      walking = part.walks ? clamp(firm ? pace * 2.4 : moved * 1.1) : 0;
+      // Whoever rides along keeps hold.
+      walking = part.walks && !this.chassis ? clamp(firm ? pace * 2.4 : moved * 1.1) : 0;
       const steps = firm && walking > 0 ? { often: stepsPerSecond(pace, onTwoLegs), long: stepLength(pace, onTwoLegs) } : null;
       this.toy.update(dt, time, { rolling: this.driven(dt, part) ?? moved * 0.55, walking, steps, gaze: this.gaze, liveliness: stillness, pace: swum, facing: part.heading, ...this.carry(dt, size * away) }, speed);
     } else this.toy.update(dt, time, { rolling: Math.abs(speed) * 0.55, walking, gaze: this.gaze, liveliness: stillness, pace: Math.abs(speed) / Math.max(this.fit.height, this.fit.width), facing: this.facing, ...this.carry(dt, size * away) }, speed);

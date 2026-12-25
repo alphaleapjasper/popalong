@@ -168,6 +168,14 @@ export class Player {
     this.actor.lookAt(at);
   }
 
+  /** Sits or lies down again, as it was before it got up. */
+  *settle(seconds = 0.9): Script {
+    const { part, toy } = this;
+    if (!toy.carriage || !part.walks) return;
+    part.isUp = false;
+    yield* over(seconds, () => undefined);
+  }
+
   /** Gets up, if it was sitting or lying down. */
   *rise(): Script {
     const { toy, part } = this;
@@ -529,7 +537,7 @@ export class Player {
       const going = path.getTangentAt(min(1, t));
       at.y = actor.groundAt(at.x, at.z);
       this.put(at);
-      part.heading = atan2(going.x, going.z);
+      part.heading = swung(part.heading, atan2(going.x, going.z), 1 - Math.exp(-12 * dt));
       along?.(t, dt);
     }, curve);
   }

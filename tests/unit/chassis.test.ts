@@ -49,4 +49,14 @@ describe('a vehicle on its springs', () => {
     chassis.update(DT, { x: 0, z: 0.02, heading: 0, push: 0 });
     expect(chassis.covered).toBeCloseTo(-0.03);
   });
+
+  it('leans a scooter into a bend, and a car out of it', () => {
+    const round = (chassis: Chassis): Chassis => {
+      for (let t = 0; t < 4; t += DT) chassis.update(DT, { x: 1 - Math.cos(t * 1.5), z: Math.sin(t * 1.5), heading: t * 1.5, push: 0 });
+      return chassis;
+    };
+    // Round to its left.
+    expect(round(new Chassis(1, true)).roll).toBeLessThan(-0.2);
+    expect(round(new Chassis(1)).roll).toBeGreaterThan(0.005);
+  });
 });
