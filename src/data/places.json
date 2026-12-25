@@ -2177,6 +2177,32 @@
   "night": 0,
   "print": "place"
  },
+ "sun-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    8.59,
+    3.28,
+    2.76
+   ],
+   "colour": "#ffe6c0",
+   "power": 4.38
+  },
+  "sky": 1.046,
+  "night": 0,
+  "print": "place"
+ },
  "wind-1": {
   "pitch": 10,
   "far": 12.4,
