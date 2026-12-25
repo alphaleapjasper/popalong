@@ -10,6 +10,8 @@ export interface Footing {
   readonly left: number;
   readonly on: number;
   readonly front: boolean;
+  /** Where in the round of steps it comes down: one of the beats of a way of going. */
+  readonly turn?: number;
 }
 
 export interface Foot extends Footing {
@@ -77,7 +79,7 @@ export class Walker {
     this.feet = footings.map((footing) => ({
       ...footing,
       at: { x: 0, y: 0, z: 0 }, from: { x: 0, y: 0, z: 0 }, heading: 0, air: -1, swing: 0, hasGone: false,
-      turn: (footing.left < 0 ? 2 : 0) + (footing.front ? 1 : 0),
+      turn: footing.turn ?? (footing.left < 0 ? 2 : 0) + (footing.front ? 1 : 0),
     }));
     this.spread = max(...footings.map(({ left, on }) => hypot(left, on)));
   }

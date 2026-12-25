@@ -123,9 +123,9 @@ def whale() -> Model:
     m = Model("whale", yaw=58)
     groups = [
         ("body", ""), ("torso", r"Master|V1|Head\.0(11|07|15|05|13)_"), ("head", r"Head_R|Jaw|Nostril"), ("armL", r"Head\.0(27|30|29|31)_"), ("armR", r"Head\.0(28|33|32|34)_"),
-        ("tail1", r"Head\.0(09|17|04|12|08)_"), ("tail1.tail2", r"Head\.0(16|06|14|10|18|19|20|21|22|23|24)_"),
+        ("tail1", r"Head\.0(09|17)_"), ("tail1.tail2", r"Head\.0(04|12)_"), ("tail2.tail3", r"Head\.0(08|16)_"), ("tail3.tail4", r"Head\.0(06|14)_"), ("tail4.tail5", r"Head\.0(10|18|19|20|21|22|23|24)_"),
     ]
-    p = pelt(m, "whale", groups, Mat("#ffffff", rough=0.22, fuzz=0, stuff="skin"), pivots={"head": "Head_R", "torso": "Master", "armL": r"Head\.027", "armR": r"Head\.028", "tail1": r"Head\.009", "tail2": r"Head\.016"})
+    p = pelt(m, "whale", groups, Mat("#ffffff", rough=0.22, fuzz=0, stuff="skin"), pivots={"head": "Head_R", "torso": "Master", "armL": r"Head\.027", "armR": r"Head\.028", "tail1": r"Head\.009", "tail2": r"Head\.004", "tail3": r"Head\.008", "tail4": r"Head\.006", "tail5": r"Head\.010"})
     m.traits["quad"] = m.traits["vast"] = 1
     pale = p.rgb.min(axis=1) > 0.4
     p.rgb = np.where(pale[:, None], p.rgb * 0.95, p.rgb * vec((0.9, 1.05, 1.22)) * (0.9 + 0.3 * noise(p.v, 5, 3))[:, None]).astype(F)
@@ -144,9 +144,8 @@ def whale() -> Model:
         t, s = (i // 2) / 3, 1 if i % 2 else -1
         mist.ball(spout, (s * (0.06 + 0.26 * t), top + 0.1 + 1.0 * t, 1.42 - 0.24 * t), 0.05 + 0.15 * t, Mat("#e8eef0", rough=1, fuzz=1, stuff="vapour"), k=0.09)
     m.only("b", spout)
-    m.pose("a", tail1=(4, 0, 0))
-    m.pose("b", body=(-7, 0, 0), head=(-5, 0, 0), tail1=(12, 0, 0), tail2=(16, 0, 0), armL=(0, 0, 20), armR=(0, 0, -20))
-    m.traits["swims"] = 1
+    m.pose("b", body=(-7, 0, 0), head=(-5, 0, 0), tail2=(8, 0, 0), tail4=(10, 0, 0), armL=(0, 0, 20), armR=(0, 0, -20))
+    m.traits |= {"swims": 1, "strokes": "whale"}
     return m
 
 
@@ -159,8 +158,7 @@ def octopus() -> Model:
     p.grade((1.12, 0.82, 0.76), 1.06)
     m.pose("a", body=(-16, 0, 0), tail1=(8, 0, 0))
     m.pose("b", body=(-30, 0, 0), tail1=(16, 6, 0), tail2=(18, -8, 0), tail3=(16, 10, 0))
-    m.traits["swims"] = 1
-    m.traits["floats"] = 0.8
+    m.traits |= {"swims": 1, "strokes": "octopus", "floats": 0.8}
     return m
 
 
@@ -172,8 +170,7 @@ def pufferfish() -> Model:
     m.traits["quad"] = 1
     p.grade((1.16, 1.12, 0.96), 0.92)
     m.pose("b", torso=dict(s=(1.12, 1.12, 1.04)), armL=(0, -16, 24), armR=(0, 16, -24), tail1=(0, 14, 0))
-    m.traits["swims"] = 1
-    m.traits["floats"] = 0.7
+    m.traits |= {"swims": 1, "strokes": "puffer", "floats": 0.7}
     return m
 
 
@@ -197,7 +194,7 @@ def fish() -> Model:
     p.tint(warm, "#e07820", 0.42)
     _splash(m, (0, 0.05, 0), 0.34, 0.6)
     m.pose("b", body=dict(r=(-26, 0, 0)), tail1=(0, 24, 0), tail2=(0, 18, 0))
-    m.traits["swims"] = 1
+    m.traits |= {"swims": 1, "strokes": "fish"}
     return m
 
 
@@ -205,14 +202,14 @@ def fish() -> Model:
 def dolphin() -> Model:
     """A bottlenose dolphin, after the one by the Digital Life Project."""
     m = Model("dolphin", yaw=62)
-    groups = [("body", ""), ("torso", r"MAIN|dorsal|spine\.00[123]_"), ("head", "head|jaw"), ("armL", r"(scapula|flipper)\.L"), ("armR", r"(scapula|flipper)\.R"), ("tail1", r"spine\.00[45]_"), ("tail1.tail2", r"spine\.00[67]_|fluke")]
+    groups = [("body", ""), ("torso", r"MAIN|dorsal|spine\.00[12]_"), ("head", "head|jaw"), ("armL", r"(scapula|flipper)\.L"), ("armR", r"(scapula|flipper)\.R"), ("tail1", r"spine\.003_"), ("tail1.tail2", r"spine\.004_"), ("tail2.tail3", r"spine\.005_"), ("tail3.tail4", r"spine\.006_"), ("tail4.tail5", r"spine\.007_|fluke")]
     m.traits["quad"] = 1
-    p = pelt(m, "dolphin", groups, Mat("#ffffff", rough=0.14, fuzz=0, stuff="plain"), pivots={"torso": "MAIN", "head": "head", "armL": r"scapula\.L", "armR": r"scapula\.R", "tail1": r"spine\.004", "tail2": r"spine\.006"})
+    p = pelt(m, "dolphin", groups, Mat("#ffffff", rough=0.14, fuzz=0, stuff="plain"), pivots={"torso": "MAIN", "head": "head", "armL": r"scapula\.L", "armR": r"scapula\.R"})
     p.grade((0.86, 1.0, 1.06), 1.0)
     _splash(m, (0, 0.0, -1.5), 0.55, 1.1, 90)
     m.pose("a", body=(4, 0, 0))
-    m.pose("b", body=dict(r=(-34, 0, 0), t=(0, 0.3, 0)), tail1=(-24, 0, 0), tail2=(-26, 0, 0), head=(12, 0, 0), armL=(0, 0, 22), armR=(0, 0, -22))
-    m.traits["swims"] = 1
+    m.pose("b", body=dict(r=(-34, 0, 0), t=(0, 0.3, 0)), tail1=(-8, 0, 0), tail2=(-12, 0, 0), tail3=(-12, 0, 0), tail4=(-10, 0, 0), head=(12, 0, 0), armL=(0, 0, 22), armR=(0, 0, -22))
+    m.traits |= {"swims": 1, "strokes": "dolphin"}
     return m
 
 
@@ -317,7 +314,7 @@ def plesiosaur() -> Model:
     m = Model("plesiosaur", yaw=34)
     groups = [("body", ""), ("torso", "hips"), ("neck", "neck[12]?$"), ("neck.neck2", "neck"), ("neck2.head", "head"), ("armL", "armL"), ("armR", "armR"), ("legL", "legL"), ("legR", "legR"), ("tail1", "tail$"), ("tail1.tail2", "tail")]
     p = pelt(m, "plesiosaur", groups, Mat("#ffffff", rough=0.26, fuzz=0, stuff="skin"))
-    m.traits["quad"], m.traits["swims"] = 1, 0.4
+    m.traits |= {"quad": 1, "swims": 0.4, "strokes": "plesiosaur"}
     p.grade((0.82, 0.95, 1.05), 0.95)
     look(m, p, iris="#c89830", white="#2c2014", pupil=24, ring=66, lid=hide("#3c4438", 0.5), rim=hide("#1c2420", 0.5), at=[_on_skin(p, (0.5, 0.985, q), 0.014) for q in (1.12, 0.98)][::-1], ways=[(0.4, 0.3, -0.9), (0.4, 0.3, 0.9)], looks=("open", "open"))
     _splash(m, (0.0, 0.05, 0.1), 0.6, 0.5, 80)

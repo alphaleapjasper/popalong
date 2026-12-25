@@ -8,7 +8,7 @@ import frames
 from fable import _below, _grey_mouse, _hare
 from found import CHROME, PANE, RUBBER, gloss
 from kinds import *  # noqa: F403
-from pelt import Pelt, look, noise, pelt, smooth
+from pelt import FOUND, Pelt, look, noise, pelt, smooth
 from stance import fitting, hold
 from workshop import toy
 
@@ -619,17 +619,63 @@ def turtle() -> Model:
     look(m, p, iris="#1c1410", white="#1c1410", pupil=50, ring=80, lid=hide("#4c4030", 0.5), at=[(*q, 0.017) for q in spots], ways=[(1, 0.15, 0.4), (-1, 0.15, 0.4)], looks=("open", "soft"))
     m.pose("b", neck=(-8, 0, 0), head=(-6, 0, 6), armL=(0, 0, 34), armR=(0, 0, -34), body=(-8, 0, 0))
     m.traits["quad"] = 1
-    m.traits["swims"] = 1
+    m.traits |= {"swims": 1, "strokes": "turtle"}
     return m
+
+
+#: Its legs, from front to back: where hip, knee and tip are to the left and towards the nose, measured on the scan.
+CRAB_LEGS = {
+    "0L": ((0.46, -0.12), (0.83, 0.06), (0.79, 0.29)), "1L": ((0.36, -0.29), (0.93, -0.2), (0.69, -0.35)), "2L": ((0.3, -0.39), (0.83, -0.46), (0.53, -0.8)), "3L": ((0.22, -0.45), (0.62, -0.4), (0.43, -0.92)),
+    "0R": ((-0.5, -0.12), (-0.98, 0.03), (-1.07, 0.19)), "1R": ((-0.4, -0.29), (-1.13, -0.24), (-1.04, -0.36)), "2R": ((-0.34, -0.38), (-0.88, -0.42), (-0.65, -0.86)), "3R": ((-0.26, -0.44), (-0.69, -0.57), (-0.26, -0.95)),
+}
+
+
+def _crab_legs() -> dict[str, tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]]:
+    """The eight legs of the crab: which points are theirs, how far along each one is (1 at the knee, 2 at the tip), and where hip, knee and tip are."""
+    with np.load(FOUND / "crab.npz") as box:
+        v = box["v"].astype(float)
+    out = ((v[:, 0] / 0.47) ** 2 + ((v[:, 2] + 0.12) / 0.33) ** 2 > 1) & (v[:, 2] < 0.34) & ~((v[:, 2] > 0.02) & (np.abs(v[:, 0]) < 0.72)) & ~((v[:, 1] > 0.62) & (v[:, 2] > 0.02))
+    ends, far, along = {}, [], []
+    for name, line in CRAB_LEGS.items():
+        joints = []
+        for k, (x, z) in enumerate(line):  # As high as the leg is there. A tip is as low as it goes.
+            near = np.hypot(v[:, 0] - x, v[:, 2] - z) < 0.075
+            joints.append(np.array([x, v[near][:, 1].min() if k == 2 else np.median(v[near][:, 1]), z]))
+        ends[name] = joints
+        hip, knee, tip = joints
+        a, b = knee - hip, tip - knee
+        s1, s2 = np.clip((v - hip) @ a / (a @ a), 0, 1), np.clip((v - knee) @ b / (b @ b), 0, 1)
+        d1, d2 = np.linalg.norm(v - hip - s1[:, None] * a, axis=1), np.linalg.norm(v - knee - s2[:, None] * b, axis=1)
+        far.append(np.minimum(d1, d2))
+        along.append(np.where(d1 < d2, s1, 1 + s2))
+    whose = np.argmin(far, axis=0)
+    return {name: (np.flatnonzero(out & (whose == i) & (far[i] < (0.13 if name[0] == "0" else 0.18))), along[i][out & (whose == i) & (far[i] < (0.13 if name[0] == "0" else 0.18))], *ends[name]) for i, name in enumerate(CRAB_LEGS)}
 
 
 @toy
 def crab() -> Model:
     """After the scan of a real one shared by nebulousflynn. The eyes on stalks are new."""
     m = Model("crab", yaw=14)
-    p = pelt(m, "crab", [("body", ""), ("torso", "shell"), ("head", "face"), ("armL", "left"), ("armR", "right")], Mat("#ffffff", rough=0.34, fuzz=0, stuff="leather"), scale=0.62, bones={"shell": (0, 0.42, 0), "face": (0, 0.46, 0.1), "left": (0.24, 0.44, 0.1), "right": (-0.24, 0.44, 0.1)})
-    claws_ = p.v[:, 2] > 0.13
+    legs = _crab_legs()
+    groups = [("body", ""), ("torso", "shell"), ("head", "face"), ("armL", "left"), ("armR", "right")]
+    stiff = {"shell": (0, 0.42, 0), "face": (0, 0.46, 0.1), "left": (0.24, 0.44, 0.1), "right": (-0.24, 0.44, 0.1)}
+    for name, (_, _, hip, knee, _) in legs.items():
+        groups += [(f"walk{name}", f"upper{name}"), (f"walk{name}.shin{name}", f"lower{name}")]
+        stiff |= {f"upper{name}": tuple(hip), f"lower{name}": tuple(knee)}
+    p = pelt(m, "crab", groups, Mat("#ffffff", rough=0.34, fuzz=0, stuff="leather"), scale=0.62, bones=stiff)
+    for name, (mine, along, _, _, tip) in legs.items():
+        i, j = p.names.index(f"upper{name}"), p.names.index(f"lower{name}")
+        low, root_ = smooth(along, 0.9, 1.1), smooth(-along, -0.12, 0.0)
+        p.weight[mine] = 0
+        p.weight[mine, 0], p.weight[mine, i], p.weight[mine, j] = root_, (1 - low) * (1 - root_), low
+        m.traits.setdefault("scuttles", {})[name] = [round(float(q) * 0.62, 4) for q in tip]  # type: ignore[attr-defined]
+    walks = np.zeros(len(p.v), dtype=int)
+    for i, (mine, along, *_) in enumerate(legs.values()):
+        walks[mine] = np.where(along > 0.3, i + 1, 0)
+    claws_ = (p.v[:, 2] > 0.13) & (walks == 0)
     p.belong("left", claws_ & (p.v[:, 0] > 0.0)).belong("right", claws_ & (p.v[:, 0] <= 0.0))
+    # In the scan the legs had grown together with whatever they touched.
+    p.f = p.f[(walks[p.f] == walks[p.f][:, :1]).all(axis=1) | ((walks[p.f].min(axis=1) == 0) & (np.ptp(p.v[p.f], axis=1).max(axis=1) < 0.03) & ~claws_[p.f].any(axis=1))]
     p.grade((1.02, 0.62, 0.42), 1.25)
     p.tint(smooth(p.n[:, 1], 0.2, 0.9) * (np.abs(p.v[:, 0]) < 0.32) * ~claws_, "#8c2c18", 0.6)
     for s, t in LR:  # Eyes on stalks.
@@ -661,7 +707,7 @@ def seahorse() -> Model:
     p.tint(green * 1.0, "#b8843c")
     p.grade((1.12, 0.8, 0.44), 1.2)
     p.tint(smooth(noise(p.v, 16, 3), 0.05, 0.35), "#c05c1c", 0.5)
-    m.traits["swims"] = 1
+    m.traits |= {"swims": 1, "strokes": "seahorse"}
     m.pose("b", head=(0, 0, 10), tail1=(0, 0, -18))
     return m
 

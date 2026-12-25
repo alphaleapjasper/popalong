@@ -7,6 +7,8 @@ import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/sprin
 import { armAt, dipAt, HALF_ROUND, spreadOf, stepAt } from '../core/stride';
 import { Carriage, type Carried } from './Carriage';
 import { Person } from './Person';
+import { Scuttler } from './Scuttler';
+import { Swimmer } from './Swimmer';
 import type { BonePose, Model, PoseName } from './models';
 
 const RADIANS = Math.PI / 180;
@@ -36,6 +38,9 @@ export interface Doing {
   readonly carried?: Carried | null;
   /** Whether it has to be on its feet. */
   readonly isUp?: boolean;
+  /** How fast it goes through the air or the water, in its own lengths a second, and which way it faces. */
+  readonly pace?: number;
+  readonly facing?: number;
 }
 
 export const IDLE: Doing = { rolling: 0, walking: 0, gaze: [0, 0], liveliness: 1 };
@@ -141,6 +146,9 @@ export class Toy {
   readonly carriage: Carriage | null;
   /** For people. */
   readonly person: Person | null;
+  /** For crabs, and for whatever swims. */
+  readonly scuttler: Scuttler | null;
+  readonly swimmer: Swimmer | null;
   /** What it takes along in its mouth, and where that is. */
   private readonly carries: readonly (readonly [string, Vector3])[];
   private readonly shift: Vector3 | null;
@@ -197,6 +205,8 @@ export class Toy {
     this.carriage = Carriage.for(this.named, this.traits.habit, (name, by) => this.turn(name, by));
     if (this.carriage) this.carriage.up = this.risen.at;
     this.person = Person.for(this.named, this.traits);
+    this.scuttler = Scuttler.for(this.named, this.traits.scuttles);
+    this.swimmer = Swimmer.for(this.named, this.traits.strokes, (name, by) => this.turn(name, by));
     this.root.add(top, this.mesh);
     this.coat = furFor(model, this.mesh);
     if (this.coat) this.root.add(this.coat);
@@ -213,7 +223,7 @@ export class Toy {
 
   /** Whatever carries it over the ground by itself, if it has that. */
   get legs(): { readonly unhurried: number } | null {
-    return this.carriage ?? this.person;
+    return this.carriage ?? this.person ?? this.scuttler;
   }
 
   has(trait: string): boolean {
@@ -254,6 +264,8 @@ export class Toy {
     for (const joint of this.joints) this.place(joint, k);
     carriage?.update(dt, doing.carried ?? null);
     this.person?.update(dt, doing.carried ?? null);
+    this.scuttler?.update(dt, doing.carried ?? null);
+    this.swimmer?.update(dt, doing.pace ?? 0, doing.facing ?? null);
     this.animate(t, doing, clamp(this.blend.at));
     for (const [name, limb] of this.limbs) this.pull(name, limb);
     for (const [name, at] of this.carries) this.carriage?.hold(name, at);
@@ -373,15 +385,17 @@ export class Toy {
     for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
       this.twist(`ear${side}`, Z, -this.sway.at * 0.8 + sin(t * 26) * flick * 0.4 * alive * (sign > 0 ? 1 : 0));
       if (!this.traits.flutters) this.twist(`wing${side}`, Z, sign * (0.03 + 0.03 * sin(t * 2.1)) * alive);
-      if (!this.legs) this.twist(`arm${side}`, Z, sign * sin(t * 2.1 + 0.4) * 0.025 * alive);
+      if (!this.legs && !this.swimmer) this.twist(`arm${side}`, Z, sign * sin(t * 2.1 + 0.4) * 0.025 * alive);
     }
     const wag = this.has('swims') ? 0.34 : 0.13 + 0.42 * tapped;
     const beat = this.has('swims') ? 3.2 : 2.4 + 7 * tapped;
     if (this.carriage) this.carriage.apply(t, alive, tapped);
+    else if (this.swimmer) this.swimmer.apply(t, alive);
     else {
       this.twist('tail1', Y, sin(t * beat) * wag * alive + this.sway.at);
       this.twist('tail2', Y, sin(t * beat - 0.9) * wag * 1.2 * alive + this.sway.at);
     }
+    this.scuttler?.apply(this.named.get('body')?.bone, t);
     if (this.legs) this.stride = 0;
     else if (steps) this.stepOut(walking, spreadOf(steps.long));
     else this.walk(walking);
@@ -393,7 +407,7 @@ export class Toy {
       if (this.ride && name.startsWith('wheel0')) bone.rotateY(this.ride.steer);
       bone.rotateX(this.turned);
     }
-    if (this.has('swims'))
+    if (this.has('swims') && !this.swimmer)
       for (const [side, sign] of [['L', 1], ['R', -1]] as const) this.twist(`arm${side}`, Z, sign * sin(t * 2.8) * 0.28 * alive);
 
   }

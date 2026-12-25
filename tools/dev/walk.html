@@ -71,7 +71,9 @@
       stage.add(toy.root);
       scene.add(stage);
       const dt = 1 / 60;
-      let [time, z, shot, wasZ] = [0, 0, 0, 0];
+      let [time, z, shot] = [0, 0, 0];
+      const side = ask.get('side') === '1';
+      const lifted = Number(ask.get('lift') ?? 0);
       const spin = Number(ask.get('spin') ?? 0);
       const [outward, inward] = [new THREE.Matrix4(), new THREE.Matrix4()];
       let worst = 0;
@@ -83,13 +85,13 @@
         if (gesture && !isPlaying && time > 0.2) { toy.person?.play(gesture, 0, ask.get('mirror') === '1'); isPlaying = true; }
         const v = speed * Math.max(0, Math.min(1, (time - start) / 0.5)) * Math.max(0, Math.min(1, (stop - time) / 0.4));
         z += v * dt;
-        stage.position.z = z;
+        stage.position.set(side ? z : 0, lifted, side ? 0 : z);
         stage.rotation.y = time > start ? spin * (time - start) : 0;
         stage.updateMatrix();
         toy.root.updateMatrix();
         outward.multiplyMatrices(stage.matrix, toy.root.matrix);
         inward.copy(outward).invert();
-        toy.update(dt, time, { rolling: 0, walking: v > 0.05 ? 1 : 0, steps: v > 0.05 ? { often: v / 0.6, long: 0.6 } : null, gaze: [0, 0], liveliness: 1, isUp: time > 0.1 && time < stop + 0.6, carried: { inward, outward, scale: 1, x: 0, z, heading: stage.rotation.y, ground: () => 0, aloft: false, rising: 0, pace, crouch: Number(ask.get('crouch') ?? 0), onFeet: true } }, 0);
+        toy.update(dt, time, { rolling: 0, walking: v > 0.05 ? 1 : 0, steps: v > 0.05 ? { often: v / 0.6, long: 0.6 } : null, gaze: [0, 0], liveliness: 1, pace: v, facing: stage.rotation.y, isUp: time > 0.1 && time < stop + 0.6, carried: { inward, outward, scale: 1, x: side ? z : 0, z: side ? 0 : z, heading: stage.rotation.y, ground: () => 0, aloft: false, rising: 0, pace, crouch: Number(ask.get('crouch') ?? 0), onFeet: true } }, 0);
         time += dt;
         if (time < warm + shot * every) continue;
         stage.updateMatrixWorld(true);
@@ -97,9 +99,9 @@
         const angle = Number(ask.get('view') ?? 90) * Math.PI / 180;
         const far = 4.4 * tall;
         const eye = Number(ask.get('eye') ?? 0.7);
-        camera.position.set(Math.sin(angle) * far, eye, z + Math.cos(angle) * far);
-        camera.lookAt(0, 0.5 * tall * 0.8, z);
-        key.position.set(3, 6, z + 2); key.target.position.set(0, 0, z); key.target.updateMatrixWorld();
+        camera.position.set(Math.sin(angle) * far + stage.position.x, eye + lifted, stage.position.z + Math.cos(angle) * far);
+        camera.lookAt(stage.position.x, 0.5 * tall * 0.8 + lifted, stage.position.z);
+        key.position.set(3 + stage.position.x, 6, stage.position.z + 2); key.target.position.set(stage.position.x, 0, stage.position.z); key.target.updateMatrixWorld();
         const x = shot % cols;
         const y = rows - 1 - (row * Math.ceil(frames / cols) + Math.floor(shot / cols));
         renderer.setViewport(x * cell, y * high, cell, high);
@@ -113,6 +115,7 @@
         }
       }
       slips[`${name} ${speed} ${pace ?? ''}`] = [Number(worst.toFixed(3)), toy.carriage ? Object.fromEntries(Object.entries(toy.carriage.walker.way).map(([k, v]) => [k, typeof v === 'number' ? Number(v.toFixed(2)) : v.map((q) => Number(q.toFixed(2)))])) : null, toy.carriage ? Number(toy.carriage.short.toFixed(3)) : 0];
+      if (toy.scuttler) slips[name] = toy.scuttler.legs.map(({ foot, lower, tip }) => { const at = lower.localToWorld(tip.clone()); return [foot.air.toFixed(1), at.x - foot.at.x, at.y, at.z - foot.at.z].map((q) => typeof q === 'number' ? Number(q.toFixed(3)) : q); });
       scene.remove(stage);
       toy.dispose();
     } catch (e) {

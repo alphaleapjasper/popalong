@@ -61,6 +61,7 @@ const HABITS = {
   flamingo: { hip: 0.75, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.22, fold: 1.0, blades: 0, sway: 0.03, waddle: 0.02, bob: 0.1 },
   penguin: { hip: 0.12, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.2, fold: 0.4, blades: 0, sway: 0.16, waddle: 0.17 },
   rex: { hip: 2.9, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0.02, lift: 0.16, fold: 0.8, blades: 0, sway: 0.05, waddle: 0.05, bob: 0.03 },
+  crab: { hip: 0.05, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.3, fold: 0, blades: 0, sway: 0, waddle: 0 },
   songbird: { hip: 0.05, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.1, fold: 0.6, blades: 0, sway: 0, leaps: { far: 2.4, high: 0.7 } },
   frog: { hip: 0.05, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.1, fold: 0.5, blades: 0, sway: 0, leaps: { far: 2.8, high: 0.8 }, low: 0.26 },
   tortoise: { hip: 0.16, lag: 0.44, hurry: 'amble', flatOut: 'amble', flex: 0, nod: 0.03, lift: 0.16, fold: 0.3, blades: 0, sway: 0.03 },

@@ -331,13 +331,14 @@ export class Actor {
       }
       const moved = dt > 0 ? Math.hypot(part.offset.x - this.wasOff.x, part.offset.z - this.wasOff.z) / dt : 0;
       speed = dt > 0 ? (part.offset.x - this.wasOff.x) / dt : 0;
+      const swum = dt > 0 ? part.offset.distanceTo(this.wasOff) / dt / Math.max(this.fit.height, this.fit.width) : 0;
       this.wasOff.copy(part.offset);
       const pace = moved / this.fit.height;
       const onTwoLegs = this.toy.has('folk');
       walking = part.walks ? clamp(firm ? pace * 2.4 : moved * 1.1) : 0;
       const steps = firm && walking > 0 ? { often: stepsPerSecond(pace, onTwoLegs), long: stepLength(pace, onTwoLegs) } : null;
-      this.toy.update(dt, time, { rolling: this.driven(dt, part) ?? moved * 0.55, walking, steps, gaze: this.gaze, liveliness: stillness, ...this.carry(dt, size * away) }, speed);
-    } else this.toy.update(dt, time, { rolling: Math.abs(speed) * 0.55, walking, gaze: this.gaze, liveliness: stillness, ...this.carry(dt, size * away) }, speed);
+      this.toy.update(dt, time, { rolling: this.driven(dt, part) ?? moved * 0.55, walking, steps, gaze: this.gaze, liveliness: stillness, pace: swum, facing: part.heading, ...this.carry(dt, size * away) }, speed);
+    } else this.toy.update(dt, time, { rolling: Math.abs(speed) * 0.55, walking, gaze: this.gaze, liveliness: stillness, pace: Math.abs(speed) / Math.max(this.fit.height, this.fit.width), facing: this.facing, ...this.carry(dt, size * away) }, speed);
     this.castBlob(x, ground, pose, size * away);
     if (this.dye) this.dye.color.lerp(this.dyeGoal, 1 - Math.exp(-7 * dt));
   }
