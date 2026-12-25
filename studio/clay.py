@@ -293,6 +293,8 @@ class Clay:
         self.trims: list[Trim] = []
         self.blushes: list[Blush] = []
         self.bumps: list[Callable[[np.ndarray], np.ndarray]] = []
+        #: Last of all, a photograph or anything else that has a colour for every place: gets the places and the paint, and gives new paint.
+        self.dye: Callable[[np.ndarray, np.ndarray], np.ndarray] | None = None
         #: Whether to cut the mesh along every line of paint. Mottled things look the same without, and are much lighter.
         self.exact = True
 
@@ -783,6 +785,8 @@ class Model:
     yaw: float = 28
     bones: dict[str, Bone] = field(default_factory=dict)
     clays: list[Clay] = field(default_factory=list)
+    #: Real animals, taken from life. See studio/pelt.py.
+    pelts: list = field(default_factory=list)
     solids: list[tuple[str, Mat, Solid]] = field(default_factory=list)
     poses: dict[str, dict[str, dict[str, list[float]]]] = field(default_factory=lambda: {"a": {}, "b": {}})
     hidden: dict[str, set[str]] = field(default_factory=lambda: {"a": set(), "b": set()})

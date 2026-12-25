@@ -37,9 +37,9 @@ export const seaBook: BookDef = {
       extras: ['pearl'],
       mood: MOODS.seaSurface,
       puppets: [
-        ...crowd({ art: 'whale', name: 'Whale', h: 1.95, move: 'swim', sound: 'whale', word: 'Whoosh!' }, [[0.02, 0.36]]),
-        { id: 'starfish', art: 'starfish', name: 'Starfish', x: -0.66, z: 0.8, h: 0.85, move: 'spin', sound: 'starfish', word: 'Twinkle!' },
-        { id: 'clam', art: 'clam', name: 'Clam', x: 0.66, z: 0.8, h: 0.85, move: 'grow', sound: 'clam', word: 'Pop!' },
+        ...crowd({ art: 'whale', name: 'Whale', h: 1.95, move: 'swim', sound: 'whale', word: 'Whoosh!' }, [[-0.04, 0.02]]),
+        { id: 'starfish', art: 'starfish', name: 'Starfish', x: -0.72, z: 0.86, h: 0.65, move: 'spin', sound: 'starfish', word: 'Twinkle!' },
+        { id: 'clam', art: 'clam', name: 'Clam', x: 0.76, z: 0.86, h: 0.58, move: 'grow', sound: 'clam', word: 'Pop!' },
       ],
     },
     {
@@ -48,7 +48,7 @@ export const seaBook: BookDef = {
       scenery: 'sea-2',
       mood: MOODS.seaShallow,
       puppets: [
-        ...crowd({ art: 'turtle', name: 'Turtle', h: 1.15, move: 'swim', sound: 'turtle', word: 'Flip, flap!' }, [
+        ...crowd({ art: 'turtle', name: 'Turtle', h: 0.75, move: 'swim', sound: 'turtle', word: 'Flip, flap!' }, [
           [-0.45, 0.32, 0.75],
           [0.4, 0.58, 0.18, true],
         ]),
@@ -61,7 +61,7 @@ export const seaBook: BookDef = {
       scenery: 'sea-3',
       mood: MOODS.seaSand,
       puppets: [
-        ...crowd({ art: 'crab', name: 'Crab', h: 0.98, move: 'wiggle', sound: 'crab', word: 'Click, clack!' }, [
+        ...crowd({ art: 'crab', name: 'Crab', h: 0.6, move: 'wiggle', sound: 'crab', word: 'Click, clack!' }, [
           [-0.62, 0.52],
           [-0.12, 0.8],
           [0.42, 0.78],
@@ -99,7 +99,7 @@ export const seaBook: BookDef = {
           [0.76, 0.72, 0.22],
         ]),
         { id: 'dolphin', art: 'dolphin', name: 'Dolphin', x: 0.42, z: 0.2, h: 1.35, lift: 0.6, move: 'swim', sound: 'dolphin', word: 'Eee-eee!' },
-        { id: 'pufferfish', art: 'pufferfish', name: 'Pufferfish', x: -0.36, z: 0.88, h: 0.56, move: 'grow', sound: 'pufferfish', word: 'Puff!' },
+        { id: 'pufferfish', art: 'pufferfish', name: 'Pufferfish', x: -0.36, z: 0.88, h: 0.5, move: 'grow', sound: 'pufferfish', word: 'Puff!' },
       ],
     },
   ],

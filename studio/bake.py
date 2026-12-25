@@ -96,6 +96,8 @@ def _bake_clay(model: Model, clay: Clay, order: dict[str, int]) -> Baked:
         t = (blush.amount * t * t * (3 - 2 * t))[:, None]
         tint = np.array(Mat(blush.hex).rgb, dtype=F)
         near, far = near * (1 - t) + tint * t, far * (1 - t) + tint * t
+    if clay.dye:
+        near, far = clay.dye(here, near).astype(F), clay.dye(here, far).astype(F)
     codes = np.array([code(m) for m in mats], dtype=np.uint8)
     kind = np.stack([codes[lo], codes[hi], np.zeros(len(at), np.uint8), np.zeros(len(at), np.uint8)], axis=1)
     # Cloud keeps the size of its puffs where fur keeps its length.
@@ -226,6 +228,9 @@ def bake(model: Model) -> Baked:
     order = {name: i for i, name in enumerate(model.bones)}
     parts, blocks = [], []
     coming_and_going = model.hidden["a"] | model.hidden["b"]
+    for pelt in model.pelts:
+        parts.append(pelt.bake(model, order))
+        blocks.append(True)
     for clay in model.clays:
         parts.append(_bake_clay(model, clay, order))
         blocks.append(clay.lumps[0].pieces[0][0] not in coming_and_going)
@@ -233,6 +238,8 @@ def bake(model: Model) -> Baked:
         parts.append(_bake_solid(bone, mat, solid, order))
         blocks.append(bone not in coming_and_going)
     mesh = _merge(parts)
+    if "stretch" in model.traits:
+        _stretch(model, mesh, order, *model.traits["stretch"])
     blockers = np.concatenate([np.full(len(p.f), b) for p, b in zip(parts, blocks)])
     if not blockers.any():
         blockers[:] = True
@@ -241,6 +248,30 @@ def bake(model: Model) -> Baked:
     lit = np.isin(mesh.joints[:, 0], [i for i, name in enumerate(model.bones) if _within(model, name, model.bright)])
     mesh.base[lit, 3] = 1 - (1 - mesh.base[lit, 3]) * 0.2
     return mesh
+
+
+def _stretch(model: Model, mesh: Baked, order: dict[str, int], long: float, small: float) -> None:
+    """Gives a vehicle the proportions of a real one: longer, on smaller wheels that stay round."""
+    wheels = {i: model.bones[n] for n, i in order.items() if n.startswith("wheel")}
+    drop = min((w.at[1] for w in wheels.values()), default=0) * (1 - small)
+    turning = np.isin(mesh.joints[:, 0], list(wheels))
+    for i, w in wheels.items():
+        mine = mesh.joints[:, 0] == i
+        mesh.v[mine] = (mesh.v[mine] - w.at) * small + w.at * vec_(1, small, long)
+        w.at = w.at * vec_(1, small, long)
+    mesh.v[~turning] = mesh.v[~turning] * vec_(1, 1, long) - vec_(0, drop, 0)
+    mesh.n[~turning] /= vec_(1, 1, long)
+    mesh.n /= np.linalg.norm(mesh.n, axis=1, keepdims=True) + 1e-9
+    mesh.root = mesh.v.copy()
+    for name, bone in model.bones.items():
+        if not name.startswith("wheel") and name != "root":
+            bone.at = bone.at * vec_(1, 1, long) - vec_(0, drop, 0)
+    if "axles" in model.traits:
+        model.traits["axles"], model.traits["wheel"] = round(model.traits["axles"] * long, 3), round(model.traits["wheel"] * small, 3)
+
+
+def vec_(*xyz: float) -> np.ndarray:
+    return np.array(xyz, dtype=F)
 
 
 def _within(model: Model, bone: str | None, group: set[str]) -> bool:

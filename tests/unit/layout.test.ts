@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { bookcase } from '../../src/core/bookcase';
-import { bookFormat, fitView, spreadPoints } from '../../src/core/layout';
+import { bookFormat, fitView, spreadPoints, zoomView } from '../../src/core/layout';
+import { PLACES } from '../../src/data/places';
 
 const SCREENS = {
   phoneTall: [390, 844],
@@ -62,5 +63,21 @@ describe.each(Object.entries(SCREENS))('on a %s screen', (_, [width, height]) =>
 describe('book shape', () => {
   it('uses taller, narrower pages on an upright phone', () => {
     expect(bookFormat(0.46).pageWidth).toBeLessThan(bookFormat(1.6).pageWidth);
+  });
+});
+
+describe.each(Object.entries(SCREENS))('a real place on a %s screen', (_, [width, height]) => {
+  const format = bookFormat(width / height);
+  const aspect = width / height;
+  const places = Object.entries(PLACES).filter(([name]) => name.endsWith('-tall') === (format.name === 'tall'));
+
+  it('never shows the edge of its picture', () => {
+    const past = places.filter(([, { pitch, far, frame }]) => {
+      const { fov, shiftY } = zoomView(format.name, spreadPoints({ ...format, sceneryHeight: 1.7 }), { pitch: (pitch * Math.PI) / 180, aspect, far }, { top: 0.12, bottom: 0.2, side: 0.03 }, frame);
+      const half = Math.tan((fov * Math.PI) / 360);
+      const slack = 1e-6;
+      return half * aspect > Math.min(-frame.left, frame.right) + slack || half * (1 - shiftY) > frame.top + slack || half * (-1 - shiftY) < frame.bottom - slack;
+    });
+    expect(past.map(([name]) => name)).toEqual([]);
   });
 });

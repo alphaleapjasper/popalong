@@ -18,9 +18,9 @@ export const wolfBook: BookDef = {
       scenery: 'wolf-1',
       mood: MOODS.meadowMorning,
       puppets: [
-        { id: 'boy', art: 'shepherd', name: 'Shepherd boy', x: -0.36, z: 0.48, h: 1.7, move: 'wiggle', sound: 'boy-yawn', word: 'So bored!' },
-        { id: 'sheep', art: 'sheep', name: 'Sheep', x: 0.44, z: 0.46, h: 1.2, flip: true, move: 'hop', sound: 'sheep', word: 'Baa!' },
-        { id: 'lamb', art: 'lamb', name: 'Lamb', x: 0.12, z: 0.82, h: 0.85, move: 'hop', sound: 'lamb', word: 'Maa!' },
+        { id: 'boy', art: 'shepherd', name: 'Shepherd boy', x: -0.36, z: 0.48, h: 1.5, move: 'wiggle', sound: 'boy-yawn', word: 'So bored!' },
+        { id: 'sheep', art: 'sheep', name: 'Sheep', x: 0.44, z: 0.46, h: 1.0, flip: true, move: 'hop', sound: 'sheep', word: 'Baa!' },
+        { id: 'lamb', art: 'lamb', name: 'Lamb', x: 0.12, z: 0.82, h: 0.62, move: 'hop', sound: 'lamb', word: 'Maa!' },
       ],
     },
     {
@@ -29,10 +29,10 @@ export const wolfBook: BookDef = {
       scenery: 'wolf-2',
       mood: MOODS.meadowNoon,
       puppets: [
-        { id: 'boy', art: 'shepherd-shout', name: 'Shepherd boy shouting', x: -0.52, z: 0.46, h: 1.6, move: 'hop', sound: 'boy-laugh', word: 'Wolf! Wolf!' },
-        { id: 'baker', art: 'baker', name: 'Baker', x: 0.18, z: 0.5, h: 1.55, move: 'wiggle', sound: 'baker', word: 'Where?' },
+        { id: 'boy', art: 'shepherd-shout', name: 'Shepherd boy shouting', x: -0.52, z: 0.46, h: 1.5, move: 'hop', sound: 'boy-laugh', word: 'Wolf! Wolf!' },
+        { id: 'baker', art: 'baker', name: 'Baker', x: 0.18, z: 0.5, h: 1.62, move: 'wiggle', sound: 'baker', word: 'Where?' },
         { id: 'farmer', art: 'farmer', name: 'Farmer', x: 0.68, z: 0.42, h: 1.75, flip: true, move: 'wiggle', sound: 'farmer', word: 'What wolf?' },
-        { id: 'dog', art: 'sheepdog', name: 'Sheepdog', x: -0.12, z: 0.86, h: 0.95, move: 'hop', sound: 'dog', word: 'Woof?' },
+        { id: 'dog', art: 'sheepdog', name: 'Sheepdog', x: -0.12, z: 0.86, h: 0.82, move: 'hop', sound: 'dog', word: 'Woof?' },
       ],
     },
     {
@@ -41,8 +41,8 @@ export const wolfBook: BookDef = {
       scenery: 'wolf-3',
       mood: MOODS.meadowAfternoon,
       puppets: [
-        { id: 'boy', art: 'shepherd-shout', name: 'Shepherd boy shouting', x: -0.56, z: 0.48, h: 1.6, move: 'hop', sound: 'boy-laugh', word: 'Wolf! Wolf!' },
-        { id: 'baker', art: 'baker', name: 'Baker', x: 0.08, z: 0.56, h: 1.55, move: 'wiggle', sound: 'baker', word: 'Not funny!' },
+        { id: 'boy', art: 'shepherd-shout', name: 'Shepherd boy shouting', x: -0.56, z: 0.48, h: 1.5, move: 'hop', sound: 'boy-laugh', word: 'Wolf! Wolf!' },
+        { id: 'baker', art: 'baker', name: 'Baker', x: 0.08, z: 0.56, h: 1.62, move: 'wiggle', sound: 'baker', word: 'Not funny!' },
         { id: 'farmer', art: 'farmer', name: 'Farmer', x: 0.6, z: 0.44, h: 1.75, flip: true, move: 'wiggle', sound: 'farmer', word: 'Not again!' },
       ],
     },
@@ -52,9 +52,9 @@ export const wolfBook: BookDef = {
       scenery: 'wolf-4',
       mood: MOODS.forestTwilight,
       puppets: [
-        { id: 'wolf', art: 'wolf', name: 'Wolf', x: 0.52, z: 0.34, h: 1.5, move: 'wiggle', sound: 'wolf', word: 'Awoo!' },
-        { id: 'boy', art: 'shepherd-scared', name: 'Frightened shepherd boy', x: -0.24, z: 0.52, h: 1.6, move: 'hop', sound: 'boy-help', word: 'Help!' },
-        { id: 'sheep', art: 'sheep', name: 'Sheep', x: -0.68, z: 0.66, h: 1.05, move: 'wiggle', sound: 'sheep', word: 'Baa!' },
+        { id: 'wolf', art: 'wolf', name: 'Wolf', x: 0.52, z: 0.34, h: 1.05, move: 'wiggle', sound: 'wolf', word: 'Awoo!' },
+        { id: 'boy', art: 'shepherd-scared', name: 'Frightened shepherd boy', x: -0.24, z: 0.52, h: 1.5, move: 'hop', sound: 'boy-help', word: 'Help!' },
+        { id: 'sheep', art: 'sheep', name: 'Sheep', x: -0.68, z: 0.66, h: 1.0, move: 'wiggle', sound: 'sheep', word: 'Baa!' },
       ],
     },
     {
@@ -63,10 +63,10 @@ export const wolfBook: BookDef = {
       scenery: 'wolf-5',
       mood: MOODS.meadowGolden,
       puppets: [
-        { id: 'boy', art: 'shepherd-sorry', name: 'Shepherd boy saying sorry', x: -0.04, z: 0.5, h: 1.6, move: 'wiggle', sound: 'aww', word: 'I am sorry.' },
-        { id: 'baker', art: 'baker', name: 'Baker', x: 0.54, z: 0.42, h: 1.5, flip: true, move: 'wiggle', sound: 'aww', word: 'Thank you.' },
-        { id: 'sheep', art: 'sheep', name: 'Sheep', x: -0.62, z: 0.48, h: 1.15, move: 'hop', sound: 'sheep', word: 'Baa!' },
-        { id: 'lamb', art: 'lamb', name: 'Lamb', x: 0.36, z: 0.84, h: 0.82, flip: true, move: 'hop', sound: 'lamb', word: 'Maa!' },
+        { id: 'boy', art: 'shepherd-sorry', name: 'Shepherd boy saying sorry', x: -0.04, z: 0.5, h: 1.5, move: 'wiggle', sound: 'aww', word: 'I am sorry.' },
+        { id: 'baker', art: 'baker', name: 'Baker', x: 0.54, z: 0.42, h: 1.62, flip: true, move: 'wiggle', sound: 'aww', word: 'Thank you.' },
+        { id: 'sheep', art: 'sheep', name: 'Sheep', x: -0.62, z: 0.48, h: 1.0, move: 'hop', sound: 'sheep', word: 'Baa!' },
+        { id: 'lamb', art: 'lamb', name: 'Lamb', x: 0.36, z: 0.84, h: 0.62, flip: true, move: 'hop', sound: 'lamb', word: 'Maa!' },
       ],
     },
   ],

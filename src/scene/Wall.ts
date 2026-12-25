@@ -13,7 +13,6 @@ import {
   Quaternion,
   Shape,
   Vector3,
-  type Material,
   type MeshStandardMaterial,
 } from 'three';
 import type { Bookcase, Screen } from '../core/bookcase';
@@ -21,18 +20,17 @@ import type { Dressing, Ground, View } from '../data/bookcase';
 import { factsOf } from '../data/toys';
 import type { ArtFolder } from './art';
 import { sowLedge } from './grass';
-import { hillRange, landOf } from './hills';
 import { drawing, madeOf, toyMaterial, type Finish } from './matter';
 import { dice } from './ground';
 import { SharedShape } from './models';
-import { mistOver } from './Puffs';
+import { photograph } from './Place';
 import type { Ruler } from './ruler';
 
 /** The wall is a little further away than the books, so it has to be a little wider than the screen. */
 const SPARE = 1.35;
-/** These shine or float, so a shadow under them would look odd. */
-const ALOFT_SPIN = 0.2;
-/** How far behind the front of the shelf the scenery stands, in book heights. Far enough that no tree pokes through a cover. */
+/** How wide the landscapes are for their height. The same number is in studio/places/vista.py. */
+const VISTA_SHAPE = 2.4;
+/** How far behind the front of the shelf the landscape is, in book heights. */
 const RECESS = 0.32;
 
 /** A slice of the page that can be hidden while it is off the screen. */
@@ -51,11 +49,10 @@ export interface Chore {
   readonly run: () => Promise<void>;
 }
 
-const RISEN = { value: 9 };
 /** The shelves are oiled oak. */
 const OAK: Finish = { colour: '#94673c', surface: 'wood', along: 'x', rough: 0.52 };
 
-/** Everything on the bookcase that is not a book: sky, hills, trees and shelves. */
+/** Everything on the bookcase that is not a book: the landscapes and the shelves. */
 export class Wall {
   readonly bands: Band[] = [];
   /** The scenery, in case only some of it is needed straight away. */
@@ -64,8 +61,6 @@ export class Wall {
   private gone = false;
   /** For the grass and flowers, which grow in crowds. */
   private readonly meadow: MeshStandardMaterial;
-  /** For the hills. They are far off, so whatever covers them looks very fine. */
-  private readonly distant: MeshStandardMaterial;
 
   constructor(
     private readonly art: ArtFolder,
@@ -74,11 +69,10 @@ export class Wall {
     private readonly paint: MeshStandardMaterial,
   ) {
     this.meadow = toyMaterial({ instanced: true });
-    this.distant = toyMaterial({ grain: 7 });
-    this.rubbish.push(this.meadow, this.distant);
+    this.rubbish.push(this.meadow);
   }
 
-  /** Puts up the shelves. The trees and clouds are left as chores. */
+  /** Puts up the shelves. The landscapes behind them are left as chores. */
   build(plan: Bookcase, dressing: Dressing): void {
     const { bookHeight, shelves } = plan;
     const views = shelves.map((_, i) => dressing.views[i] ?? dressing.floor);
@@ -87,13 +81,10 @@ export class Wall {
       const next = views[i + 1] ?? dressing.floor;
       const from = i ? top - bookHeight * 0.16 : -this.screen.height * 1.5;
       const band = this.addBand(from, ledge + bookHeight * 0.16);
-      const start = i ? top - bookHeight * 0.16 : Math.min(0, top - bookHeight);
       const behind = this.recess(band.group, bookHeight);
       this.addSky(behind, from, ledge + bookHeight * 0.16, view, next.sky, i === 0);
-      this.addHills(behind, view, ledge, bookHeight, i);
+      this.addVista(behind, view, from, ledge, bookHeight, i === 0);
       this.addShelf(band.group, ledge, bookHeight);
-      // Lower down, the shelf above is in the way of the top of the sky.
-      this.furnish(behind, view, i ? start + (ledge - start) * 0.14 : start, ledge, bookHeight, 0.1);
     });
     const { floor } = dressing;
     const from = plan.floor - bookHeight * 0.16;
@@ -101,9 +92,8 @@ export class Wall {
     const foot = plan.height - (plan.height - plan.floor) * 0.05;
     const behind = this.recess(ground.group, bookHeight);
     this.addSky(behind, from, plan.height + this.screen.height, floor, '#06070e', false);
-    this.addHills(behind, floor, foot, bookHeight * 1.05, 11);
+    this.addVista(behind, floor, from, foot, bookHeight, false);
     this.addTurf(ground.group, floor, foot, bookHeight * 1.6, 12);
-    this.furnish(behind, floor, from, foot, bookHeight, 0.18);
   }
 
   private keep<T extends { dispose(): void }>(thing: T): T {
@@ -148,31 +138,42 @@ export class Wall {
   }
 
   /** A mesh made in book heights and then scaled, so that the grain of its surface is always the right size. */
-  private piece(geometry: BufferGeometry, finish: Finish | null, size: number): Mesh {
-    if (finish) madeOf(geometry, finish);
-    const mesh = new Mesh(this.keep(geometry), finish ? this.paint : this.distant);
+  private piece(geometry: BufferGeometry, finish: Finish, size: number): Mesh {
+    madeOf(geometry, finish);
+    const mesh = new Mesh(this.keep(geometry), this.paint);
     mesh.scale.setScalar(size);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     return mesh;
   }
 
-  /** Two ranges of hills behind the books, the further one lost in the haze. */
-  private addHills(into: Group, view: View, ledge: number, bookHeight: number, seed: number): void {
+  /** The landscape behind a shelf. Its lower edge is hidden by the ledge, and whatever does not fit is left off at the top. */
+  private addVista(into: Group, { vista }: View, from: number, ledge: number, bookHeight: number, essential: boolean): void {
     const { unit, y } = this.ruler;
-    const size = bookHeight * unit;
-    const halfWidth = (this.screen.width * SPARE) / bookHeight / 2;
-    [0.6, 0.36].forEach((tall, row) => {
-      const hill = this.piece(
-        hillRange({ land: landOf(view.land), halfWidth, tall, thick: 0.05 + row * 0.02, at: 0, seed: seed * 2.1 + row * 2, rolls: 0.42, tree: 0.022 + row * 0.014, air: view.horizon, haze: row ? 0.22 : 0.52, light: view.light, detail: drawing.byHand ? 0.5 : 1 }),
-        null,
-        size,
-      );
-      // Its foot is hidden inside the shelf, and must not show underneath.
-      hill.position.set(0, y(ledge) - size * 0.015, -size * 0.06 + row * size * 0.05);
-      hill.castShadow = row > 0;
-      into.add(hill);
-    });
+    const foot = ledge + bookHeight * 0.03;
+    const width = this.screen.width * SPARE * 1.2;
+    const run = async (): Promise<void> => {
+      const picture = await this.art.cover(vista).catch(() => null);
+      if (!picture || this.gone) return; // There is always the sky.
+      // As wide as the wall, or wider if it would not be tall enough.
+      const least = Math.min(foot - from, bookHeight * 1.6);
+      const tall = Math.max(width / VISTA_SHAPE, least);
+      const shown = width / VISTA_SHAPE / tall;
+      const top = Math.min(1, (foot - from) / tall);
+      // If the sky goes on above it, the picture melts into that.
+      const fade = top < 1 ? top : 0.8;
+      const rows = [0, fade, top].map((up) => ({ at: y(foot - up * tall), v: up }));
+      const geometry = this.keep(new BufferGeometry());
+      geometry.setAttribute('position', new BufferAttribute(new Float32Array(rows.flatMap(({ at }) => [(-width / 2) * unit, at, 0, (width / 2) * unit, at, 0])), 3));
+      geometry.setAttribute('uv', new BufferAttribute(new Float32Array(rows.flatMap(({ v }) => [0.5 - shown / 2, v, 0.5 + shown / 2, v])), 2));
+      geometry.setAttribute('solid', new BufferAttribute(new Float32Array(rows.flatMap((_, row) => (row === 2 && top === 1 ? [0, 0] : [1, 1]))), 1));
+      geometry.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4]);
+      const view = new Mesh(geometry, this.keep(photograph(picture, true)));
+      view.position.z = -0.05;
+      view.renderOrder = -1;
+      into.add(view);
+    };
+    this.chores.push({ top: from, bottom: ledge, essential, run });
   }
 
   /** A thick oak board, with a moulding along its edge. It stays quiet, because the covers are what matters. */
@@ -271,35 +272,6 @@ export class Wall {
       };
       this.chores.push({ top: at - bookHeight * 0.2, bottom: at, essential: false, run });
     }
-  }
-
-  /** Trees, houses, clouds and stars, which arrive when they are ready. */
-  private furnish(into: Group, view: View, top: number, ledge: number, bookHeight: number, forward: number): void {
-    const { unit, x, y } = this.ruler;
-    const size = bookHeight * unit;
-    const add = (prop: string, across: number, foot: number, tall: number, depth: number, stands: boolean): void => {
-      const run = async (): Promise<void> => {
-        const model = await this.art.model(prop).catch(() => null);
-        if (!model || this.gone) return; // The hills are pretty enough without it.
-        const { low, high } = factsOf(prop).a;
-        const thing = new Mesh(model.mesh.geometry, this.paint);
-        const scale = (tall * size) / (high[1] - low[1]);
-        thing.scale.setScalar(scale);
-        thing.position.set(x(across * this.screen.width), y(foot) - (stands ? low[1] * scale : ((low[1] + high[1]) / 2) * scale), depth * size);
-        thing.rotation.y = (across - 0.5) * -ALOFT_SPIN;
-        thing.castShadow = stands;
-        thing.receiveShadow = stands;
-        into.add(thing);
-        thing.updateMatrix();
-        const mist = mistOver(model, [{ matrix: thing.matrix, delay: 0, phase: across * 9, bob: 0 }], RISEN);
-        if (!mist) return;
-        this.rubbish.push(mist.geometry, mist.material as Material);
-        into.add(mist);
-      };
-      this.chores.push({ top: foot - bookHeight, bottom: foot, essential: false, run });
-    };
-    for (const [prop, across, tall] of view.props) add(prop, across, ledge, tall, forward * 0.6, true);
-    for (const [prop, across, down, tall] of view.aloft) add(prop, across, top + (ledge - top) * down, tall, -0.02, false);
   }
 
   dispose(): void {

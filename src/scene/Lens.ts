@@ -21,6 +21,8 @@ import {
 
 const FULL_SCREEN = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const GLOW_LEVELS = 5;
+/** Seconds one place takes to melt into the next. */
+const LINGERS = 0.8;
 
 /**
  * Now and then a phone works out a colour that is not a number at all, at the very edge of a blade of grass. The glow
@@ -244,6 +246,19 @@ void main() {
 }
 `;
 
+/** What was there a moment ago, fading away. */
+const VEIL = /* glsl */ `
+uniform sampler2D uSharp;
+uniform float uShare;
+varying vec2 vUv;
+void main() {
+  gl_FragColor = vec4(texture2D(uSharp, vUv).rgb, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor.a = uShare;
+}
+`;
+
 const pass = (fragmentShader: string, names: readonly string[]): ShaderMaterial =>
   new ShaderMaterial({
     vertexShader: FULL_SCREEN,
@@ -272,6 +287,10 @@ export class Lens {
   private readonly bokeh = pass(BOKEH, ['uFrom', 'uStep', 'uDepth', 'uRange', 'uFocus', 'uTilt']);
   private readonly develop = pass(DEVELOP, ['uCreases', 'uSharp', 'uSoft', 'uGlowing', 'uGlowPower', 'uGrainPower', 'uFrame', 'uDepth', 'uRange', 'uFocus', 'uTilt']);
   private readonly print = pass(PRINT, ['uSharp']);
+  private readonly veil = pass(VEIL, ['uSharp', 'uShare']);
+  /** The picture as it was before everything changed, and how much of it still shows. */
+  private held: WebGLRenderTarget | null = null;
+  private lingers = 0;
   private film: WebGLRenderTarget | null = null;
   private shade: WebGLRenderTarget[] = [];
   private soft: WebGLRenderTarget[] = [];
@@ -327,12 +346,42 @@ export class Lens {
     this.run(this.shrink, { uFrom: from, uStep: new Vector2(1 / size.width, 1 / size.height), uOnlyBright: onlyBright ? 1 : 0 }, to);
   }
 
+  /** Keeps the last picture for a moment, so that one world melts into the next. */
+  linger(): void {
+    if (!this.film) return;
+    const { width, height } = this.film;
+    this.held ??= new WebGLRenderTarget(Math.round(width / 2), Math.round(height / 2), { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false });
+    this.run(this.print, { uSharp: this.film.texture }, this.held);
+    this.renderer.setRenderTarget(null);
+    this.lingers = 1;
+  }
+
+  /** Lets time go by. */
+  pass(dt: number): void {
+    if (!this.held) return;
+    this.lingers = Math.max(0, this.lingers - dt / LINGERS);
+    if (this.lingers > 0) return;
+    this.held.dispose();
+    this.held = null;
+  }
+
+  private drawVeil(): void {
+    if (!this.held) return;
+    this.veil.transparent = true;
+    this.renderer.autoClear = false;
+    this.run(this.veil, { uSharp: this.held.texture, uShare: this.lingers * this.lingers * (3 - 2 * this.lingers) }, null);
+    this.renderer.autoClear = true;
+  }
+
   /** `plain` leaves out everything but the picture. */
   render(scene: Scene, camera: PerspectiveCamera, plain = false): void {
     const film = this.load(plain);
     this.renderer.setRenderTarget(film);
     this.renderer.render(scene, camera);
-    if (plain) return this.run(this.print, { uSharp: film.texture }, null);
+    if (plain) {
+      this.run(this.print, { uSharp: film.texture }, null);
+      return this.drawVeil();
+    }
     const [rough, smooth] = this.shade as [WebGLRenderTarget, WebGLRenderTarget];
     const size = new Vector2(rough.width, rough.height);
     this.run(this.creases, { uDepth: film.depthTexture, uUnproject: camera.projectionMatrixInverse, uSize: size, uReach: this.reach, uLens: camera.projectionMatrix.elements[5] * 0.5 }, rough);
@@ -361,6 +410,7 @@ export class Lens {
       { uCreases: smooth.texture, uSharp: film.texture, uSoft: (isOpen ? blurred : half).texture, uGlowing: above.texture, uGlowPower: 0.05, uGrainPower: 0.05, uFrame: (this.frame = (this.frame + 1) % 61), ...lens },
       null,
     );
+    this.drawVeil();
   }
 
   dispose(): void {

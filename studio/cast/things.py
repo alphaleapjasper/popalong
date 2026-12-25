@@ -141,18 +141,6 @@ def wind_friend() -> Model:
 
 # --- space ---------------------------------------------------------------------------------------
 
-#: The land, as (longitude, latitude) all the way round each piece. Close enough to know which is which.
-LANDS = {
-    "africa": ((-17, 15), (-16, 22), (-9, 31), (-5, 36), (10, 37), (20, 32), (32, 31), (37, 20), (43, 12), (51, 12), (42, 0), (39, -8), (40, -16), (33, -26), (27, -34), (18, -34), (13, -20), (12, -8), (9, 3), (3, 6), (-8, 4), (-13, 9)),
-    "eurasia": ((-10, 37), (-9, 43), (-2, 44), (-4, 49), (4, 52), (8, 57), (5, 61), (14, 68), (28, 71), (42, 66), (60, 69), (72, 73), (100, 77), (130, 72), (160, 70), (180, 68), (178, 62), (162, 60), (160, 52), (142, 58), (138, 48), (128, 40), (122, 38), (122, 30), (112, 21), (107, 12), (103, 4), (99, 10), (94, 18), (88, 22), (80, 12), (77, 8), (72, 20), (60, 25), (56, 26), (52, 16), (44, 13), (36, 28), (36, 36), (27, 37), (22, 38), (16, 40), (8, 44), (0, 39)),
-    "north": ((-166, 66), (-156, 71), (-128, 70), (-95, 72), (-82, 68), (-94, 60), (-82, 53), (-78, 62), (-64, 59), (-56, 52), (-66, 45), (-75, 38), (-81, 31), (-81, 25), (-90, 30), (-97, 26), (-95, 18), (-87, 21), (-83, 10), (-92, 14), (-105, 20), (-114, 31), (-124, 40), (-125, 50), (-138, 59), (-152, 58)),
-    "south": ((-80, -3), (-77, 8), (-62, 10), (-50, 0), (-35, -6), (-39, -18), (-48, -28), (-58, -38), (-66, -46), (-69, -54), (-74, -48), (-71, -30), (-70, -18)),
-    "australia": ((114, -22), (122, -18), (131, -11), (137, -12), (142, -11), (146, -19), (153, -27), (150, -37), (140, -38), (130, -32), (116, -34)),
-    "greenland": ((-55, 60), (-44, 60), (-22, 70), (-20, 80), (-50, 82), (-66, 77)),
-    "islands": ((95, 5), (105, -5), (115, -8), (125, -8), (150, -10), (140, -3), (118, 3), (110, 2)),
-}
-
-
 def _globe(rows: int, seg: int, r: float, mid: Vec = (0, 0.5, 0)) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     lat, lon = np.meshgrid(np.linspace(math.pi / 2, -math.pi / 2, rows + 1), np.linspace(-math.pi, math.pi, seg + 1), indexing="ij")
     d = np.stack([np.cos(lat) * np.sin(lon), np.sin(lat), np.cos(lat) * np.cos(lon)], axis=2).astype(F)
@@ -171,31 +159,25 @@ def _mix(a: np.ndarray, b: str, t: np.ndarray) -> np.ndarray:
     return a * (1 - t) + np.array(Mat(b).rgb) * t
 
 
+def _photographed(lat: np.ndarray, lon: np.ndarray, sheet: str) -> np.ndarray:
+    """The real colours of a world, from a flat picture of all of it in studio/found."""
+    from PIL import Image
+    from scipy.ndimage import map_coordinates
+
+    x = np.asarray(Image.open(Path(__file__).parents[1] / f"found/{sheet}.webp").convert("RGB"), dtype=F) / 255
+    at = np.stack([(0.5 - lat / 180) * (x.shape[0] - 1), (0.5 + lon / 360) * x.shape[1]])
+    return np.stack([map_coordinates(x[..., i], at, order=1, mode="grid-wrap") for i in range(3)], axis=2).astype(F)
+
+
 @toy
 def earth() -> Model:
+    """The whole globe turns, weather and all. After the one by SebastianSosnowski."""
     m = _plain("earth", 0, 0.5)
     m.traits["floats"] = 1
-    # The whole globe turns, weather and all.
     globe = m.bone("spinsky", (0, 0.5, 0), "body")
     m.traits["spinsky"] = "y"
-    d, p, lat, lon = _globe(112, 184, 0.46)
-    flat = d.reshape(-1, 3)
-    wob = lambda s, seed, o=4: noise(flat, s, seed, o).reshape(lat.shape)  # noqa: E731
-    q = np.stack([(lon + 14 + 7 * wob(5, 2)).ravel(), (lat + 5 * wob(5, 3)).ravel()], axis=1).astype(F)
-    q[:, 0] = (q[:, 0] + 180) % 360 - 180
-    land = np.min([d_outline(q, np.asarray(v, dtype=F)) for v in LANDS.values()], axis=0).reshape(lat.shape)
-    sea = _mix(_mix(np.ones(d.shape) * np.array(Mat("#0c2c54").rgb), "#1c5478", 0.35 + 0.9 * wob(4, 7)), "#3c8c94", 1.1 - land / 3.2)
-    dry = np.exp(-(((np.abs(lat) - 23) / 11) ** 2)) + 0.35 * wob(6, 5)
-    ground = _mix(_mix(np.ones(d.shape) * np.array(Mat("#3c5c2c").rgb), "#a88c5c", dry * 1.1), "#6c7460", (np.abs(lat) - 52) / 12)
-    ground = _mix(ground, "#54402c", 1.6 * wob(9, 11) - 0.2)
-    ice = (np.abs(lat + 6 * wob(5, 9)) - 71) / 3
-    tone = np.where((land < 0)[..., None], ground, sea)
-    tone = _mix(tone, "#e8ecf0", ice)
-    # Weather: bands of cloud that spiral, and the shadows they throw.
-    curl = np.stack([flat[:, 0] + 0.16 * noise(flat, 3.2, 21), flat[:, 1] * 1.9 + 0.22 * noise(flat, 3.2, 22), flat[:, 2] + 0.16 * noise(flat, 3.2, 23)], axis=1).astype(F)
-    cover = lambda v: noise(v, 3.6, 24, 6).reshape(lat.shape) + 0.14 * np.cos(np.radians(lat * 5)) + 0.1 * np.exp(-(((np.abs(lat) - 55) / 12) ** 2))  # noqa: E731
-    tone = tone * (1 - 0.35 * np.clip((cover(curl + vec((0.012, 0.012, 0))) - 0.04) / 0.2, 0, 1))[..., None]
-    tone = _mix(tone, "#f0f2f4", np.clip((cover(curl) - 0.02) / 0.24, 0, 1) ** 1.2 * 0.95)
+    d, p, lat, lon = _globe(132, 230, 0.46)
+    tone = _photographed(lat, (lon + 200) % 360 - 180, "terra")  # Africa and Europe look at the reader.
     _ball_of(m, globe, Mat("#ffffff", rough=0.42, glow=0.05, fuzz=0.7), d, p, tone)
     m.pose("b", body=(0, 0, 8))
     return m
@@ -205,24 +187,10 @@ def earth() -> Model:
 def mars() -> Model:
     m = _plain("mars", 0, 0.5)
     m.traits["floats"] = 1
-    d, p, lat, lon = _globe(100, 160, 0.46)
-    flat = d.reshape(-1, 3)
-    wob = lambda s, seed, o=5: noise(flat, s, seed, o).reshape(lat.shape)  # noqa: E731
-    tone = _mix(_mix(np.ones(d.shape) * np.array(Mat("#a85430").rgb), "#c8804c", 0.45 + 1.2 * wob(3, 2)), "#54281c", (wob(2.4, 8) - 0.06 + 0.12 * np.cos(np.radians(lat * 4))) * 4.5)
-    tone = _mix(tone, "#8c4428", 1.4 * wob(12, 6))
-    tone = _mix(tone, "#ece4dc", (np.abs(lat + 5 * wob(6, 3)) - 77) / 3)
-    lift = 0.012 * wob(6, 4)
-    g = np.random.default_rng(6)
-    for i in range(46):  # Craters, big and small.
-        a = unit(g.normal(size=3))
-        size = g.uniform(0.02, 0.05) if i > 7 else g.uniform(0.07, 0.13)
-        far = np.arccos(np.clip(d @ a.astype(F), -1, 1)) / size
-        lift = lift - 0.13 * size * np.clip(1 - far**2, 0, 1) + 0.055 * size * np.exp(-(((far - 1.05) / 0.16) ** 2))
-        tone = tone * (1 - 0.24 * np.clip(1 - far, 0, 1) + 0.16 * np.exp(-(((far - 1.05) / 0.2) ** 2)))[..., None]
-    rift = np.hypot((lat + 8 + 5 * np.sin(np.radians(lon * 4))) / 1.6, np.clip(np.abs(lon - 4) - 38, 0, 90) / 3)  # The great canyon.
-    lift = lift - 0.012 * np.exp(-(rift**2))
-    tone = _mix(tone, "#441c14", 0.75 * np.exp(-(rift**2)))
-    q = p + d * lift[..., None]
+    d, p, lat, lon = _globe(120, 200, 0.46)
+    tone = _photographed(lat, (lon + 90) % 360 - 180, "marte") * vec((0.98, 0.72, 0.62))  # After the one by Mieke Roth.
+    high = tone.mean(axis=2)
+    q = p + d * (0.012 * (high - high.mean()) + 0.002 * noise(d.reshape(-1, 3), 20, 4, 3).reshape(lat.shape))[..., None]
     n = unit(np.cross(np.gradient(q, axis=1), np.gradient(q, axis=0)) + d * 1e-7)
     n = np.where((n * d).sum(axis=2, keepdims=True) < 0, -n, n)
     n[0], n[-1] = UP, -UP
@@ -269,48 +237,71 @@ def saturn() -> Model:
     return m
 
 
-def _rocket(name: str, port: float) -> Model:
-    m = _plain(name, 0, 0.45)
-    white, red, alloy = paintwork("#dcd8d0", 0.28), paintwork("#a01c14", 0.24), steel("#a8acb0", 0.3)
-    prof = [(0.0, 0.16), (0.125, 0.16), (0.142, 0.17), (0.17, 0.27), (0.181, 0.4), (0.178, 0.52), (0.16, 0.66), (0.128, 0.79), (0.084, 0.895), (0.044, 0.955), (0.014, 0.992), (0, 0.998)]
-    line = curve([(x, y, 0) for x, y in prof[2:-1]], 60)
-    ys, rs = line[:, 1], line[:, 0]
-    hull = lathe([(0, 1.0)] + [(float(x), float(y)) for x, y, _ in line[::-1]] + [(0.125, 0.16), (0, 0.16)], 72, 40)
-    y = hull.v[:, 1]
-    a = np.arctan2(hull.v[:, 0], hull.v[:, 2])
-    chequer = (np.floor(a / (2 * math.pi) * 12) % 2 == 0) & (np.abs(y - 0.245) < 0.034)
-    tone = np.where((y > 0.795)[:, None], np.array(red.rgb), np.array(white.rgb))
-    tone = np.where(chequer[:, None], np.array([0.02, 0.02, 0.022]), tone)
-    m.solid("torso", Mat("#ffffff", rough=0.26, fuzz=0, stuff="metal"), Solid(hull.v, hull.n, hull.f, tone.astype(F)))
-    wide = lambda h: float(np.interp(h, ys, rs))  # noqa: E731
-    for h in (0.29, 0.43, 0.57, 0.7, 0.795):  # Plates, held on with rows of rivets.
-        m.solid("torso", alloy if h in (0.29, 0.795) else Mat("#6c6860", rough=0.5, fuzz=0), ring(wide(h) + 0.0002, 0.0042 if h in (0.29, 0.795) else 0.0014, 72, 7).moved((0, h, 0)))
-        for i in range(36):
-            t = i * 2 * math.pi / 36
-            m.solid("torso", alloy, sphere((0.0026, 0.0026, 0.0026), 5).moved((math.sin(t) * wide(h + 0.012), h + 0.012, math.cos(t) * wide(h + 0.012))))
-    for i in range(4):
-        t = math.radians(i * 90 + 45)
-        out = vec((math.sin(t), 0, math.cos(t)))
-        shape = blob([(0.12, 0.44), (0.2, 0.33), (0.27, 0.16), (0.29, 0.0), (0.262, -0.005), (0.215, 0.09), (0.13, 0.175)], 36)
-        g = m.clay(k=0.004, detail=90, tris=900, joint=0.006)
-        g.slab("torso", (0, 0, 0), shape, 0.0115, red, (0, math.degrees(t) - 90, 0), soft=0.01)
-        m.solid("torso", alloy, rod([tuple(out * 0.292 + UP * 0.045), tuple(out * 0.29 - UP * 0.0)], 0.009, 8, 1))
-    bell = lathe([(0.05, 0.17), (0.055, 0.14), (0.078, 0.1), (0.104, 0.05), (0.112, 0.03), (0.107, 0.03), (0.098, 0.05), (0.072, 0.1), (0.048, 0.14), (0, 0.145)][::-1], 40, 40)
-    m.solid("torso", steel("#7c7670", 0.34), bell)
-    for k in range(5):
-        h = 0.05 + k * 0.022
-        m.solid("torso", steel("#8c8680", 0.34), ring(float(np.interp(h, [0.03, 0.05, 0.1, 0.14], [0.112, 0.104, 0.078, 0.055])) + 0.001, 0.0026, 40, 6).moved((0, h, 0)))
-    for h, q in ((port, 0.052), (port - 0.17, 0.034)):  # Portholes, in brass.
-        z = wide(h)
-        lean = math.degrees(math.atan2(wide(h - 0.02) - wide(h + 0.02), 0.04))
-        f = turn((-lean, 0, 0))
-        p = vec((0, h, z - 0.004))
-        m.solid("torso", BRASS, ring(q, q * 0.2, 40, 11, "z").moved(p, f))
-        m.solid("torso", GLASS, sphere((q * 0.94, q * 0.94, q * 0.34), 26).moved(p, f))
-        for i in range(10):
-            t = i * math.pi / 5
-            m.solid("torso", steel("#e0c488", 0.2), sphere(q * 0.075, 6).moved(p + f @ vec((math.sin(t) * q, math.cos(t) * q, q * 0.19))))
-    m.solid("torso", alloy, rod([(0, 0.995, 0), (0, 1.06, 0)], [0.005, 0.0012], 7, 2))
+def _rocket(name: str) -> Model:
+    """A rocket for a crew, as they are now: a core in bare orange foam, two white boosters, and a capsule under its escape tower."""
+    m = _plain(name, 24, 0.45)
+    foam, white, soot = Mat("#a8592a", rough=0.92, fuzz=0, stuff="plaster"), paintwork("#dcdcd8", 0.4), paintwork("#1c1c1e", 0.5)
+    alloy, dark = steel("#a0a4a8", 0.34), steel("#54504c", 0.42)
+
+    def stack(mat: Mat, points: Sequence[tuple[float, float]], at: Vec = (0, 0, 0), sides: int = 64, crease: float = 28) -> None:
+        m.solid("torso", mat, lathe([(r, y) for r, y in points][::-1], sides, crease).moved(at))
+
+    def hoops(mat: Mat, r: float, ys: Sequence[float], thick: float, at: Vec = (0, 0, 0)) -> None:
+        for y in ys:
+            m.solid("torso", mat, ring(r, thick, 56, 6).moved((at[0], y, at[2])))
+
+    def bell(at: Vec, r: float, high: float) -> None:
+        shape = [(r * 0.34, high), (r * 0.36, high * 0.86), (r * 0.58, high * 0.62), (r * 0.84, high * 0.28), (r, 0.0), (r * 0.94, 0.0), (r * 0.78, high * 0.28), (r * 0.5, high * 0.62), (0, high * 0.8)]
+        m.solid("torso", dark, lathe(shape[::-1], 30, 40).moved(at))
+        for k in range(4):
+            t = 0.1 + k * 0.17
+            m.solid("torso", alloy, ring(float(np.interp(t, [0, 0.28, 0.62, 0.86], [r, r * 0.84, r * 0.58, r * 0.36])) + 0.0006, 0.0011, 30, 5).moved((at[0], at[1] + high * t, at[2])))
+
+    # The core: ribbed in the middle, with a dome at either end.
+    core = 0.078
+    stack(foam, [(0, 0.095), (core * 0.8, 0.1), (core, 0.125), (core, 0.635), (core * 0.97, 0.652), (0, 0.655)])
+    hoops(foam, core, np.linspace(0.33, 0.41, 9), 0.0022)
+    hoops(alloy, core + 0.0005, (0.126, 0.325, 0.418, 0.634), 0.0018)
+    stack(soot, [(0, 0.085), (core * 0.86, 0.085), (core * 1.02, 0.1), (core * 1.01, 0.124), (0, 0.125)])
+    for a in range(4):
+        t = math.radians(45 + 90 * a)
+        bell((math.sin(t) * 0.043, 0.032, math.cos(t) * 0.043), 0.028, 0.062)
+    for s in (-1, 1):  # Pipes down the side of the tank.
+        m.solid("torso", alloy, rod([(s * 0.03, 0.6, core + 0.004), (s * 0.03, 0.14, core + 0.004), (s * 0.026, 0.11, core * 0.7)], 0.0036, 8, 20))
+    m.solid("torso", white, block((0.0045, 0.235, 0.004), 0.002).moved((0, 0.37, core + 0.002)))
+    # The stage above, and the ship on top of it.
+    stack(white, [(0, 0.652), (core * 0.98, 0.652), (core * 0.98, 0.668), (0.058, 0.726), (0.058, 0.786), (0.061, 0.79), (0.061, 0.806), (0, 0.808)])
+    hoops(alloy, 0.0585, (0.728, 0.756, 0.785), 0.0011)
+    hoops(alloy, core * 0.982, (0.654, 0.667), 0.0013)
+    stack(white, [(0, 0.806), (0.0605, 0.808), (0.06, 0.816), (0.046, 0.86), (0.022, 0.892), (0.0105, 0.905), (0, 0.906)])
+    stack(white, [(0, 0.904), (0.0095, 0.905), (0.0085, 0.925), (0.0085, 0.978), (0.006, 0.988), (0.0015, 1.0), (0, 1.0)], sides=24)
+    hoops(soot, 0.0092, (0.93, 0.95, 0.97), 0.0012)
+    for a in range(4):  # The motors that would pull the crew away.
+        t = math.radians(45 + 90 * a)
+        m.solid("torso", dark, rod([(math.sin(t) * 0.0085, 0.926, math.cos(t) * 0.0085), (math.sin(t) * 0.02, 0.914, math.cos(t) * 0.02)], [0.0026, 0.0042], 10, 3))
+    for s in (-1, 1):
+        p = vec((s * 0.018, 0.846, 0.0475))
+        m.solid("torso", GLASS, sphere((0.0075, 0.0085, 0.003), 14).moved(p, (-20, s * 20, 0)))
+        m.solid("torso", alloy, ring(0.0085, 0.0014, 22, 6, "z").moved(p, (-20, s * 20, 0)))
+    # The boosters.
+    for s in (-1, 1):
+        at, r = (s * 0.127, 0, 0), 0.0425
+        stack(white, [(0, 0.09), (r * 1.18, 0.09), (r * 1.18, 0.104), (r, 0.128), (r, 0.575), (r * 0.97, 0.58), (r * 0.72, 0.616), (r * 0.3, 0.655), (0, 0.664)], at)
+        hoops(alloy, r + 0.0004, (0.13, 0.214, 0.298, 0.382, 0.466, 0.55, 0.576), 0.0013, at)
+        for y in (0.196, 0.532):
+            stack(soot, [(r + 0.0007, y), (r + 0.0007, y + 0.016)], at)
+        bell((at[0], 0.03, 0), 0.033, 0.07)
+        for y, high in ((0.13, 0.0), (0.56, 0.02)):  # What holds them on.
+            for z in (-0.028, 0.028):
+                m.solid("torso", alloy, rod([(s * (0.127 - r * 0.7), y, z), (s * core * 0.93, y + high, z * 0.9)], 0.0042, 8, 1))
+        for a in range(8):  # Chequers, for the cameras to follow.
+            t = math.radians(a * 45)
+            if a % 2 == 0:
+                m.solid("torso", soot, block((0.0085, 0.011, 0.0008), 0.0004).moved((at[0] + math.sin(t) * (r + 0.0006), 0.44, math.cos(t) * (r + 0.0006)), (0, math.degrees(t), 0)))
+    for a in range(8):
+        t = math.radians(a * 45 + 22)
+        if a % 2 == 0:
+            m.solid("torso", soot, block((0.013, 0.013, 0.0008), 0.0004).moved((math.sin(t) * (0.0587), 0.742, math.cos(t) * 0.0587), (0, math.degrees(t), 0)))
     return m
 
 
@@ -319,25 +310,27 @@ def _blaze(hexed: str, size: float) -> Mat:
     return Mat(hexed, rough=1, glow=0.95, fuzz=0, stuff="vapour", hair=size)
 
 
-def _exhaust(m: Model, bone: str, long: float, wide: float) -> None:
+def _exhaust(m: Model, bone: str, long: float, wide: float, x: float = 0.0) -> None:
     """Fire from a rocket engine: white-hot in the middle, with knots of shock in it."""
     c = m.clay(k=0.02, detail=80, tris=1800, joint=0.01)
     for r, h, hexed in ((wide, long, "#ff6414"), (wide * 0.66, long * 0.8, "#ffa03c"), (wide * 0.36, long * 0.55, "#ffe8b8")):
-        c.tube(bone, [(0, 0.06, 0), (0, 0.04 - h * 0.45, 0), (0, 0.04 - h, 0)], [r * 0.9, r * 0.8, r * 0.14], _blaze(hexed, r * 0.62), 10, k=0.0)
+        c.tube(bone, [(x, 0.06, 0), (x, 0.04 - h * 0.45, 0), (x, 0.04 - h, 0)], [r * 0.9, r * 0.8, r * 0.14], _blaze(hexed, r * 0.62), 10, k=0.0)
     g = np.random.default_rng(4)
     for i in range(34):
         a, u = g.uniform(0, 6.283), g.random()
         r = wide * (0.55 + 0.5 * u)
         y = 0.04 - long * (0.5 + 0.62 * u)
         q = g.uniform(0.004, 0.011)
-        m.solid(bone, Mat("#ff9c3c", rough=0.6, glow=0.95, fuzz=0), rod([(math.sin(a) * r * 0.7, y + q * 4, math.cos(a) * r * 0.7), (math.sin(a) * r * 0.8, y, math.cos(a) * r * 0.8), (math.sin(a) * r, y - q * 4, math.cos(a) * r)], [0.0005, q * 0.5, 0.0005], 5, 5))
+        m.solid(bone, Mat("#ff9c3c", rough=0.6, glow=0.95, fuzz=0), rod([(x + math.sin(a) * r * 0.7, y + q * 4, math.cos(a) * r * 0.7), (x + math.sin(a) * r * 0.8, y, math.cos(a) * r * 0.8), (x + math.sin(a) * r, y - q * 4, math.cos(a) * r)], [0.0005, q * 0.5, 0.0005], 5, 5))
 
 
 @toy
 def rocket() -> Model:
-    m = _rocket("rocket", 0.62)
-    fire = m.bone("fire", (0, 0.12, 0), "body")
-    _exhaust(m, fire, 0.24, 0.088)
+    m = _rocket("rocket")
+    fire = m.bone("fire", (0, 0.06, 0), "body")
+    _exhaust(m, fire, 0.26, 0.06)
+    for s in (-1, 1):
+        _exhaust(m, fire, 0.34, 0.036, s * 0.127)
     smoke = m.bone("smoke", (0, 0.04, 0))
     puff = m.clay(k=0.05, detail=120, tris=5200, joint=0.01)
     vapour(puff, [(math.sin(i * 2.4) * (0.2 + 0.012 * i), 0.05 + 0.03 * (i % 3), math.cos(i * 2.4) * (0.17 + 0.01 * i), 0.085 + 0.014 * (i % 3)) for i in range(13)], replace(VAPOUR, hex="#e0d8d0"), smoke, 3)
@@ -349,10 +342,12 @@ def rocket() -> Model:
 
 @toy
 def rocket_fly() -> Model:
-    m = _rocket("rocket-fly", 0.7)
+    m = _rocket("rocket-fly")
     m.traits["hovers"] = 1
-    fire = m.bone("fire", (0, 0.12, 0), "body")
-    _exhaust(m, fire, 0.34, 0.1)
+    fire = m.bone("fire", (0, 0.06, 0), "body")
+    _exhaust(m, fire, 0.34, 0.06)
+    for s in (-1, 1):
+        _exhaust(m, fire, 0.42, 0.036, s * 0.127)
     trail = m.bone("trail", (0, -0.2, 0), "body")
     puff = m.clay(k=0.04, detail=80, tris=2200, joint=0.01)
     vapour(puff, [(0.03 * math.sin(i * 2.1), -0.3 - i * 0.07, 0.03 * math.cos(i * 1.7), 0.045 + 0.007 * i) for i in range(6)], replace(VAPOUR, hex="#dcd4cc"), trail, 5)
@@ -1299,237 +1294,6 @@ def worm() -> Model:
     return m
 
 
-@toy
-def kitten() -> Model:
-    """A small cat that has climbed too high. The branch it sits on is a model of its own, so that it can be left behind."""
-    from farm import moggy
-
-    b = moggy("kitten", coat("#7c7a76", 0.034), coat("#3c3a38", 0.034), coat("#d8d4cc", 0.034), "#4c7c94", PINK_NOSE, small=True)
-    b.m.yaw = 10
-    b.m.pose("b", body=dict(t=(0, 0.12, 0)), armL=(-30, 0, 70), armR=(-30, 0, -70), head=(-8, 0, 6))
-    return b.m
-
-
 # --- big feelings --------------------------------------------------------------------------------
 
 
-@toy
-def elephant_happy() -> Model:
-    grey, pink_, pale = hide("#7c746c", 0.78), hide("#a88478", 0.7), Mat("#c8bca4", rough=0.5, fuzz=0)
-    b = sitter("elephant-happy", grey, high=0.46, plump=1.34, front=(0.074, 0.062), size=0.066, claws=None, chest=1.4, wide=1.35, haunch=1.24, detail=150, tris=8500, yaw=14)
-    m, c = b.m, b.c
-    c.exact = False
-    at = (0, 0.7, 0.1)
-    b.skull, b.tilt = vec(at), turn((4, 0, 0))
-    c.limb("head", (0, 0.46, 0.04), (0, 0.66, 0.06), 0.13, 0.125, grey, k=0.07)
-    c.ball("head", at, (0.145, 0.15, 0.14), grey, k=0.05)
-    for s in (-1, 1):
-        c.ball("head", (s * 0.056, 0.8, 0.09), (0.082, 0.07, 0.085), grey, k=0.05)
-        c.ball("head", (s * 0.085, 0.62, 0.155), (0.055, 0.075, 0.065), grey, k=0.05)
-    t1 = m.bone("trunk1", (0, 0.62, 0.2), "head")
-    t2 = m.bone("trunk2", (0, 0.42, 0.33), t1)
-    path = [(0, 0.66, 0.17), (0, 0.6, 0.275), (0, 0.47, 0.325), (0, 0.34, 0.335), (0, 0.265, 0.36), (0, 0.255, 0.42)]
-    trunk = m.clay(k=0.04, detail=150, tris=4600, joint=0.05)
-    trunk.exact = False
-    trunk.tube([t1, t1, t2, t2], path, [0.088, 0.075, 0.056, 0.045, 0.038, 0.034], grey, 24)
-    line = curve(path, 120)
-    far = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
-    along = lambda p: far[np.linalg.norm(p[:, None] - line[None], axis=2).argmin(axis=1)]  # noqa: E731
-    trunk.bumps.append(lambda p: 0.0042 * np.clip(np.cos(along(p) / 0.0215 * 2 * np.pi + 2 * noise(p, 9, 2)) * 1.5 - 0.3, 0, 1) * np.clip(along(p) * 9, 0, 1))
-    for x in (-0.0115, 0.0115):
-        trunk.cut(lambda p, x=x: d_limb(p, (x, 0.257, 0.44), (x, 0.255, 0.475), 0.0085, 0.0085), 0.004)
-    trunk.blush(lambda p: 0.445 - p[:, 2], "#a87468", 0.5, 0.05)
-    c.weather(0.009, 15, 4, 4, True)
-    trunk.weather(0.005, 18, 6, 3, True)
-    for s, t in LR:
-        e = m.bone(f"ear{t}", (s * 0.125, 0.74, 0.03), "head")
-        n, k = 26, 40
-        u, v = np.meshgrid(np.linspace(0, 1, n + 1), np.linspace(-1, 1, k + 1), indexing="ij")
-        hem = curve([(0.0, -0.1, 0), (0.055, -0.185, 0), (0.13, -0.215, 0), (0.215, -0.13, 0), (0.262, 0.0, 0), (0.255, 0.115, 0), (0.17, 0.195, 0), (0.07, 0.19, 0), (0.0, 0.12, 0)], k)  # From the lobe, round to the top.
-        x = u * hem[None, :, 0]
-        y = 0.71 + (1 - u) * v * 0.1 + u * hem[None, :, 1]
-        z = 0.035 - 0.12 * u + 0.05 * np.sin(u * 3.0) + 0.016 * np.sin(v * 7 + u * 5) * u**1.5
-        for side in (1, -1):
-            p = np.stack([s * (0.115 + x), y, z + side * 0.0065 * (1 - u**4)], axis=2)
-            vein = 0.12 * np.abs(np.sin(v * 9 + 2 * u)) * u
-            _surface(m, e, pink_ if side > 0 else grey, p, (1 - vein)[..., None] * np.ones(3) * (1.0 if side < 0 else (0.86 + 0.2 * np.sin(u * 2.6)))[..., None] if side > 0 else None, np.broadcast_to(vec((0, 0, side)), p.shape))
-        for i in (-1, 0, 1):  # Toenails.
-            for bone, (fx, fz) in ((f"arm{t}", (0.0837, 0.158)), (f"leg{t}", (0.252, 0.13))):
-                m.solid(bone, pale, sphere((0.0165, 0.0165, 0.0085), 10).moved((s * fx + i * 0.031, 0.021, fz + 0.088 - 0.011 * abs(i)), (0, i * 24, 0)))
-        tusk(m, "head", [(s * 0.072, 0.585, 0.2), (s * 0.085, 0.545, 0.25), (s * 0.084, 0.53, 0.3)], 0.0155, IVORY, tip=1.05, root=0.8)
-    jaw(b, (0, -0.1, 0.05), (0, -0.155, 0.115), (0.05, 0.028), grey, open_=22, tongue=0.4, lip=hide("#5c4c48"))
-    tail(b, [(0, 0.14, -0.24), (0.08, 0.08, -0.3), (0.16, 0.03, -0.27)], [0.022, 0.012, 0.009], grey)
-    tuft = m.clay(k=0.01, detail=40, tris=300, joint=0.01)
-    tuft.ball("tail2", (0.17, 0.03, -0.262), (0.02, 0.012, 0.014), coat("#2c2622", 0.05))
-    eyes(b, 0.058, 0.0, 0.0165, side=48, iris="#5c3c1c", white="#3c3028", pupil=28, ring=64, lid=grey, rim=hide("#4c4440"), out=0.36, look=("open", "soft"))
-    m.pose("b", armL=(-34, 0, 40), armR=(-34, 0, -40), earL=(0, -30, 10), earR=(0, 30, -10), trunk1=(-56, 0, 0), trunk2=(-60, 0, 0), head=(-10, 0, 6))
-    return m
-
-
-@toy
-def penguin_sad() -> Model:
-    """A young penguin whose ice cream has fallen on the floor."""
-    slate, white, dark = plume("#4c5258", 0.016), plume("#d8d4cc", 0.016), plume("#1c1e22", 0.012)
-    m = Model("penguin-sad", yaw=14)
-    body = m.bone("body", (0, 0.1, 0))
-    torso = m.bone("torso", (0, 0.1, 0), body)
-    m.bone("head", (0, 0.56, 0), body)
-    c = m.clay(k=0.06, detail=140, tris=7500)
-    c.exact = False
-    c.ball(torso, (0, 0.3, -0.005), (0.175, 0.24, 0.16), slate)
-    c.limb(torso, (0, 0.4, 0), (0, 0.56, 0.01), 0.135, 0.09, slate)
-    c.limb(torso, (0, 0.14, -0.12), (0, 0.06, -0.2), 0.06, 0.02, slate)
-    b = Build(m, c, vec((0, 0.7, 0.035)), np.eye(3, dtype=F))
-    c.ball("head", (0, 0.7, 0.02), (0.098, 0.098, 0.105), dark, k=0.05)
-    c.patch(lambda p: d_ball(p, (0, 0.32, 0.12), (0.135, 0.22, 0.11)) + 0.014 * noise(p, 12, 3), white, on=torso)
-    for s in (-1, 1):
-        c.patch(lambda p, s=s: d_ball(p, (s * 0.078, 0.695, 0.05), (0.05, 0.058, 0.055)) + 0.008 * noise(p, 16, 3), white, on="head")
-    for s, t in LR:
-        w = m.bone(f"arm{t}", (s * 0.145, 0.48, 0), body)
-        g = m.clay(k=0.03, detail=80, tris=1200, joint=0.01)
-        for i in range(7):
-            u = i / 6
-            g.ball(w, (s * (0.155 + 0.06 * u), 0.48 - 0.25 * u, -0.005 + 0.02 * math.sin(u * 3)), (0.0165, 0.045, 0.042 * (1 - 0.45 * u)), slate, (0, 0, s * 13), k=0.02)
-        g.patch(lambda p, s=s: s * p[:, 0] - 0.165 - 0.24 * (0.48 - p[:, 1]), white)
-        l = m.bone(f"leg{t}", (s * 0.075, 0.08, 0.02), body)
-        web = Mat("#8c5c34", rough=0.5, fuzz=0, stuff="scales")
-        c.ball(l, (s * 0.075, 0.075, 0.02), (0.05, 0.04, 0.05), slate, k=0.03)
-        tips = [vec((s * 0.08 + math.sin(a) * 0.105, 0.012, 0.045 + math.cos(a) * 0.105)) for a in (-0.42, 0.0, 0.42)]
-        base = vec((s * 0.08, 0.03, 0.03))
-        for q in tips:
-            m.solid(l, web, rod([base, (base + q) / 2 + UP * 0.008, q], [0.017, 0.0125, 0.0085], 8, 8))
-            tusk(m, l, [q, q + unit(q - base) * 0.012, q + unit(q - base) * 0.021 - UP * 0.008], 0.0062, CLAW, steps=4, seg=6)
-        for p, q in zip(tips, tips[1:]):
-            v = np.stack([base, p, (p + q) / 2 * 0.86 + base * 0.14, q]) + vec((0, -0.002, 0))
-            m.solid(l, web, Solid(v.astype(F), np.tile(UP, (4, 1)).astype(F), np.array([(0, 1, 2), (0, 2, 3)])))
-    beak(b, 0.085, 0.024, 0.021, Mat("#2c2422", rough=0.36, fuzz=0), y=-0.018, hook=0.35, open_=16)
-    m.comb(torso, (0, -1, -0.15))
-    m.comb("head", lambda p: p - vec((0, 0.69, 0.16)))
-    x = 0.07 * math.cos(math.radians(56)) - 0.05 * math.sin(math.radians(56))
-    eyes(b, x, 0.018, 0.0165, side=56, iris="#4c3018", white="#2c1c10", pupil=32, ring=70, lid=dark, rim=Mat("#0c0c0e", rough=0.4, fuzz=0), out=0.4, deep=0.5, look=("sad", "open"))
-    cone = m.bone("cone", (0.36, 0.05, 0.16))
-    wafer = Mat("#b8803c", rough=0.7, fuzz=0, stuff="cloth")
-    f = turn((0, -20, -84))
-    m.solid(cone, wafer, lathe([(0, 0.12), (0.004, 0.118), (0.056, -0.095), (0.06, -0.12), (0.055, -0.12), (0.05, -0.095), (0, 0.1)][::-1], 30, 40).moved((0.42, 0.058, 0.16), f))
-    for i in range(7):  # The pattern of the wafer iron.
-        for s in (-1, 1):
-            line = [vec((math.sin(a) * r, y, math.cos(a) * r)) for a, r, y in ((i * 0.898 + s * u * 1.7, 0.0565 * (1 - u) + 0.004, -0.1 + 0.215 * u) for u in np.linspace(0, 1, 7))]
-            m.solid(cone, wafer, rod([tuple(vec((0.42, 0.058, 0.16)) + f @ q) for q in line], 0.0018, 4, 10).toned(0.8))
-    ice = m.clay(k=0.03, detail=100, tris=2600, joint=0.01)
-    cream = Mat("#d89ca4", rough=0.24, fuzz=0, stuff="skin")
-    ice.ball(cone, (0.27, 0.05, 0.18), (0.07, 0.056, 0.068), cream)
-    ice.ball(cone, (0.24, 0.008, 0.2), (0.135, 0.014, 0.1), cream)
-    ice.ball(cone, (0.16, 0.006, 0.25), (0.05, 0.01, 0.04), cream)
-    ice.weather(0.012, 16, 3, 3)
-    ice.cut(lambda q: q[:, 1], 0.004)
-    m.solid(cone, Mat("#7c1018", rough=0.08, fuzz=0), sphere(0.0165, 16).moved((0.255, 0.112, 0.19)))
-    m.solid(cone, Mat("#4c5c24", rough=0.5, fuzz=0), rod([(0.255, 0.125, 0.19), (0.262, 0.15, 0.185), (0.28, 0.168, 0.18)], 0.0018, 5, 8))
-    tear = m.bone("tear", (0.07, 0.66, 0.1), "head")
-    for s, y in ((1, 0.672), (1, 0.645), (-1, 0.66)):
-        q, n = c.hit((s * 0.4, y, 0.1), (-s, 0, 0))
-        m.solid(tear, WATER, sphere((0.0062, 0.0095, 0.005), 10).moved(q + n * 0.004, facing(n)))
-    m.only("a", cone, tear)
-    m.pose("a", head=(16, 0, 0), body=(4, 0, 0))
-    m.pose("b", armL=(0, 0, 60), armR=(0, 0, -60), head=(-4, 0, 6))
-    return m
-
-
-@toy
-def tiger_angry() -> Model:
-    """A tiger cub in a temper."""
-    orange, black, cream = coat("#b8662c", 0.03), coat("#1c1614", 0.03), coat("#e0d4bc", 0.036)
-    b = sitter("tiger-angry", orange, under=cream, high=0.47, plump=1.06, front=(0.054, 0.042), paw_mat=orange, size=0.052, chest=1.1, wide=1.1, haunch=1.05)
-    m, c = b.m, b.c
-    head(b, (0, 0.685, 0.12), 8, (0.112, 0.1, 0.098), (0.142, 0.036, 0.05, 0.033), orange, snout=cream, wide=1.6, cheek=0.052, brow=0.02, neck=((0, 0.46, 0.05), 0.1, 0.09), k=0.035)
-    jaw(b, (0, -0.066, 0.03), (0, -0.072, 0.104), (0.034, 0.022), cream, wide=1.15, open_=0, shut=12, teeth=0.012)
-    lips(b, -0.058, 0.05, 0.055, smile=0.42, split=0.018)
-    nosepad(b, (0, -0.02, 0), (0.0205, 0.0125, 0.012), PINK_NOSE)
-    fangs(b, 0.02, -0.066, 0.112, 0.016)
-    ear(b, (0.075, 0.066, -0.014), 0.062, 0.042, orange, coat("#e0d4bc", 0.018), shape="round", tilt=24, turn_=16, lean=0, cup=1.2, hair=0.7, tip=black)
-    for s in (-1, 1):
-        c.patch(lambda p, s=s: d_ball(p, tuple(b.on_head(s * 0.052, 0.042, 0.07)), (0.03, 0.017, 0.05)) + 0.004 * noise(p, 30, 3), cream, on="head")
-        c.patch(lambda p, s=s: d_ball(p, tuple(b.on_head(s * 0.1, -0.045, 0.03)), (0.04, 0.05, 0.06)) + 0.01 * noise(p, 20, 3), cream, on="head")
-        for k, (x, y, w, lean) in enumerate(((0.022, 0.082, 0.0055, 12), (0.05, 0.09, 0.006, 24), (0.088, 0.02, 0.0062, 70), (0.1, -0.02, 0.0062, 84), (0.095, -0.06, 0.006, 98))):
-            q = b.on_head(s * x, y, 0.045)
-            way = turn((0, 0, -s * lean))
-            c.patch(lambda p, q=q, way=way, w=w, k=k: np.maximum(np.abs(((p - q) @ way)[:, 0] + 0.003 * np.sin(p[:, 1] * 130 + k)) - w * np.clip(1.3 - np.abs(((p - q) @ way)[:, 1]) / 0.034, 0, 1), np.abs(((p - q) @ way)[:, 1]) - 0.042), black, on="head")
-    c.patch(lambda p: np.maximum(np.abs(p[:, 0]) - 0.0055, np.maximum(b.on_head(0, 0.05, 0)[1] - p[:, 1], 0.12 - p[:, 2])), black, on="head")
-    bands = lambda p: np.abs(((p[:, 1] * 12.5 + 0.7 * noise(p, 7, 2) + 1.1 * np.abs(p[:, 0]) + 0.6 * p[:, 2]) % 1) - 0.5) - 0.15 + 0.12 * noise(p, 13, 8)  # noqa: E731
-    c.patch(lambda p: np.maximum(bands(p) * 0.05, np.maximum(0.045 - np.abs(p[:, 0]), p[:, 2] - 0.08)), black, on=("torso", "legL", "legR"))
-    for arm in m.clays:
-        if arm.lumps and arm.lumps[0].pieces[0][0] in ("armL", "armR"):
-            arm.patch(lambda p: np.maximum(bands(p) * 0.05 + 0.002, 0.09 - p[:, 1]), black)
-    tail(b, [(0.0, 0.07, -0.22), (0.16, 0.05, -0.29), (0.31, 0.06, -0.15), (0.32, 0.075, 0.02)], [0.032, 0.034, 0.034, 0.026], [orange, black] * 6, steps=36)
-    whiskers(b, (0.034, -0.044, 0.12), 0.1)
-    eyes(b, 0.049, 0.012, 0.0205, side=14, iris="#b88c2c", pupil=20, ring=60, lid=orange, look=("cross", "shut"))
-    steam = m.bone("smoke", (0, 0.86, 0), "head")
-    puff = m.clay(k=0.02, detail=80, tris=1800, joint=0.01)
-    for s in (-1, 1):  # Steam, from both ears.
-        vapour(puff, ((s * 0.15, 0.84, 0.08, 0.022), (s * 0.2, 0.88, 0.07, 0.034), (s * 0.27, 0.92, 0.06, 0.045)), VAPOUR, steam, 5, 0.5)
-    breath = m.bone("gust", (0.06, 0.62, 0.28), "head")
-    air = m.clay(k=0.02, detail=70, tris=1200, joint=0.01)
-    vapour(air, ((0.03, 0.6, 0.31, 0.018), (0.075, 0.595, 0.37, 0.028), (0.13, 0.6, 0.42, 0.036)), VAPOUR, breath, 6, 0.4)
-    m.only("a", steam)
-    m.only("b", breath)
-    m.pose("a", armL=(-10, 0, 0), head=(6, 0, 0))
-    m.pose("b", armL=(-6, 0, 0), head=(-6, 0, 0))
-    m.traits["fumes"] = 1
-    return m
-
-
-@toy
-def bunny_scared() -> Model:
-    white, belly = coat("#d8d0c4", 0.028), coat("#ece6dc", 0.028)
-    m = Model("bunny-scared", yaw=8)
-    body = m.bone("body", (0, 0.1, 0))
-    m.bone("torso", (0, 0.1, 0), body)
-    m.bone("head", (0, 0.42, 0), body)
-    c = m.clay(k=0.05, detail=120, tris=5200)
-    b = Build(m, c)
-    c.ball("torso", (0, 0.24, -0.02), (0.15, 0.2, 0.15), white)
-    bunny_head(b, white, belly, ("worry", "open"), (0, 0.53, 0.05), ((0, 0.38, 0.0), 0.09, 0.075), big=1.32, ear_long=0.34, iris="#4c3018")
-    m.comb("torso", (0, -1, -0.1))
-    cloth_, stars = fabric("#34507c"), fabric("#dcc07c")
-    star_ = star(5, 0.026, 0.0115)
-    g = np.random.default_rng(4)
-    for bone, high, z in (("up", 0.47, 0.05), ("down", 0.27, 0.05)):
-        q = m.bone(bone, (0, 0.1, 0))
-        k, n = 90, 34  # A blanket pulled up over the knees, or thrown back.
-        a, u = np.meshgrid(np.linspace(-math.pi, math.pi, k + 1), np.linspace(0, 1, n + 1), indexing="ij")
-        lift = high * np.clip(np.interp(u, [0, 0.3, 0.62, 0.85, 1], [1.0, 1.0, 0.72, 0.12, 0.012]), 0, 1)
-        r = np.interp(u, [0, 0.3, 0.62, 0.85, 1], [0.34, 0.46, 0.66, 0.86, 1.0])
-        fold = np.sin(a * 11 + 3 * np.sin(a * 2)) * np.clip(u * 1.6 - 0.35, 0, 1)
-        x, zz = np.sin(a) * 0.44 * r * (1 + 0.045 * fold), z + np.cos(a) * 0.33 * r * (1 + 0.045 * fold)
-        y = lift + 0.012 * fold * (u < 0.97) + 0.0
-        p = np.stack([x, y, zz], axis=2)
-        p[..., 1] += 0.022 * noise(p.reshape(-1, 3).astype(F), 6, 3, 3).reshape(x.shape) * np.clip(1.4 - u, 0, 1)
-        p[..., 1] = np.maximum(p[..., 1], 0.004)
-        back = np.clip((-np.cos(a) - 0.1) * 2, 0, 1) * np.clip(1 - u * 1.5, 0, 1)
-        p[..., 1] -= back * high * 0.75
-        n_ = unit(np.cross(np.gradient(p, axis=0), np.gradient(p, axis=1)))
-        n_ = n_ if n_[k // 2, 8, 1] > 0 else -n_
-        tone = np.ones(p.shape) * np.array(Mat(cloth_.hex).rgb)
-        edge = np.clip((u - 0.955) / 0.02, 0, 1)
-        tone = tone * (1 - 0.35 * edge[..., None])
-        m.solid(q, replace(cloth_, hex="#ffffff"), Solid(p.reshape(-1, 3).astype(F), n_.reshape(-1, 3).astype(F), _grid_(k, n), tone.reshape(-1, 3).astype(F)))
-        hem = [tuple(p[i, 2] + vec((0, 0.004, 0))) for i in range(18, 73, 3)]
-        m.solid(q, cloth_, rod(hem, 0.0125, 8, 50))
-        for i in range(17):  # Stars, sewn on.
-            i0, j0 = int(g.integers(14, 77)), int(g.integers(5, 27))
-            at, nn = p[i0, j0], n_[i0, j0]
-            tri = np.vstack([[0, 0], star_ * g.uniform(0.8, 1.15)])
-            f = facing(nn) @ turn((0, 0, float(g.uniform(0, 72))))
-            v = at + nn * 0.0045 + np.hstack([tri, np.zeros((11, 1))]) @ f.T
-            m.solid(q, stars, Solid(v.astype(F), np.tile(nn, (11, 1)).astype(F), np.array([(0, 1 + t, 1 + (t + 1) % 10) for t in range(10)])))
-    for s, t in LR:
-        a = m.bone(f"arm{t}", (s * 0.12, 0.36, 0.1), body)
-        arm = m.clay(k=0.02, detail=64, tris=1100, joint=0.01)
-        arm.limb(a, (s * 0.12, 0.36, 0.1), (s * 0.115, 0.43, 0.215), 0.034, 0.028, white)
-        paw(arm, a, (s * 0.115, 0.42, 0.225), 0.034, white, claws=None, long=1.2)
-        m.comb(a, (0, 0.3, 1))
-        m.pose("b", **{f"arm{t}": dict(r=(34, 0, s * 8), t=(0, -0.02, 0.0))})
-    m.only("a", "up")
-    m.only("b", "down")
-    m.pose("a", head=(4, 0, 0), earL=(-20, 0, -18), earR=(-20, 0, 18))
-    m.pose("b", head=(-6, 0, 6))
-    return m

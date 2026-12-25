@@ -1,3 +1,4 @@
+import { PLACES } from './places';
 import { SETS } from './sets';
 import type { SpreadDef } from './types';
 
@@ -18,7 +19,7 @@ export const fileSize = (): FileSize => (typeof screen === 'undefined' ? 'full' 
  * Saved copies are shown before new ones are fetched, so a picture that has changed needs a new address, or readers would
  * see the old one again. Raise this when models, covers or surfaces change.
  */
-const EDITION = 4;
+const EDITION = 5;
 const edition = `?v=${EDITION}`;
 
 /** Tall covers, for upright phones and tablets, come in one size. */
@@ -30,9 +31,24 @@ export const modelFile = (name: string, size: FileSize = fileSize()): string => 
 /** A material such as bark or brick. Phones get them half the size. */
 export const surfaceFile = (name: string, size: FileSize = fileSize()): string => `./surfaces/${size}/${name}.webp${edition}`;
 
-/** A real place round a page: its picture, what is printed on the page, how far away everything is, and the light. */
-export const PLACE_PARTS = ['place.webp', 'page.webp', 'depth.bin', 'around.hdr'] as const;
-export const placeFile = (scenery: string, part: (typeof PLACE_PARTS)[number]): string => `./places/${scenery}/${part}${edition}`;
+/** A real place round a page: its picture, how far away everything in it is, the light, and what is printed on the page, unless that is part of the picture. */
+export type PlacePart = 'place.webp' | 'depth.bin' | 'around.hdr' | 'page.webp';
+/** The light is the same whichever way up the screen is held, so there is only one picture of that. */
+export const placeFile = (place: string, part: PlacePart): string => `./places/${part === 'around.hdr' ? place.replace(/-tall$/, '') : place}/${part}${edition}`;
+
+/** The real place of a page, photographed for a screen of this shape, or null if there is none. */
+export function placeOf(scenery: string, shape: 'wide' | 'tall'): string | null {
+  const name = shape === 'tall' ? `${scenery}-tall` : scenery;
+  return name in PLACES ? name : null;
+}
+
+/** Every file of a real place, or none if the page has none. */
+export function placeFiles(scenery: string, shape: 'wide' | 'tall' = 'wide'): string[] {
+  const place = placeOf(scenery, shape);
+  if (!place) return [];
+  const parts: PlacePart[] = ['place.webp', 'depth.bin', 'around.hdr', ...(PLACES[place]?.print === 'page' ? (['page.webp'] as const) : [])];
+  return parts.map((part) => placeFile(place, part));
+}
 
 /** Every model on the scenery of a page. */
 export function setModels(scenery: string): string[] {
@@ -41,5 +57,8 @@ export function setModels(scenery: string): string[] {
   return [...new Set([...set.props, ...(set.scatter ?? [])].map(({ prop }) => prop))];
 }
 
-/** Every model that comes out of a page. */
-export const spreadModels = ({ scenery, puppets, extras = [] }: SpreadDef): string[] => [...new Set([...setModels(scenery), ...puppets.flatMap(({ art, perch }) => (perch ? [art, perch] : [art])), ...extras])];
+/** Everybody on a page, and what they bring along. In a real place that is all there is to fetch. */
+export const castModels = ({ puppets, extras = [] }: SpreadDef): string[] => [...new Set([...puppets.flatMap(({ art, perch }) => (perch ? [art, perch] : [art])), ...extras])];
+
+/** Every model that comes out of a page that is set on the table. */
+export const spreadModels = (spread: SpreadDef): string[] => [...new Set([...setModels(spread.scenery), ...castModels(spread)])];

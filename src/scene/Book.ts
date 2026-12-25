@@ -11,7 +11,7 @@ import { UNGRADE } from './grade';
 import { boardGeometry, pageGeometry, pageMaterial, pageShadow, showWholePicture } from './paper';
 import { World } from './World';
 
-const PAGE_THICKNESS = 0.042;
+export const PAGE_THICKNESS = 0.042;
 export const BOARD_THICKNESS = 0.13;
 const BOARD_OVERHANG = 0.1;
 /** Width over height of the cover pictures. */

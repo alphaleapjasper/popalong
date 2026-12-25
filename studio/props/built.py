@@ -781,6 +781,30 @@ GRAPES = Mat("#4c2c50", rough=0.32, fuzz=0.35, stuff="plain")
 
 
 @toy
+def vine_stand() -> Model:
+    """An old vine on two posts and a beam, down to the ground. The bunch called "grape-bunch" hangs from it."""
+    m = plant("vine-stand", 0.0)
+    old = Mat("#6c6052", rough=0.92, fuzz=0, stuff="wood", along="y")
+    beam_ = Mat("#6c6052", rough=0.92, fuzz=0, stuff="wood", along="x")
+    for x, lean in ((-0.82, 1.5), (0.8, -2)):
+        m.solid(R, old, block((0.038, 1.36, 0.038), 0.008).moved((x, -0.22, -0.12), (0, 0, lean)))
+    m.solid(R, beam_, block((0.98, 0.034, 0.034), 0.008).moved((0, 1.03, -0.09), (0, 0, 0.6)))
+    wood = bark("#5c4838")
+    stem = wander((-0.98, -1.55, -0.1), (-0.72, 1.05, -0.03), 18, 0.055, 6)
+    stem[:, 0] += 0.07 * np.sin(np.linspace(0, 9, len(stem)))
+    m.solid(R, wood, limb(stem, 0.062, 0.03, 12, flare=0.05, lumps=0.22, seed=6))
+    arm = wander((-0.74, 1.02, -0.03), (0.92, 1.09, -0.04), 22, 0.035, 9)
+    m.solid(R, wood, limb(arm, 0.032, 0.012, 10, lumps=0.22, seed=9))
+    for i in range(7):
+        j = 2 + i * 3
+        end = arm[j] + vec((0.12 * math.sin(i * 2.3), 0.2 + 0.08 * math.cos(i * 1.7), 0.12 * math.cos(i * 3.1)))
+        m.solid(R, wood, limb(wander(arm[j], end, 6, 0.03, 30 + i), 0.011, 0.004, 6))
+    spots = [(-0.9 + i * 0.18, 1.12 + 0.05 * math.sin(i * 2.1), -0.04 + 0.05 * math.sin(i * 3.3), 0.15 + 0.03 * math.sin(i * 1.3)) for i in range(11)]
+    _vine(m, [q for q in spots if abs(q[0]) > 0.02] + [(-0.88, 0.6, -0.04, 0.12), (-0.86, 0.15, -0.02, 0.09), (0.86, 0.82, -0.06, 0.12)], 1500, 0.1, 5)
+    return m
+
+
+@toy
 def vine_row() -> Model:
     m = plant("vine-row", 0.02)
     for x in (-0.5, 0, 0.5):

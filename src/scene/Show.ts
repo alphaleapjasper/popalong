@@ -73,6 +73,13 @@ export interface Flying {
   readonly along?: (t: number, dt: number) => void;
 }
 
+/** How much of the bobbing, the rocking and the leaping each kind of body keeps. */
+const TOY = { lift: 1, rock: 1, leap: 1 };
+const PERSON = { lift: 0, rock: 0.25, leap: 0.34 };
+const BEAST = { lift: 0.4, rock: 0.45, leap: 0.7 };
+/** What only makes sense in a paper world. */
+const PAPER: ReadonlySet<Sparkle> = new Set<Sparkle>(['star', 'heart', 'note', 'zed', 'paper']);
+
 const swung = (from: number, to: number, share: number): number => from + atan2(sin(to - from), cos(to - from)) * share;
 
 /** Somebody in a scene, and everything they can be told to do. */
@@ -95,6 +102,12 @@ export class Player {
 
   get wide(): number {
     return this.actor.fit.width;
+  }
+
+  /** People and animals made from real ones move like them: no hopping along, no rocking from side to side, no somersaults. */
+  private get calm(): { readonly lift: number; readonly rock: number; readonly leap: number } {
+    if (!this.actor.isReal) return TOY;
+    return this.toy.has('folk') ? PERSON : BEAST;
   }
 
   /** Where their feet belong. */
@@ -317,8 +330,8 @@ export class Player {
     yield* over(seconds, (t) => {
       const beat = t * beats * PI;
       const near = min(1, t * 8, (1 - t) * 8);
-      this.part.roll = sin(beat) * wide * RADIANS * near;
-      this.part.offset.y = max(this.part.offset.y * 0, abs(sin(beat)) * 0.07 * near);
+      this.part.roll = sin(beat) * wide * RADIANS * near * this.calm.rock;
+      this.part.offset.y = max(this.part.offset.y * 0, abs(sin(beat)) * 0.07 * near * this.calm.lift);
       this.part.squash = cos(beat * 2) * 0.05 * near;
     }, curves.even);
     this.part.roll = this.part.squash = 0;
@@ -356,12 +369,12 @@ export class Player {
       const beat = (t * far) / way.long;
       const phase = beat * PI;
       const big = min(1.3, 0.55 + this.tall * 0.35);
-      at.y = ground(at) + clear[0] + (clear[1] - clear[0]) * t + abs(sin(phase)) * way.lift * big * near;
+      at.y = ground(at) + clear[0] + (clear[1] - clear[0]) * t + abs(sin(phase)) * way.lift * this.calm.lift * big * near;
       this.put(at);
       if (faces) part.heading = swung(part.heading, heading, 1 - Math.exp(-11 * dt));
       if (gait === 'lope') this.leap(phase % PI, near);
-      part.roll = sin(phase) * way.roll * near;
-      part.pitch = sin(phase * 2) * way.pitch * near;
+      part.roll = sin(phase) * way.roll * this.calm.rock * near;
+      part.pitch = sin(phase * 2) * way.pitch * this.calm.rock * near;
       part.squash = way.give ? max(0, cos(phase * 2)) * way.give * near : 0;
       if (Math.floor(beat) === steps) return;
       steps = Math.floor(beat);
@@ -400,11 +413,11 @@ export class Player {
       const beat = (t * far) / way.long;
       const phase = beat * PI;
       const big = min(1.3, 0.55 + this.tall * 0.35);
-      at.y = actor.groundAt(at.x, at.z) + clear[0] + (clear[1] - clear[0]) * t + abs(sin(phase)) * way.lift * big * near;
+      at.y = actor.groundAt(at.x, at.z) + clear[0] + (clear[1] - clear[0]) * t + abs(sin(phase)) * way.lift * this.calm.lift * big * near;
       this.put(at);
       part.heading = swung(part.heading, atan2(going.x, going.z) + (backwards ? PI : 0), 1 - Math.exp(-10 * dt));
-      part.roll = sin(phase) * way.roll * near;
-      part.pitch = sin(phase * 2) * way.pitch * near;
+      part.roll = sin(phase) * way.roll * this.calm.rock * near;
+      part.pitch = sin(phase * 2) * way.pitch * this.calm.rock * near;
       part.squash = way.give ? max(0, cos(phase * 2)) * way.give * near : 0;
       along?.(t, dt);
       if (Math.floor(beat) === steps) return;
@@ -473,14 +486,16 @@ export class Player {
     const from = this.feet;
     this.part.walks = false;
     const [armL, armR, legL, legR] = ['armL', 'armR', 'legL', 'legR'].map((name) => this.toy.limb(name));
+    // A real climber already has hold of the rungs. A toy has to lift its arms and legs to them first.
+    const [up, bent, wide] = this.toy.has('folk') ? [0, 0, 0.3] : [0.7, 0.4, 0.7];
     yield* over(seconds, (t, dt) => {
       this.put(new Vector3().lerpVectors(from, to, t));
       const near = min(1, t * 8, (1 - t) * 8);
       const reach = sin(t * rungs * PI) * near;
-      if (armL) armL.turn.x = (-0.7 - reach * 0.7) * near;
-      if (armR) armR.turn.x = (-0.7 + reach * 0.7) * near;
-      if (legL) legL.turn.x = (-0.4 + reach * 0.5) * near;
-      if (legR) legR.turn.x = (-0.4 - reach * 0.5) * near;
+      if (armL) armL.turn.x = (-up - reach * wide) * near;
+      if (armR) armR.turn.x = (-up + reach * wide) * near;
+      if (legL) legL.turn.x = (-bent + reach * wide * 0.7) * near;
+      if (legR) legR.turn.x = (-bent - reach * wide * 0.7) * near;
       this.part.pitch += (lean * near - this.part.pitch) * (1 - Math.exp(-8 * dt));
       this.part.roll = reach * 0.06;
     });
@@ -490,18 +505,21 @@ export class Player {
 
   /** Crouches, leaps and lands. */
   *jump({ to = this.feet, high = 0.6, seconds = 0.6, spin = 0, flip = 0, quick = false }: { to?: Vector3; high?: number; seconds?: number; spin?: number; flip?: number; quick?: boolean } = {}): Script {
-    const { part } = this;
+    const { part, calm } = this;
     const from = this.feet;
+    // Up onto something has to clear its edge. Anything else is only as high as a real one can jump.
+    const rise = Math.max(high * calm.leap, Math.max(0, to.y - from.y) * 0.35);
+    const [turns, rolls] = calm === TOY ? [spin, flip] : [0, 0];
     if (!quick) yield* over(0.13, (t) => (part.squash = 0.2 * t));
     const heading = part.heading;
-    if (flip) part.pivot = 0.5;
+    if (rolls) part.pivot = 0.5;
     yield* over(seconds, (t) => {
       const at = new Vector3().lerpVectors(from, to, t);
-      at.y += high * 4 * t * (1 - t);
+      at.y += rise * 4 * t * (1 - t);
       this.put(at);
       part.squash = 0.2 * (1 - min(1, t * 8)) - 0.13 * sin(min(1, t * 1.6) * PI);
-      part.heading = heading + spin * PI * 2 * curves.smooth(t);
-      part.pitch = flip * PI * 2 * curves.smooth(t);
+      part.heading = heading + turns * PI * 2 * curves.smooth(t);
+      part.pitch = rolls * PI * 2 * curves.smooth(t);
     }, curves.even);
     part.heading = heading;
     part.pitch = 0;
@@ -674,6 +692,8 @@ export class Cast {
   // --- what can be seen and heard --------------------------------------------------------------------
 
   throw(kind: Sparkle, at: Vector3, how: Throw = {}): void {
+    // Nothing made of paper flies about in a real place.
+    if (PAPER.has(kind) && this.show.parts.stage.isRealPlace) return;
     this.show.parts.sparkles.emit(kind, this.world.toRoom(at), how);
   }
 

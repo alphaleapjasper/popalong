@@ -17,6 +17,7 @@ import { pageDirection, pageNormal, room, type Vec3 } from '../core/fold';
 import type { BookFormat } from '../core/layout';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import { curveThrough, distanceToLine, makeTerrain, WATER_LEVEL, type Terrain } from '../core/terrain';
+import { placeOf } from '../data/files';
 import type { PropSpot, SetDef } from '../data/scenery';
 import { SETS } from '../data/sets';
 import { factsOf } from '../data/toys';
@@ -24,7 +25,7 @@ import type { SpreadDef } from '../data/types';
 import { Actor, type ActorParts } from './Actor';
 import type { ArtFolder, ArtLoader } from './art';
 import { pageShade, Place, printedPage } from './Place';
-import { BOARD_THICKNESS } from './Book';
+import { BOARD_THICKNESS, PAGE_THICKNESS } from './Book';
 import { pageGeometry, pageMaterial } from './paper';
 import { drawing, flatPage, propShadow, retire, toyMaterial, type Curl } from './matter';
 import { sowGrass } from './grass';
@@ -80,6 +81,22 @@ interface Placed extends PropSpot {
 interface Bent {
   readonly bend: number;
   readonly twist: number;
+}
+
+/** The real place of a page, if it has one for this shape of screen. Without a connection the page is set on the table instead. */
+async function visitPlace(scenery: string, shape: BookFormat['name']): Promise<Place | null> {
+  const name = placeOf(scenery, shape);
+  if (!name) return null;
+  return Place.visit(name).catch((error: unknown) => {
+    if (navigator.onLine) throw error;
+    return null;
+  });
+}
+
+/** How high the open pages lie above the table: whichever side has the taller pile. The same sum is in studio/places/kit.py. */
+function topOf(scenery: string): number {
+  const page = Number(scenery.split('-')[1]);
+  return Math.max(BOARD_THICKNESS + PAGE_THICKNESS * (5 - page), page > 1 ? BOARD_THICKNESS + PAGE_THICKNESS * (page - 1) : 0) + 0.004;
 }
 
 /** How deep the pages are under a photographed one. */
@@ -171,10 +188,12 @@ export class World {
     const set = SETS[def.scenery];
     if (!set) throw new Error(`Nobody has designed the scenery "${def.scenery}".`);
     const seed = seedOf(def.scenery);
-    const wantsPlace = !drawing.byHand && format.name === 'wide' && Place.has(def.scenery);
+    // Whoever lives on the page can be on their way already. Whether the scenery is needed depends on the place.
+    for (const { art: name } of def.puppets) art.model(name).catch(() => undefined);
+    const place = drawing.byHand ? null : await visitPlace(def.scenery, format.name);
     // On a photographed page the ground is flat, and slopes down to the street beyond the edge of the book.
     const lower = -(BOARD_THICKNESS * 1.4);
-    const terrain: Terrain = wantsPlace ? { ...makeTerrain({}, format), height: (x) => lower * smoothstep(format.pageWidth - 0.7, format.pageWidth + 2.1, Math.abs(x)) } : makeTerrain(set.land ?? {}, format);
+    const terrain: Terrain = place ? { ...makeTerrain({}, format), height: (x) => lower * smoothstep(format.pageWidth - 0.7, format.pageWidth + 2.1, Math.abs(x)) } : makeTerrain(set.land ?? {}, format);
     const rise = { value: 0 };
     const curls = { left: flatPage(format.pageWidth), right: flatPage(format.pageWidth) };
     const rubbish: { dispose(): void }[] = [];
@@ -184,15 +203,14 @@ export class World {
     };
 
     const homes = def.puppets.map((p) => standAt(p, format, terrain));
-    const spots = placeProps(set, def, format, terrain, homes, seed);
+    const spots = place ? [] : placeProps(set, def, format, terrain, homes, seed);
     const names = [...new Set(spots.map((s) => s.prop))];
     const toyPaint = keep(toyMaterial());
     const parts: ActorParts = { terrain, format, material: toyPaint, blob: blob() };
-    const [models, puppets, extras, place] = await Promise.all([
+    const [models, puppets, extras] = await Promise.all([
       Promise.all(names.map((name) => art.model(name))),
       Promise.all(def.puppets.map((p, i) => Actor.create(p, homes[i] ?? new Vector3(), 0.3 + i * 0.07, art, parts))),
       Promise.all((def.extras ?? []).map(async (name) => [name, await art.model(name)] as const)),
-      wantsPlace ? Place.visit(def.scenery) : null,
     ]);
     if (place) {
       keep(place);
@@ -201,12 +219,13 @@ export class World {
 
     // Ground first: painted, then pressed into shape.
     const shades: Shade[] = spots.filter((s) => s.lift < 0.3 && footprint(s) > 0.1 && !AIRY.has(s.prop)).map((s) => ({ x: s.x, z: s.z, r: footprint(s) }));
-    const picture = keep(planGround(set, format, seed, shades, detail > 0.8 ? 1 : 0.7));
-    await art.printTexture(picture);
+    const picture = place ? null : keep(planGround(set, format, seed, shades, detail > 0.8 ? 1 : 0.7));
+    if (picture) await art.printTexture(picture);
     const scenery: [Side, Object3D][] = [];
     const land: Mesh[] = [];
     const open = isWater(set.ground);
     if (place) {
+      const pageTop = topOf(def.scenery);
       const sheet = pageGeometry(format.pageWidth, format.pageDepth, 0);
       for (const geometry of [sheet.back, sheet.edge]) geometry.dispose();
       keep(sheet.front);
@@ -218,7 +237,7 @@ export class World {
       piles.left.scale(-1, 1, 1).getIndex()?.array.reverse();
       left.getAttribute('normal').array.fill(0).forEach((_, i, list) => void (i % 3 === 1 && (list[i] = 1)));
       for (const side of ['left', 'right'] as const) {
-        const print = new Mesh(side === 'left' ? left : sheet.front, keep(printedPage(place.page, side, curls[side])));
+        const print = new Mesh(side === 'left' ? left : sheet.front, keep(printedPage(place, side, curls[side], pageTop)));
         const shade = new Mesh(side === 'left' ? left : sheet.front, keep(pageShade()));
         shade.receiveShadow = true;
         shade.position.y = 0.006;
@@ -230,7 +249,8 @@ export class World {
         scenery.push([side, print], [side, shade], [side, pile]);
       }
     }
-    for (const side of place ? [] : (['left', 'right'] as const)) {
+    for (const side of ['left', 'right'] as const) {
+      if (!picture) break;
       const material = keep<Material>(open ? waterMaterial(set.ground, curls[side], true) : groundMaterial(picture, set.ground, curls[side], rise));
       const mesh = new Mesh(keep(landGeometry(side, terrain, detail)), material);
       mesh.receiveShadow = true;
@@ -254,7 +274,7 @@ export class World {
     const shadow = keep(propShadow(rise));
     names.forEach((name, i) => {
       const model = models[i];
-      if (!model || place) return;
+      if (!model) return;
       for (const side of SIDES) {
         const mine = spots.filter((s) => s.prop === name && s.side === side);
         if (mine.length) for (const thing of plant(model, mine, propPaint, shadow, terrain, seed + i, keep, rise)) scenery.push([side, thing]);
