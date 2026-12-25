@@ -8,6 +8,7 @@ from pathlib import Path
 import bpy
 import numpy as np
 from mathutils import Vector
+from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import bring, link  # noqa: E402
@@ -39,6 +40,30 @@ def along(v, f, same, mine, start):
             e = d + np.linalg.norm(at[j] - at[k])
             if e < far[j]: far[j] = e; heapq.heappush(heap, (e, j))
     return np.array([far[k] for k in same[mine]])
+
+
+def plate(work):
+    """A plate of brushed steel with its name on it, screwed on where there was a sticker that nobody could read."""
+    w, h, r, t = .0890, .0300, .0040, .0022; n = 512; m = int(n * h / w); big = 4; size = (n * big, m * big); font = lambda q: ImageFont.truetype(str(next(Path('/usr/share/fonts').rglob('DejaVuSans-Bold.ttf'))), int(q * big)); ink = Image.new('L', size, 0); d = ImageDraw.Draw(ink); mid = size[0] / 2
+    d.text((mid, m * big * .43), 'BEEP', 255, font(92), anchor='mm', stroke_width=big); d.text((mid, m * big * .83), 'LAUNCH CREW  No. 7', 255, font(23), anchor='mm'); d.rounded_rectangle([9 * big, 9 * big, size[0] - 9 * big, size[1] - 9 * big], 14 * big, outline=255, width=3 * big)
+    screw = Image.new('L', size, 0); d = ImageDraw.Draw(screw); slot = Image.new('L', size, 0); e = ImageDraw.Draw(slot)
+    for x, a in ((40, .5), (n - 40, 1.9)): c = (x * big, m * big * .5); d.ellipse([c[0] - 15 * big, c[1] - 15 * big, c[0] + 15 * big, c[1] + 15 * big], 255); e.line([c[0] - 13 * big * math.cos(a), c[1] - 13 * big * math.sin(a), c[0] + 13 * big * math.cos(a), c[1] + 13 * big * math.sin(a)], 255, 4 * big)
+    ink, screw, slot = (np.asarray(i.resize((n, m), Image.LANCZOS), np.float32) / 255 for i in (ink, screw, slot)); rng = np.random.default_rng(3); soft = lambda a, x, y: np.asarray(Image.fromarray(a.astype(np.float32)).resize((max(1, n // x), max(1, m // y)), Image.BOX).resize((n, m), Image.BICUBIC)); brush = soft(rng.standard_normal((m, n)), 40, 1) * 6; grime = np.clip(soft(rng.standard_normal((m, n)), 14, 14) * 5 + .1, 0, 1); ink = ink * (1 - screw)
+    edge = np.minimum.outer(np.minimum(np.arange(m), np.arange(m)[::-1]), np.full(n, 99)).clip(0, 14) / 14; steel = np.array([.63, .62, .60]) * (1 + brush * .05)[..., None] * (1 - grime * .22)[..., None] * (.8 + .2 * edge)[..., None]; c = steel * (1 - ink[..., None]) + np.array([.045, .048, .055]) * ink[..., None]; c = c * (1 - slot * .8)[..., None]; high = brush * .02 - ink * .5 + screw * .8 - slot * 1.2; gx, gy = np.gradient(high, axis=1), np.gradient(high, axis=0); q = np.stack([-gx, gy, np.ones_like(gx)], -1); q /= np.linalg.norm(q, axis=2, keepdims=True)
+    work.mkdir(parents=True, exist_ok=True); save = lambda name, a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(work / name); save('plate-colour.png', c); save('plate-normal.png', q * .5 + .5); save('plate-orm.png', np.stack([1 - slot * .6 - grime * .1, .34 + grime * .25 + ink * .35 + brush * .05, 1 - ink - slot * .5], -1))
+    ring = []
+    for a, b, start in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)): ring += [(a, b, math.radians(start + k * 18)) for k in range(6)]
+    V, F, U = [], [], []; k = len(ring)
+    for inset, deep in ((0, 0), (0, t - .0008), (.0008, t)):
+        for a, b, x in ring: q = (a * (w / 2 - r) + math.cos(x) * (r - inset), b * (h / 2 - r) + math.sin(x) * (r - inset)); V.append((q[0], -deep, q[1])); U.append((.5 + q[0] / w, .5 + q[1] / h))
+    F += [(j * k + i, j * k + (i + 1) % k, (j + 1) * k + (i + 1) % k, (j + 1) * k + i) for j in range(2) for i in range(k)]; F.append([2 * k + i for i in range(k)])
+    lean = math.atan2(.29, .96); V = [(x / BIG, (-.1741 + y * math.cos(lean) - z * math.sin(lean)) / BIG, (.6125 - y * math.sin(lean) + z * math.cos(lean)) / BIG) for x, y, z in V]
+    me = bpy.data.meshes.new('plate'); me.from_pydata(V, [], F); me.uv_layers.new(name='UVMap'); me.uv_layers[0].data.foreach_set('uv', np.array([U[i] for f in F for i in f], np.float32).ravel()); me.validate(); me.update()
+    if me.polygons[-1].normal.y > 0: me.flip_normals()
+    mat = bpy.data.materials.new('plate'); mat.use_nodes = True; tree = mat.node_tree; b = tree.nodes['Principled BSDF']
+    def tex(name, space): i = tree.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(str(work / name)); i.image.colorspace_settings.name = space; return i.outputs[0]
+    sep, bump = tree.nodes.new('ShaderNodeSeparateColor'), tree.nodes.new('ShaderNodeNormalMap'); tree.links.new(tex('plate-colour.png', 'sRGB'), b.inputs['Base Color']); tree.links.new(tex('plate-orm.png', 'Non-Color'), sep.inputs[0]); tree.links.new(sep.outputs[1], b.inputs['Roughness']); tree.links.new(sep.outputs[2], b.inputs['Metallic']); tree.links.new(tex('plate-normal.png', 'Non-Color'), bump.inputs[1]); tree.links.new(bump.outputs[0], b.inputs['Normal'])
+    me.materials.append(mat); o = link(bpy.data.objects.new('plate', me)); o.vertex_groups.new(name='body').add(list(range(len(V))), 1.0, 'REPLACE'); return o
 
 
 def main():
@@ -85,6 +110,9 @@ def main():
         for who, how in all_:
             for i, w in zip(who, how):
                 if w > .004: g.add([int(i)], float(w), 'REPLACE')
+    # The sticker goes, and the plate comes.
+    sticker = o.data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Base Color'].links[0].from_node.image; n = sticker.size[0]; a = np.empty(n * n * 4, np.float32); sticker.pixels.foreach_get(a); a = a.reshape(n, n, 4); a[572:646, 598:628, :3] = np.array([.050, .050, .056]); sticker.pixels.foreach_set(a.ravel()); sticker.update(); sticker.pack()
+    q = plate(OUT.parent / 'pip' / 'maps'); bpy.ops.object.select_all(action='DESELECT'); q.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.join()
     m = o.modifiers.new('rig', 'ARMATURE'); m.object = rig; o.parent = rig; rig.scale = (BIG,) * 3
     print({k: tuple(round(x, 3) for x in p) for k, (p, _) in bones.items()})
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT.with_suffix('.blend')))

@@ -9,7 +9,7 @@ import { ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import { Bot } from './Bot';
 import { Darkroom, sheetOf, type Sheet } from './Darkroom';
 import { UNLOG } from './look';
-import { Pip } from './Pip';
+import { CLOSE, Pip } from './Pip';
 import { Rocket } from './Rocket';
 import type { Shot, Sounds } from './Shot';
 import { Smoke } from './Smoke';
@@ -56,7 +56,7 @@ const VIEW = /* glsl */ `
   vec3 mirrored(vec3 light, float pool, vec2 at) {
     if (uWet * pool < 0.01 || at.y > 0.0) return light;
     float d = 0.95 / tan(-at.y);
-    vec2 ripple = vec2(sin(d * 31.0 + uTime * 1.7) + sin(d * 53.0 - uTime * 2.3 + at.x * 60.0), sin(d * 23.0 - uTime * 1.3 + at.x * 40.0)) * vec2(0.0006, 0.0011);
+    vec2 ripple = vec2(sin(d * 31.0 + uTime * 1.7) + sin(d * 53.0 - uTime * 2.3 + at.x * 60.0), sin(d * 23.0 - uTime * 1.3 + at.x * 40.0)) * vec2(0.00016, 0.0006);
     vec4 seen = texture2D(uMirror, vec2(vUv.x, 1.0 - vUv.y) + ripple);
     float shine = 0.03 + 0.97 * pow(1.0 - sin(-at.y), 5.0);
     return light * (1.0 - min(seen.a, 1.0) * pool) + seen.rgb * pool * shine;
@@ -90,7 +90,7 @@ export class Launch implements Shot {
   private readonly rocket: Rocket;
   private readonly smoke: Smoke;
   private readonly light: WebGLRenderTarget;
-  private readonly mirror = new WebGLRenderTarget(8, 8, { type: HalfFloatType });
+  private readonly mirror = new WebGLRenderTarget(8, 8, { type: HalfFloatType, samples: 4 });
   private readonly below = [new PerspectiveCamera(), new PerspectiveCamera()] as const;
   /** Things that only darken the ground, and are not there as far as a mirror is concerned. */
   private readonly shades: Mesh[] = [];
@@ -205,6 +205,7 @@ export class Launch implements Shot {
     this.near.add(this.sun, this.sun.target, this.blaze, this.blaze.target, this.bounce);
     this.pip = new Pip(files.pip);
     this.pip.measure();
+    this.camera.layers.enable(CLOSE);
     this.bot = new Bot(files.bot);
     this.near.add(this.pip.root, this.bot.root);
     // Light from the sky does not reach the ground right under them, and the sun does not reach where they stand in its way.
@@ -486,6 +487,7 @@ export class Launch implements Shot {
     [this.farther, this.camera].forEach((camera, i) => {
       const other = below[i] as PerspectiveCamera;
       other.copy(camera, false);
+      other.layers.set(0);
       other.position.y = -camera.position.y;
       other.rotation.set(-camera.rotation.x, camera.rotation.y, 0, 'YXZ');
       other.updateMatrixWorld();

@@ -10,8 +10,8 @@ const SCATTER = /* glsl */ `
   vec3 scattered(vec3 fine, vec3 toLight) {
     vec3 smoothly = normalize(vNormal);
     float a = dot(smoothly, toLight), b = dot(fine, toLight);
-    vec3 facing = vec3(mix(a, b, 0.35), mix(a, b, 0.72), mix(a, b, 0.95));
-    const vec3 round = vec3(0.34, 0.13, 0.07);
+    vec3 facing = vec3(mix(a, b, 0.42), mix(a, b, 0.72), mix(a, b, 0.92));
+    const vec3 round = vec3(0.25, 0.12, 0.08);
     vec3 lit = clamp((facing + round) / (1.0 + round), 0.0, 1.0);
     return lit * lit * (3.0 - 2.0 * lit) * 0.35 + lit * 0.65;
   }
@@ -20,7 +20,7 @@ const SCATTER = /* glsl */ `
 export function skin(from: MeshStandardMaterial): MeshPhysicalMaterial {
   const material = Object.assign(new MeshPhysicalMaterial(), {
     name: 'skin', map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, aoMap: from.aoMap ?? from.roughnessMap, aoMapIntensity: 1, roughness: 0.84, metalness: 0,
-    ior: 1.42, specularIntensity: 1, sheen: 0.35, sheenRoughness: 0.42, normalScale: from.normalScale.clone(),
+    ior: 1.42, specularIntensity: 1, sheen: 0.35, sheenRoughness: 0.42, normalScale: from.normalScale.clone().multiplyScalar(0.8),
   });
   // The down on her cheeks, that one only sees against the light.
   material.sheenColor.setRGB(0.42, 0.26, 0.18);

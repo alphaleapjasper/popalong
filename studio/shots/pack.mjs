@@ -13,7 +13,7 @@ const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWeb
 /** Things that the app picks up and moves itself. Squeezing a shape moves it as well, so the two have to be kept apart. */
 const HELD = ['helmet'];
 /** What is left of the triangles of some of her parts. The sizes of the errors make sure that nobody sees it. */
-const SHARE = { full: { skin: 0.6, gear: 0.62, parts: 0.6, mouth: 0.5, suit: 0.9 }, small: { skin: 0.24, gear: 0.22, parts: 0.25, mouth: 0.15, suit: 0.4, cap: 0.4, lash: 0.99 } };
+const SHARE = { full: { skin: 0.4, gear: 0.42, parts: 0.42, mouth: 0.4, suit: 0.36, cap: 0.6 }, small: { skin: 0.24, gear: 0.22, parts: 0.25, mouth: 0.15, suit: 0.4, cap: 0.4, lash: 0.99 } };
 
 for (const name of names) {
   for (const size of ['full', 'small']) {

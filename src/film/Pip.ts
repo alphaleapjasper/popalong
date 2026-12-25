@@ -15,7 +15,12 @@ type Side = 'L' | 'R';
 const SIDES = ['L', 'R'] as const;
 
 /** How bright each of her materials may get. The visor and metal may flash, and so may a wet eye. Cloth, skin and hair may not. */
-const BRIGHTEST: Readonly<Record<string, number>> = { suit: 2.6, cap: 2.0, patch: 2.4, skin: 3.0, lash: 0.6, gear: 3.4, mouth: 2.0, lining: 1.0, black: 2.0 };
+const BRIGHTEST: Readonly<Record<string, number>> = { suit: 2.6, cap: 2.0, patch: 2.4, skin: 3.0, lash: 0.6, gear: 3.4, mouth: 2.0, flesh: 2.2, lining: 1.0, black: 2.0 };
+
+/** What is too small to throw a shadow or to be seen in a puddle. */
+const SMALL = ['eye', 'wet', 'lash', 'flesh', 'mouth'];
+/** The layer for what only the camera itself sees. */
+export const CLOSE = 1;
 
 /** Where the middle of her helmet is, seen from her own feet, and how it is turned. */
 interface Held {
@@ -104,7 +109,8 @@ export class Pip {
       // The visor and the metal may flash. Cloth, skin and hair may not.
       if (material.name !== 'wet') tame(material, BRIGHTEST[material.name] ?? 14);
       o.material = material;
-      if (['skin', 'eye', 'wet', 'lash', 'mouth', 'cap', 'black'].includes(material.name)) this.faces.push(o);
+      if (SMALL.includes(material.name)) { o.castShadow = false; o.layers.set(CLOSE); }
+      if ([...SMALL, 'skin', 'cap', 'black'].includes(material.name)) this.faces.push(o);
     });
     this.helmet = scene.getObjectByName('helmet') as Object3D;
     scene.updateWorldMatrix(true, true);

@@ -132,13 +132,7 @@ def part_maps():
         sheet = Image.new('RGB', (2048, 2048), ((128, 128, 128), (255, 160, 0), (128, 128, 255))[k])
         for x, y, size, maps in CELLS.values():
             if maps[k] is None: continue
-            i = Image.open(io.BytesIO(inside('a-suit')[maps[k]])).convert('RGB').resize((size, size), Image.LANCZOS)
-            if maps[0] == 3:  # The boots have walked a few miles.
-                a = np.asarray(i).astype(np.float32) / 255; h = -np.exp(-(cloud(size, 26, 21) / .14) ** 2) * .8 + cloud(size, 220, 22) * .05; spots = np.clip(cloud(size, 14, 23) * .5 + cloud(size, 60, 24) * .5 + .15, 0, 1)[..., None]
-                if k == 0: a = a * (1 - spots * .5) + a * np.array([.62, .53, .43]) * spots * .5; a *= (1 + h * .05)[..., None] * .93
-                elif k == 1: a[:, :, 1] = np.clip(a[:, :, 1] + spots[..., 0] * .15, .45, 1)
-                else: gx, gy = np.gradient(h, axis=1) * 2.2, np.gradient(h, axis=0) * 2.2; m = a * 2 - 1; m = np.stack([m[:, :, 0] - gx, m[:, :, 1] + gy, m[:, :, 2]], -1); m /= np.linalg.norm(m, axis=2, keepdims=True); a = m * .5 + .5
-                i = Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8))
+            i = (Image.open(WORK / f'boots-{what}.png') if maps[0] == 3 else Image.open(io.BytesIO(inside('a-suit')[maps[k]]))).convert('RGB').resize((size, size), Image.LANCZOS)
             sheet.paste(i, (x, y))
         (sheet if k == 0 else sheet.resize((1024, 1024), Image.LANCZOS)).save(WORK / f'parts-{what}.png')
 
@@ -341,6 +335,10 @@ def main():
     faces = [tuple(p.vertices) for p in her.data.polygons]; body = (BVHTree.FromPolygons([tuple(p) for p in moved], faces), moved); part_maps(); badges(); bodies, hats = [], []
     small, cloth, sewn = material('parts', 'parts-colour.png', 'parts-orm.png', 'parts-normal.png'), material('suit', 'suit-colour.png', 'suit-orm.png', 'suit-normal.png') if (WORK / 'suit-colour.png').exists() else None, material('patch', 'patch-colour.png', normal='patch-normal.png', rough=.78)
     suit = {o.material_slots[0].material.name: o for o in bring('a-suit')}
+    # She has better boots than the ones that came with it.
+    bpy.data.objects.remove(suit['boots'])
+    with bpy.data.libraries.load(str(MADE / 'boots.blend')) as (src, dst): dst.objects = ['bootL', 'bootR']
+    bpy.ops.object.select_all(action='DESELECT'); [link(q).select_set(True) for q in dst.objects]; bpy.context.view_layer.objects.active = dst.objects[0]; bpy.ops.object.join(); suit['boots'] = dst.objects[0]
     for kind, o in list(suit.items()):
         if kind not in ('base_002', *CELLS): bpy.data.objects.remove(o); del suit[kind]; continue
         o.data.transform(o.matrix_world); o.matrix_world = Matrix.Identity(4)
@@ -357,7 +355,9 @@ def main():
     near = smoothed(o, near, 14); bind(o, mine, near); bodies.append(o); skin = (BVHTree.FromPolygons([tuple(p) for p in points(o)], [tuple(p.vertices) for p in o.data.polygons]), points(o)); of = [tuple(p.vertices) for p in o.data.polygons]
     for kind in CELLS:  # Whatever is screwed on goes where the cloth under it goes, in one piece.
         o = suit[kind]; v = points(o)
-        if kind == 'boots': q = smoothed(o, told(body, faces, w, v), 3)
+        if kind == 'boots':  # A sole like that does not bend. Its shaft goes with her leg.
+            q = np.zeros((len(v), len(KEPT)), np.float32); leg = np.clip((v[:, 2] + .909 - .098) / .085, 0, 1); leg = leg * leg * (3 - 2 * leg)
+            for side, on in (('L', v[:, 0] > 0), ('R', v[:, 0] <= 0)): q[on, KEPT.index(f'{side} Calf')] = leg[on]; q[on, KEPT.index(f'{side} Foot')] = 1 - leg[on]
         else:
             part = islands(o); q = np.zeros((len(v), len(KEPT)), np.float32); mids = np.array([v[part == k].mean(0) for k in range(part.max() + 1)])
             if kind == 'ventsmain_001':  # Six connectors, each made of many pieces.
@@ -371,11 +371,12 @@ def main():
     # Her head comes with everything that is on it.
     with bpy.data.libraries.load(str(MADE / 'face.blend')) as (src, dst): dst.objects = [n for n in src.objects if n in ('skin', 'hairs', 'eyeL', 'eyeR', 'Gums', 'Teeth', 'ScleraL', 'ScleraR', 'DripMeshL', 'DripMeshR', 'cap', 'boom', 'foam')]
     turn = np.array((turned['Head'] @ was['Head'].inverted()).to_matrix()); put = lambda v: (v - np.array(at['Head'])) @ turn.T * .97 + np.array(goal['Head']); face = []; mouth = material('mouth', 'mouth.png', rough=.28); wet = material('wet', (0, 0, 0), rough=.04); cap = material('cap', 'cap-colour.png', 'cap-orm.png', 'cap-normal.png'); black = material('black', (.02, .02, .022), rough=.5)
-    looks = {'skin': material('skin', 'skin-colour.png', 'skin-orm.png', 'skin-normal.png'), 'hairs': material('lash', (.034, .020, .013), rough=.5), 'eyeL': (eye := material('eye', 'eye-colour.png', rough=.3)), 'eyeR': eye, 'Gums': mouth, 'Teeth': mouth, 'cap': cap, 'boom': black, 'foam': black}
+    looks = {'skin': material('skin', 'skin-colour.png', 'skin-orm.png', 'skin-normal.png'), 'hairs': material('lash', (.042, .025, .017), rough=.5), 'eyeL': (eye := material('eye', 'eye-colour.png', rough=.3)), 'eyeR': eye, 'Gums': mouth, 'Teeth': mouth, 'cap': cap, 'boom': black, 'foam': black}
     for o in dst.objects:
         link(o); v = put(points(o)); keys = o.data.shape_keys
         if keys: [k.data.foreach_set('co', put(np.array([q.co[:] for q in k.data])).astype(np.float32).ravel()) for k in keys.key_blocks]
-        o.data.vertices.foreach_set('co', v.astype(np.float32).ravel()); o.data.update(); o.data.materials.clear(); o.data.materials.append(looks.get(o.name, wet))
+        o.data.vertices.foreach_set('co', v.astype(np.float32).ravel()); o.data.update(); which = [f.material_index for f in o.data.polygons]; o.data.materials.clear(); o.data.materials.append(looks.get(o.name, wet))
+        if o.name == 'hairs': o.data.materials.append(material('flesh', (.50, .175, .135), rough=.22)); o.data.polygons.foreach_set('material_index', which)
         if o.name in ('Gums', 'Teeth') and len(o.data.polygons) > 3000: pass
         while len(o.data.uv_layers) > 1: o.data.uv_layers.remove(next(u for u in o.data.uv_layers if u.name != 'skin') if 'skin' in o.data.uv_layers else o.data.uv_layers[-1])
         if not o.data.uv_layers: o.data.uv_layers.new(name='UVMap')
