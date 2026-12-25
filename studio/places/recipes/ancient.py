@@ -35,7 +35,7 @@ def tall(p):
 
 @place('dino-3')
 def river(p):
-    p.sky('kiara_3_morning', look=0.72, ev=1.3, sun=2.8, colour=(1, .88, .68)); valley(p, feet((-0.22, 0.48, 1.1), (0.58, 0.54, 0.9), (0.2, 0.86, 0.4)), seed=8, river=lambda x: -4.6 + 0.5 * math.sin(x * 0.4))
+    p.sky('kiara_3_morning', look=0.72, ev=1.8, sun=2.8, colour=(1, .88, .68)); valley(p, feet((-0.22, 0.48, 1.1), (0.58, 0.54, 0.9), (0.2, 0.86, 0.4)), seed=8, river=lambda x: -4.6 + 0.5 * math.sin(x * 0.4))
 
 @place('dino-4')
 def shore(p):
