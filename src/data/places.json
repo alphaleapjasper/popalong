@@ -435,6 +435,32 @@
   "night": 0,
   "print": "place"
  },
+ "coco-4-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -5.85,
+    7.56,
+    0.86
+   ],
+   "colour": "#fff9eb",
+   "power": 5.98
+  },
+  "sky": 1.43,
+  "night": 0,
+  "print": "place"
+ },
  "coco-5": {
   "pitch": 10,
   "far": 12.4,
