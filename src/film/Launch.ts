@@ -450,7 +450,7 @@ export class Launch implements Shot {
   private aimCamera(dt: number, time: number): void {
     // Readers who asked for less movement watch from where they are, except that they would miss the rocket.
     const aim = this.calm && !this.rocket.isAway ? null : this.aim;
-    const goal: NonNullable<typeof this.aim> = aim ?? { ...this.rest, eager: 1.3 };
+    const goal: NonNullable<typeof this.aim> = aim ?? { ...this.rest, eager: 0.8 };
     const { view } = this;
     view.yaw = pull(view.yaw, goal.yaw, goal.eager * 1.7, 0.95, dt);
     view.pitch = pull(view.pitch, goal.pitch, goal.eager * 1.7, 0.95, dt);
