@@ -227,6 +227,32 @@
   "night": 0,
   "print": "place"
  },
+ "bus-5-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    9.48,
+    1.5,
+    0.12
+   ],
+   "colour": "#ffd8ab",
+   "power": 3.66
+  },
+  "sky": 1.288,
+  "night": 0,
+  "print": "place"
+ },
  "coco-1": {
   "pitch": 10,
   "far": 12.4,
