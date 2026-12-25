@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import math
 
+import frames
 from clay import noise
 from growth import leafy, leaves
 from kinds import *  # noqa: F403
 from pelt import Pelt, look, pelt, smooth
+from stance import Posture
 from workshop import toy
 
 LR = ((1, "L"), (-1, "R"))
@@ -97,12 +99,8 @@ def bee() -> Model:
 def elephant_happy() -> Model:
     """After the scan of a real one, "Elephant in the Rotunda", by agancz."""
     m = Model("elephant-happy", yaw=44)
-    groups = [
-        ("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("head.trunk1", "trunk$"), ("trunk1.trunk2", "trunk"), ("head.earL", "earL"), ("head.earR", "earR"),
-        ("legFL", "armL$"), ("legFL.kneeFL", "armL"), ("legFR", "armR$"), ("legFR.kneeFR", "armR"), ("legBL", "legL$"), ("legBL.kneeBL", "legL"), ("legBR", "legR$"), ("legBR.kneeBR", "legR"), ("tail1", "tail$"), ("tail1.tail2", "tail"),
-    ]
-    p = pelt(m, "elephant", groups, Mat("#ffffff", rough=0.86, fuzz=0.1, stuff="skin"))
-    m.traits["quad"] = 1
+    p = pelt(m, "elephant", frames.ELEPHANT.groups, Mat("#ffffff", rough=0.86, fuzz=0.1, stuff="skin"), pivots=frames.ELEPHANT.pivots)
+    m.traits |= {"quad": 1, "habit": "elephant"}
     toes = np.array([p.v[(p.pull(q) > 0.5) & (p.v[:, 1] < 0.12)][:, [0, 2]].mean(axis=0) for q in ("armL", "armR", "legL", "legR")])
     crumbs = (p.v[:, 1] < 0.05) & (np.min([np.hypot(p.v[:, 0] - a, p.v[:, 2] - b) for a, b in toes], axis=0) > 0.095)
     p.f = p.f[~crumbs[p.f].any(axis=1)]  # What was left of the floor of the museum.
@@ -225,12 +223,6 @@ def dolphin() -> Model:
 
 # --- on land, long ago ---------------------------------------------------------------------------
 
-SCANNED = [
-    ("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("legFL", "armL$"), ("legFL.kneeFL", "armL"), ("legFR", "armR$"), ("legFR.kneeFR", "armR"),
-    ("legBL", "legL$"), ("legBL.kneeBL", "legL"), ("legBR", "legR$"), ("legBR.kneeBR", "legR"), ("tail1", "tail$"), ("tail1.tail2", "tail"),
-]
-
-
 def _on_skin(p: Pelt, at: Vec, r: float) -> tuple[float, float, float, float]:
     """An eye, on the nearest place of the skin."""
     q = p.v[np.argmin(np.linalg.norm(p.v - vec(at), axis=1))]
@@ -240,8 +232,8 @@ def _on_skin(p: Pelt, at: Vec, r: float) -> tuple[float, float, float, float]:
 def _triceratops(name: str, yaw: float, warm: tuple[float, float, float]) -> tuple[Model, Pelt]:
     """After the photogrammetry by aumakua."""
     m = Model(name, yaw=yaw)
-    p = pelt(m, "triceratops", SCANNED, Mat("#ffffff", rough=0.72, fuzz=0, stuff="scales"))
-    m.traits["quad"] = 1
+    p = pelt(m, "triceratops", frames.PILLARS.groups, Mat("#ffffff", rough=0.72, fuzz=0, stuff="scales"), pivots=frames.PILLARS.pivots)
+    m.traits |= {"quad": 1, "habit": "dinosaur"}
     p.grade(warm, 0.88)
     x, y, z = p.v.T
     p.tint(smooth(-p.n[:, 1], 0.25, 0.8) * (y > 0.2) * (y < 0.6) * 0.8, "#b8a486", 0.5)
@@ -287,8 +279,8 @@ def baby_trike() -> Model:
 def brachiosaurus() -> Model:
     """After the long-necked one by PusztaiAndras. The leaves it finds are the studio's own."""
     m = Model("brachiosaurus", yaw=24)
-    p = pelt(m, "longneck", SCANNED, Mat("#ffffff", rough=0.72, fuzz=0, stuff="leather"))
-    m.traits["quad"] = 1
+    p = pelt(m, "longneck", frames.PILLARS.groups, Mat("#ffffff", rough=0.72, fuzz=0, stuff="leather"), pivots=frames.PILLARS.pivots)
+    m.traits |= {"quad": 1, "habit": "giant"}
     light = (p.rgb @ vec((0.35, 0.4, 0.25)))[:, None]
     p.rgb = (p.rgb * vec((1.1, 1.0, 0.86)) * 0.6 + np.array(Mat("#7c7c5c").rgb) * light * 1.7 * 0.4).astype(F)
     p.rgb *= (0.6 + 0.3 * noise(p.v, 12, 3))[:, None]
@@ -314,8 +306,8 @@ def brachiosaurus() -> Model:
 def ankylosaurus() -> Model:
     """After the one by InaLaAtzu."""
     m = Model("ankylosaurus", yaw=54)
-    p = pelt(m, "ankylosaurus", [g for g in SCANNED if "neck" not in g[0]] + [("head", "head")], Mat("#ffffff", rough=0.7, fuzz=0, stuff="scales"))
-    m.traits["quad"] = 1
+    p = pelt(m, "ankylosaurus", [("torso.head", "head") if g[0] == "neck.head" else g for g in frames.PILLARS.groups if g[0] != "torso.neck"], Mat("#ffffff", rough=0.7, fuzz=0, stuff="scales"), pivots=frames.PILLARS.pivots)
+    m.traits |= {"quad": 1, "habit": "dinosaur"}
     light = (p.rgb @ vec((0.35, 0.4, 0.25)))[:, None]
     p.rgb = (p.rgb * vec((1.25, 0.95, 0.8)) * 0.55 + np.array(Mat("#8c7a5c").rgb) * light * 1.9 * 0.45).astype(F)
     p.rgb *= (0.88 + 0.3 * noise(p.v, 16, 3))[:, None]
@@ -364,11 +356,12 @@ def _squirrel(name: str, looks: tuple[str, str], yaw: float) -> tuple[Model, Pel
     from fable import _below, _grey_mouse
 
     m, p = _grey_mouse(name, "mouse-beg", looks, yaw)
+    sits = Posture(p, "mouse-beg", "mouse-stand")
     _tailless(p)
     grain = 0.86 + 0.34 * noise(p.v, 18, 3)[:, None]
     under = smooth(_below(p), 0.25, 0.7) * (1 - 0.7 * p.pull("arm|leg"))
     face_ = p.pull("head")
-    under = np.maximum(under * (1 - face_), face_ * smooth(-p.v[:, 1], -0.86, -0.8) * smooth(p.v[:, 2], 0.2, 0.34))
+    under = np.maximum(under * (1 - face_), face_ * smooth(-sits.v[:, 1], -0.86, -0.8) * smooth(sits.v[:, 2], 0.2, 0.34))
     red = np.array(Mat("#a04c1e").rgb) * grain
     p.rgb = (red * (1 - under[:, None]) + np.array(Mat("#ece0cc").rgb) * grain * under[:, None]).astype(F)
     p.what[:] = 0
@@ -381,17 +374,21 @@ def _squirrel(name: str, looks: tuple[str, str], yaw: float) -> tuple[Model, Pel
     tip = np.linalg.norm(p.v - nose, axis=1) < 0.024
     p.tint(tip * 1.0, "#2c1c18").bare(tip, Mat("#ffffff", rough=0.3, fuzz=0, stuff="leather"))
     for s in (1, -1):  # Tufts on its ears.
-        ear = p.v[(face_ > 0.5) & (p.v[:, 0] * s > 0.03)]
-        top = ear[ear[:, 1].argmax()]
+        ear = (face_ > 0.5) & (p.v[:, 0] * s > 0.03)
+        top = p.v[ear][sits.v[ear][:, 1].argmax()]
         g = np.random.default_rng(3)
         for _ in range(46):
             a = top + vec((g.normal(0, 0.014), g.uniform(-0.05, 0.0), g.normal(0, 0.014)))
             way = unit(vec((s * 0.12 + g.normal(0, 0.1), 1, -0.12 + g.normal(0, 0.1))))
             m.solid("head", Mat("#7c3410", rough=0.8, fuzz=0.3, stuff="fur"), rod([a, a + way * g.uniform(0.05, 0.1)], [0.0035, 0.0006], 4, 3))
     # The tail, on two bones, as thick as the rest of it.
+    hips = sits.new[p.names.index("tail")]
+    path = sits.back("tail$", [hips + vec(q) for q in ((0, 0.02, 0.04), (0.02, 0.0, -0.12), (0.05, 0.16, -0.24), (0.07, 0.44, -0.24), (0.08, 0.68, -0.16), (0.09, 0.8, -0.24), (0.09, 0.76, -0.36))])
     hips = p.at("tail$")
-    path = [hips + vec(q) for q in ((0, 0.02, 0.04), (0.02, 0.0, -0.12), (0.05, 0.16, -0.24), (0.07, 0.44, -0.24), (0.08, 0.68, -0.16), (0.09, 0.8, -0.24), (0.09, 0.76, -0.36))]
     one, two = m.bones["tail1"], m.bones["tail2"]
+    for last in ("tail5", "tail4", "tail3"):  # Two are enough for a brush.
+        del m.bones[last]
+    p.groups = [g for g in p.groups if g[0] in m.bones]
     one.at, two.at = hips.copy(), vec(path[3]).copy()
     c = m.clay(k=0.03, detail=80, tris=2200, joint=0.05)
     brush, tip_ = coat("#94401a", 0.13), coat("#b46430", 0.13)
@@ -403,16 +400,24 @@ def _squirrel(name: str, looks: tuple[str, str], yaw: float) -> tuple[Model, Pel
     return m, p
 
 
+def _mouth(p: Pelt) -> list[float]:
+    """Just under its nose, where it holds what it takes along."""
+    face_ = p.v[p.pull("head") > 0.5]
+    nose = face_[face_[:, 2].argmax()]
+    return [round(float(q), 3) for q in nose + vec((0, -0.045, -0.01))]
+
+
 @toy
 def squirrel() -> Model:
     from forest import acorn_
 
-    m, _ = _squirrel("squirrel", ("open", "shut"), 34)
-    nut = m.bone("nut", (0, 0.52, 0.34), "body")
-    acorn_(m, nut, (0.0, 0.5, 0.36), 0.045)
+    m, p = _squirrel("squirrel", ("open", "shut"), 34)
+    m.traits["carries"] = {"nut": _mouth(p)}
+    nut = m.bone("nut", (0, 0.52, 0.26), "root")
+    acorn_(m, nut, (0.0, 0.5, 0.27), 0.045)
     m.only("a", nut)
     m.pose("a", armL=(-30, -30, 0), armR=(-30, 30, 0))
-    m.pose("b", torso=dict(s=(1.02, 1.0, 1.02)), neck=(10, 0, 0), head=(26, 0, 14), tail1=(10, 14, 0), tail2=(20, 0, 0))
+    m.pose("b", ribs=dict(s=(1.02, 1.0, 1.02)), neck=(10, 0, 0), head=(26, 0, 14), tail1=(10, 14, 0), tail2=(20, 0, 0))
     return m
 
 
@@ -421,8 +426,9 @@ def squirrel_helper() -> Model:
     """On its branch, with a bunch of grapes to give away."""
     from fable import GRAPE, _leaf_on, bark, cluster, limb, wander
 
-    m, _ = _squirrel("squirrel-helper", ("open", "soft"), -20)
-    bunch = m.bone("bunch", (0, 0.5, 0.4), "body")
+    m, p = _squirrel("squirrel-helper", ("open", "soft"), -20)
+    m.traits["carries"] = {"bunch": _mouth(p)}
+    bunch = m.bone("bunch", (0, 0.5, 0.4), "root")
     cluster(m, (0, 0.53, 0.4), 0.3, 0.036, GRAPE, 6, bunch)
     line = wander((-1.0, -0.075, 0.05), (1.0, -0.03, -0.02), 14, 0.03, 9)
     line[:, 1] = np.minimum(line[:, 1], -0.045)

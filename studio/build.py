@@ -57,11 +57,13 @@ def recipe(make) -> str:
 
 def build(name: str) -> tuple[str, dict, float]:
     import bake
+    import stance
 
     start = time.time()
     model = load()[name]()
     model.name = name
     mesh = bake.bake(model)
+    stance.settle(model, mesh, bake.posed)
     (RAW / f"{name}.glb").write_bytes(bake.to_glb(model, mesh))
     (RAW / "small" / f"{name}.glb").write_bytes(bake.to_glb(model, bake.thinned(mesh)))
     kind = "prop" if len(model.bones) == 1 else "toy"

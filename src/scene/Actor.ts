@@ -1,6 +1,7 @@
-import { Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Raycaster, Vector2, Vector3, type Camera, type CanvasTexture, type MeshStandardMaterial } from 'three';
+import { Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Raycaster, Vector2, Vector3, type Camera, type CanvasTexture, type MeshStandardMaterial } from 'three';
 import type { BookFormat } from '../core/layout';
 import { Chassis } from '../core/chassis';
+import type { Pace } from '../core/gaits';
 import { MOVE_SECONDS, poseAt, REST, type Pose } from '../core/moves';
 import type { PickTarget } from '../core/pick';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
@@ -9,6 +10,7 @@ import type { Terrain } from '../core/terrain';
 import { fitToy, factsOf, type Fit } from '../data/toys';
 import type { PuppetDef } from '../data/types';
 import type { ArtFolder } from './art';
+import type { Carried } from './Carriage';
 import type { Model } from './models';
 import { Toy } from './Toy';
 import { retire, toyMaterial } from './matter';
@@ -40,11 +42,19 @@ export interface Part {
   squash: number;
   /** Whether their legs should move when they do. */
   walks: boolean;
+  /** For animals on real legs: in the air of their own accord, how they go, how low, and whether they have to be up on their feet. */
+  aloft: boolean;
+  pace: Pace | null;
+  crouch: number;
+  isUp: boolean;
   /** `on` while a scene is running, `stay` if they were left somewhere new, `off` on the way home. */
   state: 'on' | 'stay' | 'off';
   /** Seconds since the scene ended. */
   since: number;
 }
+
+/** How long an animal waits on its feet before it sits down again, in seconds. */
+const REST_AFTER = 0.7;
 
 const turnTowards = (from: number, to: number, share: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * share;
 
@@ -87,6 +97,11 @@ export class Actor {
   private beckoning = 0;
   private facing: number;
   private gaze: [number, number] = [0, 0];
+  private readonly outward = new Matrix4();
+  private readonly inward = new Matrix4();
+  private readonly wasHere = new Vector3();
+  /** Seconds since it last went anywhere. */
+  private rested = 99;
 
   constructor(def: PuppetDef, toy: Toy, home: Vector3, delay: number, parts: ActorParts) {
     this.def = def;
@@ -175,7 +190,7 @@ export class Actor {
   /** Joins a scene. */
   perform(): Part {
     this.action = null;
-    this.part ??= { offset: new Vector3(), heading: this.facing, pitch: 0, roll: 0, pivot: 0, size: 1, squash: 0, walks: true, state: 'on', since: 0 };
+    this.part ??= { offset: new Vector3(), heading: this.facing, pitch: 0, roll: 0, pivot: 0, size: 1, squash: 0, walks: true, aloft: false, pace: null, crouch: 0, isUp: false, state: 'on', since: 0 };
     this.part.state = 'on';
     this.wasOff.copy(this.part.offset);
     return this.part;
@@ -215,6 +230,9 @@ export class Actor {
     part.roll -= part.roll * share;
     part.size += (1 - part.size) * share;
     part.squash -= part.squash * share;
+    part.crouch -= part.crouch * share;
+    part.aloft = part.isUp = false;
+    part.pace = null;
     if (Math.abs(part.roll) + Math.abs(part.pitch) < 0.05) part.pivot = 0;
     let left = part.state === 'stay' ? 1 : part.offset.length() + Math.abs(part.pitch) + Math.abs(part.roll) + Math.abs(part.size - 1) + Math.abs(Math.sin((part.heading - this.yaw) / 2));
     for (const [name, { turn, shift, size }] of this.toy.limbs) {
@@ -317,10 +335,36 @@ export class Actor {
       const onTwoLegs = this.toy.has('folk');
       walking = part.walks ? clamp(firm ? pace * 2.4 : moved * 1.1) : 0;
       const steps = firm && walking > 0 ? { often: stepsPerSecond(pace, onTwoLegs), long: stepLength(pace, onTwoLegs) } : null;
-      this.toy.update(dt, time, { rolling: this.driven(dt, part) ?? moved * 0.55, walking, steps, gaze: this.gaze, liveliness: stillness }, speed);
-    } else this.toy.update(dt, time, { rolling: Math.abs(speed) * 0.55, walking, gaze: this.gaze, liveliness: stillness }, speed);
+      this.toy.update(dt, time, { rolling: this.driven(dt, part) ?? moved * 0.55, walking, steps, gaze: this.gaze, liveliness: stillness, ...this.carry(dt, size * away) }, speed);
+    } else this.toy.update(dt, time, { rolling: Math.abs(speed) * 0.55, walking, gaze: this.gaze, liveliness: stillness, ...this.carry(dt, size * away) }, speed);
     this.castBlob(x, ground, pose, size * away);
     if (this.dye) this.dye.color.lerp(this.dyeGoal, 1 - Math.exp(-7 * dt));
+  }
+
+  /** For an animal on real legs: tells them where its body is. */
+  private carry(dt: number, size: number): { carried?: Carried | null; isUp?: boolean } {
+    const { stage, toy, part, home, wasHere } = this;
+    if (!toy.carriage) return {};
+    const { x, y, z } = stage.position;
+    const [far, risen] = [Math.hypot(x - wasHere.x, z - wasHere.z), y - wasHere.y];
+    wasHere.set(x, y, z);
+    this.rested = dt > 0 && far / dt > 0.04 ? 0 : this.rested + dt;
+    const isUp = (part?.isUp ?? false) || ((part?.walks ?? true) && this.rested < REST_AFTER);
+    // Until it is all there, there is nothing to stand on.
+    if (size < 0.98 || dt <= 0) return { carried: null, isUp };
+    stage.updateMatrix();
+    toy.root.updateMatrix();
+    this.outward.multiplyMatrices(stage.matrix, toy.root.matrix);
+    this.inward.copy(this.outward).invert();
+    const under = y - this.groundAt(home.x + x, home.z + z);
+    return {
+      isUp,
+      carried: {
+        inward: this.inward, outward: this.outward, scale: this.fit.scale * stage.scale.y, x, z, heading: stage.rotation.y,
+        ground: (fx, fz) => under + this.groundAt(home.x + fx, home.z + fz),
+        aloft: part?.aloft ?? false, rising: risen / dt, pace: part?.pace ?? null, crouch: part?.crouch ?? 0, onFeet: part?.walks ?? true,
+      },
+    };
   }
 
   /** Lets a vehicle settle on its springs, and follow the ground under both its axles. Returns how fast its wheels go round. */

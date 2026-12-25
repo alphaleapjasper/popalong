@@ -1,9 +1,11 @@
 """Heroes of the old stories. Many are the same animal in different moods, so each is made by one helper."""
+import frames
 from forest import bunny_head, foxy, mousey, prickly, squirrelly
 from growth import bark, blades, bloom, cluster, leafy, leaves, limb, petal, scatter, sprigs, wander
 from jungle import _leaf_on
 from kinds import *  # noqa: F403
 from pelt import Pelt, look, noise, pelt, smooth
+from stance import Posture, fitting, hold
 from workshop import toy
 
 INNER = hide("#c89484", 0.6)
@@ -14,17 +16,11 @@ GRAPE = Mat("#4c2c50", rough=0.3, fuzz=0.35)
 # --- the hare and the tortoise -------------------------------------------------------------------
 
 
-HARE_BONES = [
-    ("body", ""), ("torso", r"rootJoint|spine_|spine\.00[123]|belly|pelvis"), ("neck", r"spine\.00[45]|Breast"), ("neck.head", r"spine\.006|face"), ("head.earR", r"^Bone(_|\.001)"), ("head.earL", r"^Bone\.00[23]"),
-    ("armL", r"(shoulder|upper_arm)\.L"), ("armL.elbowL", r"(forearm|hand|f_toe)\.L"), ("armR", r"(shoulder|upper_arm)\.R"), ("armR.elbowR", r"(forearm|hand|f_toe)\.R"),
-    ("legL", r"thigh\.L"), ("legL.kneeL", r"(shin|foot|r_toe)\.L"), ("legR", r"thigh\.R"), ("legR.kneeR", r"(shin|foot|r_toe)\.R"), ("tail1", "tail"),
-]
-
-
-def _hare(name: str, found: str, looks: tuple[str, str], yaw: float, *, back_: str = "#7c5a34", dark: str = "#3c2a1a", side_: str = "#a06c38", pale: str = "#e6dccc", iris: str = "#b87a24", tame: bool = False) -> tuple[Model, Pelt]:
+def _hare(name: str, stance: str, looks: tuple[str, str], yaw: float, *, back_: str = "#7c5a34", dark: str = "#3c2a1a", side_: str = "#a06c38", pale: str = "#e6dccc", iris: str = "#b87a24", tame: bool = False) -> tuple[Model, Pelt]:
     """A brown hare, after the rabbit by victory_mirosya: amber eyes, and black tips to its ears."""
     m = Model(name, yaw=yaw)
-    p = pelt(m, found, HARE_BONES, coat("#8c6a42", 0.022), pivots={"armL": r"upper_arm\.L", "armR": r"upper_arm\.R", "torso": r"spine\.002", "neck": r"spine\.005"})
+    p = pelt(m, "hare-stand", frames.HARE.groups, coat("#8c6a42", 0.022), scale=fitting(stance, "hare-stand"), pivots=frames.HARE.pivots)
+    hold(m, stance, "hare-stand")
     p.v = p.v.copy()
     grain = noise(p.v, 26, 3)
     ears = p.pull(r"^Bone")
@@ -64,7 +60,7 @@ def _hare(name: str, found: str, looks: tuple[str, str], yaw: float, *, back_: s
             a = nose + vec((q * 0.026, -0.006 - 0.005 * (i % 3), -0.03 - 0.005 * i))
             b = a + unit(vec((q, r.uniform(-0.4, 0.3), r.uniform(-0.3, 0.35)))) * r.uniform(0.09, 0.15)
             m.solid("head", hair, rod([a, (a + b) / 2 + vec((0, 0.008, 0)), b], [0.0012, 0.0008, 0.0003], 4, 6))
-    m.traits["quad"] = 1
+    m.traits |= {"quad": 1, "habit": "hare"}
     return m, p
 
 
@@ -87,7 +83,7 @@ def hare_run() -> Model:
 @toy
 def hare_nap() -> Model:
     m, _ = _hare("hare-nap", "hare-nap", ("shut", "shut"), 48)
-    m.pose("b", torso=dict(s=(1.05, 1.05, 1.0)), head=(3, 0, 4))
+    m.pose("b", ribs=dict(s=(1.05, 1.05, 1.0)), head=(3, 0, 4))
     return m
 
 
@@ -315,19 +311,11 @@ def grape_bunch() -> Model:
 # --- the lion and the mouse ----------------------------------------------------------------------
 
 
-#: What a scene can move on a lion, and which of the real bones go with it.
-LION_BONES = [
-    ("body", ""), ("torso", "Coluna|root"), ("neck", "Pescoco1|Pescoco2"), ("neck.head", "Pescoco3|Cabeca"), ("head.jaw", "Maxilar"), ("head.earL", r"Orelha\.L"), ("head.earR", r"Orelha\.R"),
-    ("armL", r"(Clavicula|Braco)\.L"), ("armL.elbowL", r"(Antebraco|Mao\d)\.L"), ("armR", r"(Clavicula|Braco)\.R"), ("armR.elbowR", r"(Antebraco|Mao\d)\.R"),
-    ("legL", r"Femur\.L"), ("legL.kneeL", r"(Canela|Metatarso|Pe)\.L"), ("legR", r"Femur\.R"), ("legR.kneeR", r"(Canela|Metatarso|Pe)\.R"),
-    ("tail1", "Rabo[1-4](_|$)"), ("tail1.tail2", "Rabo"),
-]
-
-
-def _lion(name: str, found: str, looks: tuple[str, str], yaw: float = 50) -> tuple[Model, Pelt]:
+def _lion(name: str, stance: str, looks: tuple[str, str], yaw: float = 50) -> tuple[Model, Pelt]:
     """After the lioness by Pebegou. The mane is his own."""
     m = Model(name, yaw=yaw)
-    p = pelt(m, found, LION_BONES, coat("#b88444", 0.012), pivots={"armL": r"Braco\.L", "armR": r"Braco\.R", "torso": "Coluna2", "head": "Pescoco3"})
+    p = pelt(m, "lion-stand", frames.LION.groups, coat("#b88444", 0.012), scale=fitting(stance, "lion-stand"), pivots=frames.LION.pivots)
+    hold(m, stance, "lion-stand")
     whisker = (np.abs(p.rgb * 255 - vec((211, 205, 200))) < 1.5).all(axis=1)
     p.grade((1.42, 1.34, 1.16), 0.98)
     head, face = p.at("Cabeca"), p.pull("Cabeca|Maxilar|Orelha")
@@ -340,12 +328,11 @@ def _lion(name: str, found: str, looks: tuple[str, str], yaw: float = 50) -> tup
     chest = p.at("Pescoco1")
     # Lying down he is drawn larger than standing up, and so is every hair.
     k = float(np.linalg.norm(p.eyes[0, :3] - p.eyes[1, :3])) / 0.096
-    sits = found == "lion-sit"
-    front = np.clip(1 - np.linalg.norm((p.v - (chest + vec((0, -0.13 if sits else -0.16, 0.06)) * k)) * vec((1, 0.8, 1)), axis=1) / ((0.2 if sits else 0.27) * k), 0, 1)
+    front = np.clip(1 - np.linalg.norm((p.v - (chest + vec((0, -0.16, 0.06)) * k)) * vec((1, 0.8, 1)), axis=1) / ((0.2 if stance == "lion-sit" else 0.27) * k), 0, 1)
     mane = np.clip(p.pull("Pescoco") + smooth(front, 0, 0.4) + face * smooth(-along, -0.26, 0.02), 0, 1) * (1 - ears) * (1 - p.pull("Braco|Antebraco|Mao") * 0.85)
     mane[whisker] = 0
     inner = np.clip(p.pull("Cabeca|Maxilar"), 0, 1)
-    p.long = np.where(mane > 0.02, 0.012 + mane * (0.185 - 0.105 * inner) * k * (0.72 if sits else 1), p.long)
+    p.long = np.where(mane > 0.02, 0.012 + mane * (0.185 - 0.105 * inner) * k * (0.72 if stance == "lion-sit" else 1), p.long)
     p.v = p.v + p.n * (mane * (0.055 - 0.02 * inner) * k)[:, None]
     away = unit((p.v - (head + chest) / 2) * vec((1, 1, 0.2)))
     p.lie = np.where(mane[:, None] > 0.05, away * 0.55 + vec((0, -0.5, -0.42)), p.lie)
@@ -363,14 +350,14 @@ def _lion(name: str, found: str, looks: tuple[str, str], yaw: float = 50) -> tup
     pad = np.linalg.norm((p.v - nose + ahead * 0.012) * vec((0.75, 1, 1)), axis=1) < 0.026
     p.tint(pad, "#4c2c26", 0.8).bare(pad, Mat("#ffffff", rough=0.34, fuzz=0, stuff="leather"))
     look(m, p, iris="#b07a24", pupil=17, ring=58, size=1.12, side=30, up=6, lid=Mat("#8a6438", rough=0.7, fuzz=0.2, stuff="skin"), looks=looks)
-    m.traits["quad"] = 1
+    m.traits |= {"quad": 1, "habit": "lion"}
     return m, p
 
 
 @toy
 def lion_sleep() -> Model:
     m, _ = _lion("lion-sleep", "lion-sleep", ("shut", "shut"), 46)
-    m.pose("b", torso=dict(s=(1.02, 1.03, 1.0)), head=(-3, 0, 3))
+    m.pose("b", ribs=dict(s=(1.02, 1.03, 1.0)), head=(-3, 0, 3))
     return m
 
 
@@ -393,12 +380,12 @@ def lion_laugh() -> Model:
 def lion_net() -> Model:
     m, p = _lion("lion-net", "lion-lie", ("sad", "worry"), 46)
     rope = Mat("#a08858", rough=0.95, fuzz=0.1, stuff="thatch")
-    net = m.bone("net", (0, 0.5, 0), "body")
+    net = m.bone("net", (0, 0.5, 0), "root")
     # The net lies over him: a cloth that has fallen as far as his back lets it.
     n = 34
     gx, gz = np.meshgrid(np.linspace(-0.62, 0.62, n), np.linspace(-1.02, 1.06, n), indexing="ij")
     high = np.zeros_like(gx)
-    body = p.v[p.pull("Rabo") < 0.3]
+    body = Posture(p, "lion-lie", "lion-stand").v[p.pull("Rabo") < 0.3]
     for a in range(n):
         for b in range(n):
             d = np.hypot(body[:, 0] - gx[a, b], body[:, 2] - gz[a, b])
@@ -433,8 +420,9 @@ def _grey_mouse(name: str, found: str, looks: tuple[str, str], yaw: float, scale
         m.bone("pal", at, seat)
     else:
         m = Model(name, yaw=yaw)
-        m.traits["quad"] = 1
-        p = pelt(m, found, OUR_BONES, coat("#75624e", 0.02 * scale), scale=scale)
+        m.traits |= {"quad": 1, "habit": "squirrel" if name.startswith("squirrel") else "mouse"}
+        p = pelt(m, "mouse-stand", frames.MOUSE.groups, coat("#75624e", 0.02 * scale), scale=scale * fitting(found, "mouse-stand"), pivots=frames.MOUSE.pivots)
+        hold(m, found, "mouse-stand")
     holder, tag = ("pal", "P") if on else ("head", "")
     skin = p.rgb.copy()
     bare = smooth((skin[:, 0] - skin[:, 1]) / (skin[:, 0] + 1e-6), 0.185, 0.235)

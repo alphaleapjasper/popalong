@@ -5,6 +5,7 @@ import { haloFor } from './Halo';
 import { mistFor } from './Puffs';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import { armAt, dipAt, HALF_ROUND, spreadOf, stepAt } from '../core/stride';
+import { Carriage, type Carried } from './Carriage';
 import type { BonePose, Model, PoseName } from './models';
 
 const RADIANS = Math.PI / 180;
@@ -30,6 +31,10 @@ export interface Doing {
   readonly gaze: readonly [number, number];
   /** 0 holds perfectly still, for readers who prefer less movement. */
   readonly liveliness: number;
+  /** For animals on real legs: where the body is on the page. */
+  readonly carried?: Carried | null;
+  /** Whether it has to be on its feet. */
+  readonly isUp?: boolean;
 }
 
 export const IDLE: Doing = { rolling: 0, walking: 0, gaze: [0, 0], liveliness: 1 };
@@ -64,10 +69,22 @@ interface Joint {
   readonly blinks: boolean;
   /** For an eyelid: the line it turns about, and how far it can still close in each pose. */
   readonly lid: { readonly axis: Vector3; readonly a: number; readonly b: number } | null;
+  /** Which way its stance turns it, on the model, and its two poses without that: how it is when its owner is up. */
+  readonly stance: { readonly turned: Quaternion; readonly a: Quaternion; readonly b: Quaternion } | null;
 }
+
+/** How an animal rests: which way each bone is turned from standing up, in degrees, and how far its body is moved. */
+interface Stance {
+  readonly turn: Readonly<Record<string, readonly [number, number, number]>>;
+  readonly shift: readonly [number, number, number];
+}
+/** Whatever carries it. Up on its feet, that is for the legs to say. */
+const FRAME = /^(root|body|hips|torso|ribs|blade|arm|elbow|wrist|paw|leg|knee|hock|toe)/;
 
 const euler = new Euler();
 const extra = new Quaternion();
+const frame = new Quaternion();
+const STILL = new Quaternion();
 const spare = new Vector3();
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
@@ -84,6 +101,18 @@ function readPose(pose: BonePose | undefined): Joint['a'] {
 
 /** How much further a lid can close from here. */
 const lidLeft = ({ w }: Quaternion): number => Math.max(0, LID_TRAVEL - 2 * Math.acos(Math.min(1, Math.abs(w))));
+
+/** What a pose is without the stance it was sculpted in. */
+function standing(bone: Bone, a: Quaternion, b: Quaternion, turns: ReadonlyMap<string, Quaternion>): Joint['stance'] {
+  const turned = turns.get(bone.name);
+  if (!turned) return null;
+  let up = bone.parent;
+  while (up && !turns.has(up.name)) up = up.parent;
+  const above = up ? turns.get(up.name) ?? STILL : STILL;
+  if (FRAME.test(bone.name)) return { turned, a: new Quaternion(), b: new Quaternion() };
+  const without = (pose: Quaternion): Quaternion => above.clone().multiply(pose).multiply(turned.clone().invert());
+  return { turned, a: without(a), b: without(b) };
+}
 
 /** A copy of a model that breathes, blinks, looks about and moves between its two poses. */
 export class Toy {
@@ -107,6 +136,13 @@ export class Toy {
   private sway: Spring = still(0);
   /** For vehicles: what their springs and wheels are doing. */
   ride: { readonly pitch: number; readonly roll: number; readonly heave: number; readonly steer: number } | null = null;
+  /** For animals on real legs. */
+  readonly carriage: Carriage | null;
+  /** What it takes along in its mouth, and where that is. */
+  private readonly carries: readonly (readonly [string, Vector3])[];
+  private readonly shift: Vector3 | null;
+  /** 0 is resting in its stance, 1 is up on its feet. */
+  private risen: Spring;
   private turned = 0;
   private stride = 0;
   private blinkIn = 1 + Math.random() * 4;
@@ -131,6 +167,12 @@ export class Toy {
     // It moves about too much for its resting outline to say whether it can be seen.
     this.mesh.frustumCulled = false;
     const lids = (this.traits.lids ?? {}) as Readonly<Record<string, readonly [number, number, number]>>;
+    const stance = this.traits.stance as Stance | undefined;
+    const turns = new Map<string, Quaternion>();
+    for (const [name, [x, y, z]] of Object.entries(stance?.turn ?? {})) turns.set(name, new Quaternion().setFromEuler(euler.set(x * RADIANS, y * RADIANS, z * RADIANS)));
+    this.carries = Object.entries((this.traits.carries ?? {}) as Readonly<Record<string, readonly [number, number, number]>>).map(([name, at]) => [name, new Vector3(...at)] as const);
+    this.shift = stance ? new Vector3(...stance.shift) : null;
+    this.risen = still(stance ? 0 : 1);
     this.joints = inOrder.map((bone) => {
       const [a, b] = [readPose(notes.poses.a[bone.name]), readPose(notes.poses.b[bone.name])];
       const axis = lids[bone.name];
@@ -144,10 +186,13 @@ export class Toy {
         isFeature: FEATURE.test(bone.name),
         blinks: notes.blinks?.includes(bone.name) ?? false,
         lid: axis ? { axis: new Vector3(...axis), a: lidLeft(a.q), b: lidLeft(b.q) } : null,
+        stance: standing(bone, a.q, b.q, turns),
       };
       this.named.set(bone.name, joint);
       return joint;
     });
+    this.carriage = Carriage.for(this.named, this.traits.habit, (name, by) => this.turn(name, by));
+    if (this.carriage) this.carriage.up = this.risen.at;
     this.root.add(top, this.mesh);
     this.coat = furFor(model, this.mesh);
     if (this.coat) this.root.add(this.coat);
@@ -191,9 +236,17 @@ export class Toy {
     this.stride += doing.steps ? doing.steps.often * HALF_ROUND * dt : doing.walking * dt * 11;
     this.lookAbout(dt, doing);
     const k = clamp(this.blend.at, -0.25, 1.25);
+    const { carriage } = this;
+    if (carriage) {
+      if (this.shift) this.risen = pull(this.risen, doing.isUp ? 1 : 0, 8.5, 0.86, dt);
+      if (this.shift && !doing.isUp && this.risen.at < 0.004) this.risen = still(0);
+      carriage.up = clamp(this.risen.at);
+    }
     for (const joint of this.joints) this.place(joint, k);
+    carriage?.update(dt, doing.carried ?? null);
     this.animate(t, doing, clamp(this.blend.at));
     for (const [name, limb] of this.limbs) this.pull(name, limb);
+    for (const [name, at] of this.carries) this.carriage?.hold(name, at);
     for (const [name, aim] of this.aims) this.point(name, aim);
   }
 
@@ -225,7 +278,7 @@ export class Toy {
     const bone = this.named.get(name)?.bone;
     if (!bone) return;
     bone.position.add(shift);
-    bone.quaternion.multiply(extra.setFromEuler(euler.set(turn.x, turn.y, turn.z)));
+    this.turn(name, extra.setFromEuler(euler.set(turn.x, turn.y, turn.z)));
     bone.scale.multiply(spare.set(Math.max(GONE, size.x), Math.max(GONE, size.y), Math.max(GONE, size.z)));
   }
 
@@ -250,9 +303,14 @@ export class Toy {
     if (this.blinkIn < -BLINK_SECONDS) this.blinkIn = Math.random() < 0.2 ? 0.12 : 1.8 + Math.random() * 3.6;
   }
 
-  private place({ bone, home, a, b, shownIn, isFeature, blinks, lid }: Joint, k: number): void {
+  private place({ bone, name, home, a, b, shownIn, isFeature, blinks, lid, stance }: Joint, k: number): void {
     bone.position.lerpVectors(a.t, b.t, k).add(home);
     bone.quaternion.slerpQuaternions(a.q, b.q, k);
+    if (stance) {
+      const up = clamp(this.risen.at);
+      bone.quaternion.slerp(frame.slerpQuaternions(stance.a, stance.b, k), up);
+      if (name === 'body' && this.shift) bone.position.addScaledVector(this.shift, -up);
+    }
     bone.scale.lerpVectors(a.s, b.s, k);
     let shown = 1;
     if (shownIn.a !== shownIn.b) {
@@ -266,8 +324,15 @@ export class Toy {
   }
 
   private twist(name: string, axis: Vector3, angle: number): void {
+    this.turn(name, extra.setFromAxisAngle(axis, angle));
+  }
+
+  /** Turns a part about the lines of the model as it was sculpted. An animal that sits is turned back for it first. */
+  private turn(name: string, by: Quaternion): void {
     const joint = this.named.get(name);
-    if (joint) joint.bone.quaternion.multiply(extra.setFromAxisAngle(axis, angle));
+    if (!joint) return;
+    if (!joint.stance || this.risen.at > 0.999) joint.bone.quaternion.multiply(by);
+    else joint.bone.quaternion.multiply(frame.copy(joint.stance.turned).slerp(STILL, clamp(this.risen.at)).invert()).multiply(by).multiply(frame.invert());
   }
 
   /** Everything that happens without being asked. */
@@ -278,6 +343,10 @@ export class Toy {
       const { pitch, roll, heave } = this.ride;
       torso.position.y -= heave;
       torso.quaternion.multiply(extra.setFromEuler(euler.set(pitch, 0, roll)));
+    } else if (this.carriage) {
+      const chest = this.named.get('ribs')?.bone;
+      const breath = sin(t * (2.1 + 3 * walking)) * 0.014 * alive;
+      chest?.scale.multiply(spare.set(1 + breath, 1 + breath * 0.7, 1));
     } else if (torso) {
       const breath = sin(t * 2.1) * 0.012 * alive;
       torso.scale.x *= 1 - breath * 0.6;
@@ -292,14 +361,17 @@ export class Toy {
     for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
       this.twist(`ear${side}`, Z, -this.sway.at * 0.8 + sin(t * 26) * flick * 0.4 * alive * (sign > 0 ? 1 : 0));
       if (!this.traits.flutters) this.twist(`wing${side}`, Z, sign * (0.03 + 0.03 * sin(t * 2.1)) * alive);
-      this.twist(`arm${side}`, Z, sign * sin(t * 2.1 + 0.4) * 0.025 * alive);
+      if (!this.carriage) this.twist(`arm${side}`, Z, sign * sin(t * 2.1 + 0.4) * 0.025 * alive);
     }
     const wag = this.has('swims') ? 0.34 : 0.13 + 0.42 * tapped;
     const beat = this.has('swims') ? 3.2 : 2.4 + 7 * tapped;
-    this.twist('tail1', Y, sin(t * beat) * wag * alive + this.sway.at);
-    this.twist('tail2', Y, sin(t * beat - 0.9) * wag * 1.2 * alive + this.sway.at);
-
-    if (steps) this.stepOut(walking, spreadOf(steps.long));
+    if (this.carriage) this.carriage.apply(t, alive, tapped);
+    else {
+      this.twist('tail1', Y, sin(t * beat) * wag * alive + this.sway.at);
+      this.twist('tail2', Y, sin(t * beat - 0.9) * wag * 1.2 * alive + this.sway.at);
+    }
+    if (this.carriage) this.stride = 0;
+    else if (steps) this.stepOut(walking, spreadOf(steps.long));
     else this.walk(walking);
     this.habits(t, alive, tapped);
     // Nobody can fly with folded wings.
