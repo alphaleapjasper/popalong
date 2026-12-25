@@ -329,6 +329,10 @@ def _girl(name: str, looks: tuple[str, str] = ("open", "open"), yaw: float = 10)
     top = p.calm((p.rgb[:, 0] > 0.35) & (p.rgb[:, 1] < p.rgb[:, 0] * 0.4) & (p.v[:, 1] > 0.4), 1)
     light = p.rgb.max(axis=1) / np.median(p.rgb[top].max(axis=1))
     p.rgb[top] = (np.array(Mat("#c89428").rgb) * np.clip(light, 0.4, 1.4)[:, None])[top]
+    # Her hair is so fair that from across the page there seemed to be none. Its front edge is the colour of her brow, so that goes by height.
+    brow = p.eyes[:, 1].mean() + 0.052 * f.k
+    hair = np.maximum(f.head & ~f.flesh, f.head * smooth(p.v[:, 1], brow - 0.006, brow + 0.012))[:, None]
+    p.rgb = (p.rgb * (1 - hair) + p.rgb * vec((0.5, 0.31, 0.2)) * hair).astype(F)
     return f.mood(smile=0.7)
 
 
