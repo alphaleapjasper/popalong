@@ -93,6 +93,12 @@ DOWN = both(
     ("Rabo1", (-20, 8, 0)), ("Rabo2", (8, 14, 0)), ("Rabo3", (24, 20, 0)), ("Rabo4", (22, 24, 0)), ("Rabo5", (12, 26, 0)), ("Rabo6", (2, 26, 0)), ("Rabo7", (-6, 24, 0)), ("Rabo8", (-10, 20, 0)),
 )
 
+BEAR = dict(
+    tris=10000, keep="BearLow", against="hips|spine|neck|head|jaw", eye=(0.031, 0.953, 0.125, 0.0105, "head"), bones=(
+        ("hips", ((0, 0.34, -0.1), (0, 0.55, -0.1))), ("spine<hips", ((0, 0.55, -0.1), (0, 0.74, -0.07))), ("neck<spine", ((0, 0.77, -0.04), (0, 0.87, 0.02))), ("head<neck", ((0, 0.89, 0.03), (0, 0.92, 0.2))), ("jaw<head", ((0, 0.87, 0.08), (0, 0.82, 0.18))),
+        ("arm*<spine", ((0.14, 0.71, -0.05), (0.3, 0.62, -0.06), (0.42, 0.53, 0.03), (0.44, 0.48, 0.06))), ("leg*<hips", ((0.09, 0.34, -0.06), (0.11, 0.18, -0.02), (0.11, 0.04, -0.08), (0.11, 0.02, 0.02))),
+    ),
+)
 MEERKAT = dict(
     loose=0.2, keep=r"0\.001$", eyes="eyes", against="spine|neck|head|hips",
     bones=(
@@ -205,10 +211,14 @@ BEASTS: dict[str, Beast] = {
     "dumptruck": Beast(tris=24000, turn=90, detail=4096, relief=0.012),
     "police-car": Beast(tris=30000, turn=90, drop="Anthena|Engine_bay|inner|Inner|Doorcard|SUSPENSION|suspension|Sweepers", detail=4096, relief=0.012, split=0.03, hard=38),
     "balloon": Beast(tris=16000, detail=2048, relief=0.03),
-    "bear-sit": Beast(tris=10000, keep="BearLow", against="hips|spine|neck|head|jaw", eye=(0.031, 0.953, 0.125, 0.0105, "head"), bones=(
-        ("hips", ((0, 0.34, -0.1), (0, 0.55, -0.1))), ("spine<hips", ((0, 0.55, -0.1), (0, 0.74, -0.07))), ("neck<spine", ((0, 0.77, -0.04), (0, 0.87, 0.02))), ("head<neck", ((0, 0.89, 0.03), (0, 0.92, 0.2))), ("jaw<head", ((0, 0.87, 0.08), (0, 0.82, 0.18))),
-        ("arm*<spine", ((0.14, 0.71, -0.05), (0.3, 0.62, -0.06), (0.42, 0.53, 0.03), (0.44, 0.48, 0.06))), ("leg*<hips", ((0.09, 0.34, -0.06), (0.11, 0.18, -0.02), (0.11, 0.04, -0.08), (0.11, 0.02, 0.02))),
-    ), pose=both(("jaw", (-36, 0, 0)), ("spine", (8, 0, 0)), ("head", (4, 0, 0)), ("arm*", (0, 0, -34)), ("arm*2", (-46, 0, -10)), ("arm*3", (16, 0, 0)), ("leg*", (-84, 0, 14)), ("leg*2", (74, 0, 0)), ("leg*3", (-46, 0, 0)))),
+    "bear-sit": Beast(**BEAR, pose=both(("jaw", (-36, 0, 0)), ("spine", (8, 0, 0)), ("head", (4, 0, 0)), ("arm*", (0, 0, -34)), ("arm*2", (-46, 0, -10)), ("arm*3", (16, 0, 0)), ("leg*", (-84, 0, 14)), ("leg*2", (74, 0, 0)), ("leg*3", (-46, 0, 0)))),
+    # On a scooter: its paws are on the handlebars, and its feet on the board.
+    "bear-ride": Beast(**BEAR, pose=both(("hips", (25, 0, 0)), ("neck", (2, 0, 0)), ("head", (-24, 0, 0)), ("jaw", (-36, 0, 0)), ("arm*", (-18, 13, -41)), ("arm*2", (-13, 28, -29)), ("arm*3", (-27, 0, 8)), ("leg*", (-52, 0, -8)), ("leg*2", (7, 0, 0)), ("leg*3", (20, 0, 0)))),
+    # Its skin is taken on all fours, because that is how it gets about.
+    "bear-four": Beast(**BEAR, pose=both(
+        ("hips", (84, 0, 0)), ("neck", (-24, 0, 0)), ("head", (-50, 0, 0)), ("jaw", (-36, 0, 0)), ("arm*", (0, 0, -84)), ("arm*", (-36, 0, 0)), ("arm*2", (0, 0, 14)), ("arm*3", (-112, 0, 0)),
+        ("leg*", (-84, 0, 0)),
+    )),
     "trex": Beast(tris=15000, detail=2048, relief=0.03, tail="tail", against="hips|spine|neck|head|jaw", bones=(
         ("hips", ((0, 0.78, -0.3), (0, 0.78, 0.1))), ("spine<hips", ((0, 0.78, 0.1), (0, 0.74, 0.55))), ("neck<spine", ((0, 0.74, 0.65), (0, 0.8, 0.9))), ("head<neck", ((0, 0.82, 0.98), (0, 0.8, 1.42))), ("jaw<head", ((0, 0.7, 1.06), (0, 0.52, 1.34))),
         ("tail<hips", ((0, 0.76, -0.4), (0, 0.8, -0.75), (0, 0.86, -1.1), (0, 0.95, -1.46))), ("arm*<spine", ((0.15, 0.62, 0.7), (0.17, 0.53, 0.82))),

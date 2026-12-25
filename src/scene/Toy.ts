@@ -155,6 +155,8 @@ export class Toy {
   /** 0 is resting in its stance, 1 is up on its feet. */
   private risen: Spring;
   private turned = 0;
+  /** How far the stand of a scooter is folded away. */
+  private folded = 0;
   private stride = 0;
   private blinkIn = 1 + Math.random() * 4;
   private glanceIn = 1 + Math.random() * 3;
@@ -258,6 +260,7 @@ export class Toy {
     this.blend = pull(this.blend, this.goal, 13, 0.46, dt);
     this.sway = pull(this.sway, clamp(sideways * 0.16, -0.7, 0.7), 11, 0.3, dt);
     this.turned += doing.rolling * FULL_TURN * dt;
+    this.folded = ease(this.folded, Math.abs(doing.rolling) > 0.02 ? 1 : 0, 5, dt);
     this.stride += doing.steps ? doing.steps.often * HALF_ROUND * dt : doing.walking * dt * 11;
     this.lookAbout(dt, doing);
     const k = clamp(this.blend.at, -0.25, 1.25);
@@ -367,8 +370,8 @@ export class Toy {
   private animate(t: number, { liveliness: alive, walking, steps }: Doing, tapped: number): void {
     const { sin } = Math;
     const torso = this.named.get('torso')?.bone;
-    // A car rocks on its wheels. What flies or floats rocks as a whole.
-    const borne = this.has('craft') ? this.named.get('body')?.bone : torso;
+    // A car rocks on its wheels. What flies, floats or rides on two wheels leans over as a whole.
+    const borne = this.has('craft') || this.has('bike') ? this.named.get('body')?.bone : torso;
     if (borne && this.ride) {
       const { pitch, roll, heave } = this.ride;
       borne.position.y -= heave;
@@ -410,6 +413,7 @@ export class Toy {
     this.habits(t, alive, tapped);
     // Nobody can fly with folded wings.
     if (this.airborne && this.traits.opens) for (const side of ['L', 'R']) this.named.get(`wing${side}`)?.bone.scale.setScalar(1);
+    if (this.has('bike')) this.named.get('stand')?.bone.rotateX(this.folded * 1.45);
     for (const { bone, name } of this.joints) {
       if (!name.startsWith('wheel')) continue;
       if (this.ride && name.startsWith('wheel0')) bone.rotateY(this.ride.steer);

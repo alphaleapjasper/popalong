@@ -35,7 +35,7 @@ export const busBook: BookDef = {
       puppets: [
         { id: 'train', art: 'train', name: 'Train', x: -0.16, z: 0, h: 0.98, lift: 1.44, glued: true, move: 'drive', sound: 'train', word: 'Choo, choo!' },
         { id: 'boat', art: 'sailboat', name: 'Sailing boat', x: 0.42, z: 0.2, h: 1.2, glued: true, move: 'swim', sound: 'sailboat', word: 'Ahoy!' },
-        { id: 'bear', art: 'bear-scooter', name: 'Bear on a scooter', x: -0.4, z: 0.62, h: 1.0, move: 'drive', sound: 'scooter', word: 'Ring, ring!' },
+        { id: 'bear', art: 'bear-scooter', name: 'Bear on a scooter', x: -0.4, z: 0.62, h: 1.4, move: 'drive', sound: 'scooter', word: 'Ring, ring!' },
       ],
     },
     {

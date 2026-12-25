@@ -119,7 +119,7 @@ export class Actor {
     this.yaw = factsOf(def.art).yaw * (def.flip ? -1 : 1) * RADIANS;
     this.facing = this.yaw;
     this.resting = def.startsTapped ? 'b' : 'a';
-    this.chassis = toy.has('drives') ? new Chassis((toy.trait('axles') || 0.6) * this.fit.scale) : null;
+    this.chassis = toy.has('drives') ? new Chassis((toy.trait('axles') || 0.6) * this.fit.scale, toy.has('bike')) : null;
     const craft = toy.kind('craft');
     this.craft = craft ? new Craft(craft as CraftKind) : null;
     toy.strike(this.resting, true);

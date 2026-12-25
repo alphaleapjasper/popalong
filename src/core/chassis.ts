@@ -7,6 +7,8 @@ const ROLL = { each: 0.009, most: 0.036 };
 const STIFF = 9.5;
 const DAMPED = 0.36;
 const MOST_STEER = 0.55;
+/** On two wheels it is the other way round: they fall over unless they lean into a bend, as far as gravity asks for. */
+const BIKE = { gravity: 6.5, most: 0.42, stiff: 6.5, damped: 0.75, steer: 0.2 };
 
 export interface Motion {
   /** Where it is, and which way it points, in radians. 0 is towards +z. */
@@ -30,7 +32,7 @@ export class Chassis {
   covered = 0;
 
   /** `long` is the distance between its axles. */
-  constructor(private readonly long: number) {}
+  constructor(private readonly long: number, private readonly onTwoWheels = false) {}
 
   /** Nose down is above 0. */
   get pitch(): number {
@@ -60,10 +62,13 @@ export class Chassis {
     const [ax, az] = [(this.speed[0] - before[0]) / dt, (this.speed[1] - before[1]) / dt];
     const limit = ({ each, most }: typeof PITCH, pull_: number): number => clamp(pull_ * each, -most, most);
     this.tips = pull(this.tips, limit(PITCH, -(ax * sin + az * cos)), STIFF, DAMPED, dt);
-    this.leans = pull(this.leans, limit(ROLL, ax * cos - az * sin), STIFF * 0.8, DAMPED, dt);
+    const sideways = ax * cos - az * sin;
+    if (this.onTwoWheels) this.leans = pull(this.leans, clamp(-Math.atan(sideways / BIKE.gravity), -BIKE.most, BIKE.most), BIKE.stiff, BIKE.damped, dt);
+    else this.leans = pull(this.leans, limit(ROLL, sideways), STIFF * 0.8, DAMPED, dt);
     this.sinks = pull(this.sinks, push * 0.11, STIFF * 1.25, DAMPED, dt);
     const turned = Math.atan2(Math.sin(heading - was.heading), Math.cos(heading - was.heading));
     // The wheels point along the curve it is on. Standing still, they stay where they are.
-    if (Math.abs(this.covered) > 1e-4) this.steer = ease(this.steer, clamp(Math.atan((turned * this.long) / this.covered), -MOST_STEER, MOST_STEER), 9, dt);
+    const most = this.onTwoWheels ? BIKE.steer : MOST_STEER;
+    if (Math.abs(this.covered) > 1e-4) this.steer = ease(this.steer, clamp(Math.atan((turned * this.long) / this.covered), -most, most), 9, dt);
   }
 }
