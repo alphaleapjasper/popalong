@@ -2,6 +2,7 @@ import { AmbientLight, BufferGeometry, ClampToEdgeWrapping, Color, DirectionalLi
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { fileSize } from '../data/files';
 import type { PickTarget } from '../core/pick';
 import { after, all, wait, type Script } from '../core/script';
 import { ease, pull, smoothstep, still, type Spring } from '../core/spring';
@@ -117,7 +118,29 @@ export class Launch implements Shot {
       picture(at('plate.webp')), picture(at('fire.webp')), picture(at('high.webp')), picture(at('sky.webp')), new HDRLoader().loadAsync(at('around.hdr')),
       picture(at('smoke-a.webp')), picture(at('smoke-b.webp')), loader.loadAsync(at('pip.glb')), loader.loadAsync(at('bot.glb')), loader.loadAsync(at('rocket.glb')),
     ]);
-    return new Launch(renderer, { plate, fire, high, sky, around, smokeA, smokeB, pip, bot, rocket }, sounds);
+    const launch = new Launch(renderer, { plate, fire, high, sky, around, smokeA, smokeB, pip, bot, rocket }, sounds);
+    await launch.warmUp([plate, fire, high, sky, smokeA, smokeB]);
+    return launch;
+  }
+
+  /** Hands everything to the graphics chip a little at a time, while the book is still opening. */
+  private async warmUp(pictures: readonly Texture[]): Promise<void> {
+    const { renderer } = this;
+    const breathe = (): Promise<void> => new Promise((go) => setTimeout(go, 12));
+    for (const picture of pictures) { renderer.initTexture(picture); await breathe(); }
+    for (const scene of [this.near, this.far]) {
+      const all = new Set<Texture>();
+      scene.traverse((o) => { if (o instanceof Mesh) for (const value of Object.values(o.material as object)) if (value instanceof Texture) all.add(value); });
+      for (const texture of all) { if (texture.image) renderer.initTexture(texture); await breathe(); }
+    }
+    // It learns how to draw things for the film as it is, not for the screen.
+    const tone = renderer.toneMapping;
+    renderer.toneMapping = NoToneMapping;
+    renderer.setRenderTarget(this.dark.film);
+    const ready = [renderer.compileAsync(this.near, this.camera), renderer.compileAsync(this.far, this.farther)];
+    renderer.setRenderTarget(null);
+    renderer.toneMapping = tone;
+    await Promise.all(ready);
   }
 
   private constructor(private readonly renderer: WebGLRenderer, files: Files, private readonly sounds: Sounds) {
@@ -171,7 +194,7 @@ export class Launch implements Shot {
     this.near.environment = this.light.texture;
     this.sun.color.setRGB(1, 0.5, 0.2);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.setScalar(fileSize() === 'small' ? 1024 : 2048);
     this.sun.shadow.radius = 3;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.012;
@@ -327,11 +350,11 @@ export class Launch implements Shot {
     pip.show({ smile: 0.4, brows: 0.8, wide: 0.4 });
     this.aim = { yaw: bearing - 3.2, pitch: 7.6, fov: rest.fov * 0.72, eager: 1.25 };
     const turn = all(pip.turnTo(PI - 0.32, 5, 0.36), bot.face(PI + 0.2, 1.2));
-    yield* all(turn, after(0.55, () => { rocket.light(); this.sounds('liftoff', { volume: 1 }); }));
+    yield* all(turn, after(0.45, () => { rocket.light(); this.sounds('liftoff', { volume: 1 }); }));
     // Until the boosters light, there is only thunder. Then it goes, all at once.
     while (!rocket.isAway) yield;
-    this.flash = 0.16;
-    for (let t = 0; rocket.height < 700 && t < 12; ) {
+    this.flash = this.calm ? 0 : 0.16;
+    for (let t = 0; rocket.height < 590 && t < 11.2; ) {
       const dt: number = yield;
       t += dt;
       const { x, y, z } = rocket.heart;
@@ -349,7 +372,7 @@ export class Launch implements Shot {
     // By now it is far away. The next one waits in the smoke, and comes out as that drifts off.
     rocket.reset();
     pip.show({ smile: 1, brows: 0.6, wide: 0.1 });
-    yield* all(pip.turnTo(0.2, 5, 0.36), after(0.3, () => pip.watch(EYE)), after(0.2, () => bot.watch(EYE)), bot.face(-0.34, 1.2), after(1.0, bot.cheer(1.9)), after(1.45, pip.act('cheer', 1)));
+    yield* all(pip.turnTo(0.2, 5, 0.36), after(0.3, () => pip.watch(EYE)), after(0.2, () => bot.watch(EYE)), bot.face(-0.34, 1.2), after(0.5, bot.cheer(1.9)), after(0.85, pip.act('cheer', 1.12)));
     this.aim = null;
     this.settle();
   }
@@ -396,14 +419,17 @@ export class Launch implements Shot {
   }
 
   private aimCamera(dt: number, time: number): void {
-    const goal = this.aim ?? { ...this.rest, eager: 1.3 };
+    // Readers who asked for less movement watch from where they are, except that they would miss the rocket.
+    const aim = this.calm && !this.rocket.isAway ? null : this.aim;
+    const goal = aim ?? { ...this.rest, eager: 1.3 };
     const { view } = this;
     view.yaw = pull(view.yaw, goal.yaw, goal.eager * 1.7, 0.95, dt);
     view.pitch = pull(view.pitch, goal.pitch, goal.eager * 1.7, 0.95, dt);
     view.fov = pull(view.fov, goal.fov, goal.eager * 1.5, 1, dt);
     // Held by hand, and shaken by thunder.
-    const sway = [sin(time * 0.61) * 0.10 + sin(time * 1.37 + 1) * 0.045, sin(time * 0.47 + 2) * 0.08 + sin(time * 1.13) * 0.04] as const;
-    const s = this.shake * (view.fov.at / 38);
+    const alive = this.calm ? 0 : 1;
+    const sway = [(sin(time * 0.61) * 0.10 + sin(time * 1.37 + 1) * 0.045) * alive, (sin(time * 0.47 + 2) * 0.08 + sin(time * 1.13) * 0.04) * alive] as const;
+    const s = this.shake * (view.fov.at / 38) * alive;
     const rattle = [(sin(time * 61) + sin(time * 47.3 + 2) + sin(time * 83.1)) * 0.075 * s, (sin(time * 57.7 + 1) + sin(time * 71.9) + sin(time * 91.3)) * 0.095 * s] as const;
     for (const camera of [this.camera, this.farther]) {
       camera.position.copy(EYE);

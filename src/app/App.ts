@@ -166,6 +166,9 @@ export class App {
     canvas.addEventListener('webglcontextrestored', () => {
       this.stage.dressSet();
       this.art.reprint();
+      // Films cannot be mended, only started again.
+      this.projector.keepOnly([]);
+      if (this.open && this.scene === 'reading') this.fetchPage(this.open, this.open.book.current);
       this.stir();
     });
     this.stage.calm = this.calm.matches;
