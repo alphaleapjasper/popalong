@@ -34,6 +34,8 @@ export interface Habit {
   readonly leaps?: { readonly far: number; readonly high: number };
   /** How low it keeps itself, as a share of its hips. */
   readonly low?: number;
+  /** How much it rocks to and fro with every step, like a leaf in the wind: from 0 to 1. */
+  readonly rocks?: number;
 }
 
 const HABITS = {
@@ -61,6 +63,8 @@ const HABITS = {
   flamingo: { hip: 0.75, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.22, fold: 1.0, blades: 0, sway: 0.03, waddle: 0.02, bob: 0.1 },
   penguin: { hip: 0.12, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.2, fold: 0.4, blades: 0, sway: 0.16, waddle: 0.17 },
   rex: { hip: 2.9, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0.02, lift: 0.16, fold: 0.8, blades: 0, sway: 0.05, waddle: 0.05, bob: 0.03 },
+  duckbill: { hip: 1.7, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.18, fold: 0.9, blades: 0, sway: 0.07, waddle: 0.04, bob: 0.05 },
+  chameleon: { hip: 0.13, lag: 0.46, hurry: 'amble', flatOut: 'amble', flex: 0, nod: 0, lift: 0.26, fold: 0.5, blades: 0, sway: 0.12, rocks: 0.28 },
   crab: { hip: 0.05, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.3, fold: 0, blades: 0, sway: 0, waddle: 0 },
   songbird: { hip: 0.05, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.1, fold: 0.6, blades: 0, sway: 0, leaps: { far: 2.4, high: 0.7 } },
   frog: { hip: 0.05, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.1, fold: 0.5, blades: 0, sway: 0, leaps: { far: 2.8, high: 0.8 }, low: 0.26 },
@@ -125,7 +129,7 @@ export function wayOf(habit: Habit, speed: number, asked: Pace | null = null): W
   }
   if (kind === 'walk') {
     const down = mix(0.68, 0.58, quick);
-    return { time: within(2.5, 4.4), hind: down, fore: down, beats: [0, habit.lag, 0.5, 0.5 + habit.lag], vault: 0.018, rock: 0, flex: 0, leap: 0, surge: 0, brisk };
+    return { time: within(2.5, 4.4), hind: down, fore: down, beats: [0, habit.lag, 0.5, 0.5 + habit.lag], vault: 0.018, rock: 0, flex: 0, leap: 0, surge: habit.rocks ?? 0, brisk };
   }
   if (kind === 'amble') {
     const down = mix(0.62, 0.52, quick);

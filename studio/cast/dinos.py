@@ -36,6 +36,7 @@ def _theropod(name: str, skin: Mat, dark: Mat, pale: Mat, *, small: bool = False
     m = Model(name, yaw=40)
     body = m.bone("body", (0, 0.45, -0.05))
     torso = m.bone("torso", (0, 0.45, -0.05), body)
+    m.bone("hips", (0, 0.45, -0.05), body)
     m.bone("head", (0, 0.64, 0.13), body)
     c = m.clay(k=0.07, detail=176, tris=12000, joint=0.028)
     c.exact = False
@@ -61,7 +62,12 @@ def _theropod(name: str, skin: Mat, dark: Mat, pale: Mat, *, small: bool = False
         m.solid("head", Mat("#14100c", rough=0.4, fuzz=0), sphere((0.0045 * h, 0.0065 * h, 0.0014 * h), 8).moved(p, facing(n)))
     tail(b, [(0, 0.48, -0.16), (0, 0.46, -0.34), (0, 0.41, -0.52), (0, 0.42, -0.72)], [0.115, 0.07, 0.036, 0.007], skin, apart=False, steps=18, k=0.07)
     for s, t in LR:
-        g = leg(b, f"leg{t}", [(s * 0.075, 0.47, -0.06), (s * 0.118, 0.3, 0.055), (s * 0.112, 0.15, -0.075), (s * 0.112, 0.05, 0.0)], (0.105, 0.066, 0.036, 0.031), skin, foot="none", k=0.05)
+        g, above = "", "hips"
+        joints, thick = [(s * 0.075, 0.47, -0.06), (s * 0.118, 0.3, 0.055), (s * 0.112, 0.15, -0.075), (s * 0.112, 0.05, 0.0)], (0.105, 0.066, 0.036, 0.031)
+        for i, part in enumerate(("leg", "knee", "hock", "toe")):
+            g = above = m.bone(f"{part}{t}", joints[i], above)
+            if i < 3:
+                c.limb(g, joints[i], joints[i + 1], thick[i], thick[i + 1], skin, k=0.05 if i == 0 else 0.02)
         for i in (-1, 0, 1):
             tip = (s * 0.112 + i * 0.055, 0.02, 0.115 - 0.022 * abs(i))
             c.limb(g, (s * 0.112, 0.042, 0.004), (s * 0.112 + i * 0.03, 0.03, 0.06), 0.03, 0.022, skin, k=0.018)
@@ -83,7 +89,7 @@ def _theropod(name: str, skin: Mat, dark: Mat, pale: Mat, *, small: bool = False
     c.patch(lambda p: lift(p) + 0.065 + 0.03 * noise(p, 10, 3) + 0.1 * np.clip(np.abs(p[:, 0]) - 0.05, 0, 1), pale, on=(torso, "tail1"))
     c.patch(lambda p: d_limb(p, (0, 0.55, 0.23), tuple(b.on_head(0, -0.09 * h, 0.03)), 0.06, 0.035) + 0.02 * noise(p, 11, 4), pale, on=("head", torso))
     c.patch(lambda p: np.maximum(0.012 + 0.05 * noise(p, 13, 5), 0.02 * h - ((p - b.skull) @ b.tilt)[:, 1]), dark, on="head")
-    c.patch(lambda p: 0.02 + 0.05 * noise(p, 12, 8) + 0.3 * np.clip(0.3 - p[:, 1], 0, 0.1) * 0, dark, on=("legL", "legR"))
+    c.patch(lambda p: 0.02 + 0.05 * noise(p, 12, 8) + 0.3 * np.clip(0.3 - p[:, 1], 0, 0.1) * 0, dark, on=tuple(f"{part}{t}" for part in ("leg", "knee", "hock", "toe") for t in "LR"))
     z, side = 0.034 * h, 58
     x = 0.062 * h * math.cos(math.radians(side)) - z * math.sin(math.radians(side))
     eyes(b, x, 0.024 * h, 0.0185 * h if not small else 0.031, side=side, iris="#c8881c", white="#3c2c14", pupil=26 if not small else 36, ring=66, lid=skin, rim=dark, out=0.4, deep=0.5, look=look, up=6)
@@ -351,6 +357,7 @@ def parasaurolophus() -> Model:
     skin, dark, pale = (Mat(q, rough=0.6, fuzz=0, stuff="leather") for q in ("#7c6c4c", "#3c3424", "#b8a884"))
     b = _theropod("parasaurolophus", skin, dark, pale, open_=0, biped=0.5, snout=0.92)
     m, c = b.m, b.c
+    m.traits |= {"real": 1, "habit": "duckbill"}
     m.solids = [(bone, mat, s) for bone, mat, s in m.solids if mat is not IVORY]  # A plant eater has no fangs.
     c.exact = False
     for k, (hexed, size, much) in enumerate((("#4c4c30", 9, 0.6), ("#a08858", 22, 0.5), ("#34301f", 40, 0.45))):
@@ -376,8 +383,8 @@ def parasaurolophus() -> Model:
         puff.ball(toot, tuple(end + vec((0.03 * math.sin(i * 2.3), 0.05 + 0.2 * t, -0.03 - 0.09 * t + 0.02 * math.cos(i * 1.7)))), 0.022 + 0.04 * t, Mat("#e8e8e4", rough=1, fuzz=1, stuff="vapour"))
     m.only("b", toot)
     # Its back is level, and its tail balances it. Only toys stand up straight.
-    m.pose("a", body=(24, 0, 0), legL=(-24, 0, 0), legR=(-24, 0, 0), head=(-20, 0, 0), tail1=(10, 0, 0))
-    m.pose("b", body=(12, 0, 0), legL=(-12, 0, 0), legR=(-12, 0, 0), head=(-30, 0, 0), armL=(-24, 0, 14), armR=(-24, 0, -14), tail1=(4, 20, 0))
+    m.pose("a", body=(24, 0, 0), hips=(-24, 0, 0), head=(-20, 0, 0), tail1=(10, 0, 0))
+    m.pose("b", body=(12, 0, 0), hips=(-12, 0, 0), head=(-30, 0, 0), armL=(-24, 0, 14), armR=(-24, 0, -14), tail1=(4, 20, 0))
     return m
 
 

@@ -389,7 +389,7 @@ export class Toy {
     }
     const wag = this.has('swims') ? 0.34 : 0.13 + 0.42 * tapped;
     const beat = this.has('swims') ? 3.2 : 2.4 + 7 * tapped;
-    if (this.carriage) this.carriage.apply(t, alive, tapped);
+    if (this.carriage) this.carriage.apply(t, alive, tapped, this.lifted());
     else if (this.swimmer) this.swimmer.apply(t, alive);
     else {
       this.twist('tail1', Y, sin(t * beat) * wag * alive + this.sway.at);
@@ -410,6 +410,12 @@ export class Toy {
     if (this.has('swims') && !this.swimmer)
       for (const [side, sign] of [['L', 1], ['R', -1]] as const) this.twist(`arm${side}`, Z, sign * sin(t * 2.8) * 0.28 * alive);
 
+  }
+
+  /** How far a scene has lifted both its front paws, from 0 to 1. Nobody can do that without standing up. */
+  private lifted(): number {
+    const [left, right] = ['armL', 'armR'].map((name) => this.limbs.get(name)?.turn.length() ?? 0);
+    return smoothstep(0.35, 1, Math.min(left ?? 0, right ?? 0));
   }
 
   /** Turns a part about the line through both hips, whatever way it is pointing. */
@@ -466,17 +472,32 @@ export class Toy {
     const { sin } = Math;
     const flutters = this.trait('flutters');
     if (flutters && alive) {
-      const flap = sin(t * flutters * 2.2) * (flutters > 20 ? 0.45 : 0.75);
+      const beat = t * flutters * 2.2;
+      // Down with force, and up again at leisure.
+      const flap = sin(beat + 0.4 * sin(beat)) * (flutters > 20 ? 0.45 : 0.75);
+      const isFeathered = this.has('opens');
       for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
         // Butterflies fold their wings together. Everybody else beats them up and down.
         if (this.trait('flutters') === 9) this.twist(`wing${side}`, Y, -sign * (0.35 + flap * 0.9));
-        else this.twist(`wing${side}`, Z, sign * flap * (this.airborne ? 1 : tapped));
+        else {
+          const much = this.airborne ? 1 : tapped;
+          this.twist(`wing${side}`, Z, sign * (flap * (isFeathered ? 1.15 : 1) + (isFeathered ? 0.12 : 0)) * much);
+          // The front edge leads on the way down, and the wing is drawn in on the way up.
+          if (isFeathered) this.twist(`wing${side}`, X, Math.cos(beat) * 0.3 * much);
+          if (isFeathered) this.twist(`wing${side}`, Y, sign * Math.max(0, Math.cos(beat)) * 0.35 * much);
+        }
       }
+      // Every beat throws the body up a little.
+      const flown = this.named.get('body')?.bone;
+      if (flown && this.airborne && flutters < 20) flown.position.y -= flap * (this.trait('flutters') === 9 ? 0.05 : 0.025) * alive;
     }
     for (const { bone, name } of this.joints) {
       const how = name.startsWith('spin') ? this.traits[name] : undefined;
       if (how) bone.rotateOnAxis(axisOf(how), (t * spinSpeed(name) * (1 + tapped * 1.2)) % FULL_TURN);
     }
+    // Balloons on their strings nod in the wind, each in its own time, and are slow to follow.
+    if (this.has('floats'))
+      for (let i = 0; this.named.has(`arm${i}`); i += 1) this.turn(`arm${i}`, extra.setFromEuler(euler.set(sin(t * 0.8 + i * 1.9) * 0.07 * alive, 0, sin(t * 0.66 + i * 2.7) * 0.09 * alive - this.sway.at * (0.5 + 0.12 * i))));
     const body = this.named.get('body')?.bone;
     if (body && this.has('shivers')) body.rotateZ(sin(t * 47) * 0.02 * (0.35 + tapped) * alive);
     if (body && this.has('rumbles')) body.position.x += sin(t * 60) * 0.008 * tapped;

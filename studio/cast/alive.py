@@ -406,6 +406,15 @@ def hen() -> Model:
 def penguin_sad() -> Model:
     """A black-footed penguin, scanned from a real one."""
     m, p = _bird("penguin-sad", "penguin", -14, plume("#1c1a20", 0.007))
+    # Only the flippers go with the flippers, and not half its belly.
+    for side, a, b in (("L", (0.15, 0.56, 0.07), (0.245, 0.29, 0.24)), ("R", (-0.14, 0.53, -0.01), (-0.24, 0.2, 0.01))):
+        a_, b_ = vec(a), vec(b)
+        t = np.clip((p.v - a_) @ (b_ - a_) / ((b_ - a_) @ (b_ - a_)), 0, 1)
+        far = np.linalg.norm(p.v - a_ - t[:, None] * (b_ - a_), axis=1)
+        i, trunk = p.names.index(f"wing{side}"), p.names.index("hips")
+        lost = p.weight[:, i] * smooth(far, 0.045, 0.072)
+        p.weight[:, i] -= lost
+        p.weight[:, trunk] += lost
     p.grade((0.98, 0.96, 0.92), 1.12)
     beak_ = (p.v[:, 0] < -0.115) & (p.v[:, 1] > 0.8)
     p.bare(beak_, Mat("#ffffff", rough=0.34, fuzz=0)).bare(p.v[:, 1] < 0.045, Mat("#ffffff", rough=0.5, fuzz=0, stuff="scales"))

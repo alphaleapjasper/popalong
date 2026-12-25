@@ -55,6 +55,9 @@ const spare = new Vector3();
 const goal = new Vector3();
 const [turn, held, whole] = [new Quaternion(), new Quaternion(), new Quaternion()];
 
+/** How steep it stands on its hind legs, in radians. */
+const REARED = 0.8;
+
 /** The parts of a leg, from the top. A leg can do without the third. */
 const PARTS = {
   front: [['arm', 'legF'], ['elbow', 'kneeF'], ['wrist'], ['paw']],
@@ -77,10 +80,14 @@ export class Carriage {
   private readonly tail: { yaw: Spring; pitch: Spring }[];
   private ears: Spring = still(0);
   private lastRise = 0;
+  /** Up on its hind legs, from 0 to 1. */
+  private rears: Spring = still(0);
   /** How high it is in its leap, in hip heights. */
   private leapt = 0;
   /** How far to the side its feet are, in hip heights. */
   private readonly aside: number;
+  /** How far its hips are behind the middle of its body, on the model. */
+  private readonly behind: number;
   /** How each part it hangs its legs from is turned and where it is, on the model. */
   private readonly frames = new Map<string, Matrix4>();
   private readonly inward = new Matrix4();
@@ -118,6 +125,7 @@ export class Carriage {
     }
     const hind = limbs.find(({ isFront }) => !isFront) ?? limbs[0];
     this.hips = hind ? this.placeOf(hind.bones[0]).y : 0.5;
+    this.behind = hind ? max(0, -this.placeOf(hind.bones[0]).z) : 0;
     const ends = limbs.map(({ toe }) => this.placeOf(toe));
     this.length = max(0.1, max(...ends.map(({ z }) => z)) - min(...ends.map(({ z }) => z)));
     // Some were scanned in the middle of a step. Standing still, the feet of a pair are side by side.
@@ -198,8 +206,10 @@ export class Carriage {
   }
 
   /** Bends the back and the legs. The pose has been set, and the scene has yet to have its way. `tapped` is how pleased it is, from 0 to 1. */
-  apply(t: number, alive: number, tapped: number): void {
+  apply(t: number, alive: number, tapped: number, lifted = 0): void {
     const { up, walker, hips, habit, named } = this;
+    this.rears = pull(this.rears, lifted * up, 9, 0.7, this.dt);
+    const rearing = clamp(this.rears.at, 0, 1.1) * (isTwoLegged(habit) || habit.leaps ? 0 : 1);
     const { going, turning, weight, hang } = walker;
     const back = walker.back();
     const body = named.get('body')?.bone;
@@ -226,8 +236,12 @@ export class Carriage {
     const [behind, before] = [ahead(false) * going, ahead(true) * going];
     const lean = clamp(turning * min(1, hypot(walker.drift.on, walker.drift.left)) * 0.05, -0.16, 0.16);
     const over = onLeft * (habit.waddle ?? 0);
+    // Its hips stay where they are and the rest of it goes up.
+    const steep = rearing * REARED;
+    body.position.y += sin(steep) * this.behind - rearing * 0.08 * hips;
+    body.position.z -= (1 - Math.cos(steep)) * this.behind - rearing * 0.05 * hips;
     // It goes up nose first, and comes down nose first.
-    this.bend('body', (pitch + this.leapt * 0.34 * Math.cos(PI * 2 * walker.round)) * up, 0, (-lean - over - weight * 0.05 * going - shift * 0.3) * up);
+    this.bend('body', -steep + (pitch + this.leapt * 0.34 * Math.cos(PI * 2 * walker.round)) * up, 0, (-lean - over - weight * 0.05 * going - shift * 0.3) * up);
     const round = clamp(turning * 0.09, -0.3, 0.3);
     if (isTwoLegged(habit) || habit.leaps) {
       this.strut(pitch, over, behind);
@@ -238,7 +252,7 @@ export class Carriage {
     this.bend('hips', (-back.bend * 0.62 - hang * clamp(this.lastRise * 0.05, -0.2, 0.2)) * up, (-behind * habit.sway - round) * up, behind * 0.03 * up);
     this.bend('torso', back.bend * 0.5 * up, (before * habit.sway * -0.7 + round) * up, 0);
     // Its head stays level and looks where it is going, whatever the back is up to.
-    const level = -(pitch + back.bend * 0.5) * up;
+    const level = -(pitch + back.bend * 0.5) * up + steep * 0.9;
     const nod = habit.nod * going * Math.cos(walker.round * PI * 4 - 0.6) * up;
     this.bend('neck', level * 0.45 + nod, round * 0.6 * up, 0);
     this.bend(named.has('nape') ? 'nape' : 'head', level * 0.45 - nod * 0.5, round * 0.5 * up, 0);
@@ -300,14 +314,16 @@ export class Carriage {
     const { up, hips, habit } = this;
     const { hang, going, way } = this.walker;
     const fold = habit.fold * (0.5 + 0.5 * way.brisk);
-    const much = this.isPlaced ? smoothstep(0, 0.55, up) : 0;
+    const all = this.isPlaced ? smoothstep(0, 0.55, up) : 0;
+    const free = 1 - smoothstep(0.1, 0.7, this.rears.at);
     this.frames.clear();
     let short = 0;
-    if (much <= 0) {
+    if (all <= 0) {
       this.short = 0;
       return;
     }
     for (const { foot, from, bones, toe, leg, across, sole, isFront } of this.limbs) {
+      const much = isFront ? all * free : all;
       const frame = this.frameOf(from);
       const [first, second, third] = bones;
       held.setFromRotationMatrix(frame);
@@ -332,7 +348,7 @@ export class Carriage {
         : hindLeg(leg, side, folded * 0.36);
       const far = hypot(side.up, side.on);
       const reach = leg.reduce((sum, part) => sum + hypot(part.up, part.on), 0) * (isFront ? 0.965 : 0.975);
-      if (foot.air < 0 && far > reach && abs(side.on) < reach) short = max(short, (down - sqrt(max(0, reach * reach - side.on * side.on))) / hips);
+      if (foot.air < 0 && much > 0.5 && far > reach && abs(side.on) < reach) short = max(short, (down - sqrt(max(0, reach * reach - side.on * side.on))) / hips);
       // Outwards first, then backwards: every joint below only opens and closes.
       turn.setFromAxisAngle(Z, out).multiply(whole.setFromAxisAngle(X, bend[0]));
       first.bone.quaternion.slerp(turn, much);
@@ -350,7 +366,13 @@ export class Carriage {
 
   /** In the air its legs gather and reach by how it is flying: hind legs trail on the way up, and fore legs reach for the ground on the way down. */
   private tuck(isFront: boolean, hang: number): void {
-    const { hips, lastRise, isOnFeet } = this;
+    const { hips, lastRise, isOnFeet, habit } = this;
+    if (isTwoLegged(habit) || habit.leaps) {
+      // A bird in the air folds its legs away under its tail.
+      goal.y += hips * hang * 0.5;
+      goal.z -= hips * hang * 0.55;
+      return;
+    }
     if (!isOnFeet) return;
     const up = clamp(lastRise * 0.35 + 0.5);
     goal.y += hips * hang * (isFront ? 0.08 + 0.24 * up : 0.24 - 0.16 * up);

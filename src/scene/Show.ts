@@ -115,8 +115,8 @@ export class Player {
 
   /** People and animals made from real ones move like them: no hopping along, no rocking from side to side, no somersaults. */
   private get calm(): { readonly lift: number; readonly rock: number; readonly leap: number } {
-    if (!this.actor.isReal) return TOY;
     if (this.toy.legs) return this.toy.has('folk') ? WALKER : LEGS;
+    if (!this.actor.isReal) return TOY;
     return this.toy.has('folk') ? PERSON : BEAST;
   }
 
@@ -290,15 +290,25 @@ export class Player {
   /** Waves hello with an arm or a wing. */
   *wave(seconds = 1.1, arm = this.toy.hasPart('armL') ? 'armL' : 'wingL'): Script {
     if (yield* this.gesture('wave', seconds + 1.2)) return;
+    if (this.toy.carriage && arm.startsWith('arm')) return yield* this.paw(seconds);
     const way = arm.endsWith('R') ? -1 : 1;
     yield* this.bend(arm, [0, 0, 118 * way], 0.32);
     yield* this.swing(arm, [0, 0, 20], 2.5, seconds);
     yield* this.bend(arm, [0, 0, 0], 0.25);
   }
 
+  /** An animal says hello by lifting a paw and pawing the air. */
+  private *paw(seconds: number): Script {
+    const raise = this.toy.carriage?.up ?? 1 ? -34 : -52;
+    yield* all(this.bend('armR', [raise, 0, 0], 0.3), this.bend('elbowR', [-24, 0, 0], 0.3), this.bend('head', [-6, 0, 6], 0.3));
+    yield* all(this.swing('armR', [13, 0, 0], 2, seconds), this.swing('wristR', [22, 0, 0], 2, seconds));
+    yield* all(this.bend('armR', [0, 0, 0], 0.3), this.bend('elbowR', [0, 0, 0], 0.3), this.bend('head', [0, 0, 0], 0.3));
+  }
+
   /** Both arms up in the air, bouncing. */
   *cheer(count = 3, high = 0.28): Script {
     if (yield* this.gesture('cheer', 0.9 + count * 0.5)) return;
+    if (this.toy.carriage) return yield* all(this.bounce(min(2, count), high), this.swing('head', [-10, 0, 0], count, 0.9));
     const up = all(this.bend('armL', [0, 0, 125], 0.2), this.bend('armR', [0, 0, -125], 0.2));
     yield* all(up, this.bounce(count, high));
     yield* all(this.bend('armL', [0, 0, 0], 0.25), this.bend('armR', [0, 0, 0], 0.25));
@@ -349,17 +359,23 @@ export class Player {
     const { part, actor } = this;
     const from = this.feet;
     const far = hypot(to.x - from.x, to.z - from.z);
-    const round = turns ?? max(1, Math.round(far / (this.tall * 2.6)));
+    // What is round goes over as much ground as there is all the way round it, and not an inch more.
+    // A ball stays however it ends up. Anybody else has to finish the right way up.
+    const isBall = actor.def.art === 'ball';
+    const exact = far / (this.tall * PI);
+    const round = isBall ? exact : turns ?? max(1, Math.round(exact));
     const way = Math.sign(to.x - from.x) || 1;
     part.pivot = 0.5;
     part.walks = false;
     const clear = [from.y - actor.groundAt(from.x, from.z), to.y - actor.groundAt(to.x, to.z)] as const;
     yield* over(max(0.5, far / (speed * PACE)), (t) => {
       const at = new Vector3().lerpVectors(from, to, t);
-      at.y = actor.groundAt(at.x, at.z) + clear[0] + (clear[1] - clear[0]) * t + abs(sin(t * round * PI * 2)) * high * this.tall;
+      at.y = actor.groundAt(at.x, at.z) + clear[0] + (clear[1] - clear[0]) * t + abs(sin(t * round * PI * 2)) * high * this.tall * (isBall ? (1 - t) ** 1.5 : 1);
       this.put(at);
       part.roll = -way * round * PI * 2 * t;
-    });
+      // It hops lower and lower, and rolls until the ground has slowed it down.
+    }, isBall ? (t) => 1 - (1 - t) ** 1.8 : curves.smooth);
+    if (isBall) actor.lie(-way * round * PI * 2);
     part.roll = part.pivot = 0;
     part.walks = true;
   }

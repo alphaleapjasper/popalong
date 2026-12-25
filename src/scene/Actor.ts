@@ -159,6 +159,16 @@ export class Actor {
     this.dyeGoal.set(colour);
   }
 
+  private lies = 0;
+
+  /** For a ball: it has rolled this much further, and stays like that. */
+  lie(turned: number): void {
+    this.lies = (this.lies + turned) % (Math.PI * 2);
+    const middle = this.fit.height / 2;
+    this.toy.root.rotation.z = this.lies;
+    this.toy.root.position.set(Math.sin(this.lies) * middle, middle - Math.cos(this.lies) * middle, 0);
+  }
+
   tap(): void {
     this.action = { elapsed: 0 };
     this.toy.strike('b');
