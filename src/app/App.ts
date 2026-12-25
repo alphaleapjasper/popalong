@@ -9,7 +9,8 @@ import { PrintQueue } from '../core/print-queue';
 import { BRISK, Tempo } from '../core/tempo';
 import { roleOf } from '../data/bookcase';
 import { findBook, LIBRARY } from '../data/library';
-import { castModels, placeFiles, spreadModels } from '../data/files';
+import { castModels, filmFiles, filmOf, placeFiles, spreadModels, type FilmName } from '../data/files';
+import { Projector } from '../film/Projector';
 import type { BookDef, BookId, LightMood } from '../data/types';
 import { ArtLoader } from '../scene/art';
 import { Book } from '../scene/Book';
@@ -77,6 +78,8 @@ const TURNABLE = 0.35;
 const MAX_STEP = 0.05;
 /** However slow the computer is, no more than this much time passes between two pictures. */
 const MAX_FRAME = 0.3;
+/** A page lies this far open before its film begins. */
+const FILM_FROM = 0.55;
 const RESIZE_PAUSE_MS = 160;
 /** Pictures fetched at once for parts of the bookcase nobody is looking at yet. */
 const ERRANDS_AT_ONCE = 3;
@@ -103,6 +106,7 @@ export class App {
   private readonly sparkles = new Sparkles();
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)');
   private readonly stage: Stage;
+  private readonly projector: Projector;
   private readonly hud: Hud;
   private readonly gestures: Gestures;
   private readonly tempo = new Tempo();
@@ -165,6 +169,9 @@ export class App {
       this.stir();
     });
     this.stage.calm = this.calm.matches;
+    this.projector = new Projector(renderer, (name, how) => void this.audio.effect(name, how));
+    this.projector.calm = this.calm.matches;
+    this.stage.film = this.projector;
     this.stage.scene.add(this.sparkles.root);
     this.hud = new Hud(host, LIBRARY, {
       openBook: (id) => void this.openBook(id),
@@ -196,7 +203,7 @@ export class App {
       page: book?.current ?? 0,
       open: book?.openAmount ?? 0,
       settled: book?.settled ?? true,
-      ready: book?.spread(book.current)?.isUp ?? false,
+      ready: (book && this.filmOf(book, book.current) ? this.projector.solid === 1 : book?.spread(book.current)?.isUp) ?? false,
       arriving: this.errands.busy,
       spreadsInBook: book?.loadedSpreads ?? 0,
       textures: this.stage.renderer.info.memory.textures,
@@ -335,6 +342,11 @@ export class App {
 
   private async fetchFirstPage({ spreads: [first] }: BookDef): Promise<void> {
     if (!first) return;
+    const film = this.stage.canFilm ? filmOf(first) : null;
+    if (film) {
+      await Promise.all(filmFiles(film).map((url) => fetch(url).then((response) => response.blob()).catch(() => undefined)));
+      return;
+    }
     const place = drawing.byHand ? [] : placeFiles(first.scenery, bookFormat(this.stage.width / this.stage.height).name);
     // The browser keeps the picture of the place for when it is asked for.
     const looks = place.map((url) => fetch(url).then((response) => response.blob()).catch(() => undefined));
@@ -467,7 +479,7 @@ export class App {
     this.stage.scene.attach(book.root);
     this.stage.setMood(book.def.spreads[0]?.mood ?? SHELF_MOOD);
     // The page can only pop up once everybody on it has arrived.
-    const paper = book.prepareSpread(1);
+    const paper = this.prepare(book, 1);
     const [delivery] = await Promise.allSettled([paper, this.fly(book, this.tableSpot(book))]);
     if (journey !== this.journey) return;
     if (delivery.status === 'rejected') {
@@ -495,7 +507,7 @@ export class App {
     this.scene = 'reading';
     this.travelling = null;
     const { stage, audio, hud, sparkles } = this;
-    this.open = { book, reader: new Reader(book, { stage, audio, hud, sparkles, calm: this.calm.matches }) };
+    this.open = { book, reader: new Reader(book, { stage, audio, hud, sparkles, projector: this.projector, calm: this.calm.matches }) };
     if (!this.calm.matches) sparkles.warmUp();
     book.setScale(stage.pixelsPerUnit);
     book.turnTo(page);
@@ -595,7 +607,7 @@ export class App {
     const book = this.open?.book;
     if (!book || this.scene !== 'reading') return;
     if (direction === 'forward' && book.current >= book.pageCount) return;
-    book.prepareSpread(book.current + (direction === 'forward' ? 1 : -1)).catch(ignore);
+    this.prepare(book, book.current + (direction === 'forward' ? 1 : -1)).catch(ignore);
     const held = this.stage.pointOnPage(from.x, from.y);
     if (held) book.grab = Math.max(-1, Math.min(1, held.z / (book.format.pageDepth / 2)));
     book.drag(direction, progress);
@@ -613,19 +625,33 @@ export class App {
 
   private fetchPage(open: OpenBook, page: number): void {
     const stillHere = (): boolean => this.open === open && open.book.current === page;
-    open.book.prepareSpread(page).then(
+    this.prepare(open.book, page).then(
       () => {
         if (!stillHere()) return;
         this.stir();
         this.hud.clearNote();
         this.stage.visit(open.book.spread(page)?.place ?? null);
         open.book.forgetFarFrom(page);
-        for (const near of [page + 1, page - 1]) open.book.prepareSpread(near).catch(ignore);
+        const near = [page + 1, page - 1];
+        this.projector.keepOnly([page, ...near].flatMap((number) => this.filmOf(open.book, number) ?? []));
+        for (const number of near) this.prepare(open.book, number).catch(ignore);
       },
       () => {
         if (stillHere()) this.hud.note(NO_CONNECTION, { label: 'Try again', run: () => this.fetchPage(open, page) });
       },
     );
+  }
+
+  /** The film of a page, if it has one and this device can show it. */
+  private filmOf(book: Book, number: number): FilmName | null {
+    const def = book.def.spreads[number - 1];
+    return def && this.stage.canFilm ? filmOf(def) : null;
+  }
+
+  /** Has a page waiting: as a pop-up, or as a film. */
+  private async prepare(book: Book, number: number): Promise<void> {
+    const film = this.filmOf(book, number);
+    await (film ? this.projector.prepare(film) : book.prepareSpread(number));
   }
 
   private toggleSound(): void {
@@ -702,10 +728,18 @@ export class App {
     if (this.scene === 'shelf') this.watchForChoosing(dt);
     this.drawCurtain(dt);
     if (this.open) this.updateOpenBook(this.open, dt);
+    this.showFilm();
+    this.projector.update(dt, this.time);
     this.shelf?.update(dt, this.time, !this.tempo.drowsy);
     this.sparkles.update(dt);
     this.stage.freedom = this.scene === 'reading' ? 1 : 0;
     this.stage.update(dt, this.time);
+  }
+
+  /** A film takes over from the book as soon as its page lies open, and gives way when the page begins to turn. */
+  private showFilm(): void {
+    const book = this.scene === 'reading' ? this.open?.book : undefined;
+    this.projector.show(book && book.openAmount > FILM_FROM ? this.projector.film(this.filmOf(book, book.current)) : null);
   }
 
   private drawCurtain(dt: number): void {

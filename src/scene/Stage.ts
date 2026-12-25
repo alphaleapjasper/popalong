@@ -242,6 +242,11 @@ export class Stage {
     return this.place !== null;
   }
 
+  /** A page that is made like a film, drawn over the book. Once it is solid, the book is not drawn at all. */
+  film: { readonly solid: number; render(): void; resize(width: number, height: number): void } | null = null;
+  /** Whether this device can show films: they need a graphics chip that can work with very bright light. */
+  readonly canFilm: boolean;
+
   /** The real place the book is open in, if there is one, and the light in it. */
   private place: { readonly place: Place; readonly light: WebGLRenderTarget } | null = null;
   private shape: { readonly format: BookFormat; readonly clear: ClearMargins } | null = null;
@@ -253,6 +258,7 @@ export class Stage {
     const { chip, film } = whatIsThere();
     drawing.byHand = !chip;
     this.straight = !chip || !film;
+    this.canFilm = !this.straight;
     // The film has smooth edges already. In a laptop with two graphics chips, the small one will do: the big one is for games, and gets hot.
     this.renderer = new WebGLRenderer({ canvas, antialias: chip && !film, depth: this.straight, powerPreference: 'low-power' });
     drawing.knows = (material) => Boolean((this.renderer.properties.get(material) as { programs?: Map<string, unknown> }).programs?.size);
@@ -392,6 +398,7 @@ export class Stage {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, drawing.byHand ? BY_HAND : Math.min(most, affordable)));
     this.renderer.setSize(this.width, this.height, false);
     this.lens.resize();
+    this.film?.resize(this.width, this.height);
     furThickness.value = FUR[this.finery];
     furUniforms.uPixel.value = (2 * Math.tan((this.fov * Math.PI) / 360)) / (this.height * this.renderer.getPixelRatio());
   }
@@ -471,10 +478,13 @@ export class Stage {
     // Everything is drawn twice where there are shadows, so they are only drawn afresh for every other picture if nobody will notice.
     const every = drawing.byHand ? 4 : fresh && this.finery < PLAINEST ? 1 : 2;
     this.renderer.shadowMap.needsUpdate = this.frames % every === 0 || !this.lamp.shadow.map;
-    if (this.straight) {
+    const solid = this.film?.solid ?? 0;
+    if (solid === 1) this.film?.render();
+    else if (this.straight) {
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.scene, this.camera);
     } else this.lens.render(this.scene, this.camera, this.finery >= 2);
+    if (solid > 0 && solid < 1) this.film?.render();
     if (!drawing.byHand) this.strain.watch();
     this.hasNewLook = this.pace.note(took) || this.hasNewLook;
     if (!this.hasNewLook) return false;

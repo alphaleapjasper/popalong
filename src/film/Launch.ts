@@ -24,7 +24,7 @@ const PAD = new Vector3(23, 25.6, -385);
 const SUN = new Vector3(sin(52 * RAD) * Math.cos(6 * RAD), sin(6 * RAD), -Math.cos(52 * RAD) * Math.cos(6 * RAD));
 const HAZE_COLOUR = new Color(0.42, 0.30, 0.31);
 /** What stays in view while nothing happens, in degrees above and below the horizon. */
-const REST = { top: 21.5, bottom: -17.3 };
+const REST = { top: 18.4, bottom: -20.2 };
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
@@ -98,7 +98,7 @@ export class Launch implements Shot {
   private readonly farSun = new DirectionalLight('#ffffff', 17);
   private readonly bounce = new AmbientLight('#ff8a3a', 0);
   /** The lamps round the pad shine on the rocket for as long as it stands there. */
-  private readonly floods = new DirectionalLight('#fff7ee', 3.6);
+  private readonly floods = [new DirectionalLight('#fff7ee', 3.4), new DirectionalLight('#fff3e2', 5)] as const;
   private readonly contacts: { readonly mesh: Mesh<BufferGeometry, ShaderMaterial>; readonly where: () => { readonly at: Vector3; readonly yaw: number; readonly up: number } }[] = [];
   private readonly firelight = new Color();
   private scripts: { readonly id: string; readonly script: Script }[] = [];
@@ -111,9 +111,9 @@ export class Launch implements Shot {
   private rest = { yaw: 0, pitch: 2.1, fov: 38.8 };
   private isPortrait = false;
   private hasFlown = false;
+  calm = false;
 
-  static async load(renderer: WebGLRenderer, folder: string, sounds: Sounds): Promise<Launch> {
-    const at = (name: string): string => `${folder}/${name}`;
+  static async load(this: void, renderer: WebGLRenderer, at: (part: string) => string, sounds: Sounds): Promise<Launch> {
     const [plate, fire, high, sky, around, smokeA, smokeB, pip, bot, rocket] = await Promise.all([
       picture(at('plate.webp')), picture(at('fire.webp')), picture(at('high.webp')), picture(at('sky.webp')), new HDRLoader().loadAsync(at('around.hdr')),
       picture(at('smoke-a.webp')), picture(at('smoke-b.webp')), loader.loadAsync(at('pip.glb')), loader.loadAsync(at('bot.glb')), loader.loadAsync(at('rocket.glb')),
@@ -157,8 +157,9 @@ export class Launch implements Shot {
     this.far.environment = this.light.texture;
     this.farSun.color.setRGB(1, 0.5, 0.2);
     this.farSun.position.copy(SUN).multiplyScalar(1000);
-    this.floods.position.set(-0.55, 0.16, 1);
-    this.far.add(this.farSun, this.farSun.target, this.floods, this.floods.target);
+    this.floods[0].position.set(-0.55, 0.16, 1);
+    this.floods[1].position.set(1, 0.1, 0.55);
+    this.far.add(this.farSun, this.farSun.target, ...this.floods.flatMap((l) => [l, l.target]));
     this.rocket = new Rocket(files.rocket, PAD, 66 * RAD, haze, distance);
     this.far.add(this.rocket.root);
     this.smoke = new Smoke(files.smokeA, files.smokeB, { sun: SUN, sunlight: new Color(17, 9.2, 4.6).multiplyScalar(0.34), sky: new Color(0.60, 0.56, 0.80), ground: new Color(0.42, 0.32, 0.34), fire: this.rocket.fire, firelight: this.firelight }, haze, distance);
@@ -185,7 +186,7 @@ export class Launch implements Shot {
     this.bot = new Bot(files.bot);
     this.near.add(this.pip.root, this.bot.root);
     // Light from the sky does not reach the ground right under them, and the sun does not reach where they stand in its way.
-    const shade = new Mesh(new PlaneGeometry(40, 16), new ShadowMaterial({ color: new Color(0.035, 0.03, 0.06), opacity: 0.56, depthWrite: false }));
+    const shade = new Mesh(new PlaneGeometry(40, 16), new ShadowMaterial({ color: new Color(0.085, 0.095, 0.15), opacity: 0.55, depthWrite: false }));
     shade.rotation.x = -PI / 2;
     shade.position.set(0, 0.002, -4);
     shade.receiveShadow = true;
@@ -216,16 +217,12 @@ export class Launch implements Shot {
   /** Where they stand depends on how wide the picture is. */
   private place(): void {
     const { isPortrait } = this;
-    if (isPortrait) { this.pip.stand(-0.66, -5.0, 0.1); this.bot.stand(0.66, -4.7, -0.24); }
-    else { this.pip.stand(-1.14, -4.5, 0.2); this.bot.stand(1.42, -4.55, -0.34); }
-  }
-
-  get isReady(): boolean {
-    return true;
+    if (isPortrait) { this.pip.stand(-0.6, -4.25, 0.12); this.bot.stand(0.57, -3.95, -0.24); }
+    else { this.pip.stand(-0.98, -3.72, 0.22); this.bot.stand(1.2, -3.6, -0.36); }
   }
 
   get isBusy(): boolean {
-    return this.scripts.length > 0;
+    return this.scripts.length > 0 || this.hasFlown;
   }
 
   resize(width: number, height: number): void {
@@ -234,7 +231,7 @@ export class Launch implements Shot {
     const portrait = shape < 0.95;
     if (portrait !== this.isPortrait) { this.isPortrait = portrait; if (!this.isBusy) this.place(); }
     // Everybody has to be in it: at least so many degrees across, and at least so many up and down.
-    const across = portrait ? 27 : 47;
+    const across = portrait ? 28.5 : 47;
     const upright = 2 * atan(tan((across / 2) * RAD) / shape) / RAD;
     const fov = max(portrait ? 36 : REST.top - REST.bottom, upright);
     const middle = (REST.top + REST.bottom) / 2;
@@ -248,17 +245,48 @@ export class Launch implements Shot {
 
   tap(id: string): boolean {
     if (this.scripts.some((s) => s.id === id || s.id === 'rocket')) return false;
+    // Whoever was only saying hello stops doing so.
     const script = id === 'pip' ? this.pipDoes() : id === 'robot' ? this.botDoes() : id === 'rocket' ? this.lift() : null;
     if (!script || (id === 'rocket' && (this.isBusy || this.rocket.clock >= 0))) return false;
     this.scripts.push({ id, script });
     return true;
   }
 
+  beckon(id: string): void {
+    if (this.isBusy) return;
+    if (id === 'robot') this.scripts.push({ id: 'hello', script: this.bot.wave('L', 1.2) });
+    else if (id === 'pip') this.scripts.push({ id: 'hello', script: this.pip.act('wave', 1) });
+    // When it is the rocket's turn, they both look round at it.
+    else this.scripts.push({ id: 'hello', script: this.lookRound() });
+  }
+
+  private *lookRound(): Script {
+    const at = PAD.clone().setY(PAD.y + 45);
+    this.pip.watch(at);
+    yield* wait(0.5);
+    this.bot.watch(at);
+    yield* wait(1.9);
+    this.settle();
+  }
+
+  look(at: readonly [number, number] | null): void {
+    if (this.isBusy) return;
+    if (!at) {
+      this.settle();
+      return;
+    }
+    const way = new Vector3(at[0], at[1], 0.5).unproject(this.camera).sub(EYE).normalize();
+    // Something on the ground is where the ground is, and something in the sky is far away.
+    const far = way.y < -0.02 ? Math.min(60, EYE.y / -way.y) : 60;
+    const there = EYE.clone().addScaledVector(way, far);
+    this.scripts.push({ id: 'look', script: (function* (shot: Launch): Script { shot.pip.watch(there); yield* wait(0.15); shot.bot.watch(there); yield* wait(1.6); shot.settle(); })(this) });
+  }
+
   private *pipDoes(): Script {
     const { pip, bot } = this;
     bot.watch(new Vector3(this.pip.root.position.x, 1.5, this.pip.root.position.z));
-    const { x } = pip.root.position;
-    this.aim = { yaw: atan2(x * 0.62, 4.5) / RAD, pitch: 3.2, fov: this.rest.fov * 0.66, eager: 1.7 };
+    const { x, z } = pip.root.position;
+    this.aim = { yaw: atan2(x * 0.72, -z) / RAD, pitch: 3.4, fov: this.isPortrait ? this.rest.fov * 0.72 : 31, eager: 1.7 };
     if (!pip.helmetIsOn) yield* pip.putOn(() => this.sounds('helmet', { volume: 0.7 }), EYE);
     else pip.watch(EYE);
     yield* all(pip.thumbsUp(), after(0.4, () => bot.blink()));
@@ -278,8 +306,8 @@ export class Launch implements Shot {
     // Off, out to the front, round behind Pip, and back. It leans into every bend.
     const p = pip.root.position;
     const way = this.isPortrait
-      ? [[x - 0.35, z + 1.05], [p.x + 0.25, p.z + 1.35], [p.x - 0.55, p.z + 0.55], [p.x - 0.35, p.z - 1.05], [p.x + 0.65, p.z - 1.15], [x + 0.15, z - 0.75]]
-      : [[x - 0.9, z + 0.95], [p.x + 0.35, p.z + 1.2], [p.x - 0.85, p.z + 0.55], [p.x - 0.75, p.z - 1.1], [p.x + 0.9, p.z - 1.5], [x - 0.1, z - 1.1], [x + 0.55, z - 0.25]];
+      ? [[x - 0.35, z + 0.6], [p.x + 0.25, p.z + 1.0], [p.x - 0.55, p.z + 0.5], [p.x - 0.35, p.z - 1.05], [p.x + 0.65, p.z - 1.15], [x + 0.15, z - 0.75]]
+      : [[x - 0.8, z + 0.55], [p.x + 0.35, p.z + 0.85], [p.x - 0.8, p.z + 0.4], [p.x - 0.75, p.z - 1.1], [p.x + 0.9, p.z - 1.5], [x - 0.1, z - 1.1], [x + 0.55, z - 0.25]];
     bot.watch(new Vector3(0, 1, -2));
     const drive = bot.drive([...way.map(([a, b]) => new Vector3(a, 0, b)), new Vector3(x, 0, z)], 2.5);
     for (let dt = 0; !drive.next(dt).done; dt = yield) follow.next(dt);
@@ -338,7 +366,7 @@ export class Launch implements Shot {
     this.scripts = this.scripts.filter(({ script }) => !script.next(dt).done);
     const { rocket, smoke, pip, bot } = this;
     // A new one is rolled out while nobody can see the pad for smoke.
-    if (this.hasFlown && !this.isBusy && smoke.puffs.length < 90) { rocket.reset(); this.hasFlown = false; }
+    if (this.hasFlown && !this.scripts.length && smoke.puffs.length < 90) { rocket.reset(); this.hasFlown = false; }
     rocket.root.visible = rocket.height < 5000;
     rocket.update(dt, time, smoke, this.farther);
     smoke.update(dt, this.farther);
@@ -361,14 +389,15 @@ export class Launch implements Shot {
     this.blaze.position.copy(rocket.fire);
     this.blaze.target.position.set(0, 1, -4.5);
     this.blaze.intensity = 26 * (low + high * 1.1);
-    this.floods.intensity = 3.6 * exp(-height / 60);
+    this.floods[0].intensity = 3.4 * exp(-height / 60);
+    this.floods[1].intensity = 5 * exp(-height / 60);
     this.bounce.intensity = 1.1 * (low + high * 0.6);
     this.shake = ease(this.shake, blaze * (0.4 + 0.6 * exp(-height / 300)), 4, dt);
     this.flash = ease(this.flash, 0, 1.6, dt);
-    this.look(dt, time);
+    this.aimCamera(dt, time);
   }
 
-  private look(dt: number, time: number): void {
+  private aimCamera(dt: number, time: number): void {
     const goal = this.aim ?? { ...this.rest, eager: 1.3 };
     const { view } = this;
     view.yaw = pull(view.yaw, goal.yaw, goal.eager * 1.7, 0.95, dt);

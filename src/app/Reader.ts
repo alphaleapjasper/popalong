@@ -1,9 +1,12 @@
 import { ACTS } from '../acts';
 import type { AudioEngine } from '../audio/AudioEngine';
 import { readableInks } from '../core/inks';
-import { pickTarget, type Bounds, type Point } from '../core/pick';
+import { pickTarget, type Bounds, type PickTarget, type Point } from '../core/pick';
 import { startSpread, tapPuppet, type PlayState, type TapResult } from '../core/play';
 import { sentenceStart } from '../core/sentences';
+import { filmOf } from '../data/files';
+import type { Projector } from '../film/Projector';
+import type { Shot } from '../film/Shot';
 import { NOISES } from '../data/noises';
 import { COLOUR_INKS, type BookId, type ColourName, type Lesson, type SpreadDef } from '../data/types';
 import type { Actor } from '../scene/Actor';
@@ -46,6 +49,7 @@ interface Parts {
   readonly audio: AudioEngine;
   readonly hud: Hud;
   readonly sparkles: Sparkles;
+  readonly projector: Projector;
   readonly calm: boolean;
 }
 
@@ -73,6 +77,22 @@ export class Reader {
 
   private get spreadDef(): SpreadDef | undefined {
     return this.book.def.spreads[this.page - 1];
+  }
+
+  /** The film of this page, if it has one. Everybody on the page is then in the film, and not in the book. */
+  private get film(): Shot | null {
+    const def = this.spreadDef;
+    return def ? this.parts.projector.film(filmOf(def)) : null;
+  }
+
+  private get isUp(): boolean {
+    return this.film ? this.parts.projector.solid > 0.5 : (this.book.spread(this.page)?.isUp ?? false);
+  }
+
+  /** Where everybody is on the screen. */
+  private targets(): readonly PickTarget[] {
+    const { stage } = this.parts;
+    return this.film?.targets(stage.width, stage.height) ?? this.book.spread(this.page)?.puppets.map((p) => p.target(stage.camera, stage.width, stage.height)) ?? [];
   }
 
   /** Call when the book is heading to another page. */
@@ -149,7 +169,7 @@ export class Reader {
 
   /** Somebody is still in the middle of something. */
   get isBusy(): boolean {
-    return !this.hasRisen || (this.show?.isPlaying ?? false) || (this.book.spread(this.page)?.puppets.some((puppet) => puppet.isMoving) ?? false);
+    return !this.hasRisen || (this.show?.isPlaying ?? false) || (this.film?.isBusy ?? false) || this.parts.projector.isFading || (this.book.spread(this.page)?.puppets.some((puppet) => puppet.isMoving) ?? false);
   }
 
   /** `sociable` if somebody may wave to the reader. */
@@ -159,7 +179,7 @@ export class Reader {
     if (this.show && this.book.openAmount < OPEN_ENOUGH) this.stopShow();
     this.show?.update(dt);
     this.watch();
-    if (!this.hasRisen && this.book.openAmount > OPEN_ENOUGH && this.book.spread(this.page)?.isUp) this.rise();
+    if (!this.hasRisen && this.book.openAmount > OPEN_ENOUGH && this.isUp) this.rise();
     this.parts.hud.setSpokenWord(def.voice && this.spokenPage === this.page ? this.parts.audio.wordAt(def.voice) : -1);
     this.quietFor += dt;
     if (sociable && this.hasRisen && this.quietFor > HINT_AFTER) this.hint();
@@ -178,7 +198,7 @@ export class Reader {
   private rise(): void {
     this.hasRisen = true;
     if (!this.play.found.length) for (const puppet of this.book.spread(this.page)?.puppets ?? []) puppet.reset();
-    void this.parts.audio.effect('pop', { volume: 0.7 });
+    if (!this.film) void this.parts.audio.effect('pop', { volume: 0.7 });
     if (this.spokenPage !== this.page) void this.readWhenQuiet();
     this.placeButtons();
   }
@@ -186,28 +206,26 @@ export class Reader {
   /** Lines the keyboard buttons up with the puppets. */
   placeButtons(): void {
     this.tidyIn = TIDY_EVERY;
-    const { stage, hud } = this.parts;
-    for (const puppet of this.book.spread(this.page)?.puppets ?? [])
-      hud.placePuppet(puppet.def.id, puppet.target(stage.camera, stage.width, stage.height).bounds);
+    for (const { id, bounds } of this.targets()) this.parts.hud.placePuppet(id, bounds);
   }
 
   tapAt(point: Point): void {
-    const spread = this.book.spread(this.page);
-    if (!spread || this.book.openAmount < 0.6) return;
-    const { stage } = this.parts;
-    const targets = spread.puppets.map((p) => p.target(stage.camera, stage.width, stage.height));
-    const id = pickTarget(point, targets, TAP_SLOP);
+    if (!this.isUp || this.book.openAmount < 0.6) return;
+    const id = pickTarget(point, this.targets(), TAP_SLOP);
     if (id) this.tap(id);
     else this.tapPaper(point);
   }
 
   tap(id: string): void {
     const def = this.spreadDef;
+    if (this.film) {
+      this.tapFilm(this.film, id);
+      return;
+    }
     const puppet = this.book.spread(this.page)?.puppets.find((p) => p.def.id === id);
     if (!def || !puppet) return;
     this.quietFor = 0;
-    const before = this.play;
-    const result = tapPuppet(before, this.book.def.lesson, def, id);
+    const result = tapPuppet(this.play, this.book.def.lesson, def, id);
     this.play = result.state;
     const { stage } = this.parts;
     const { bounds } = puppet.target(stage.camera, stage.width, stage.height);
@@ -216,12 +234,29 @@ export class Reader {
     const at = puppet.heart();
     for (const other of this.book.spread(this.page)?.puppets ?? []) other.lookAt(other === puppet ? null : at);
     stage.pat(at, 0.7);
+    if (result.sound) void this.parts.audio.effect(result.sound, { rate: 0.97 + Math.random() * 0.06 });
     this.respond(def, puppet, result, bounds);
+    this.sprinkle(puppet, result.foundAll);
   }
 
-  private respond(def: SpreadDef, puppet: Actor, result: TapResult, bounds: Bounds): void {
-    const { audio, hud, stage } = this.parts;
-    if (result.sound) void audio.effect(result.sound, { rate: 0.97 + Math.random() * 0.06 });
+  private tapFilm(film: Shot, id: string): void {
+    const def = this.spreadDef;
+    const star = def?.puppets.find((p) => p.id === id);
+    const target = this.targets().find((t) => t.id === id);
+    if (!def || !star || !target) return;
+    this.quietFor = 0;
+    // In the middle of a scene, nobody starts another one. In a film, whoever makes a sound sees to it themselves.
+    if (!film.tap(id)) {
+      void this.parts.audio.effect('tap', { volume: 0.4 });
+      return;
+    }
+    const { sound: _, ...result } = tapPuppet(this.play, this.book.def.lesson, def, id);
+    this.play = result.state;
+    this.respond(def, { def: star, stretch: 1 }, result, target.bounds);
+  }
+
+  private respond(def: SpreadDef, puppet: Pick<Actor, 'def' | 'stretch'>, result: Omit<TapResult, 'sound'>, bounds: Bounds): void {
+    const { hud, stage } = this.parts;
     if (result.say) void this.interject(def, result.say);
     if (result.state.colour) this.dressCoco(result.state.colour);
     if (result.label) {
@@ -233,7 +268,6 @@ export class Reader {
       hud.announce(`${puppet.def.name}: ${result.label}`);
     }
     if (def.moodAfter) stage.setMoodBetween(def.mood, def.moodAfter, result.state.found.length / def.puppets.length);
-    this.sprinkle(puppet, result.foundAll);
     if (result.foundAll) this.celebrate();
   }
 
@@ -266,6 +300,10 @@ export class Reader {
   private tapPaper(point: Point): void {
     const { stage, audio, sparkles, calm } = this.parts;
     void audio.effect('tap', { rate: 0.8 + Math.random() * 0.5, volume: 0.5 });
+    if (this.film) {
+      this.film.look([(point.x / stage.width) * 2 - 1, 1 - (point.y / stage.height) * 2]);
+      return;
+    }
     const at = stage.pointOnPage(point.x, point.y);
     if (!at) return;
     for (const puppet of this.book.spread(this.page)?.puppets ?? []) puppet.lookAt(at);
@@ -277,6 +315,13 @@ export class Reader {
   /** After a quiet moment, something nobody has tapped yet gives a little wave. */
   private hint(): void {
     this.quietFor = HINT_AFTER - 4.5;
+    const { film } = this;
+    if (film) {
+      const waiting = this.spreadDef?.puppets.filter(({ id }) => !this.play.found.includes(id)) ?? [];
+      const next = waiting[Math.floor(Math.random() * waiting.length)];
+      if (!film.isBusy && next) film.beckon(next.id);
+      return;
+    }
     const spread = this.book.spread(this.page);
     const waiting = spread?.puppets.filter((p) => !this.play.found.includes(p.def.id) && !p.isBusy && (!spread.place || p.isAlive)) ?? [];
     waiting[Math.floor(Math.random() * waiting.length)]?.beckon();

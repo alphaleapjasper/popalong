@@ -181,12 +181,13 @@ export class Rocket {
       const way = random() < 0.5 ? -1 : 1;
       const jet = random();
       const strong = 0.35 + 0.65 * this.sides;
-      if (jet < 0.42) {
-        // Out of the mouth of the trench, towards the water.
-        smoke.add({ at: new Vector3(pad.x + 6 + (random() - 0.5) * 20, 6 + random() * 6, pad.z + 92), speed: new Vector3((random() - 0.5) * 60, 4 + random() * 20, (52 + random() * 34) * strong), from: 13, to: 62 + random() * 34, life: 13 + random() * 6, heat: 0.95 * this.sides + 0.3, drag: 0.92, rises: 5.5, dense: 0.94 });
+      if (jet < 0.3) {
+        // Out of the mouth of the trench, low over the water, so that the fire stays in sight.
+        smoke.add({ at: new Vector3(pad.x + 6 + (random() < 0.5 ? -1 : 1) * (12 + random() * 14), 5 + random() * 4, pad.z + 92), speed: new Vector3((random() - 0.5) * 92, 2 + random() * 6, (58 + random() * 38) * strong), from: 10, to: 38 + random() * 20, life: 11 + random() * 6, heat: 0.95 * this.sides + 0.3, drag: 0.92, rises: 2.2, dense: 0.92 });
       } else {
         // And along the ground to the left and the right.
-        smoke.add({ at: new Vector3(pad.x + way * (22 + random() * 18), 11 + random() * 10, pad.z + (random() - 0.3) * 66), speed: new Vector3(way * (44 + random() * 48) * strong, 3 + random() * 17, (random() - 0.35) * 34), from: 12, to: 64 + random() * 42, life: 14 + random() * 7, heat: (0.72 * random() + 0.1) * this.sides, drag: 0.74, rises: 5.2, dense: 0.95 });
+        const side = 26 + random() * 20;
+        smoke.add({ at: new Vector3(pad.x + way * side, 10 + random() * 9, pad.z + (random() - 0.55) * 70), speed: new Vector3(way * (52 + random() * 56) * strong, 3 + random() * 19, (random() - 0.45) * 34), from: 12, to: 62 + random() * 44, life: 14 + random() * 7, heat: (0.8 * random() + 0.12) * this.sides, drag: 0.74, rises: 5.2, dense: 0.95 });
       }
     }
     if (!this.flying) return;

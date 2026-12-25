@@ -46,6 +46,7 @@ if f.exists():
 # The sky above what was drawn, from the photograph itself.
 s = cv2.imread(str(FOUND / 'skies/belfast_8k.hdr'), -1)[:, :, ::-1]; H, W = s.shape[:2]; lon, lat = np.meshgrid(np.linspace(-62, 62, 1984), np.linspace(88, 18, 1120))
 u = (.5 - np.radians(12.45 - lon) / (2 * math.pi)) % 1; v = .5 - np.radians(lat) / math.pi
-sky = cv2.remap(s, (u * W - .5).astype(np.float32), (v * H - .5).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP); write('sky', sky, quality=88)
+sky = cv2.remap(s, (u * W - .5).astype(np.float32), (v * H - .5).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP); write('sky', sky, quality=96)
 for k in 'ab':
-    i = cv2.imread(str(HERE.parent / 'smoke' / f'smoke-{k}.png'), -1); Image.fromarray(i[:, :, [2, 1, 0, 3]]).save(OUT / f'smoke-{k}.webp', quality=90, method=5, exact=True); print('smoke', k, (OUT / f'smoke-{k}.webp').stat().st_size // 1024, 'KB')
+    i = cv2.imread(str(HERE.parent / 'smoke' / f'smoke-{k}.png'), -1); i = i if SHARE == 1 else cv2.resize(i, None, fx=SHARE, fy=SHARE, interpolation=cv2.INTER_AREA)
+    Image.fromarray(i[:, :, [2, 1, 0, 3]]).save(OUT / f'smoke-{k}.webp', quality=90, method=5, exact=True); print('smoke', k, (OUT / f'smoke-{k}.webp').stat().st_size // 1024, 'KB')
