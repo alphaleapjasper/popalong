@@ -2333,6 +2333,32 @@
   "night": 0,
   "print": "place"
  },
+ "wolf-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -1.09,
+    3.53,
+    -8.86
+   ],
+   "colour": "#fff0d8",
+   "power": 3.66
+  },
+  "sky": 0.943,
+  "night": 0,
+  "print": "place"
+ },
  "wolf-4": {
   "pitch": 10,
   "far": 12.4,
