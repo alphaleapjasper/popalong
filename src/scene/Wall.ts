@@ -83,7 +83,7 @@ export class Wall {
       const band = this.addBand(from, ledge + bookHeight * 0.16);
       const behind = this.recess(band.group, bookHeight);
       this.addSky(behind, from, ledge + bookHeight * 0.16, view, next.sky, i === 0);
-      this.addVista(behind, view, from, ledge, bookHeight, i === 0);
+      this.addVista(behind, view, from, ledge, bookHeight, true);
       this.addShelf(band.group, ledge, bookHeight);
     });
     const { floor } = dressing;
