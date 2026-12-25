@@ -92,6 +92,24 @@ def sun(power, colour=(1, .93, .82), at_=(-5.6, 6.6, 4.1), soft=0.6):
 def box(col):
     p = [o.matrix_world @ Vector(c) for o in col.objects for c in o.bound_box]
     return Vector(min(v[i] for v in p) for i in range(3)), Vector(max(v[i] for v in p) for i in range(3))
+def apart(col, known={}):
+    """Many models are several plants side by side. Gives each of them on its own, and how tall it is next to the tallest."""
+    if col.name in known: return known[col.name]
+    things = list(col.objects); edges = []
+    for o in things:
+        p = [o.matrix_world @ Vector(c) for c in o.bound_box]; edges.append([f(v[i] for v in p) for i in (0, 1) for f in (min, max)])
+    group = list(range(len(things)))
+    for i, a in enumerate(edges):
+        for j, b in enumerate(edges[:i]):
+            if min(a[1], b[1]) > max(a[0], b[0]) and min(a[3], b[3]) > max(a[2], b[2]): old, new = group[i], group[j]; group = [new if g == old else g for g in group]
+    if len(set(group)) < 2: known[col.name] = [(col, 1.0)]; return known[col.name]
+    lo, hi = box(col); alone = []
+    for k in sorted(set(group)):
+        c = bpy.data.collections.new(f'{col.name}-{k}')
+        for o, g in zip(things, group):
+            if g == k: c.objects.link(o)
+        a, b = box(c); alone.append((c, (b.z - a.z) / (hi.z - lo.z)))
+    known[col.name] = alone; return alone
 def stand(col, x, z, height=None, scale=None, turn=0, y=0, flip=False):
     """Stands a copy of something with the middle of its foot at a place. `height` is in app units; `turn` in degrees."""
     lo, hi = box(col); s = scale or height / (hi.z - lo.z)
@@ -268,13 +286,15 @@ class Spot:
     def strew(self, things, n, x0, x1, z0, z1, tall, clear=None, sink=0.02, upright=0, **kw):
         """Many of something, here and there, never where `clear` says somebody has to stand."""
         things = [things] if isinstance(things, str) else things; r = self.dice; done = tries = 0
+        plants = [q for t in things for q in apart(self.get(t, **kw))]; n = round(n * min(4, len(plants) / len(things)))
         while done < n and tries < n * 12:
             tries += 1; x, z = r.uniform(x0, x1), r.uniform(z0, z1)
             if clear and clear(x, z): continue
             # Nothing tall stands on the book, or between it and the reader.
             high = tall[1] if isinstance(tall, tuple) else tall
             if high > 0.45 and abs(x) < self.wide + 0.3 + min(high, 2) * 0.35 and -2.1 - min(high, 1.5) * 0.3 < z < 4.8: continue
-            self.put(r.choice(things), x, z, tall=r.uniform(*tall) if isinstance(tall, tuple) else tall, turn=r.uniform(0, 360), sink=sink, **kw); done += 1
+            plant, share = r.choice(plants); size = (r.uniform(*tall) if isinstance(tall, tuple) else tall) * max(share, 0.45)
+            stand(plant, x, z, height=size, turn=r.uniform(0, 360), y=self.ground(x, z) - sink); done += 1
     def turf(self, things, many, tall=1.0, x0=-9, x1=9, z0=-9, z1=8, cell=0.5, thin=None, seed=1, page=0.55, lean=10, tint=(1, 1, 1), kinds=5, through=0.4, front=2.35):
         """Grass and small plants everywhere, but not in `front` of the book, where tall ones would hide it. `thin(x, z)` says how much of it grows at a place, from 0 to 1. On the page it is shorter."""
         r = random.Random(seed + 77); cols = [self.get(t, tint=tint, through=through) for t in things]; objects = [o for c in cols for o in c.objects]; patches = []
