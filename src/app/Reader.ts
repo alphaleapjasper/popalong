@@ -7,7 +7,7 @@ import { sentenceStart } from '../core/sentences';
 import { filmOf } from '../data/files';
 import type { Projector } from '../film/Projector';
 import type { Shot } from '../film/Shot';
-import { NOISES } from '../data/noises';
+import { FILM_NOISES, NOISES } from '../data/noises';
 import { COLOUR_INKS, type BookId, type ColourName, type Lesson, type SpreadDef } from '../data/types';
 import type { Actor } from '../scene/Actor';
 import type { Book } from '../scene/Book';
@@ -112,7 +112,8 @@ export class Reader {
     this.play = startSpread(def);
     this.parts.hud.setPage(this.book.def, def, page);
     this.parts.stage.setMood(def.mood);
-    this.parts.audio.preload([...(def.voice ? [def.voice] : []), ...def.puppets.map((p) => p.sound), ...NOISES[this.book.def.id], 'page-turn', 'pop', 'found-all']);
+    const film = filmOf(def);
+    this.parts.audio.preload([...(film ? FILM_NOISES[film] : []), ...(def.voice ? [def.voice] : []), ...def.puppets.map((p) => p.sound), ...NOISES[this.book.def.id], 'page-turn', 'pop', 'found-all']);
   }
 
   /** Everybody goes back to their places. Call it before the page moves. */

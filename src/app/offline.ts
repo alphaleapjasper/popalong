@@ -1,6 +1,6 @@
 import { bookcaseModels, bookcaseVistas } from '../data/bookcase';
 import { LIBRARY } from '../data/library';
-import { NOISES } from '../data/noises';
+import { FILM_NOISES, NOISES } from '../data/noises';
 import { coverFile, fileSize, filmFiles, filmOf, modelFile, placeFiles, spreadModels, surfaceFile, type FileSize } from '../data/files';
 import { pictured } from '../scene/surfaces';
 import type { BookDef } from '../data/types';
@@ -26,7 +26,7 @@ export function bookFiles(book: BookDef, size: FileSize = fileSize()): string[] 
     ...book.spreads.flatMap(spreadModels).map((name) => modelFile(name, size)),
     // Phones are held upright. Turned on their side without a connection, they show the page on the table.
     ...book.spreads.flatMap(({ scenery }) => placeFiles(scenery, size === 'full' ? 'wide' : 'tall')),
-    ...book.spreads.map(filmOf).flatMap((film) => (film ? filmFiles(film, size) : [])),
+    ...book.spreads.map(filmOf).flatMap((film) => (film ? [...filmFiles(film, size), ...FILM_NOISES[film].map(sound)] : [])),
     ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound), ...NOISES[book.id]].map(sound),
     ...sharedFiles(size),
   ]);

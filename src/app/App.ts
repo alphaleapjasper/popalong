@@ -630,7 +630,8 @@ export class App {
         if (!stillHere()) return;
         this.stir();
         this.hud.clearNote();
-        this.stage.visit(open.book.spread(page)?.place ?? null);
+        // Behind a film there is nothing to see, so the last place can stay until the next one.
+        if (!this.filmOf(open.book, page)) this.stage.visit(open.book.spread(page)?.place ?? null);
         open.book.forgetFarFrom(page);
         const near = [page + 1, page - 1];
         this.projector.keepOnly([page, ...near].flatMap((number) => this.filmOf(open.book, number) ?? []));

@@ -23,7 +23,7 @@ const turned = (pitch: number, yaw: number, roll: number): Quaternion => new Qua
 const CARRIED: Held = { at: new Vector3(0.305, 1.0, 0.12), turn: turned(0.1, 0.42, -0.06) };
 const LOOKED_AT: Held = { at: new Vector3(0.015, 1.2, 0.385), turn: turned(-0.62, 0.05, 0.02) };
 const RAISED: Held = { at: new Vector3(0.0, 1.74, 0.31), turn: turned(-0.3, 0, 0) };
-const OVER: Held = { at: new Vector3(0, 1.875, 0.045), turn: turned(0.03, 0, 0) };
+const OVER: Held = { at: new Vector3(0, 1.88, 0.085), turn: turned(0.1, 0, 0) };
 
 interface Hand {
   readonly clavicle: Object3D;
@@ -76,6 +76,7 @@ export class Pip {
   private dip: Spring = still(0);
   private dipGoal = 0;
   private lean = 0;
+  private stiff = 0;
   private thumb = 0;
   private playing: AnimationAction | null = null;
 
@@ -92,8 +93,9 @@ export class Pip {
     this.helmet = scene.getObjectByName('helmet') as Object3D;
     this.knot = scene.getObjectByName('knot') ?? null;
     scene.updateWorldMatrix(true, true);
-    const head = this.part('Head');
-    this.fits.copy(head.matrixWorld).invert().multiply(this.helmet.matrixWorld);
+    // It locks on to the ring of the suit, so it goes where her shoulders go. Inside it, her head can turn by itself.
+    const chest = this.part('Spine2');
+    this.fits.copy(chest.matrixWorld).invert().multiply(this.helmet.matrixWorld);
     // The middle of the helmet, on the outside, was measured on the suit as it was modelled.
     this.core.set(0, 0.755, -0.05);
     this.hands = { L: this.handOf('L'), R: this.handOf('R') };
@@ -345,7 +347,10 @@ export class Pip {
     look.yaw = pull(look.yaw, far, 7.5, 0.86, dt);
     look.pitch = pull(look.pitch, up, 7.5, 0.86, dt);
     const across = X.clone().applyAxisAngle(Y, this.yaw);
-    for (const [name, share] of [['Spine1', 0.1], ['Spine2', 0.14], ['Neck', 0.3], ['Head', 0.42]] as const) {
+    // With her helmet on she cannot look round without turning her shoulders.
+    this.stiff = ease(this.stiff, this.stage > 3 ? 1 : 0, 3, dt);
+    const back = 0.22 * this.stiff;
+    for (const [name, share] of [['Spine1', 0.1 + back], ['Spine2', 0.14 + back], ['Neck', 0.3], ['Head', 0.42]] as const) {
       const bone = this.part(name);
       q.setFromAxisAngle(Y, look.yaw.at * share).multiply(p.setFromAxisAngle(across, look.pitch.at * share * (name.startsWith('Spine') ? 0.4 : 1.15) + (name.startsWith('Spine') ? this.lean : 0)));
       turnBy(bone, q);
@@ -359,9 +364,9 @@ export class Pip {
 
   /** Where the helmet is now. */
   private held(): Held {
-    const head = this.part('Head');
-    head.updateWorldMatrix(true, false);
-    m.multiplyMatrices(head.matrixWorld, this.fits);
+    const chest = this.part('Spine2');
+    chest.updateWorldMatrix(true, false);
+    m.multiplyMatrices(chest.matrixWorld, this.fits);
     const worn = { at: this.core.clone().applyMatrix4(m), turn: new Quaternion().setFromRotationMatrix(m.clone().scale(v.setScalar(1 / 0.94))) };
     const around = new Quaternion().setFromAxisAngle(Y, this.yaw);
     const own = ({ at, turn }: Held, follow = 0): Held => {
@@ -378,7 +383,8 @@ export class Pip {
     const place = new Vector3();
     for (const axis of ['x', 'y', 'z'] as const) {
       const [pa, pb, pc, pd] = [a.at[axis], b.at[axis], c.at[axis], d.at[axis]];
-      const [ma, mb] = [i === 0 ? 0 : (pc - pa) * 0.42, i === 3 ? 0 : (pd - pb) * 0.42];
+      // Over her head it stops, and then it comes straight down, or it would go through her face.
+      const [ma, mb] = [i === 0 ? 0 : i === 3 ? (axis === 'y' ? (pc - pb) * 0.6 : 0) : (pc - pa) * 0.42, i === 3 ? 0 : i === 2 ? 0 : (pd - pb) * 0.42];
       place[axis] = (2 * t ** 3 - 3 * t ** 2 + 1) * pb + (t ** 3 - 2 * t ** 2 + t) * ma + (-2 * t ** 3 + 3 * t ** 2) * pc + (t ** 3 - t ** 2) * mb;
     }
     const turn = b.turn.clone().slerp(c.turn, smoothstep(0, 1, t));
@@ -408,15 +414,15 @@ export class Pip {
         const front = smoothstep(0, 0.8, this.stage);
         // Under her arm it lies on her wrist, with her hand round the front of it. In front of her there is a hand on either side.
         const under = new Vector3(0.05, -0.135, 0.13);
-        const beside = new Vector3(0.124 * h.sign, -0.062 - 0.03 * smoothstep(3.2, 4, this.stage), 0.012);
+        // Once it is on, she holds it by the front of its rim, where there is room for her elbows.
+        const late = smoothstep(2.7, 3.7, this.stage);
+        const beside = new Vector3((0.106 + 0.02 * late) * h.sign, -0.072 - 0.035 * late, 0.012 + 0.075 * late);
         const spot = (s === 'L' ? under.lerp(beside, front) : beside).applyQuaternion(held.turn).add(held.at);
         const inward = v.copy(held.at).sub(spot).normalize().clone();
-        const fingers = new Vector3().copy(ahead).multiplyScalar(0.55 + 0.45 * (1 - front)).addScaledVector(Y, 0.65 * front + 0.1).addScaledVector(out, s === 'L' ? -0.6 * (1 - front) : 0);
+        const fingers = new Vector3().copy(ahead).multiplyScalar(0.55 + 0.45 * (1 - front) - 1.15 * late).addScaledVector(Y, 0.65 * front + 0.1 - 0.1 * late).addScaledVector(out, s === 'L' ? -0.6 * (1 - front) : 0);
         aligned(fingers, inward, r).multiply(h.own);
         const wrist = w.copy(spot).addScaledVector(fingers.normalize(), -0.082).addScaledVector(inward, -0.02).clone();
-        // With the helmet on, her hands are close to her shoulders, and there is only room for her elbows in front.
-        const late = smoothstep(2.5, 3.4, this.stage);
-        pole.copy(out).multiplyScalar(h.sign * (0.9 + 0.35 * high)).addScaledVector(Y, (-0.75 + 0.35 * high) * (1 - late) - 0.55 * late).addScaledVector(ahead, (-0.45 + 0.75 * high) * (1 - late) + 0.8 * late);
+        pole.copy(out).multiplyScalar(h.sign * (0.9 + 0.35 * high)).addScaledVector(Y, (-0.75 + 0.35 * high) * (1 - late) - 1.1 * late).addScaledVector(ahead, (-0.45 + 0.75 * high) * (1 - late) + 0.1 * late);
         reach(h.upper, h.fore, h.hand, wrist, pole, share);
         faceAs(h.hand, r, share);
         h.hand.updateWorldMatrix(false, true);

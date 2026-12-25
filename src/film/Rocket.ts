@@ -64,7 +64,11 @@ export class Rocket {
   sides = 0;
   private due = 0;
   private trail = 0;
+  private veil = 0;
   private breath = 0;
+  private readonly paint: MeshStandardMaterial[] = [];
+  /** 1 when it is all there. A new one comes out of the smoke. */
+  private there = 1;
   /** Where most of its light comes from. */
   readonly fire = new Vector3();
   readonly tall = 98;
@@ -79,6 +83,7 @@ export class Rocket {
       o.frustumCulled = false;
       const material = o.material as MeshStandardMaterial;
       material.aoMap = material.roughnessMap;
+      this.paint.push(material);
       material.onBeforeCompile = (shader) => {
         Object.assign(shader.uniforms, { uHaze: haze, uHazeFar: far });
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\n${HAZE}`).replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb = hazed(gl_FragColor.rgb, length(vViewPosition));');
@@ -118,10 +123,12 @@ export class Rocket {
     return this.middle * 0.16 + this.sides * 0.84;
   }
 
+  /** Another one stands on the pad. Nobody sees it being put there. */
   reset(): void {
+    this.there = 0;
     this.clock = -1;
     this.flying = false;
-    this.flown = this.middle = this.sides = this.due = this.trail = 0;
+    this.flown = this.middle = this.sides = this.due = this.trail = this.veil = 0;
     this.speed.set(0, 0, 0);
     this.axis.copy(UP);
     this.root.position.copy(this.pad);
@@ -131,6 +138,14 @@ export class Rocket {
 
   update(dt: number, time: number, smoke: Smoke, camera: PerspectiveCamera): void {
     if (this.clock >= 0) this.clock += dt;
+    if (this.there < 1) {
+      this.there = min(1, this.there + dt / 3);
+      for (const paint of this.paint) {
+        const isWhole = this.there === 1;
+        if (paint.transparent === isWhole) [paint.transparent, paint.needsUpdate] = [!isWhole, true];
+        paint.opacity = this.there;
+      }
+    }
     const { clock } = this;
     // First the engines in the middle, and when they run well, the boosters. Nothing can stop those.
     this.middle = clock < 0 ? 0 : smoothstep(0, 0.9, clock);
@@ -157,7 +172,7 @@ export class Rocket {
     this.flown += dt;
     const t = this.flown;
     // It gets lighter all the time, so the same push speeds it up more and more.
-    const push = 2.7 + 0.95 * t;
+    const push = 2.8 + 1.2 * t;
     // Straight up until it is clear of the tower. Then it leans over, a little more every second, and its weight does the rest.
     const lean = 0.0165 * max(0, t - 5.2) ** 1.55;
     const goal = new Vector3(sin(min(lean, 0.62)) * 0.82, cos(min(lean, 0.62)), -sin(min(lean, 0.62)) * 0.57).normalize();
@@ -165,6 +180,9 @@ export class Rocket {
     const shiver = 0.0016 * exp(-t * 0.4);
     this.axis.x += sin(t * 9) * shiver;
     this.speed.addScaledVector(this.axis, push * dt);
+    // The faster it goes, the harder the air pushes against its side, so it cannot slide: it flies where its nose points.
+    const along = this.speed.dot(this.axis);
+    this.speed.addScaledVector(this.axis, -along).multiplyScalar(exp(-0.012 * this.speed.length() * dt - 0.35 * dt)).addScaledVector(this.axis, along);
     this.root.position.addScaledVector(this.speed, dt);
     this.root.quaternion.setFromUnitVectors(UP, this.axis).multiply(this.turned.setFromAxisAngle(UP, 0.045 * max(0, t - 5) ** 1.2));
   }
@@ -191,6 +209,12 @@ export class Rocket {
       }
     }
     if (!this.flying) return;
+    // Under it the pad disappears in what is left behind.
+    this.veil += (height > 45 && height < 420 ? 17 : 0) * dt;
+    while (this.veil > 1) {
+      this.veil -= 1;
+      smoke.add({ at: new Vector3(pad.x + (random() - 0.5) * 46, pad.y - 8 + random() * min(112, height - 40), pad.z + 14 + random() * 26), speed: new Vector3((random() - 0.5) * 7, 1 + random() * 3, 2 + random() * 4), from: 22, to: 50 + random() * 22, life: 11.5 + random() * 5, heat: 0.4 * exp(-height / 160), drag: 0.8, rises: 0.7, dense: 0.9 });
+    }
     // The trail that it leaves in the sky.
     this.trail += (this.speed.length() / 5.5 + 5) * this.sides * dt * min(1, height / 20);
     while (this.trail > 1) {

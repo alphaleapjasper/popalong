@@ -110,7 +110,6 @@ export class Launch implements Shot {
   private shape = { wide: 1, high: 1 };
   private rest = { yaw: 0, pitch: 2.1, fov: 38.8 };
   private isPortrait = false;
-  private hasFlown = false;
   calm = false;
 
   static async load(this: void, renderer: WebGLRenderer, at: (part: string) => string, sounds: Sounds): Promise<Launch> {
@@ -222,7 +221,7 @@ export class Launch implements Shot {
   }
 
   get isBusy(): boolean {
-    return this.scripts.length > 0 || this.hasFlown;
+    return this.scripts.length > 0;
   }
 
   resize(width: number, height: number): void {
@@ -309,6 +308,7 @@ export class Launch implements Shot {
       ? [[x - 0.35, z + 0.6], [p.x + 0.25, p.z + 1.0], [p.x - 0.55, p.z + 0.5], [p.x - 0.35, p.z - 1.05], [p.x + 0.65, p.z - 1.15], [x + 0.15, z - 0.75]]
       : [[x - 0.8, z + 0.55], [p.x + 0.35, p.z + 0.85], [p.x - 0.8, p.z + 0.4], [p.x - 0.75, p.z - 1.1], [p.x + 0.9, p.z - 1.5], [x - 0.1, z - 1.1], [x + 0.55, z - 0.25]];
     bot.watch(new Vector3(0, 1, -2));
+    this.sounds('whirr', { volume: 0.5, delay: 0.1 });
     const drive = bot.drive([...way.map(([a, b]) => new Vector3(a, 0, b)), new Vector3(x, 0, z)], 2.5);
     for (let dt = 0; !drive.next(dt).done; dt = yield) follow.next(dt);
     yield* all(bot.face(-0.34, 0.8), after(0.1, () => { bot.watch(EYE); pip.watch(EYE); }));
@@ -327,11 +327,11 @@ export class Launch implements Shot {
     pip.show({ smile: 0.4, brows: 0.8, wide: 0.4 });
     this.aim = { yaw: bearing - 3.2, pitch: 7.6, fov: rest.fov * 0.72, eager: 1.25 };
     const turn = all(pip.turnTo(PI - 0.32, 5, 0.36), bot.face(PI + 0.2, 1.2));
-    yield* all(turn, after(0.55, () => { rocket.light(); this.sounds('launch', { volume: 0.95 }); }));
+    yield* all(turn, after(0.55, () => { rocket.light(); this.sounds('liftoff', { volume: 1 }); }));
     // Until the boosters light, there is only thunder. Then it goes, all at once.
     while (!rocket.isAway) yield;
     this.flash = 0.16;
-    for (let t = 0; rocket.height < 760 && t < 12; ) {
+    for (let t = 0; rocket.height < 700 && t < 12; ) {
       const dt: number = yield;
       t += dt;
       const { x, y, z } = rocket.heart;
@@ -339,17 +339,18 @@ export class Launch implements Shot {
       const across = atan2(x, -z) / RAD;
       // The camera lets it get ahead a little, like somebody who cannot believe their eyes.
       const high = smoothstep(20, 260, rocket.height);
-      this.aim = { yaw: bearing - 3.2 * (1 - high) + (across - bearing) * 0.95, pitch: max(7.6, up - 1 - 4 * high), fov: rest.fov * (0.72 - 0.10 * smoothstep(0, 60, rocket.height) - 0.16 * smoothstep(200, 700, rocket.height)), eager: 2.6 };
+      this.aim = { yaw: bearing - 3.2 * (1 - high) + (across - bearing) * 0.95, pitch: max(7.6, up - 0.5 - 2.6 * high), fov: rest.fov * (0.72 - 0.10 * smoothstep(0, 60, rocket.height) - 0.16 * smoothstep(200, 700, rocket.height)), eager: 3 };
       pip.watch(rocket.heart);
       bot.watch(rocket.heart);
     }
     // Back down to earth, where the smoke is still rolling.
     this.aim = { ...rest, eager: 1.15 };
     yield* wait(0.9);
+    // By now it is far away. The next one waits in the smoke, and comes out as that drifts off.
+    rocket.reset();
     pip.show({ smile: 1, brows: 0.6, wide: 0.1 });
-    yield* all(pip.turnTo(0.2, 5, 0.36), after(0.3, () => pip.watch(EYE)), after(0.2, () => bot.watch(EYE)), bot.face(-0.34, 1.2), after(1.2, bot.cheer(2.4)), after(1.9, pip.act('cheer', 0.95)));
+    yield* all(pip.turnTo(0.2, 5, 0.36), after(0.3, () => pip.watch(EYE)), after(0.2, () => bot.watch(EYE)), bot.face(-0.34, 1.2), after(1.0, bot.cheer(1.9)), after(1.45, pip.act('cheer', 1)));
     this.aim = null;
-    this.hasFlown = true;
     this.settle();
   }
 
@@ -365,9 +366,6 @@ export class Launch implements Shot {
     this.time = time;
     this.scripts = this.scripts.filter(({ script }) => !script.next(dt).done);
     const { rocket, smoke, pip, bot } = this;
-    // A new one is rolled out while nobody can see the pad for smoke.
-    if (this.hasFlown && !this.scripts.length && smoke.puffs.length < 90) { rocket.reset(); this.hasFlown = false; }
-    rocket.root.visible = rocket.height < 5000;
     rocket.update(dt, time, smoke, this.farther);
     smoke.update(dt, this.farther);
     pip.update(dt, time);
@@ -461,9 +459,9 @@ export class Launch implements Shot {
     renderer.render(this.far, below[0]);
     renderer.clearDepth();
     for (const shade of shades) shade.visible = false;
-    const update = renderer.shadowMap.autoUpdate;
     renderer.render(this.near, below[1]);
-    renderer.shadowMap.autoUpdate = update;
+    // The shadows are the same from above.
+    renderer.shadowMap.autoUpdate = false;
     for (const shade of shades) shade.visible = true;
   }
 

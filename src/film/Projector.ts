@@ -3,11 +3,12 @@ import { filmFile, type FilmName } from '../data/files';
 import type { Shot, Sounds } from './Shot';
 
 /** Seconds that a film takes to fade in over the book, and out again. */
-const [FADE_IN, FADE_OUT] = [0.9, 0.45];
+const [FADE_IN, FADE_OUT] = [1.15, 0.5];
 
-type Maker = (renderer: WebGLRenderer, file: (part: string) => string, sounds: Sounds) => Promise<Shot>;
+export type Maker = (renderer: WebGLRenderer, file: (part: string) => string, sounds: Sounds) => Promise<Shot>;
 /** Films are only fetched by those who get to see them. */
-const MAKERS: Readonly<Record<FilmName, () => Promise<Maker>>> = {
+export type Makers = Readonly<Record<FilmName, () => Promise<Maker>>>;
+const MAKERS: Makers = {
   'space-1': async () => (await import('./Launch')).Launch.load,
 };
 
@@ -22,13 +23,13 @@ export class Projector {
   private fade = 0;
   calm = false;
 
-  constructor(private readonly renderer: WebGLRenderer, private readonly sounds: Sounds) {}
+  constructor(private readonly renderer: WebGLRenderer, private readonly sounds: Sounds, private readonly makers: Makers = MAKERS) {}
 
   /** Gets a film ready. Fails if its files cannot be fetched, and can then be asked again. */
   prepare(name: FilmName): Promise<Shot | null> {
     const started = this.loading.get(name);
     if (started) return started;
-    const work: Promise<Shot | null> = MAKERS[name]()
+    const work: Promise<Shot | null> = this.makers[name]()
       .then((make) => make(this.renderer, (part) => filmFile(name, part), this.sounds))
       .then((shot) => {
         // Nobody was waiting for it any more.

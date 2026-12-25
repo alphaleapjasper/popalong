@@ -1,3 +1,4 @@
+import type { FilmName } from './files';
 import type { BookId } from './types';
 
 /** Sounds that the scenes of each book make (see `src/acts`), besides everybody's own. A test keeps this list right. */
@@ -17,4 +18,9 @@ export const NOISES: Readonly<Record<BookId, readonly string[]>> = {
   space: ['alien', 'boing', 'launch', 'pop', 'rocket-fly', 'tap', 'tap-light'],
   seed: ['munch', 'pop', 'snail', 'splash'],
   feel: ['aww', 'bounce', 'breeze', 'click', 'munch', 'pop', 'sneeze', 'sparkle', 'spray'],
+};
+
+/** And the sounds of the pages that are made like a film (see `src/film`). */
+export const FILM_NOISES: Readonly<Record<FilmName, readonly string[]>> = {
+  'space-1': ['alarm', 'helmet', 'liftoff', 'robot', 'whirr'],
 };

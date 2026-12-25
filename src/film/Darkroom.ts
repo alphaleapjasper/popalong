@@ -59,7 +59,11 @@ export class Darkroom {
         light *= 1.0 - 0.32 * smoothstep(0.25, 1.05, dot(off, off));
         vec3 c = film(light * uExposure, uContrast);
         c += (grain(gl_FragCoord.xy) - 0.5) * 0.016;
-        gl_FragColor = vec4(c, uSolid);
+        // It opens from the middle of the page outwards, with a warm edge, as if the paper let the light through.
+        vec2 way = (vUv - vec2(0.5, 0.42)) * uShape / 0.9;
+        float edge = uSolid * 1.95, seen = 1.0 - smoothstep(edge - 0.6, edge, length(way));
+        c += vec3(1.0, 0.72, 0.42) * seen * (1.0 - seen) * 1.1 * (1.0 - uSolid);
+        gl_FragColor = vec4(c, uSolid > 0.999 ? 1.0 : seen);
       }`, { uFilm: { value: this.film.texture }, uGlow: { value: this.glows[0]?.texture ?? null }, uExposure: { value: exposure }, uContrast: { value: contrast }, uSolid: { value: 1 }, uTime: { value: 0 }, uFlash: { value: 0 }, uShape: { value: new Vector2(1, 1) } }, 'over');
   }
 
