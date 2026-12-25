@@ -1,4 +1,4 @@
-import type { Material } from 'three';
+import { ShaderChunk, type Material } from 'three';
 /**
  * How light becomes a picture. studio/shots/lab.py does the same to whatever was drawn beforehand, so that nobody can tell what is
  * alive and what is not. Everything until the very last step is light, not colour.
@@ -31,12 +31,17 @@ export const HAZE = /* glsl */ `
   vec3 hazed(vec3 light, float far) { return mix(light, uHaze, min(1.0 - exp(-far / uHazeFar), 0.93)); }
 `;
 
+/** The whole text of a shader, with everything that it only mentions written out. */
+const writtenOut = (text: string): string => text.replace(/^[ \t]*#include +<([\w\d./]+)>/gm, (_, name: keyof typeof ShaderChunk) => writtenOut(ShaderChunk[name]));
+
 /** Keeps the sun on a thin edge from being so bright that the edge breaks up into white dots. Chain it after anything else a material does to its shader. */
 export function tame(material: Material, most: number): void {
   const before = material.onBeforeCompile.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.rgb *= min(1.0, ${most.toFixed(2)} / max(0.001, max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b))));`);
+    shader.fragmentShader = writtenOut(shader.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>\ngl_FragColor.rgb *= min(1.0, ${most.toFixed(2)} / max(0.001, max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b))));`)).replace(/^(\s*)varying /gm, '$1centroid varying ');
+    // At the edge of something, a pixel is only half covered. Without this it would be coloured as if the surface went on outside its edge.
+    shader.vertexShader = writtenOut(shader.vertexShader).replace(/^(\s*)varying /gm, '$1centroid varying ');
   };
   material.customProgramCacheKey = () => `${material.name}-${most}`;
 }

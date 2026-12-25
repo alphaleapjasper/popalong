@@ -85,8 +85,8 @@ export class Pip {
   private both = 0;
   private isOn = false;
   private readonly look = { goal: new Vector3(0, 1.2, 6), yaw: still(0) as Spring, pitch: still(0) as Spring, eyes: [0, 0] as [number, number] };
-  private readonly mood = { smile: 0.25, brows: 0, wide: 0, jaw: 0 };
-  private readonly feel = { smile: 0.25, brows: 0, wide: 0, jaw: 0 };
+  private readonly mood = { smile: 0.5, brows: 0, wide: 0, jaw: 0 };
+  private readonly feel = { smile: 0.5, brows: 0, wide: 0, jaw: 0 };
   private blink = 1.6;
   /** Which way her eyes look when they look straight ahead. */
   private readonly ahead = new Map<Side, Quaternion>();
@@ -252,7 +252,7 @@ export class Pip {
   /** Takes the helmet from under her arm and puts it on. `rise` is when she lifts it, and `click` when it locks. */
   *putOn({ camera, rise, click }: { readonly camera: Vector3; readonly rise: () => void; readonly click: () => void }): Script {
     const eye = (at: Vector3): void => this.watch(this.root.localToWorld(at.clone()));
-    this.show({ smile: 0.35, brows: 0.25 });
+    this.show({ smile: 0.55, brows: 0.25 });
     // First her eyes go to it, then her hand, then the rest of her.
     eye(new Vector3(0.35, 1.0, 0.55));
     yield* wait(0.28);
@@ -262,13 +262,13 @@ export class Pip {
     // She looks up, straight at you, and cannot help smiling.
     this.watch(camera);
     yield* wait(0.22);
-    this.show({ smile: 1, brows: 0.4, jaw: 0.12 });
-    yield* over(0.95, (t) => (this.twist = -0.05 * sin(PI * t)));
+    this.show({ smile: 1.4, brows: 0.45, jaw: 0.13 });
+    yield* over(1.25, (t) => (this.twist = -0.05 * sin(PI * t)));
     rise();
     // Bends her knees a little, because it is heavy, and up it goes.
     this.dipGoal = 0.032;
     yield* wait(0.12);
-    this.show({ smile: 0.6, jaw: 0 });
+    this.show({ smile: 0.9, jaw: 0.03 });
     this.dipGoal = -0.012;
     yield* over(0.72, (t) => (this.stage = 1 + t));
     yield* over(0.34, (t) => (this.stage = 2 + t));
@@ -520,7 +520,7 @@ export class Pip {
     if (this.blink < -0.16) this.blink = Math.random() < 0.16 ? 0.12 : 1.8 + Math.random() * 3.4;
     const shut = this.blink < 0 ? sin((-this.blink / 0.16) * PI) ** 0.7 : 0;
     const { feel, mood } = this;
-    for (const k of ['smile', 'brows', 'wide', 'jaw'] as const) feel[k] = ease(feel[k], mood[k], 5, dt);
+    for (const k of ['smile', 'brows', 'wide', 'jaw'] as const) feel[k] = ease(feel[k], mood[k], 6.5, dt);
     const values: Record<string, number> = {
       blinkL: shut, blinkR: shut, smileL: feel.smile * 0.85, smileR: feel.smile * 0.8, squintL: feel.smile * 0.3, squintR: feel.smile * 0.3, cheekL: feel.smile * 0.35, cheekR: feel.smile * 0.35,
       browUp: feel.brows * 0.6, browL: feel.brows * 0.35, browR: feel.brows * 0.35, wideL: feel.wide, wideR: feel.wide, jaw: feel.jaw,

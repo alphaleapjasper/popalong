@@ -400,7 +400,7 @@ export class Launch implements Shot {
     yield* wait(0.9);
     // By now it is far away. The next one waits in the smoke, and comes out as that drifts off.
     rocket.reset();
-    pip.show({ smile: 1, brows: 0.6, wide: 0.1 });
+    pip.show({ smile: 1.4, brows: 0.6, wide: 0.1, jaw: 0.14 });
     yield* all(pip.turnTo(0.2, 5, 0.36), after(0.3, () => pip.watch(EYE)), after(0.2, () => bot.watch(EYE)), bot.face(-0.34, 1.2), after(0.5, bot.cheer(1.9)), after(0.85, pip.act('cheer', 1.12)));
     this.aim = null;
     this.settle();
@@ -408,7 +408,7 @@ export class Launch implements Shot {
 
   private settle(): void {
     this.pip.watch(EYE);
-    this.pip.show({ smile: 0.3, brows: 0, wide: 0 });
+    this.pip.show({ smile: 0.5, brows: 0, wide: 0, jaw: 0 });
     this.bot.watch(EYE);
   }
 

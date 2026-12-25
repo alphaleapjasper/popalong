@@ -8,6 +8,7 @@ import bpy
 import bmesh  # isort: skip
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 from PIL import Image
 
 from kit import bring, inside, link, mesh_of
@@ -127,12 +128,20 @@ def helmet(middle, size, cloth, glass, ring):
         if name == 'Glass_Helmet': c = (v.max(0) + v.min(0)) / 2; v = c + (v - c) * .988
         v = v * size + np.array(middle)
         if name == 'Helmet_01_LP':
+            # At the back it was cut too short for this ring, so there it grows longer, a little more the lower it is.
+            q = v[:, :2] - at[:2]; a = np.arctan2(q[:, 1] / deep, q[:, 0] / wide); z = v[:, 2] - at[2] - .010 * np.sin(a); n = 48; k = ((a / (2 * math.pi) % 1) * n).astype(int) % n; hem = np.full(n, .10); np.minimum.at(hem, k, z); hem = np.max([np.roll(hem, j) for j in (-1, 0, 1)], axis=0); hem = np.mean([np.roll(hem, j) for j in range(-2, 3)], axis=0)
+            here = np.interp(a / (2 * math.pi) % 1, (np.arange(-1, n + 1) + .5) / n, np.concatenate([hem[-1:], hem, hem[:1]])); share = np.clip((.105 - z) / (.105 - here), 0, 1.05) ** 1.5; v[:, 2] -= np.maximum(here + .026, 0) * share * (np.linalg.norm(q, axis=1) > .07); print('hem', hem.min().round(3), hem.max().round(3))
             # Everything moves outwards as far as the innermost layer has to, all the way round.
             q = v[:, :2] - at[:2]; a = np.arctan2(q[:, 1] / deep, q[:, 0] / wide); edge = np.hypot(wide * np.cos(a), deep * np.sin(a)); r = np.linalg.norm(q, axis=1) - edge; z = v[:, 2] - at[2] - .010 * np.sin(a); n = 60; k = ((a / (2 * math.pi) % 1) * n).astype(int) % n; low = np.full(n, .02); m = (z > -.024) & (z < .018); np.minimum.at(low, k[m], r[m])
             push = np.clip(np.where(np.abs((np.arange(n) + .5) / n - .75) < .09, .0185, .0150) - low, 0, .026); push = np.max([np.roll(push, j) for j in (-1, 0, 1)], axis=0); push = np.mean([np.roll(push, j) for j in range(-2, 3)], axis=0); band = np.clip((.056 - z) / .036, 0, 1); band = band * band * (3 - 2 * band); far = np.interp(a / (2 * math.pi) % 1, (np.arange(-1, n + 1) + .5) / n, np.concatenate([push[-1:], push, push[:1]])) * band; v[:, :2] = at[:2] + q * ((edge + r + far) / (edge + r))[:, None]; print('skirt moved out', far.max().round(4))
         o.data.vertices.foreach_set('co', v.astype(np.float32).ravel()); o.data.update(); out.append(o)
     # Inside there is a padded dome, open at the bottom. One looks into it when the helmet is lifted.
     m = bmesh.new(); rows = [[m.verts.new(np.array(middle) + np.array([.66 * math.sin(a) * math.cos(q), .02 + .64 * math.sin(a) * math.sin(q), .10 + .80 * math.cos(a)]) * size) for q in np.linspace(0, 2 * math.pi, 36, endpoint=False)] for a in np.linspace(.04, 2.25, 16)]
+    # It never comes through the cloth, which hangs closer to it at the back.
+    cloth_ = next(o for o in out if len(o.data.vertices) == max(len(q.data.vertices) for q in out)); tree = BVHTree.FromPolygons([tuple(p) for p in points(cloth_)], [tuple(p.vertices) for p in cloth_.data.polygons]); heart = Vector(np.array(middle) + np.array([0, .02, .10]) * size)
+    for p in (p for row in rows for p in row):
+        way = p.co - heart; far = tree.ray_cast(heart, way)[3]
+        if far: p.co = heart + way.normalized() * min(way.length, far - .009)
     for a, b in zip(rows, rows[1:]):
         for i in range(36): m.faces.new((a[i], a[(i + 1) % 36], b[(i + 1) % 36], b[i]))
     m.faces.new(rows[0]); bmesh.ops.recalc_face_normals(m, faces=m.faces); bmesh.ops.reverse_faces(m, faces=m.faces); dark = bpy.data.materials.new('lining'); dark.use_nodes = True; k = dark.node_tree.nodes['Principled BSDF'].inputs; k['Base Color'].default_value = (.055, .055, .06, 1); k['Roughness'].default_value = .9
