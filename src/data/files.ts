@@ -52,7 +52,7 @@ export function placeFiles(scenery: string, shape: 'wide' | 'tall' = 'wide'): st
 
 /** Pages that are made like a film instead of a pop-up: everything on them is real, and so is how it moves. */
 const FILMS = {
-  'space-1': ['plate.webp', 'fire.webp', 'high.webp', 'sky.webp', 'around.hdr', 'smoke-a.webp', 'smoke-b.webp', 'pip.glb', 'bot.glb', 'rocket.glb'],
+  'space-1': ['plate.webp', 'fire.webp', 'high.webp', 'sky.webp', 'around.webp', 'smoke-a.webp', 'smoke-b.webp', 'pip.glb', 'bot.glb', 'rocket.glb'],
 } as const;
 export type FilmName = keyof typeof FILMS;
 

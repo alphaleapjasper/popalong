@@ -70,10 +70,27 @@ def along(p, line):
     return best, where
 
 
-def weights(v, index):
+def together(o, d):
+    """Which finger every place belongs to. The thumb lies against the index finger, so how near it is does not tell: the way along the cloth does."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import dijkstra
+    v = points(o); first, same = np.unique(np.round(v, 4), axis=0, return_index=True, return_inverse=True)[1:]; same = same.ravel(); p, q = v[first], d[:, first]; n = len(p); e = same[np.array([tuple(k.vertices) for k in o.data.edges])]; e = e[e[:, 0] != e[:, 1]]
+    way = coo_matrix((np.linalg.norm(p[e[:, 0]] - p[e[:, 1]], axis=1) + 1e-6, e.T), shape=(n, n)).tocsr(); mine = q.argmin(0); two = np.sort(q, axis=0); sure = two[1] - two[0] > .55; far = np.full((5, n), np.inf)
+    for i in range(5):
+        k = np.flatnonzero(sure & (mine == i))
+        if len(k): far[i] = dijkstra(way, directed=False, indices=k, min_only=True)
+    got = np.isfinite(far.min(0)); new = np.where(got, far.argmin(0), mine); print('cloth given back', int((new != mine).sum()), 'of', n); return new[same]
+
+
+def near_joints(v):
+    # Seen as shares of how thick each finger is there. They grow thinner towards their tips, the thumb most of all.
+    d, t = (np.array(q) for q in zip(*(along(v, j) for j in JOINTS))); thick = np.stack([np.interp(t[0], [1.0, 1.6, 2.2], [.115, .084, .074]), *(np.interp(t[i], [.5, 1.4, 2.2], [root, .062, .052]) for i, root in ((1, .085), (2, .085), (3, .080), (4, .075)))]); return d / thick, t
+
+
+def weights(o, index):
     """Which bone every point of the glove follows. Cloth bends over a few centimetres, not in one line."""
-    w = np.zeros((len(v), len(index)), np.float32); smooth = lambda x: (lambda t: t * t * (3 - 2 * t))(np.clip(x, 0, 1)); d, t = zip(*(along(v, j) for j in JOINTS)); d, t = np.array(d) / np.array([[.115], [.085], [.085], [.080], [.075]]), np.array(t)
-    which = d.argmin(0); finger = np.zeros(len(v))
+    v = points(o); w = np.zeros((len(v), len(index)), np.float32); smooth = lambda x: (lambda t: t * t * (3 - 2 * t))(np.clip(x, 0, 1)); d, t = near_joints(v)
+    which = together(o, d); finger = np.zeros(len(v))
     for i in range(5):
         # How much of it is a finger, and no longer the palm.
         # Between two fingers the cloth belongs to the hand, or it would be torn when they part.
@@ -94,18 +111,26 @@ def gloves(at, way, thumb, names, material):
     z = np.array(way, float); z /= np.linalg.norm(z); x = -np.array(thumb, float); x -= z * (x @ z); x /= np.linalg.norm(x); y = np.cross(z, x); turn = np.stack([x, y, z], 1); place = lambda v: (np.asarray(v, float) - WRIST) * SIZE @ turn.T + np.array(at)
     index = {n: i for i, n in enumerate(names)}; out = {'L': [], 'R': []}; order = [index[('R' if n[0] == 'L' else 'L') + n[1:]] if n[:2] in ('L ', 'R ') else i for i, n in enumerate(names)]
     for o in bring('a-glove11'):
-        name = part(o, material); v = points(o); w = evened(o, weights(v, index), 0 if name == 'Savovi' else 4); o.data.vertices.foreach_set('co', place(v).astype(np.float32).ravel()); o.data.update(); r = link(o.copy()); r.data = o.data.copy(); q = place(v) * (-1, 1, 1); r.data.vertices.foreach_set('co', q.astype(np.float32).ravel()); r.data.flip_normals(); out['L'].append((o, w)); out['R'].append((r, w[:, order]))
+        name = part(o, material); v = points(o); w = evened(o, weights(o, index), 0 if name == 'Savovi' else 4); o.data.vertices.foreach_set('co', place(v).astype(np.float32).ravel()); o.data.update(); r = link(o.copy()); r.data = o.data.copy(); q = place(v) * (-1, 1, 1); r.data.vertices.foreach_set('co', q.astype(np.float32).ravel()); r.data.flip_normals(); out['L'].append((o, w)); out['R'].append((r, w[:, order]))
     joints = {}
     for i, j in enumerate(JOINTS):
         for k in range(3): p = place(j[k]); joints[f'L Finger{i}{k or ""}'] = Vector(p); joints[f'R Finger{i}{k or ""}'] = Vector(p * (-1, 1, 1))
     ends = {f'L Finger{i}2': Vector(place(j[3])) for i, j in enumerate(JOINTS)}; ends |= {'R' + n[1:]: Vector((-p.x, p.y, p.z)) for n, p in ends.items()}; return out, joints, ends
 
 
-def helmet(middle, size, cloth, glass):
-    """The helmet with its gold visor, and a dark lining, because one looks into it when it is lifted."""
+def helmet(middle, size, cloth, glass, ring):
+    """The helmet with its gold visor, and a dark lining, because one looks into it when it is lifted. Its skirt hangs over the ring."""
+    at, (wide, deep) = ring
     out = []
     for o in bring('a-helmet11'):
-        name = part(o, cloth) if o.material_slots[0].material.name != 'Glass_Helmet' else part(o, glass); v = points(o) * size + np.array(middle); o.data.vertices.foreach_set('co', v.astype(np.float32).ravel()); o.data.update(); out.append(o)
+        name = part(o, cloth) if o.material_slots[0].material.name != 'Glass_Helmet' else part(o, glass); v = points(o)
+        if name == 'Glass_Helmet': c = (v.max(0) + v.min(0)) / 2; v = c + (v - c) * .988
+        v = v * size + np.array(middle)
+        if name == 'Helmet_01_LP':
+            # Everything moves outwards as far as the innermost layer has to, all the way round.
+            q = v[:, :2] - at[:2]; a = np.arctan2(q[:, 1] / deep, q[:, 0] / wide); edge = np.hypot(wide * np.cos(a), deep * np.sin(a)); r = np.linalg.norm(q, axis=1) - edge; z = v[:, 2] - at[2] - .010 * np.sin(a); n = 60; k = ((a / (2 * math.pi) % 1) * n).astype(int) % n; low = np.full(n, .02); m = (z > -.024) & (z < .018); np.minimum.at(low, k[m], r[m])
+            push = np.clip(np.where(np.abs((np.arange(n) + .5) / n - .75) < .09, .0185, .0150) - low, 0, .026); push = np.max([np.roll(push, j) for j in (-1, 0, 1)], axis=0); push = np.mean([np.roll(push, j) for j in range(-2, 3)], axis=0); band = np.clip((.056 - z) / .036, 0, 1); band = band * band * (3 - 2 * band); far = np.interp(a / (2 * math.pi) % 1, (np.arange(-1, n + 1) + .5) / n, np.concatenate([push[-1:], push, push[:1]])) * band; v[:, :2] = at[:2] + q * ((edge + r + far) / (edge + r))[:, None]; print('skirt moved out', far.max().round(4))
+        o.data.vertices.foreach_set('co', v.astype(np.float32).ravel()); o.data.update(); out.append(o)
     # Inside there is a padded dome, open at the bottom. One looks into it when the helmet is lifted.
     m = bmesh.new(); rows = [[m.verts.new(np.array(middle) + np.array([.66 * math.sin(a) * math.cos(q), .02 + .64 * math.sin(a) * math.sin(q), .10 + .80 * math.cos(a)]) * size) for q in np.linspace(0, 2 * math.pi, 36, endpoint=False)] for a in np.linspace(.04, 2.25, 16)]
     for a, b in zip(rows, rows[1:]):

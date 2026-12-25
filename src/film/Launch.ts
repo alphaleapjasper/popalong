@@ -1,6 +1,5 @@
 import { AmbientLight, BufferGeometry, ClampToEdgeWrapping, Color, DirectionalLight, EquirectangularReflectionMapping, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, ShadowMaterial, Texture, Vector2, Vector3, WebGLRenderTarget, type WebGLRenderer } from 'three';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { fileSize } from '../data/files';
 import type { PickTarget } from '../core/pick';
@@ -40,6 +39,25 @@ async function picture(url: string, soft = true): Promise<Texture> {
   texture.anisotropy = 4;
   texture.needsUpdate = true;
   return texture;
+}
+
+/** All the light there is, from every side. It was written down as a picture, with the sun as bright as it really is. */
+function lightOf(renderer: WebGLRenderer, around: Texture): WebGLRenderTarget {
+  const { width, height } = around.image as ImageBitmap;
+  const open = new WebGLRenderTarget(width, height, { type: HalfFloatType, depthBuffer: false });
+  open.texture.mapping = EquirectangularReflectionMapping;
+  const reader = sheetOf('uniform sampler2D uFrom; varying vec2 vUv; void main() { gl_FragColor = vec4((exp2(texture2D(uFrom, vUv).rgb * 11.6444) - 1.0) / 16.0, 1.0); }', { uFrom: { value: around } });
+  const before = renderer.getRenderTarget();
+  renderer.setRenderTarget(open);
+  reader.draw(renderer);
+  renderer.setRenderTarget(before);
+  const maker = new PMREMGenerator(renderer);
+  const light = maker.fromEquirectangular(open.texture);
+  maker.dispose();
+  open.dispose();
+  around.dispose();
+  reader.material.dispose();
+  return light;
 }
 
 /** Looks up what was drawn in the direction of every point of the screen. The camera only ever turns, so it is exactly right from wherever it looks. */
@@ -115,7 +133,7 @@ export class Launch implements Shot {
 
   static async load(this: void, renderer: WebGLRenderer, at: (part: string) => string, sounds: Sounds): Promise<Launch> {
     const [plate, fire, high, sky, around, smokeA, smokeB, pip, bot, rocket] = await Promise.all([
-      picture(at('plate.webp')), picture(at('fire.webp')), picture(at('high.webp')), picture(at('sky.webp')), new HDRLoader().loadAsync(at('around.hdr')),
+      picture(at('plate.webp')), picture(at('fire.webp')), picture(at('high.webp')), picture(at('sky.webp')), picture(at('around.webp'), false),
       picture(at('smoke-a.webp')), picture(at('smoke-b.webp')), loader.loadAsync(at('pip.glb')), loader.loadAsync(at('bot.glb')), loader.loadAsync(at('rocket.glb')),
     ]);
     const launch = new Launch(renderer, { plate, fire, high, sky, around, smokeA, smokeB, pip, bot, rocket }, sounds);
@@ -145,10 +163,7 @@ export class Launch implements Shot {
 
   private constructor(private readonly renderer: WebGLRenderer, files: Files, private readonly sounds: Sounds) {
     this.dark = new Darkroom(renderer);
-    files.around.mapping = EquirectangularReflectionMapping;
-    const maker = new PMREMGenerator(renderer);
-    this.light = maker.fromEquirectangular(files.around);
-    maker.dispose();
+    this.light = lightOf(renderer, files.around);
     const [haze, distance] = [{ value: HAZE_COLOUR }, { value: 2600 }];
     const frame = ({ left, right, bottom, top }: typeof PLATE): Vector2[] => [new Vector2(left * RAD, bottom * RAD), new Vector2(right * RAD, top * RAD)];
     const four = (f: typeof PLATE): number[] => frame(f).flatMap((v) => [v.x, v.y]);

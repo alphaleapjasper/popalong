@@ -42,7 +42,9 @@ if f.exists():
     write('plate', haze(light, z, (.42, .30, .31)), near, quality=93)
 f = HERE / 'around.exr'
 if f.exists():
-    a = np.roll(negative(str(f))[0], -negative(str(f))[0].shape[1] // 4, axis=1); a = cv2.resize(np.minimum(a, 200), (512, 256), interpolation=cv2.INTER_AREA); cv2.imwrite(str(OUT / 'around.hdr'), a[:, :, ::-1])
+    a = np.roll(negative(str(f))[0], -negative(str(f))[0].shape[1] // 4, axis=1); a = cv2.resize(a, (int(1024 * SHARE), int(512 * SHARE)), interpolation=cv2.INTER_AREA)
+    # The sun is far brighter than anything on a plate, so this one is written down more coarsely.
+    v = np.log2(1 + 16 * np.clip(a, 0, 200)) / 11.6444; Image.fromarray(np.clip(v * 255 + rng.uniform(0, 1, v.shape), 0, 255).astype(np.uint8)).save(OUT / 'around.webp', quality=95, method=5); print('around', v.shape, (OUT / 'around.webp').stat().st_size // 1024, 'KB')
 # The sky above what was drawn, from the photograph itself.
 s = cv2.imread(str(FOUND / 'skies/belfast_8k.hdr'), -1)[:, :, ::-1]; H, W = s.shape[:2]; lon, lat = np.meshgrid(np.linspace(-62, 62, 1984), np.linspace(88, 18, 1120))
 u = (.5 - np.radians(12.45 - lon) / (2 * math.pi)) % 1; v = .5 - np.radians(lat) / math.pi

@@ -394,7 +394,7 @@ def main():
         else: bind(o, mine, one({{'eyeL': 'LEye', 'eyeR': 'REye'}.get(o.name, 'Head'): 1}, len(v)))
         face.append(o)
     top = max(points(o)[:, 2].max() for o in face); front = min(points(o)[:, 1].min() for o in face); print('head reaches', round(top, 3), 'and', round(front, 3))
-    hats = gear.helmet((.001, .010, .806), .186, shared, material('visor', (.95, .62, .24), metal=1.0, rough=.06))
+    hats = gear.helmet((.001, .010, .806), .186, shared, material('visor', (.95, .62, .24), metal=1.0, rough=.045), (np.array([.001, .0445, .668]), (.1235, .1120)))
     for o in [rig, *meshes]: bpy.data.objects.remove(o)
     still = [o for o in face if not o.data.shape_keys]; alive = [o for o in face if o.data.shape_keys]
     for group, name in ((bodies, 'suit'), (still, 'head'), (hats, 'helmet')):

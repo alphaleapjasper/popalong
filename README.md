@@ -172,9 +172,9 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
 
 ```bash
 export FOUND=studio/places/.found           # the models in THIRD-PARTY.md, each with a model.glb: a-suit, a-glove11, a-helmet11, a-headd, a-complex, a-sls and a-wheelbot
-# Pip: her head and its expressions, the cap round it, skin and eyes and lashes, the folds of her suit, and then all of it on one skeleton
+# Pip: her head and its expressions, the cap round it, skin and eyes and lashes, the folds of her suit, her boots, and then all of it on one skeleton
 python3 studio/shots/head.py <microsoft-rocketbox> made/pip/head.blend && python3 studio/shots/cap.py made/pip/head.blend made/pip/cap.blend
-python3 studio/shots/face.py <microsoft-rocketbox> made/pip/cap.blend made/pip/face.blend && python3 studio/shots/cloth.py made/pip
+python3 studio/shots/face.py <microsoft-rocketbox> made/pip/cap.blend made/pip/face.blend && python3 studio/shots/cloth.py made/pip && python3 studio/shots/boots.py made/pip
 python3 studio/shots/pip.py <microsoft-rocketbox> made/pip made/pip.glb      # and bot.py, rocket.py, smoke.py, sound.py
 python3 studio/shots/launch.py made/shot/plate 4104 2356 56 --plate # and --near, --pool, --fire, --high, --around
 python3 studio/shots/print.py made/shot public/films/space-1/full   # and .../small .5 for phones
