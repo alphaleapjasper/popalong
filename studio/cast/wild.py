@@ -18,17 +18,12 @@ SLICK = Mat("#ffffff", rough=0.2, fuzz=0, stuff="plain")
 
 # --- frogs ---------------------------------------------------------------------------------------
 
-FROG = [
-    ("body", ""), ("torso", "hips|spine"), ("head", "head"), ("head.jaw", "jaw"), ("armL", "armL$"), ("armL.elbowL", "armL"), ("armR", "armR$"), ("armR.elbowR", "armR"),
-    ("legL", "legL$"), ("legL.kneeL", "legL2"), ("kneeL.footL", "legL"), ("legR", "legR$"), ("legR.kneeR", "legR2"), ("kneeR.footR", "legR"),
-]
-
 
 def _frog(name: str, looks: tuple[str, str], yaw: float, gain: tuple[float, float, float]) -> tuple[Model, Pelt]:
     """A Japanese tree frog, scanned from life by ffishAsia and floraZia."""
     m = Model(name, yaw=yaw)
-    p = pelt(m, "frog", FROG, DAMP)
-    m.traits["quad"] = 1
+    p = pelt(m, "frog", frames.FROG.groups, DAMP, pivots=frames.FROG.pivots)
+    m.traits |= {"quad": 1, "habit": "frog"}
     p.grade(gain, 1.0)
     look(m, p, iris="#b08c34", white="#3c2c14", pupil=34, ring=72, size=1.02, deep=0.12, lid=Mat("#5c7024", rough=0.3, fuzz=0, stuff="skin"), rim=Mat("#2c2010", rough=0.3, fuzz=0), ways=[(0.85, 0.12, 0.5), (-0.85, 0.12, 0.5)], looks=looks)
     return m, p

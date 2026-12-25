@@ -1,5 +1,5 @@
 import { Euler, Matrix4, Quaternion, Vector3, type Bone } from 'three';
-import { habitOf, type Habit, type Pace } from '../core/gaits';
+import { bobAt, habitOf, isTwoLegged, leapAt, type Habit, type Pace } from '../core/gaits';
 import { foreLeg, hindLeg, type Leg, type Side } from '../core/legs';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import { Walker, type Course, type Foot } from '../core/walker';
@@ -77,6 +77,10 @@ export class Carriage {
   private readonly tail: { yaw: Spring; pitch: Spring }[];
   private ears: Spring = still(0);
   private lastRise = 0;
+  /** How high it is in its leap, in hip heights. */
+  private leapt = 0;
+  /** How far to the side its feet are, in hip heights. */
+  private readonly aside: number;
   /** How each part it hangs its legs from is turned and where it is, on the model. */
   private readonly frames = new Map<string, Matrix4>();
   private readonly inward = new Matrix4();
@@ -122,6 +126,7 @@ export class Carriage {
       return { left: x, on: (z + twin.z) / 2, front: limbs[i]?.isFront ?? false };
     });
     this.walker = new Walker(habit, this.hips, footings);
+    this.aside = max(0.05, ...footings.map(({ left }) => abs(left) / this.hips));
     this.limbs = limbs.map((limb, i) => ({ ...limb, foot: this.walker.feet[i] as Foot }));
     this.tail = Array.from({ length: 8 }, (_, i) => `tail${i + 1}`).filter((name) => named.has(name)).map(() => ({ yaw: still(0), pitch: still(0) }));
   }
@@ -203,9 +208,15 @@ export class Carriage {
     const rise = (back.hips + back.shoulders) / 2;
     const idle = (1 - going) * alive;
     const shift = sin(t * 0.61) * 0.012 * idle;
-    const drop = this.dip.at + this.short;
-    body.position.y += (rise - drop + back.bend * 0.05) * hips * up;
-    body.position.x += (weight * 0.24 * going + shift) * hips * up;
+    const drop = this.dip.at + this.short + (habit.low ?? 0);
+    const leap = leapAt(walker.way, walker.round);
+    const stride = clamp(walker.drift.on * walker.way.time, -4, 4);
+    this.leapt = leap.up * going;
+    body.position.y += (rise - drop + back.bend * 0.05 + this.leapt) * hips * up;
+    body.position.z += leap.ahead * stride * going * hips * up;
+    // On two legs all its weight goes from one foot to the other. On four it hardly shifts.
+    const onLeft = habit.waddle === undefined ? 0 : Math.cos(PI * 2 * (walker.round - walker.way.hind / 2)) * going;
+    body.position.x += (onLeft * this.aside * 0.55 + weight * 0.24 * going * (onLeft ? 0 : 1) + shift) * hips * up;
     const pitch = -atan2((back.shoulders - back.hips) * hips, this.length) + hang * clamp(-this.lastRise * 0.09, -0.3, 0.34);
     const feet = this.limbs.map(({ foot }) => foot);
     const ahead = (front: boolean): number => {
@@ -214,11 +225,18 @@ export class Carriage {
     };
     const [behind, before] = [ahead(false) * going, ahead(true) * going];
     const lean = clamp(turning * min(1, hypot(walker.drift.on, walker.drift.left)) * 0.05, -0.16, 0.16);
-    this.bend('body', pitch * up, 0, (-lean - weight * 0.05 * going - shift * 0.3) * up);
+    const over = onLeft * (habit.waddle ?? 0);
+    // It goes up nose first, and comes down nose first.
+    this.bend('body', (pitch + this.leapt * 0.34 * Math.cos(PI * 2 * walker.round)) * up, 0, (-lean - over - weight * 0.05 * going - shift * 0.3) * up);
     const round = clamp(turning * 0.09, -0.3, 0.3);
-    const sprawl = (habit.sprawl ?? 0) * behind;
-    this.bend('hips', (-back.bend * 0.62 - hang * clamp(this.lastRise * 0.05, -0.2, 0.2)) * up, (-behind * habit.sway - round - sprawl) * up, behind * 0.03 * up);
-    this.bend('torso', back.bend * 0.5 * up, (before * habit.sway * -0.7 + round + sprawl) * up, 0);
+    if (isTwoLegged(habit) || habit.leaps) {
+      this.strut(pitch, over, behind);
+      this.stand();
+      this.trail(t, alive, tapped, behind);
+      return;
+    }
+    this.bend('hips', (-back.bend * 0.62 - hang * clamp(this.lastRise * 0.05, -0.2, 0.2)) * up, (-behind * habit.sway - round) * up, behind * 0.03 * up);
+    this.bend('torso', back.bend * 0.5 * up, (before * habit.sway * -0.7 + round) * up, 0);
     // Its head stays level and looks where it is going, whatever the back is up to.
     const level = -(pitch + back.bend * 0.5) * up;
     const nod = habit.nod * going * Math.cos(walker.round * PI * 4 - 0.6) * up;
@@ -233,6 +251,25 @@ export class Carriage {
     }
     this.stand();
     this.trail(t, alive, tapped, behind);
+  }
+
+  /** A body on two legs swings its hips, and its head stays level and waits for it. */
+  private strut(pitch: number, over: number, behind: number): void {
+    const { walker, habit, named, up, hips } = this;
+    const { going, turning } = walker;
+    this.bend('hips', 0, -behind * habit.sway * up, 0);
+    // The tail of a dinosaur keeps its balance. A bird is stiff.
+    this.bend('torso', 0, (clamp(turning * 0.05, -0.15, 0.15) + behind * habit.sway * 0.4) * up, 0);
+    const neck = named.get('neck');
+    if (!neck) return;
+    const above = named.get('nape') ?? named.get('head');
+    const long = max(0.05, above ? above.home.length() * (named.has('nape') ? 2 : 1) : 0.2);
+    const reach = habit.bob ? clamp((bobAt(walker.round) * habit.bob * hips * clamp(abs(walker.drift.on) * 0.8) * going) / long, -0.6, 0.6) : 0;
+    const round = clamp(turning * 0.08, -0.3, 0.3);
+    // The neck leans out and the head turns back by as much, so that it looks straight ahead all the while.
+    this.bend('neck', (reach - pitch * 0.5 + this.leapt * 0.08) * up, round * 0.5 * up, over * 0.5 * up);
+    if (named.has('nape')) this.bend('nape', -reach * 0.4 * up, 0, 0);
+    this.bend('head', (-reach * (named.has('nape') ? 0.6 : 1) - pitch * 0.5 - this.leapt * 0.08) * up, round * 0.5 * up, over * 0.5 * up);
   }
 
   /** On the way up, no paw and no hock goes through the ground. */
@@ -276,6 +313,11 @@ export class Carriage {
       held.setFromRotationMatrix(frame);
       goal.set(foot.at.x, foot.at.y, foot.at.z).multiplyScalar(this.scale).applyMatrix4(this.inward);
       goal.y += sole;
+      // What leaps takes its feet along. The hind ones are the last to leave the ground, and trail behind.
+      if (foot.air >= 0 && this.leapt > 0) {
+        goal.y += this.leapt * hips * (isFront ? 0.8 : 0.2 + 0.75 * smoothstep(0.1, 0.8, foot.air));
+        if (!isFront) goal.z -= sin(PI * clamp(foot.air / 0.75)) * hips * 0.42 * min(1, this.leapt * 2);
+      }
       if (hang > 0.01) this.tuck(isFront, hang);
       // As seen from where the leg starts.
       goal.sub(spare.copy(first.bone.position).applyMatrix4(frame)).applyQuaternion(whole.copy(held).invert());

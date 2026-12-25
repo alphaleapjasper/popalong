@@ -1,6 +1,7 @@
 """Real animals: bodies modelled or scanned from life by other people (see studio/beasts.py), with coats grown in the studio."""
 from __future__ import annotations
 
+import math
 import re
 
 import frames
@@ -376,13 +377,13 @@ def tiger_angry() -> Model:
 
 # --- birds ---------------------------------------------------------------------------------------
 
-BIRD_BONES = [("body", ""), ("torso", "hips"), ("neck", "neck"), ("neck.head", "head"), ("wingL", "wingL"), ("wingR", "wingR"), ("legL", "legL"), ("legR", "legR"), ("tail1", "tail")]
-
-
 def _bird(name: str, found: str, yaw: float, down: Mat, *, scale: float = 1.0) -> tuple[Model, Pelt]:
     """Its feathers are the ones it had. They lie close, with a little down between them."""
     m = Model(name, yaw=yaw)
-    return m, pelt(m, found, BIRD_BONES, down, scale=scale)
+    frame = {"penguin": frames.PENGUIN, "flamingo": frames.FLAMINGO}.get(found, frames.OWL if found == "owl" else frames.BIRD)
+    if found != "owl":  # Which only ever sits, or flies.
+        m.traits["habit"] = found
+    return m, pelt(m, found, frame.groups, down, scale=scale, pivots=frame.pivots)
 
 
 @toy
@@ -439,6 +440,12 @@ def owl() -> Model:
 def crow() -> Model:
     """An American crow, scanned from a real one."""
     m, p = _bird("crow", "crow", 42, plume("#16161c", 0.01))
+    # What was left of the branch it was sitting on, a little way below its feet.
+    twig = (p.v[:, 1] < 0.11) & (p.v[:, 2] > 0.12)
+    p.f = p.f[~twig[p.f].any(axis=1)]
+    p.shift((0, -0.115, 0))
+    for own, _ in p.groups:
+        m.bones[own].at = m.bones[own].at + vec((0, -0.115, 0))
     p.grade((0.72, 0.72, 0.82), 1.1)
     leg_ = p.pull("leg") > 0.5
     p.bare(leg_, Mat("#ffffff", rough=0.45, fuzz=0, stuff="scales"))
@@ -449,6 +456,13 @@ def crow() -> Model:
     middle = tip + (top - tip) * 0.62 + vec((0, 0, -0.02))
     spots = [p.v[np.argmin(np.linalg.norm(p.v - (middle + vec((s * 0.2, 0.02, 0.0))), axis=1))] for s in (1, -1)]
     look(m, p, iris="#0c0a0a", white="#0c0a0a", pupil=60, ring=70, lid=hide("#1c1a1e", 0.6), at=[(*q, 0.027) for q in spots], ways=[(1, 0.1, 0.35), (-1, 0.1, 0.35)], looks=("open", "wide"), deep=0.2)
+    # Its toes were lost in the scan: three forwards and one back, each with a claw.
+    horn_ = Mat("#1c1a1e", rough=0.5, fuzz=0, stuff="scales")
+    for t in "LR":
+        at = p.at(f"leg{t}4") * vec((1, 0, 1)) + vec((0, 0.022, 0))
+        for turn_, long in ((-28, 0.2), (0, 0.25), (28, 0.2), (180, 0.17)):
+            way = vec((math.sin(math.radians(turn_)), 0, math.cos(math.radians(turn_))))
+            m.solid(f"toe{t}", horn_, rod([at + vec((0, 0.02, 0)), at + way * long * 0.5 + vec((0, 0.006, 0)), at + way * long * 0.86, at + way * long + vec((0, -0.016, 0))], [0.02, 0.017, 0.013, 0.003], 7, 10))
     m.pose("a", neck=(-22, 0, 0), head=(-26, 0, 0))
     m.pose("b", neck=(-34, 0, 0), head=(-34, 0, 6), wingL=(0, 0, 34), wingR=(0, 0, -34))
     return m
@@ -654,12 +668,6 @@ def seahorse() -> Model:
 
 # --- dinosaurs -----------------------------------------------------------------------------------
 
-DINO_BONES = [
-    ("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("head.jaw", "jaw"), ("armL", "armL"), ("armR", "armR"),
-    ("legL", "legL$"), ("legL.kneeL", "legL"), ("legR", "legR$"), ("legR.kneeR", "legR"), ("tail1", "tail2?$"), ("tail1.tail2", "tail"),
-]
-
-
 def _on_skin(p: Pelt, x: float, y: float, z: float, r: float) -> list[tuple[float, float, float, float]]:
     """A pair of eyes, put on the skin nearest to where they should be."""
     return [(*p.v[np.argmin(np.linalg.norm(p.v - vec((s * x, y, z)), axis=1))], r) for s in (1, -1)]
@@ -669,8 +677,8 @@ def _on_skin(p: Pelt, x: float, y: float, z: float, r: float) -> list[tuple[floa
 def trex() -> Model:
     """After the Tyrannosaurus by PAndras."""
     m = Model("trex", yaw=48)
-    p = pelt(m, "trex", DINO_BONES, Mat("#ffffff", rough=0.56, fuzz=0, stuff="scales"))
-    m.traits["quad"] = 1
+    p = pelt(m, "trex", frames.REX.groups, Mat("#ffffff", rough=0.56, fuzz=0, stuff="scales"), pivots=frames.REX.pivots)
+    m.traits |= {"quad": 1, "habit": "rex"}
     p.grade((1.5, 1.4, 1.2), 1.06)
     p.tint(smooth(p.n[:, 1], 0.1, 0.8) * smooth(noise(p.v * vec((1, 0.5, 1)), 6, 4), -0.02, 0.25) * (1 - p.pull("jaw")), "#3c3020", 0.62)
     bony = (p.rgb.min(axis=1) > 0.62) & (p.pull("head|jaw") > 0.5)
@@ -686,8 +694,8 @@ def trex() -> Model:
 def baby_rex() -> Model:
     """A chick of a tyrannosaur, in its first down: a large head, large eyes and a short tail."""
     m = Model("baby-rex", yaw=40)
-    p = pelt(m, "trex", DINO_BONES, coat("#8c7448", 0.05))
-    m.traits["quad"] = 1
+    p = pelt(m, "trex", frames.REX.groups, coat("#8c7448", 0.05), pivots=frames.REX.pivots)
+    m.traits |= {"quad": 1, "habit": "rex"}
     p.grade((1.5, 1.4, 1.2), 1.06)
     p.tint(smooth(p.n[:, 1], 0.1, 0.8) * smooth(noise(p.v * vec((1, 0.5, 1)), 6, 4), -0.02, 0.25) * (1 - p.pull("jaw")), "#3c3020", 0.62)
     bony = (p.rgb.min(axis=1) > 0.62) & (p.pull("head|jaw") > 0.5)

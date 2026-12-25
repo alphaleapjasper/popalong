@@ -78,3 +78,39 @@ PILLARS = quadruped(
     ("", "arm*$", "arm*2$", "arm*3$", "arm*4$"), ("leg*$", "leg*2$", "", "leg*3$"), ["tail$", "tail2$", "tail"], hoofed=True,
 )
 ELEPHANT = Frame([g for g in PILLARS.groups if not g[0].endswith("tail3")] + [("head.trunk1", "trunk$"), ("trunk1.trunk2", "trunk2$"), ("trunk2.trunk3", "trunk"), ("head.earL", "earL"), ("head.earR", "earR")], PILLARS.pivots)
+
+
+def two_legged(trunk: str, neck: list[tuple[str, str]], leg: tuple[str, ...], rest: list[tuple[str, str]], pivots: dict[str, str] | None = None) -> Frame:
+    """Birds, and the dinosaurs they come from. The back does not bend: `hips` only holds the legs. `leg` is the leg, the knee, the hock and the toe."""
+    first = pivots.get("trunk", trunk) if pivots else trunk
+    parts, above = [], "hips"
+    for name, pattern in zip(("leg*", "knee*", "hock*", "toe*"), leg, strict=True):
+        if pattern:
+            parts.append((f"{above}.{name}", pattern))
+            above = name
+    return Frame([("body", ""), ("hips", "$^"), ("hips.torso", trunk), *neck, *sided(*parts), *rest], {"hips": first, "torso": first, **{k: v for k, v in (pivots or {}).items() if k != "trunk"}})
+
+
+NECK = [("torso.neck", "neck"), ("neck.head", "head")]
+LEG = ("leg*$", "leg*2$", "leg*3$", "leg*4$")
+WINGS = [("torso.wingL", "wingL"), ("torso.wingR", "wingR"), ("torso.tail1", "tail")]
+BIRD = two_legged("hips", NECK, LEG, WINGS)
+PENGUIN = two_legged("hips", NECK, ("leg*$", "leg*2$", "", "leg*3$"), WINGS)
+OWL = Frame([g for g in BIRD.groups if "leg" not in g[0] and "knee" not in g[0] and "hock" not in g[0]] + sided(("hips.leg*", "leg*")), BIRD.pivots)
+FLAMINGO = two_legged("hips", [("torso.neck", "neck$"), ("neck.nape", "neck[23]$"), ("nape.head", "head")], LEG, WINGS)
+#: The birds of Rocketbox. Their folded wings are not for flying.
+FARM_BIRD = two_legged(
+    "Spine", [("torso.neck", "Neck"), ("neck.head", "Head"), ("head.jaw", "Mouth")], (" * Thigh", " * Calf", " * HorseLink", " * (Foot|Toe)"),
+    [("torso.foldL", " L (Clavicle|UpperArm|Forearm|Hand|Finger)"), ("torso.foldR", " R (Clavicle|UpperArm|Forearm|Hand|Finger)"), ("torso.tail1", "Tail")], {"foldL": " L UpperArm", "foldR": " R UpperArm", "neck": "Neck$"},
+)
+#: A duck has one joint less in the leg, and calls them something else.
+MALLARD = Frame([(name, pattern.replace("HorseLink", "Foot").replace("(Foot|Toe)", "Toe") if "Horse" in pattern or "Toe" in pattern else pattern) for name, pattern in FARM_BIRD.groups], FARM_BIRD.pivots)
+REX = two_legged("hips|spine", [*NECK, ("head.jaw", "jaw"), ("torso.armL", "armL"), ("torso.armR", "armR")], LEG, [("torso.tail1", "tail$"), ("tail1.tail2", "tail2$"), ("tail2.tail3", "tail")])
+FROG = Frame([
+    ("body", ""), ("hips", "hips"), ("torso", "$^"), ("torso.ribs", "spine"), ("torso.head", "head"), ("head.jaw", "jaw"),
+    *sided(("torso.arm*", "arm*$"), ("arm*.elbow*", "arm*2$"), ("elbow*.paw*", "arm*3$"), ("hips.leg*", "leg*$"), ("leg*.knee*", "leg*2$"), ("knee*.hock*", "leg*3$"), ("hock*.toe*", "leg*4$")),
+], {"hips": "spine", "torso": "spine", "ribs": "spine"})
+TORTOISE = Frame([
+    ("body", ""), ("hips", "$^"), ("hips.torso", "shell"), ("torso.neck", "neck"), ("neck.head", "head"),
+    *sided(("torso.legF*", "arm*$"), ("legF*.kneeF*", "arm*2$"), ("kneeF*.paw*", "arm*3$"), ("hips.legB*", "leg*$"), ("legB*.kneeB*", "leg*2$"), ("kneeB*.toe*", "leg*3$")),
+], {"hips": "shell", "torso": "shell"})

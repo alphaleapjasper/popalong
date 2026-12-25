@@ -12,10 +12,6 @@ from pelt import Pelt, look, pelt, smooth
 from workshop import toy
 
 LR = ((1, "L"), (-1, "R"))
-TWO = [
-    ("body", ""), ("torso", "Spine"), ("neck", "Neck"), ("neck.head", "Head"), ("head.jaw", "Mouth"), ("foldL", " L (Clavicle|UpperArm|Forearm|Hand|Finger)"), ("foldR", " R (Clavicle|UpperArm|Forearm|Hand|Finger)"),
-    ("legL", " L (Thigh|Calf|HorseLink)"), ("legL.footL", " L (Foot|Toe)"), ("legR", " R (Thigh|Calf|HorseLink)"), ("legR.footR", " R (Foot|Toe)"), ("tail1", "Tail"),
-]
 
 
 def _beast(name: str, found: str, yaw: float, hair: Mat, frame: frames.Frame, *, scale: float = 1.0) -> tuple[Model, Pelt]:
@@ -151,7 +147,9 @@ def pig() -> Model:
 
 def _fowl(name: str, found: str, yaw: float, down: Mat, scale: float = 1.0) -> tuple[Model, Pelt]:
     m = Model(name, yaw=yaw)
-    p = pelt(m, found, TWO, down, scale=scale, pivots={"foldL": " L UpperArm", "foldR": " R UpperArm", "neck": "Neck$"})
+    frame = frames.MALLARD if found == "mallard" else frames.FARM_BIRD
+    p = pelt(m, found, frame.groups, down, scale=scale, pivots=frame.pivots)
+    m.traits["habit"] = {"mallard": "duck", "sparrow": "songbird"}[found]
     p.long *= 1 - 0.6 * p.pull("Head|Mouth")
     p.long *= 1 - p.pull("Forearm|Hand|Finger") * 0.8
     return m, p
@@ -161,7 +159,7 @@ def open_wings(m: Model, p: Pelt, long: float, dark: Mat, light: Mat, under: Mat
     """Wings for flying. They open when it calls out, and as long as it is in the air."""
     for s, t in LR:
         root = p.at(f" {t} UpperArm") + vec((s * 0.02, 0.01, 0.0))
-        wing = m.bone(f"wing{t}", tuple(root), "body")
+        wing = m.bone(f"wing{t}", tuple(root), "torso")
         # From the shoulder out to the wrist, and the feathers fan from there.
         n1, n2 = 9, 9
         a = np.linspace(0, 1, n1)

@@ -98,15 +98,14 @@ def hare_late() -> Model:
 def _tortoise(name: str, looks: tuple[str, str], yaw: float) -> tuple[Model, Pelt]:
     """A giant tortoise, after the one by dalez92."""
     m = Model(name, yaw=yaw)
-    groups = [("body", ""), ("torso", "shell"), ("neck", "neck"), ("neck.head", "head"), ("legFL", "armL"), ("legFR", "armR"), ("legBL", "legL"), ("legBR", "legR")]
-    p = pelt(m, "tortoise", groups, Mat("#7c7456", rough=0.7, fuzz=0, stuff="scales"))
+    p = pelt(m, "tortoise", frames.TORTOISE.groups, Mat("#7c7456", rough=0.7, fuzz=0, stuff="scales"), pivots=frames.TORTOISE.pivots)
     p.grade((2.5, 2.35, 2.0), 0.92)
     shell = p.pull("shell") > 0.6
     p.bare(shell & (p.v[:, 1] > 0.3), Mat("#ffffff", rough=0.46, fuzz=0, stuff="leather"))
     # Every plate is paler in the middle, where the oldest horn is.
     p.tint(shell * smooth(noise(p.v, 5, 3), -0.1, 0.4), "#8a7448", 0.35)
     look(m, p, iris="#241810", white="#1a120c", pupil=44, ring=80, size=1.0, side=62, up=6, lid=Mat("#4c4436", rough=0.6, fuzz=0, stuff="skin"), looks=looks)
-    m.traits["quad"] = 1
+    m.traits |= {"quad": 1, "habit": "tortoise"}
     return m, p
 
 

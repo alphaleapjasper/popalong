@@ -14,7 +14,7 @@ export interface Habit {
   readonly lag: number;
   /** What it does in a hurry. `amble` is a walk that never leaves the ground, `bound` goes off both hind feet at once. */
   readonly hurry: 'trot' | 'amble' | 'bound';
-  readonly flatOut: 'gallop' | 'amble' | 'bound';
+  readonly flatOut: 'gallop' | 'amble' | 'bound' | 'trot';
   /** How far its back bends when it gallops, in radians. */
   readonly flex: number;
   /** How much its head nods with every step, in radians. */
@@ -27,8 +27,13 @@ export interface Habit {
   readonly blades: number;
   /** How far it swings its hips from side to side, in radians. */
   readonly sway: number;
-  /** How much it bends from side to side like a lizard, in radians. */
-  readonly sprawl?: number;
+  /** For those that go on two legs: how far they lean over the foot they stand on, in radians, and how far the head darts forwards and waits for the body, in hip heights. */
+  readonly waddle?: number;
+  readonly bob?: number;
+  /** For those that go in leaps, however slowly: how far and how high, in hip heights. */
+  readonly leaps?: { readonly far: number; readonly high: number };
+  /** How low it keeps itself, as a share of its hips. */
+  readonly low?: number;
 }
 
 const HABITS = {
@@ -50,6 +55,14 @@ const HABITS = {
   hare: { hip: 0.26, lag: 0.3, hurry: 'bound', flatOut: 'bound', flex: 0.5, nod: 0.02, lift: 0.18, fold: 0.9, blades: 0.02, sway: 0.03 },
   mouse: { hip: 0.055, lag: 0.3, hurry: 'trot', flatOut: 'bound', flex: 0.36, nod: 0.01, lift: 0.2, fold: 0.8, blades: 0.02, sway: 0.08 },
   squirrel: { hip: 0.1, lag: 0.3, hurry: 'bound', flatOut: 'bound', flex: 0.5, nod: 0.01, lift: 0.2, fold: 0.8, blades: 0.02, sway: 0.06 },
+  hen: { hip: 0.26, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.3, fold: 0.9, blades: 0, sway: 0.03, waddle: 0.05, bob: 0.22 },
+  duck: { hip: 0.16, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.3, fold: 0.7, blades: 0, sway: 0.14, waddle: 0.11, bob: 0.1 },
+  crow: { hip: 0.18, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.26, fold: 0.8, blades: 0, sway: 0.08, waddle: 0.1, bob: 0.2 },
+  flamingo: { hip: 0.75, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.22, fold: 1.0, blades: 0, sway: 0.03, waddle: 0.02, bob: 0.1 },
+  penguin: { hip: 0.12, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.2, fold: 0.4, blades: 0, sway: 0.16, waddle: 0.17 },
+  rex: { hip: 2.9, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0.02, lift: 0.16, fold: 0.8, blades: 0, sway: 0.05, waddle: 0.05, bob: 0.03 },
+  songbird: { hip: 0.05, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.1, fold: 0.6, blades: 0, sway: 0, leaps: { far: 2.4, high: 0.7 } },
+  frog: { hip: 0.05, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.1, fold: 0.5, blades: 0, sway: 0, leaps: { far: 2.8, high: 0.8 }, low: 0.26 },
   tortoise: { hip: 0.16, lag: 0.44, hurry: 'amble', flatOut: 'amble', flex: 0, nod: 0.03, lift: 0.16, fold: 0.3, blades: 0, sway: 0.03 },
 } as const satisfies Record<string, Habit>;
 export type HabitName = keyof typeof HABITS;
@@ -73,9 +86,15 @@ export interface Way {
   readonly rock: number;
   /** How far the back bends, in radians. */
   readonly flex: number;
+  /** How high it leaps, in hip heights, and how much of the way it covers in the air, from 0 to 1. */
+  readonly leap: number;
+  readonly surge: number;
   /** How briskly it goes, from 0 to 1. A stroll hardly lifts the feet, a run folds them right up. */
   readonly brisk: number;
 }
+
+/** Birds, and the dinosaurs that went like them. */
+export const isTwoLegged = ({ waddle }: Habit): boolean => waddle !== undefined;
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
@@ -91,21 +110,33 @@ export function wayOf(habit: Habit, speed: number, asked: Pace | null = null): W
   const within = (least: number, most: number): number => clamp(wanted, least * beat, most * beat);
   const quick = clamp(froude);
   const brisk = smoothstep(0.08, 1.4, froude);
+  const { leaps } = habit;
+  if (leaps) {
+    // It sits, springs, and sits again. The faster it has to go the longer every leap is, and the less it sits.
+    const time = clamp(leaps.far / max(0.01, speed), 0.24, 0.72);
+    const both = habit.lag === 0 && habit.fold > 0.55 ? 0 : 0.42;
+    return { time, hind: 0.5, fore: 0.5, beats: [0, both ? -both * 0.12 : 0, 0.02, both ? -both * 0.12 + 0.02 : 0.02], vault: 0, rock: 0, flex: 0, leap: leaps.high * min(1.2, 0.5 + 0.5 * ((speed * time) / leaps.far)), surge: 1, brisk: 0.4 };
+  }
+  if (isTwoLegged(habit)) {
+    const runs = kind !== 'walk';
+    const down = runs ? mix(0.48, 0.34, smoothstep(0.4, 2.5, froude)) : mix(0.66, 0.58, quick);
+    return { time: runs ? within(1.9, 2.7) : within(2.4, 4), hind: down, fore: down, beats: [0, 0, 0.5, 0.5], vault: runs ? -0.04 : 0.022, rock: 0, flex: 0, leap: 0, surge: 0, brisk };
+  }
   if (kind === 'walk') {
     const down = mix(0.68, 0.58, quick);
-    return { time: within(2.5, 4.4), hind: down, fore: down, beats: [0, habit.lag, 0.5, 0.5 + habit.lag], vault: 0.018, rock: 0, flex: 0, brisk };
+    return { time: within(2.5, 4.4), hind: down, fore: down, beats: [0, habit.lag, 0.5, 0.5 + habit.lag], vault: 0.018, rock: 0, flex: 0, leap: 0, surge: 0, brisk };
   }
   if (kind === 'amble') {
     const down = mix(0.62, 0.52, quick);
-    return { time: within(2, 3.4), hind: down, fore: down, beats: [0, habit.lag, 0.5, 0.5 + habit.lag], vault: 0.012, rock: 0, flex: 0, brisk };
+    return { time: within(2, 3.4), hind: down, fore: down, beats: [0, habit.lag, 0.5, 0.5 + habit.lag], vault: 0.012, rock: 0, flex: 0, leap: 0, surge: 0, brisk };
   }
   if (kind === 'trot') {
     const down = mix(0.5, 0.38, smoothstep(0.3, 2, froude));
-    return { time: within(1.75, 2.5), hind: down, fore: down, beats: [0, 0.5, 0.5, 1], vault: -0.035, rock: 0, flex: 0, brisk };
+    return { time: within(1.75, 2.5), hind: down, fore: down, beats: [0, 0.5, 0.5, 1], vault: -0.035, rock: 0, flex: 0, leap: 0, surge: 0, brisk };
   }
   const hard = smoothstep(0.5, 4, froude);
-  if (kind === 'bound') return { time: within(1.7, 2.7), hind: mix(0.42, 0.26, hard), fore: mix(0.34, 0.22, hard), beats: [0, 0.46, 0.04, 0.55], vault: 0, rock: mix(0.13, 0.16, hard), flex: habit.flex, brisk };
-  return { time: within(1.65, 2.5), hind: mix(0.4, 0.25, hard), fore: mix(0.38, 0.23, hard), beats: [0, 0.56, 0.12, 0.44], vault: 0, rock: mix(0.05, 0.085, hard), flex: habit.flex * mix(0.55, 1, hard), brisk };
+  if (kind === 'bound') return { time: within(1.7, 2.7), hind: mix(0.42, 0.26, hard), fore: mix(0.34, 0.22, hard), beats: [0, 0.46, 0.04, 0.55], vault: 0, rock: mix(0.13, 0.16, hard), flex: habit.flex, leap: 0, surge: 0.55 * (1 - hard), brisk };
+  return { time: within(1.65, 2.5), hind: mix(0.4, 0.25, hard), fore: mix(0.38, 0.23, hard), beats: [0, 0.56, 0.12, 0.44], vault: 0, rock: mix(0.05, 0.085, hard), flex: habit.flex * mix(0.55, 1, hard), leap: 0, surge: 0, brisk };
 }
 
 /** Part of the way from one way of going to another. */
@@ -115,7 +146,7 @@ export function between(a: Way, b: Way, t: number): Way {
     return from + d * t;
   };
   const beats = a.beats.map((from, i) => near(from, b.beats[i] ?? from)) as unknown as Way['beats'];
-  return { time: mix(a.time, b.time, t), hind: mix(a.hind, b.hind, t), fore: mix(a.fore, b.fore, t), beats, vault: mix(a.vault, b.vault, t), rock: mix(a.rock, b.rock, t), flex: mix(a.flex, b.flex, t), brisk: mix(a.brisk, b.brisk, t) };
+  return { time: mix(a.time, b.time, t), hind: mix(a.hind, b.hind, t), fore: mix(a.fore, b.fore, t), beats, vault: mix(a.vault, b.vault, t), rock: mix(a.rock, b.rock, t), flex: mix(a.flex, b.flex, t), leap: mix(a.leap, b.leap, t), surge: mix(a.surge, b.surge, t), brisk: mix(a.brisk, b.brisk, t) };
 }
 
 /** Where in its own round a foot is: from 0, when it comes down, to 1. */
@@ -131,6 +162,20 @@ export function backAt(way: Way, round: number): { readonly hips: number; readon
     return way.vault * cos(ROUND * 2 * middle) - way.rock * cos(ROUND * both);
   };
   return { hips: end(lh, rh, way.hind), shoulders: end(lf, rf, way.fore), bend: way.flex * cos(ROUND * (round - lh + 0.06)) };
+}
+
+/** For those that leap: how high they are at this point, and how far ahead of a body that would go evenly, as a share of a stride. */
+export function leapAt({ hind, leap, surge }: Way, round: number): { readonly up: number; readonly ahead: number } {
+  const at = partOf(round, 0);
+  if (at < hind) return { up: 0, ahead: surge * (hind / 2 - at) };
+  const air = (at - hind) / (1 - hind);
+  return { up: leap * 4 * air * (1 - air), ahead: surge * (mix(hind / 2, 1 + hind / 2, air) - at) };
+}
+
+/** How far the head of a walking bird is ahead of where it belongs, from -1 to 1. With every step it darts forwards, and then waits for the body. */
+export function bobAt(round: number): number {
+  const at = partOf(round * 2, 0.12);
+  return at < 0.62 ? 1 - (2 * at) / 0.62 : -1 + 2 * smoothstep(0.62, 1, at);
 }
 
 /** How high a foot is on its way forward, from 0 to 1. It comes up fast, and is put down gently. */
