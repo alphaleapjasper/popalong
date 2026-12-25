@@ -539,6 +539,32 @@
   "night": 0,
   "print": "place"
  },
+ "dino-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    4.34,
+    5.37,
+    6.67
+   ],
+   "colour": "#fff0d6",
+   "power": 3.94
+  },
+  "sky": 0.976,
+  "night": 0,
+  "print": "place"
+ },
  "dino-2": {
   "pitch": 10,
   "far": 12.4,
