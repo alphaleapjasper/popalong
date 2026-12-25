@@ -30,12 +30,21 @@ const LOOKED_AT: Held = { at: new Vector3(0.015, 1.2, 0.385), turn: turned(-0.62
 const RAISED: Held = { at: new Vector3(0.0, 1.74, 0.31), turn: turned(-0.3, 0, 0) };
 const OVER: Held = { at: new Vector3(0, 1.88, 0.085), turn: turned(0.1, 0, 0) };
 
+/** One bone of a finger, how much of the bending it does, and the hinge it turns about, as the bone itself sees it. */
+interface Finger {
+  readonly bone: Object3D;
+  readonly hinge: Vector3;
+  /** How it lies in the glove when nobody does anything with it. */
+  readonly rest: Quaternion;
+  readonly share: number;
+  readonly isThumb: boolean;
+}
 interface Hand {
   readonly clavicle: Object3D;
   readonly upper: Object3D;
   readonly fore: Object3D;
   readonly hand: Object3D;
-  readonly fingers: readonly Object3D[];
+  readonly fingers: readonly Finger[];
   /** The way its fingers point and the way its palm faces, as the hand itself sees them. */
   readonly own: Quaternion;
   readonly sign: 1 | -1;
@@ -147,7 +156,16 @@ export class Pip {
     const at = (name: string): Vector3 => hand.worldToLocal(new Vector3().setFromMatrixPosition(this.part(name).matrixWorld));
     const way = at(`${s} Finger2`);
     const flat = new Vector3().crossVectors(way, at(`${s} Finger1`).sub(at(`${s} Finger4`))).multiplyScalar(s === 'L' ? 1 : -1);
-    const fingers = [...this.parts].filter(([name]) => name.startsWith(`${s} Finger`)).map(([, bone]) => bone);
+    // A finger bends towards the palm. Which way that is, the hand has to say.
+    const palm = flat.clone().transformDirection(hand.matrixWorld);
+    const place = (name: string): Vector3 => new Vector3().setFromMatrixPosition(this.part(name).matrixWorld);
+    const fingers = [0, 1, 2, 3, 4].flatMap((i) => ['', '1', '2'].map((joint, k): Finger => {
+      const [name, base] = [`${s} Finger${i}${joint}`, `${s} Finger${i}`];
+      const bone = this.part(name);
+      const along = k < 2 ? place(`${base}${k + 1}`).sub(place(name)) : place(name).sub(place(`${base}1`));
+      const hinge = along.normalize().cross(palm).normalize().applyQuaternion(bone.getWorldQuaternion(new Quaternion()).invert());
+      return { bone, hinge, rest: bone.quaternion.clone(), share: [0.72, 1.15, 0.85][k] as number, isThumb: i === 0 };
+    }));
     return { clavicle: this.part(`${s} Clavicle`), upper: this.part(`${s} UpperArm`), fore: this.part(`${s} Forearm`), hand, fingers, own: aligned(way, flat, new Quaternion()).invert(), sign: s === 'L' ? 1 : -1 };
   }
 
@@ -448,8 +466,9 @@ export class Pip {
         reach(h.upper, h.fore, h.hand, wrist, pole, share);
         faceAs(h.hand, r, share);
         h.hand.updateWorldMatrix(false, true);
-        this.curl(h, 0.32 * share, 0.1);
-      } else this.curl(h, 0.22 + 0.03 * sin(time * 0.8 + h.sign), 0.1);
+        // A glove full of air keeps its fingers bent. Round something as large as this they have to open a little.
+        this.curl(h, (s === 'L' ? -0.16 - 0.10 * front : -0.26) * share, -0.12 * share, share);
+      } else this.curl(h, 0.06 + 0.03 * sin(time * 0.8 + h.sign), 0.04);
       if (s === 'R' && this.thumb > 0.001) this.thumbs(h, out, ahead);
     }
     for (const face of this.faces) face.visible = this.stage < 3.62;
@@ -461,13 +480,13 @@ export class Pip {
     const share = clamp(this.thumb, 0, 1.06);
     reach(h.upper, h.fore, h.hand, at, pole, min(1, share));
     // Fingers across, palm to the side: that leaves the thumb on top.
-    aligned(new Vector3().copy(out).addScaledVector(ahead, 0.75), new Vector3().copy(ahead).multiplyScalar(-1).addScaledVector(out, 0.75), r).multiply(h.own);
+    aligned(new Vector3().copy(out).multiplyScalar(0.8).addScaledVector(ahead, 0.6).addScaledVector(Y, 0.8), new Vector3().copy(ahead).multiplyScalar(-1).addScaledVector(out, 0.75), r).multiply(h.own);
     faceAs(h.hand, r, min(1, share));
     h.hand.updateWorldMatrix(false, true);
-    this.curl(h, 1.42 * min(1, share), 0);
+    this.curl(h, 1.05 * min(1, share), 0, min(1, share));
     h.hand.updateWorldMatrix(false, true);
     // And that one goes straight up.
-    const [a, b, c] = ['0', '01', '02'].map((n) => h.fingers.find((f) => f.name.endsWith(`Finger${n}`)) as Object3D) as [Object3D, Object3D, Object3D];
+    const [a, b, c] = ['0', '01', '02'].map((n) => h.fingers.find(({ bone }) => bone.name.endsWith(`Finger${n}`))?.bone as Object3D) as [Object3D, Object3D, Object3D];
     for (const [bone, next, tilt] of [[a, b, 0.55], [b, c, 0.12], [c, null, -0.12]] as const) {
       const from = bone.getWorldPosition(new Vector3());
       const way = next ? next.getWorldPosition(new Vector3()).sub(from).normalize() : from.clone().sub(b.getWorldPosition(new Vector3())).normalize();
@@ -477,13 +496,10 @@ export class Pip {
     }
   }
 
-  /** Closes a hand. The thumb goes its own way. */
-  private curl(h: Hand, much: number, thumb: number): void {
-    for (const finger of h.fingers) {
-      const isThumb = finger.name.includes('Finger0');
-      // The bones of these people bend about their third axis.
-      finger.quaternion.multiply(q.setFromAxisAngle(Z, (isThumb ? thumb : much) * -1));
-    }
+  /** Closes a hand, as far as it says in radians. The thumb goes its own way. */
+  private curl(h: Hand, much: number, thumb: number, holds = 0): void {
+    // Whoever holds something does not play with their fingers, as the one who was recorded did.
+    for (const { bone, hinge, rest, share, isThumb } of h.fingers) bone.quaternion.slerp(rest, holds).multiply(q.setFromAxisAngle(hinge, isThumb ? thumb * share : much * share));
   }
 
   private express(dt: number): void {

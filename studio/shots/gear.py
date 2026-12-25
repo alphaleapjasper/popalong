@@ -77,7 +77,7 @@ def weights(v, index):
     for i in range(5):
         # How much of it is a finger, and no longer the palm.
         # Between two fingers the cloth belongs to the hand, or it would be torn when they part.
-        other = np.delete(d, i, 0).min(0); alone = np.clip((other - d[i]) * 2.2 + .15, 0, 1) if i else np.clip((other - d[i]) * 1.6 + .25, 0, 1); deep = smooth((t[i] - .55) / .4)
+        other = np.delete(d, i, 0).min(0); alone = np.clip((other - d[i]) * 2.2 + .15, 0, 1) if i else np.clip((other - d[i]) * 1.6 + .25, 0, 1); deep = smooth((t[i] - (1.0 if i == 1 else .55)) / .4)
         share = smooth((t[i] - (.02 if i else -.20)) / (.55 if i else .85)) * np.maximum(alone, deep) * (which == i); finger += share; one, two = smooth((t[i] - 1) / .36 + .5), smooth((t[i] - 2) / .44 + .5)
         w[:, index[f'L Finger{i}']] += share * (1 - one); w[:, index[f'L Finger{i}1']] += share * one * (1 - two); w[:, index[f'L Finger{i}2']] += share * two
     arm = smooth((-.02 - v[:, 2]) / .16) * .85; w[:, index['L Hand']] += (1 - finger) * (1 - arm); w[:, index['L Forearm']] += (1 - finger) * arm; return w

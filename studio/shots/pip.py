@@ -272,6 +272,9 @@ def folded(suit, hard):
     for i in range(26):
         t = sharp.copy(); (np.maximum.at if i < 3 else np.add.at)(t, e[:, 0], sharp[e[:, 1]]); (np.maximum.at if i < 3 else np.add.at)(t, e[:, 1], sharp[e[:, 0]]); sharp = t if i < 3 else t / (n[:, 0] + 1)
     d *= 1 - np.clip(sharp * 1.5, 0, 1)[:, None]; v = v + d
+    # The sleeve goes into the cuff of the glove, so it is narrower there.
+    hand, arm = np.array(JOINTS['L Hand']), np.array(JOINTS['L Hand']) - np.array(JOINTS['L Forearm']); arm /= np.linalg.norm(arm)
+    for sign in (1, -1): q = v * (sign, 1, 1) - hand; t = q @ arm; round_ = q - np.outer(t, arm); in_ = np.clip((t + .155) / .05, 0, 1) * (v[:, 0] * sign > .3); v = v - (round_ * (.24 * in_)[:, None]) * (sign, 1, 1)
     # And under whatever is screwed on, the cloth is pressed flat.
     for x, y, z, r in hard: q = np.clip(1.25 - np.hypot(v[:, 0] - x, v[:, 2] - z) / r * .75, 0, 1); q = np.clip(q * 2.2, 0, 1) * (v[:, 1] < 0); v[:, 1] = np.where(q > 0, v[:, 1] + (np.maximum(v[:, 1], y) - v[:, 1]) * q, v[:, 1])
     o.data.vertices.foreach_set('co', v.astype(np.float32).ravel()); o.data.update(); o.data.shade_smooth()
