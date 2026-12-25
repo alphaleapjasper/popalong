@@ -773,6 +773,32 @@
   "night": 0,
   "print": "place"
  },
+ "grapes-3-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    6.88,
+    5.87,
+    -3.23
+   ],
+   "colour": "#ffebcd",
+   "power": 3.68
+  },
+  "sky": 0.911,
+  "night": 0,
+  "print": "place"
+ },
  "grapes-4": {
   "pitch": 10,
   "far": 12.4,
