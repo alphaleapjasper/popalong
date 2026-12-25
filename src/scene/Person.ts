@@ -68,6 +68,7 @@ export class Person {
   private wasAloft = false;
   private hang = 0;
   private dt = 0;
+  private bows = 0;
   private readonly idle: Clip;
   /** What stands on the ground beside them, and goes where the hand goes that holds it. */
   private readonly tools: readonly { readonly thing: Bone; readonly hand: Bone; readonly at: Vector3 }[];
@@ -209,10 +210,25 @@ export class Person {
       bone.quaternion.copy(one);
       now.copy(above ? above.now : STILL).multiply(one);
     }
+    this.lean(body);
     this.plant();
     // A staff is lifted a little with every other step, and set down again.
     const lifted = max(0, sin((this.round - 0.1) * Math.PI * 2)) * 0.035 * walks;
     for (const { thing, hand, at } of this.tools) thing.position.add(this.where(hand, spare).sub(at)).y += lifted;
+  }
+
+  /** Bends at the hips and in the back. The seat goes backwards, so that nobody falls over. */
+  private lean(body: Bone): void {
+    const bow = this.carried?.bow ?? 0;
+    this.bows = ease(this.bows, bow, 16, this.dt);
+    if (abs(this.bows) < 0.004) return;
+    const back = this.parts.find(({ name }) => name === 'torso')?.hinge.bone;
+    const head = this.parts.find(({ name }) => name === 'head')?.hinge.bone;
+    body.quaternion.multiply(two.setFromAxisAngle(axis.set(1, 0, 0), this.bows * 0.42));
+    back?.quaternion.multiply(two.setFromAxisAngle(axis.set(1, 0, 0), this.bows * 0.62));
+    head?.quaternion.multiply(two.setFromAxisAngle(axis.set(1, 0, 0), this.bows * 0.12));
+    body.position.z -= sin(this.bows) * 0.24 * this.leg;
+    body.position.y -= (1 - cos(this.bows)) * 0.12 * this.leg;
   }
 
   /** Keeps every foot that is on the ground where it was put down. */

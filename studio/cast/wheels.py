@@ -281,7 +281,7 @@ def mixer() -> Model:
 
 
 def _beacon(m: Model, at: Vec, wide: float, mats: Sequence[Mat] = (SAPPHIRE, SAPPHIRE)) -> str:
-    bone = m.bone("beacon", at, "body")
+    bone = m.bone("beacon", at, "torso")
     x, y, z = at
     m.solid(bone, TRIM, block((wide, 0.007, 0.028), 0.004).moved((x, y - 0.01, z)))
     for s, mat in zip((-1, 1), mats):
@@ -353,7 +353,7 @@ def fire_engine() -> Model:
             m.solid("torso", Mat("#94835c", rough=0.95, fuzz=0.2, stuff="cloth"), ring(0.0135 + k * 0.0086, 0.0046, 26, 6, "x").moved((s * 0.23, 0.46, -0.365)))
         m.solid("torso", steel("#6c7074", 0.42), cylinder(0.073, 0.003, 0.002, 30, "x").moved((s * 0.222, 0.46, -0.365)))
         m.solid("torso", CHROME, rod([(s * 0.235, 0.6, -0.6), (s * 0.235, 0.6, 0.08)], 0.0055, 8, 1))
-    lad = m.bone("ladder", (0, 0.63, -0.52), "body")
+    lad = m.bone("ladder", (0, 0.63, -0.52), "torso")
     _ladder(m, lad, (0, 0.645, -0.6), (0, 0.735, 0.3), 0.078, 11)
     m.solid(lad, IRON, block((0.055, 0.018, 0.045), 0.006).moved((0, 0.622, -0.5)))
     _tail_lamps(m, 0.17, 0.35, -0.645)
@@ -375,7 +375,7 @@ def ladder_truck() -> Model:
         _locker(m, s, 0.216, 0.385, -0.4, 0.034, 0.11)
         m.solid("torso", CHROME, rod([(s * 0.2, 0.44, -0.62), (s * 0.2, 0.505, -0.62), (s * 0.2, 0.505, 0.1), (s * 0.2, 0.44, 0.1)], 0.0052, 7, 18))
         m.solid("torso", IRON, block((0.03, 0.012, 0.012), 0.003).moved((s * 0.225, 0.2, -0.58)), cylinder(0.011, 0.06, 0.003, 12).moved((s * 0.25, 0.14, -0.58)))
-    turn_ = m.bone("arm1", (0, 0.5, -0.42), "body")
+    turn_ = m.bone("arm1", (0, 0.5, -0.42), "torso")
     m.solid("torso", IRON, cylinder(0.125, 0.012, 0.004, 34).moved((0, 0.445, -0.42)))
     m.solid(turn_, red, cylinder(0.105, 0.022, 0.006, 32).moved((0, 0.475, -0.42)), block((0.02, 0.05, 0.05), 0.006).moved((0.1, 0.52, -0.43)), block((0.02, 0.05, 0.05), 0.006).moved((-0.1, 0.52, -0.43)))
     for s in (-1, 1):

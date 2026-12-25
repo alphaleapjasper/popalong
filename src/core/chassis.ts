@@ -1,11 +1,11 @@
 import { clamp, ease, pull, still, type Spring } from './spring';
 
 /** How far a body tips for each unit a second squared of speeding up, braking or cornering, and the most it ever does, in radians. */
-const PITCH = { each: 0.017, most: 0.075 };
-const ROLL = { each: 0.022, most: 0.085 };
-/** Springs of a heavy vehicle: slow, and not quite damped, so that it rocks once or twice when it stops. */
+const PITCH = { each: 0.0065, most: 0.026 };
+const ROLL = { each: 0.009, most: 0.036 };
+/** Springs of a heavy vehicle: slow, and not quite damped, so that it rocks once when it stops. */
 const STIFF = 9.5;
-const DAMPED = 0.3;
+const DAMPED = 0.36;
 const MOST_STEER = 0.55;
 
 export interface Motion {

@@ -32,6 +32,8 @@ export interface Carried {
   readonly pace: Pace | null;
   /** 0 standing tall, 1 with its belly to the ground. */
   readonly crouch: number;
+  /** For people: how far they bend forwards, in radians. */
+  readonly bow?: number;
   /** Whether it stands on its own feet. If not, it is carried, or rides, or lies there. */
   readonly onFeet: boolean;
 }
@@ -188,6 +190,11 @@ export class Carriage {
       into.applyMatrix4(at.matrix);
     }
     return into;
+  }
+
+  /** How high it can jump, in lengths of the model. */
+  get spring(): number {
+    return this.habit.spring * this.hips;
   }
 
   /** Seconds that one radian of turning on the spot takes it. A mouse whips round, an elephant does not. */

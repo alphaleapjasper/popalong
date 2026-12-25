@@ -544,6 +544,8 @@ export class Player {
   *fly(places: readonly Vector3[], seconds: number, { lead = 'nose', bank = 0.5, curve = curves.smooth, along }: Flying = {}): Script {
     const { part, toy } = this;
     const path = new CatmullRomCurve3([this.feet, ...places], false, 'centripetal');
+    // A helicopter leans by itself, the way its blades pull it.
+    const leaning = toy.kind('craft') === 'rotor' ? 0.25 : bank;
     const airborne = toy.airborne;
     toy.airborne = true;
     const walks = part.walks;
@@ -560,7 +562,7 @@ export class Player {
         const turning = dt > 0 ? atan2(sin(part.heading - was), cos(part.heading - was)) / dt : 0;
         was = part.heading;
         part.pitch += (-asin(max(-1, min(1, going.y))) * 0.75 * near - part.pitch) * share;
-        part.roll += (max(-0.9, min(0.9, -turning * 0.32 * bank)) * near - part.roll) * share;
+        part.roll += (max(-0.9, min(0.9, -turning * 0.32 * leaning)) * near - part.roll) * share;
       } else if (lead === 'head') {
         // Its top points the way it is going, and its face stays towards the reader.
         const up = new Vector3(going.x, max(0.12, going.y + 0.35), going.z).normalize().lerp(new Vector3(0, 1, 0), 1 - near).normalize();
@@ -598,14 +600,25 @@ export class Player {
 
   /** The same on real legs: they fold, push off, gather in the air, and take the landing. */
   private *leapTo(from: Vector3, to: Vector3, rise: number, seconds: number, quick: boolean): Script {
-    const { part } = this;
+    const { part, toy, actor } = this;
     yield* this.rise();
     const deep = quick ? 0.5 : 0.75;
+    // No higher than its kind can, unless it has to get up onto something.
+    const most = toy.carriage ? Math.max(toy.carriage.spring * actor.fit.scale, Math.max(0, to.y - from.y) * 0.35) : rise;
+    if (most < 0.01 && from.distanceTo(to) < 0.05) {
+      // It can only pretend: down on its knees, and up again with a thump.
+      yield* over(0.3, (t) => (part.crouch = 0.45 * t), curves.smooth);
+      yield* over(0.22, (t) => (part.crouch = 0.45 - 0.55 * t), curves.out);
+      yield* over(0.25, (t) => (part.crouch = -0.1 * (1 - t)));
+      return;
+    }
+    rise = Math.min(rise, most);
     yield* over(quick ? 0.12 : 0.24, (t) => (part.crouch = deep * t), curves.out);
     yield* over(0.09, (t) => (part.crouch = deep * (1 - t) - 0.12 * t), curves.in);
     part.aloft = true;
     // Whatever goes up comes down at the same rate, however high it is.
-    yield* over(max(seconds * 0.8, 2 * Math.sqrt((2 * rise) / 9)), (t) => {
+    const far = hypot(to.x - from.x, to.z - from.z);
+    yield* over(max(0.16, 2 * Math.sqrt((2 * rise) / 7.5), far / 3.4, Math.min(seconds * 0.8, 0.25 + rise)), (t) => {
       const at = new Vector3().lerpVectors(from, to, t);
       at.y += rise * 4 * t * (1 - t);
       this.put(at);

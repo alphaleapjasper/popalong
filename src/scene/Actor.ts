@@ -338,7 +338,9 @@ export class Actor {
     this.wasAt = x;
     let walking = TRAVELS.has(this.def.move) && this.action !== null ? clamp(Math.abs(speed) * 0.8 + (this.def.move === 'stomp' ? 0.6 : 0)) : 0;
     if (part) {
-      stage.rotation.x += part.pitch;
+      // People bend at the waist, and not at the ankles.
+      const bows = this.toy.person && part.walks && !part.pivot;
+      if (!bows) stage.rotation.x += part.pitch;
       stage.rotation.z += part.roll;
       const squash = this.chassis ? 0 : part.squash * (firm ? GIVE : 1);
       const big = part.size > 1 ? kept(part.size) : part.size;
@@ -383,7 +385,7 @@ export class Actor {
       carried: {
         inward: this.inward, outward: this.outward, scale: this.fit.scale * stage.scale.y, x, z, heading: stage.rotation.y,
         ground: (fx, fz) => under + this.groundAt(home.x + fx, home.z + fz),
-        aloft: part?.aloft ?? false, rising: risen / dt, pace: part?.pace ?? null, crouch: part?.crouch ?? 0, onFeet: part?.walks ?? true,
+        aloft: part?.aloft ?? false, rising: risen / dt, pace: part?.pace ?? null, crouch: part?.crouch ?? 0, onFeet: part?.walks ?? true, ...(toy.person && part?.walks && !part.pivot ? { bow: part.pitch } : {}),
       },
     };
   }

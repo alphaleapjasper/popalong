@@ -32,6 +32,8 @@ export interface Habit {
   readonly bob?: number;
   /** For those that go in leaps, however slowly: how far and how high, in hip heights. */
   readonly leaps?: { readonly far: number; readonly high: number };
+  /** How high it can jump, in hip heights. A cow hardly leaves the ground, and an elephant never does. */
+  readonly spring: number;
   /** How low it keeps itself, as a share of its hips. */
   readonly low?: number;
   /** How much it rocks to and fro with every step, like a leaf in the wind: from 0 to 1. */
@@ -39,37 +41,37 @@ export interface Habit {
 }
 
 const HABITS = {
-  dog: { hip: 0.46, lag: 0.23, hurry: 'trot', flatOut: 'gallop', flex: 0.34, nod: 0.035, lift: 0.15, fold: 1.15, blades: 0.02, sway: 0.07 },
-  wolf: { hip: 0.72, lag: 0.23, hurry: 'trot', flatOut: 'gallop', flex: 0.32, nod: 0.03, lift: 0.14, fold: 1.1, blades: 0.025, sway: 0.06 },
-  fox: { hip: 0.36, lag: 0.23, hurry: 'trot', flatOut: 'gallop', flex: 0.36, nod: 0.02, lift: 0.14, fold: 1.1, blades: 0.02, sway: 0.06 },
-  cat: { hip: 0.27, lag: 0.22, hurry: 'trot', flatOut: 'gallop', flex: 0.46, nod: 0.008, lift: 0.13, fold: 1.0, blades: 0.045, sway: 0.09 },
-  lion: { hip: 0.95, lag: 0.22, hurry: 'trot', flatOut: 'gallop', flex: 0.38, nod: 0.03, lift: 0.12, fold: 0.95, blades: 0.05, sway: 0.08 },
-  bear: { hip: 0.8, lag: 0.2, hurry: 'amble', flatOut: 'gallop', flex: 0.22, nod: 0.05, lift: 0.12, fold: 0.7, blades: 0.03, sway: 0.1 },
-  horse: { hip: 1.35, lag: 0.25, hurry: 'trot', flatOut: 'gallop', flex: 0.1, nod: 0.07, lift: 0.14, fold: 1.05, blades: 0.015, sway: 0.05 },
-  cow: { hip: 1.25, lag: 0.22, hurry: 'trot', flatOut: 'gallop', flex: 0.07, nod: 0.06, lift: 0.12, fold: 1.0, blades: 0.02, sway: 0.06 },
-  deer: { hip: 0.75, lag: 0.25, hurry: 'trot', flatOut: 'gallop', flex: 0.2, nod: 0.06, lift: 0.16, fold: 1.15, blades: 0.015, sway: 0.04 },
-  sheep: { hip: 0.6, lag: 0.24, hurry: 'trot', flatOut: 'gallop', flex: 0.14, nod: 0.05, lift: 0.14, fold: 1.1, blades: 0.015, sway: 0.05 },
-  pig: { hip: 0.55, lag: 0.24, hurry: 'trot', flatOut: 'gallop', flex: 0.1, nod: 0.045, lift: 0.12, fold: 0.95, blades: 0.01, sway: 0.07 },
-  elephant: { hip: 1.7, lag: 0.17, hurry: 'amble', flatOut: 'amble', flex: 0, nod: 0.045, lift: 0.08, fold: 0.5, blades: 0.02, sway: 0.05 },
-  giant: { hip: 3.4, lag: 0.2, hurry: 'amble', flatOut: 'amble', flex: 0, nod: 0.02, lift: 0.1, fold: 0.6, blades: 0.01, sway: 0.05 },
-  raccoon: { hip: 0.22, lag: 0.2, hurry: 'trot', flatOut: 'bound', flex: 0.36, nod: 0.03, lift: 0.13, fold: 0.85, blades: 0.03, sway: 0.11 },
-  dinosaur: { hip: 2, lag: 0.2, hurry: 'amble', flatOut: 'amble', flex: 0.03, nod: 0.035, lift: 0.1, fold: 0.7, blades: 0.015, sway: 0.08 },
-  hare: { hip: 0.26, lag: 0.3, hurry: 'bound', flatOut: 'bound', flex: 0.5, nod: 0.02, lift: 0.18, fold: 0.9, blades: 0.02, sway: 0.03 },
-  mouse: { hip: 0.055, lag: 0.3, hurry: 'trot', flatOut: 'bound', flex: 0.36, nod: 0.01, lift: 0.2, fold: 0.8, blades: 0.02, sway: 0.08 },
-  meerkat: { hip: 0.15, lag: 0.24, hurry: 'trot', flatOut: 'gallop', flex: 0.4, nod: 0.015, lift: 0.16, fold: 0.9, blades: 0, sway: 0.08 },
-  squirrel: { hip: 0.1, lag: 0.3, hurry: 'bound', flatOut: 'bound', flex: 0.5, nod: 0.01, lift: 0.2, fold: 0.8, blades: 0.02, sway: 0.06 },
-  hen: { hip: 0.26, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.3, fold: 0.9, blades: 0, sway: 0.03, waddle: 0.05, bob: 0.22 },
-  duck: { hip: 0.16, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.3, fold: 0.7, blades: 0, sway: 0.14, waddle: 0.11, bob: 0.1 },
-  crow: { hip: 0.18, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.26, fold: 0.8, blades: 0, sway: 0.08, waddle: 0.1, bob: 0.2 },
-  flamingo: { hip: 0.75, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.22, fold: 1.0, blades: 0, sway: 0.03, waddle: 0.02, bob: 0.1 },
-  penguin: { hip: 0.12, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.2, fold: 0.4, blades: 0, sway: 0.16, waddle: 0.17 },
-  rex: { hip: 2.9, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0.02, lift: 0.16, fold: 0.8, blades: 0, sway: 0.05, waddle: 0.05, bob: 0.03 },
-  duckbill: { hip: 1.7, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.18, fold: 0.9, blades: 0, sway: 0.07, waddle: 0.04, bob: 0.05 },
-  chameleon: { hip: 0.13, lag: 0.46, hurry: 'amble', flatOut: 'amble', flex: 0, nod: 0, lift: 0.26, fold: 0.5, blades: 0, sway: 0.12, rocks: 0.28 },
-  crab: { hip: 0.05, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.3, fold: 0, blades: 0, sway: 0, waddle: 0 },
-  songbird: { hip: 0.05, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.1, fold: 0.6, blades: 0, sway: 0, leaps: { far: 2.4, high: 0.7 } },
-  frog: { hip: 0.05, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.1, fold: 0.5, blades: 0, sway: 0, leaps: { far: 2.8, high: 0.8 }, low: 0.26 },
-  tortoise: { hip: 0.16, lag: 0.44, hurry: 'amble', flatOut: 'amble', flex: 0, nod: 0.03, lift: 0.16, fold: 0.3, blades: 0, sway: 0.03 },
+  dog: { hip: 0.46, spring: 1.0, lag: 0.23, hurry: 'trot', flatOut: 'gallop', flex: 0.34, nod: 0.035, lift: 0.15, fold: 1.15, blades: 0.02, sway: 0.07 },
+  wolf: { hip: 0.72, spring: 1.1, lag: 0.23, hurry: 'trot', flatOut: 'gallop', flex: 0.32, nod: 0.03, lift: 0.14, fold: 1.1, blades: 0.025, sway: 0.06 },
+  fox: { hip: 0.36, spring: 1.2, lag: 0.23, hurry: 'trot', flatOut: 'gallop', flex: 0.36, nod: 0.02, lift: 0.14, fold: 1.1, blades: 0.02, sway: 0.06 },
+  cat: { hip: 0.27, spring: 1.7, lag: 0.22, hurry: 'trot', flatOut: 'gallop', flex: 0.46, nod: 0.008, lift: 0.13, fold: 1.0, blades: 0.045, sway: 0.09 },
+  lion: { hip: 0.95, spring: 1.0, lag: 0.22, hurry: 'trot', flatOut: 'gallop', flex: 0.38, nod: 0.03, lift: 0.12, fold: 0.95, blades: 0.05, sway: 0.08 },
+  bear: { hip: 0.8, spring: 0.35, lag: 0.2, hurry: 'amble', flatOut: 'gallop', flex: 0.22, nod: 0.05, lift: 0.12, fold: 0.7, blades: 0.03, sway: 0.1 },
+  horse: { hip: 1.35, spring: 0.8, lag: 0.25, hurry: 'trot', flatOut: 'gallop', flex: 0.1, nod: 0.07, lift: 0.14, fold: 1.05, blades: 0.015, sway: 0.05 },
+  cow: { hip: 1.25, spring: 0.3, lag: 0.22, hurry: 'trot', flatOut: 'gallop', flex: 0.07, nod: 0.06, lift: 0.12, fold: 1.0, blades: 0.02, sway: 0.06 },
+  deer: { hip: 0.75, spring: 1.4, lag: 0.25, hurry: 'trot', flatOut: 'gallop', flex: 0.2, nod: 0.06, lift: 0.16, fold: 1.15, blades: 0.015, sway: 0.04 },
+  sheep: { hip: 0.6, spring: 0.8, lag: 0.24, hurry: 'trot', flatOut: 'gallop', flex: 0.14, nod: 0.05, lift: 0.14, fold: 1.1, blades: 0.015, sway: 0.05 },
+  pig: { hip: 0.55, spring: 0.35, lag: 0.24, hurry: 'trot', flatOut: 'gallop', flex: 0.1, nod: 0.045, lift: 0.12, fold: 0.95, blades: 0.01, sway: 0.07 },
+  elephant: { hip: 1.7, spring: 0, lag: 0.17, hurry: 'amble', flatOut: 'amble', flex: 0, nod: 0.045, lift: 0.08, fold: 0.5, blades: 0.02, sway: 0.05 },
+  giant: { hip: 3.4, spring: 0, lag: 0.2, hurry: 'amble', flatOut: 'amble', flex: 0, nod: 0.02, lift: 0.1, fold: 0.6, blades: 0.01, sway: 0.05 },
+  raccoon: { hip: 0.22, spring: 0.8, lag: 0.2, hurry: 'trot', flatOut: 'bound', flex: 0.36, nod: 0.03, lift: 0.13, fold: 0.85, blades: 0.03, sway: 0.11 },
+  dinosaur: { hip: 2, spring: 0.06, lag: 0.2, hurry: 'amble', flatOut: 'amble', flex: 0.03, nod: 0.035, lift: 0.1, fold: 0.7, blades: 0.015, sway: 0.08 },
+  hare: { hip: 0.26, spring: 1.5, lag: 0.3, hurry: 'bound', flatOut: 'bound', flex: 0.5, nod: 0.02, lift: 0.18, fold: 0.9, blades: 0.02, sway: 0.03 },
+  mouse: { hip: 0.055, spring: 1.8, lag: 0.3, hurry: 'trot', flatOut: 'bound', flex: 0.36, nod: 0.01, lift: 0.2, fold: 0.8, blades: 0.02, sway: 0.08 },
+  meerkat: { hip: 0.15, spring: 1.2, lag: 0.24, hurry: 'trot', flatOut: 'gallop', flex: 0.4, nod: 0.015, lift: 0.16, fold: 0.9, blades: 0, sway: 0.08 },
+  squirrel: { hip: 0.1, spring: 2.4, lag: 0.3, hurry: 'bound', flatOut: 'bound', flex: 0.5, nod: 0.01, lift: 0.2, fold: 0.8, blades: 0.02, sway: 0.06 },
+  hen: { hip: 0.26, spring: 0.9, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.3, fold: 0.9, blades: 0, sway: 0.03, waddle: 0.05, bob: 0.22 },
+  duck: { hip: 0.16, spring: 0.7, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.3, fold: 0.7, blades: 0, sway: 0.14, waddle: 0.11, bob: 0.1 },
+  crow: { hip: 0.18, spring: 1.2, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.26, fold: 0.8, blades: 0, sway: 0.08, waddle: 0.1, bob: 0.2 },
+  flamingo: { hip: 0.75, spring: 0.5, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.22, fold: 1.0, blades: 0, sway: 0.03, waddle: 0.02, bob: 0.1 },
+  penguin: { hip: 0.12, spring: 0.45, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.2, fold: 0.4, blades: 0, sway: 0.16, waddle: 0.17 },
+  rex: { hip: 2.9, spring: 0.1, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0.02, lift: 0.16, fold: 0.8, blades: 0, sway: 0.05, waddle: 0.05, bob: 0.03 },
+  duckbill: { hip: 1.7, spring: 0.2, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.18, fold: 0.9, blades: 0, sway: 0.07, waddle: 0.04, bob: 0.05 },
+  chameleon: { hip: 0.13, spring: 0.08, lag: 0.46, hurry: 'amble', flatOut: 'amble', flex: 0, nod: 0, lift: 0.26, fold: 0.5, blades: 0, sway: 0.12, rocks: 0.28 },
+  crab: { hip: 0.05, spring: 0.4, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.3, fold: 0, blades: 0, sway: 0, waddle: 0 },
+  songbird: { hip: 0.05, spring: 3, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.1, fold: 0.6, blades: 0, sway: 0, leaps: { far: 2.4, high: 0.7 } },
+  frog: { hip: 0.05, spring: 3.2, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.1, fold: 0.5, blades: 0, sway: 0, leaps: { far: 2.8, high: 0.8 }, low: 0.26 },
+  tortoise: { hip: 0.16, spring: 0, lag: 0.44, hurry: 'amble', flatOut: 'amble', flex: 0, nod: 0.03, lift: 0.16, fold: 0.3, blades: 0, sway: 0.03 },
 } as const satisfies Record<string, Habit>;
 export type HabitName = keyof typeof HABITS;
 
