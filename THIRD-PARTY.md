@@ -86,7 +86,7 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Tortoise](https://sketchfab.com/3d-models/031b140380654dedb3b18e7cdd8c190c) | dalez92 |
 | [Ladybird](https://sketchfab.com/3d-models/9b46e54611c543f3aeeacd2580994c34) | suttonj94 |
 
-The people, the cow, the sheep, the deer, the pig, the duck and the small birds come from
+The people, the way they move (`src/data/motion.json`), the cow, the sheep, the deer, the pig, the duck and the small birds come from
 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), under the MIT licence:
 
 ```text
