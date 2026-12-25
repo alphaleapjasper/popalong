@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { bookFormat } from '../../src/core/layout';
 import { bookcaseModels, PEEKERS } from '../../src/data/bookcase';
 import { setModels } from '../../src/data/files';
 import { LIBRARY } from '../../src/data/library';
@@ -39,7 +40,14 @@ describe('making a toy the right size', () => {
 
   it('never lets anyone sprawl across the page', () => {
     // Real animals on all fours may be longer than they are tall, but never longer than one page of the two.
-    for (const { art, h } of puppets) expect(fitToy(art, h).width, art).toBeLessThanOrEqual((factsOf(art).long ? 3 : h * 1.5) + 0.001);
+    for (const { art, h } of puppets.filter(({ art }) => !factsOf(art).vast)) expect(fitToy(art, h).width, art).toBeLessThanOrEqual((factsOf(art).long ? 3 : h * 1.5) + 0.001);
+  });
+
+  it('lets only the one big whale be longer, and even that fits on the book of an upright phone', () => {
+    const vast = puppets.filter(({ art }) => factsOf(art).vast);
+    expect([...new Set(vast.map(({ art }) => art))]).toEqual(['whale']);
+    const { pageWidth, puppetScale } = bookFormat(0.46);
+    for (const { art, h } of vast) expect(fitToy(art, h * puppetScale).width, art).toBeLessThan(pageWidth * 2 * 0.9);
   });
 
   it('puts feet on the ground, and leaves moles in it', () => {

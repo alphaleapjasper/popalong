@@ -30,8 +30,8 @@ export const hasModel = (name: string): boolean => name in FACTS;
 const WIDEST = 1.5;
 /** Real animals on all fours are long, tail and all, but none may take up more than half the open book. */
 const LONGEST = 3;
-/** Unless it is a whale. */
-const VAST = 4.3;
+/** Unless it is a whale. Even that has to fit on the narrow book of an upright phone. */
+const VAST = 3.6;
 
 export interface Fit {
   readonly scale: number;
