@@ -1,6 +1,7 @@
 import { Color, Group, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Raycaster, Vector2, Vector3, type Camera, type CanvasTexture, type MeshStandardMaterial } from 'three';
 import type { BookFormat } from '../core/layout';
 import { Chassis } from '../core/chassis';
+import { Craft, type CraftKind } from '../core/craft';
 import type { Pace } from '../core/gaits';
 import { MOVE_SECONDS, poseAt, REST, type Pose } from '../core/moves';
 import type { PickTarget } from '../core/pick';
@@ -83,6 +84,8 @@ export class Actor {
   private readonly delay: number;
   /** Vehicles do not squash or hop. They sit on springs, and turn by steering. */
   readonly chassis: Chassis | null;
+  /** What flies or floats, and has weight. */
+  private readonly craft: Craft | null;
   readonly lift: number;
   /** Only Coco has paint of its own, because Coco changes colour. */
   private dye: MeshStandardMaterial | null = null;
@@ -117,6 +120,8 @@ export class Actor {
     this.facing = this.yaw;
     this.resting = def.startsTapped ? 'b' : 'a';
     this.chassis = toy.has('drives') ? new Chassis((toy.trait('axles') || 0.6) * this.fit.scale) : null;
+    const craft = toy.kind('craft');
+    this.craft = craft ? new Craft(craft as CraftKind) : null;
     toy.strike(this.resting, true);
     toy.airborne = this.lift > 0;
     toy.root.scale.setScalar(this.fit.scale);
@@ -325,6 +330,10 @@ export class Actor {
     }
     const away = 1 - pose.fold * 0.96;
     stage.scale.set(kept(pose.scaleX) * size * away, kept(pose.scaleY) * size * away, kept(pose.scaleX) * size * away);
+    if (this.craft) {
+      this.craft.update(dt, { x: stage.position.x, z: stage.position.z, heading: stage.rotation.y }, stillness);
+      this.toy.ride = this.craft;
+    }
     let speed = dt > 0 ? (x - this.wasAt) / dt : 0;
     this.wasAt = x;
     let walking = TRAVELS.has(this.def.move) && this.action !== null ? clamp(Math.abs(speed) * 0.8 + (this.def.move === 'stomp' ? 0.6 : 0)) : 0;

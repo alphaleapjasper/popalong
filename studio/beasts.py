@@ -51,6 +51,8 @@ class Beast:
     #: A skeleton for an animal that came without one: chains of joints, measured on the animal as it stands, one unit tall and
     #: looking at the reader. `*` in a name makes a left one and its mirror image. "name<parent" says what a chain hangs from.
     bones: tuple[tuple[str, tuple[tuple[float, float, float], ...]], ...] = ()
+    #: How large a share of its points may find no bone by themselves before none of them is trusted. Teeth and tongues never find one.
+    loose: float = 0.1
     #: Eyes that are part of the skin: where the left one is, how big, and the bone it goes with.
     eye: tuple[float, float, float, float, str] | None = None
 
@@ -92,10 +94,11 @@ DOWN = both(
 )
 
 MEERKAT = dict(
-    keep=r"0\.001$", eyes="eyes", against="spine|neck|head|hips",
+    loose=0.2, keep=r"0\.001$", eyes="eyes", against="spine|neck|head|hips",
     bones=(
-        ("hips", ((0, 0.36, 0.07), (0, 0.55, 0.09))), ("spine<hips", ((0, 0.55, 0.09), (0, 0.77, 0.09))), ("neck<spine", ((0, 0.79, 0.09), (0, 0.89, 0.1))), ("head<neck", ((0, 0.9, 0.1), (0, 0.96, 0.24))),
-        ("arm*<spine", ((0.075, 0.73, 0.1), (0.1, 0.62, 0.09), (0.045, 0.53, 0.2), (0.035, 0.48, 0.22))), ("leg*<hips", ((0.06, 0.34, 0.08), (0.1, 0.27, 0.14), (0.07, 0.14, 0.07), (0.065, 0.02, 0.07), (0.065, 0.01, 0.13))),
+        ("hips", ((0, 0.36, 0.07), (0, 0.55, 0.09))), ("spine<hips", ((0, 0.55, 0.09), (0, 0.77, 0.09))), ("neck<spine", ((0, 0.79, 0.09), (0, 0.84, 0.095))), ("head<neck", ((0, 0.9, 0.1), (0, 0.93, 0.24))),
+        ("belly<spine", ((0, 0.6, 0.155), (0, 0.36, 0.17))),
+        ("arm*<spine", ((0.075, 0.73, 0.1), (0.1, 0.62, 0.09), (0.045, 0.53, 0.2), (0.039, 0.5, 0.213), (0.034, 0.47, 0.225))), ("leg*<hips", ((0.06, 0.34, 0.08), (0.1, 0.27, 0.14), (0.07, 0.14, 0.07), (0.065, 0.02, 0.07), (0.065, 0.01, 0.13))),
         ("tail<hips", ((0, 0.28, 0), (0, 0.17, -0.06), (0, 0.06, -0.13), (0, 0.01, -0.25))),
     ),
 )
@@ -268,6 +271,11 @@ BEASTS: dict[str, Beast] = {
     "tortoise": Beast(**TORTOISE),
     "ladybird": Beast(tris=7000),
     "meerkat": Beast(**MEERKAT, tris=7000),
+    # It was scanned as it keeps watch. To get anywhere it goes down on all fours.
+    "meerkat-four": Beast(**MEERKAT, tris=7000, pose=both(
+        ("hips", (76, 0, 0)), ("spine", (4, 0, 0)), ("neck", (-34, 0, 0)), ("head", (-44, 0, 0)), ("arm*", (-84, 0, 0)), ("arm*2", (34, 0, 0)), ("arm*3", (-46, 0, 0)),
+        ("leg*", (-92, 0, 0)), ("leg*2", (52, 0, 0)), ("leg*3", (-58, 0, 0)), ("leg*4", (22, 0, 0)), ("tail", (-46, 0, 0)), ("tail2", (-16, 0, 0)), ("tail3", (-10, 0, 0)),
+    )),
     "mouse-stand": Beast(**MOUSE, tris=7000),
     "mouse-run": Beast(**MOUSE, tris=7000, pose=both(("tail", (6, 10, 0)), ("tail3", (-4, -16, 0)), ("tail4", (0, -20, 0)), ("tail5", (0, -20, 0)))),
     "mouse-beg": Beast(**MOUSE, tris=7000, pose=BEG),

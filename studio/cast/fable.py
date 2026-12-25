@@ -243,6 +243,7 @@ def party_balloons() -> Model:
     for s in (-1, 1):
         m.solid(body, satin, ring(0.036, 0.009, 24, 8, "z").moved((s * 0.036, 0.107, 0.008), (0, s * 24, s * 20), (1, 0.55, 1.4)), rod([(0, 0.1, 0.012), (s * 0.03, 0.05, 0.02), (s * 0.045, 0.0, 0.012)], [0.007, 0.0095, 0.008], 8, 8))
     m.solid(body, satin, sphere((0.0135, 0.0135, 0.011), 12).moved((0, 0.1, 0.018)))
+    m.traits["craft"] = "bag"
     return m
 
 
@@ -403,13 +404,6 @@ def lion_net() -> Model:
     return m
 
 
-#: The bones of an animal whose skeleton the studio made: see the chains in studio/beasts.py.
-OUR_BONES = [
-    ("body", ""), ("torso", "hips|spine"), ("neck", "neck"), ("neck.head", "head"), ("armL", "armL$"), ("armL.elbowL", "armL"), ("armR", "armR$"), ("armR.elbowR", "armR"),
-    ("legL", "legL$"), ("legL.kneeL", "legL"), ("legR", "legR$"), ("legR.kneeR", "legR"), ("tail1", "tail2?$"), ("tail1.tail2", "tail"),
-]
-
-
 def _grey_mouse(name: str, found: str, looks: tuple[str, str], yaw: float, scale: float = 1.0, on: tuple[Model, str, Vec] | None = None) -> tuple[Model, Pelt]:
     """A house mouse, after the laboratory mouse by Just8, which had no coat. It can sit `on` somebody else's bone."""
     if on:
@@ -524,7 +518,10 @@ def lion_friends() -> Model:
 def meerkat() -> Model:
     """After the meerkat by zawboo."""
     m = Model("meerkat", yaw=24)
-    p = pelt(m, "meerkat", OUR_BONES, coat("#a88254", 0.014))
+    p = pelt(m, "meerkat-four", frames.MEERKAT.groups, coat("#a88254", 0.014), scale=fitting("meerkat", "meerkat-four"), pivots=frames.MEERKAT.pivots)
+    m.traits["habit"] = "meerkat"
+    hold(m, "meerkat", "meerkat-four")
+    m.bright |= {"hips", "ribs"}  # On all fours its belly and its thighs are in the shade. Standing up they are not.
     p.grade((1.45, 1.36, 1.26), 0.94)
     flesh = np.isin(p.part, (2, 3, 4, 5, 6))
     p.long *= 1 - 0.55 * p.pull("head") - 0.4 * p.pull("[13]$|leg.4")

@@ -56,6 +56,7 @@ const HABITS = {
   dinosaur: { hip: 2, lag: 0.2, hurry: 'amble', flatOut: 'amble', flex: 0.03, nod: 0.035, lift: 0.1, fold: 0.7, blades: 0.015, sway: 0.08 },
   hare: { hip: 0.26, lag: 0.3, hurry: 'bound', flatOut: 'bound', flex: 0.5, nod: 0.02, lift: 0.18, fold: 0.9, blades: 0.02, sway: 0.03 },
   mouse: { hip: 0.055, lag: 0.3, hurry: 'trot', flatOut: 'bound', flex: 0.36, nod: 0.01, lift: 0.2, fold: 0.8, blades: 0.02, sway: 0.08 },
+  meerkat: { hip: 0.15, lag: 0.24, hurry: 'trot', flatOut: 'gallop', flex: 0.4, nod: 0.015, lift: 0.16, fold: 0.9, blades: 0, sway: 0.08 },
   squirrel: { hip: 0.1, lag: 0.3, hurry: 'bound', flatOut: 'bound', flex: 0.5, nod: 0.01, lift: 0.2, fold: 0.8, blades: 0.02, sway: 0.06 },
   hen: { hip: 0.26, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.3, fold: 0.9, blades: 0, sway: 0.03, waddle: 0.05, bob: 0.22 },
   duck: { hip: 0.16, lag: 0, hurry: 'trot', flatOut: 'trot', flex: 0, nod: 0, lift: 0.3, fold: 0.7, blades: 0, sway: 0.14, waddle: 0.11, bob: 0.1 },

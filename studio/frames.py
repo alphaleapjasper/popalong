@@ -68,6 +68,7 @@ OURS = quadruped(
     ("", "arm*$", "arm*2$", "arm*3$", "arm*4$"), ("leg*$", "leg*2$", "leg*3$", "leg*4$"), ["tail$", "tail2$", "tail"],
 )
 MOUSE = Frame([*OURS.groups[:-1], ("tail2.tail3", "tail3$"), ("tail3.tail4", "tail4$"), ("tail4.tail5", "tail5$")], OURS.pivots)
+MEERKAT = Frame([(name, "spine|belly" if name == "torso.ribs" else pattern) for name, pattern in OURS.groups], OURS.pivots)
 HORSE = quadruped(
     "hips", "spine", "spine", [("torso.neck", "neck$"), ("neck.nape", "neck2$"), ("nape.head", "head")],
     ("blade*$", "arm*$", "arm*2$", "arm*3$", "arm*4$"), ("leg*$", "leg*2$", "leg*3$", "leg*4$"), ["tail$", "tail2$", "tail"], hoofed=True,

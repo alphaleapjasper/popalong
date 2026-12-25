@@ -1002,8 +1002,9 @@ def balloon() -> Model:
     fire_ = m.bone("fire", (0, 0.17, 0), "body")
     m.solid(fire_, Mat("#ffb040", rough=0.9, glow=1.0, fuzz=0), lathe([(0.0, 0.155), (0.013, 0.17), (0.017, 0.195), (0.009, 0.225), (0.0, 0.25)], 14, 60))
     m.only("b", fire_)
-    m.pose("b", ribs=dict(s=(1.03, 1.03, 1.03)))
+    m.pose("b", torso=dict(s=(1.03, 1.03, 1.03)))
     m.traits["floats"] = 1
+    m.traits["craft"] = "bag"
     return m
 
 
@@ -1018,6 +1019,7 @@ def sailboat() -> Model:
     m.pose("a", body=(0, 0, 3))
     m.pose("b", body=(0, 0, -5))
     m.traits["bobs"] = 1
+    m.traits["craft"] = "hull"
     return m
 
 
@@ -1081,6 +1083,7 @@ def plane() -> Model:
     _puffs(m, puff, ((0, 0.5, -1.85, 0.07), (0.03, 0.5, -2.05, 0.1), (-0.03, 0.48, -2.3, 0.12)), STEAM, 1600)
     m.only("b", puff)
     m.pose("b", body=(-14, 0, 12))
+    m.traits["craft"] = "wing"
     return m
 
 
@@ -1106,4 +1109,5 @@ def helicopter() -> Model:
     p.tint((top | tail_) * 1.0, "#3c4044", 0.7)
     m.traits["spinblades"], m.traits["spinback"], m.traits["hovers"] = "y", "x", 1
     m.pose("b", body=(10, 0, 6))
+    m.traits["craft"] = "rotor"
     return m

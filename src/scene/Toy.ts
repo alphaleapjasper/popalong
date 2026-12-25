@@ -236,6 +236,12 @@ export class Toy {
     return typeof value === 'number' ? value : 0;
   }
 
+  /** What sort of thing it is in some way, as its sculptor wrote down, or nothing. */
+  kind(name: string): string {
+    const value = this.traits[name];
+    return typeof value === 'string' ? value : '';
+  }
+
   get pose(): PoseName {
     return this.goal ? 'b' : 'a';
   }
@@ -361,10 +367,12 @@ export class Toy {
   private animate(t: number, { liveliness: alive, walking, steps }: Doing, tapped: number): void {
     const { sin } = Math;
     const torso = this.named.get('torso')?.bone;
-    if (torso && this.ride) {
+    // A car rocks on its wheels. What flies or floats rocks as a whole.
+    const borne = this.has('craft') ? this.named.get('body')?.bone : torso;
+    if (borne && this.ride) {
       const { pitch, roll, heave } = this.ride;
-      torso.position.y -= heave;
-      torso.quaternion.multiply(extra.setFromEuler(euler.set(pitch, 0, roll)));
+      borne.position.y -= heave;
+      borne.quaternion.multiply(extra.setFromEuler(euler.set(pitch, 0, roll)));
     } else if (this.carriage) {
       const chest = this.named.get('ribs')?.bone;
       const breath = sin(t * (2.1 + 3 * walking)) * 0.014 * alive;
