@@ -1,0 +1,474 @@
+import { AnimationMixer, Bone, Group, LoopOnce, Matrix4, Mesh, MeshPhysicalMaterial, Quaternion, Vector3, type AnimationAction, type MeshStandardMaterial, type Object3D } from 'three';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { all, curves, over, wait, type Script } from '../core/script';
+import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
+import { aligned, faceAs, reach, turnBy } from './limbs';
+
+const { PI, atan2, cos, max, min, sin } = Math;
+const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
+const [v, w, goal, pole] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+const [q, p, r] = [new Quaternion(), new Quaternion(), new Quaternion()];
+const m = new Matrix4();
+type Side = 'L' | 'R';
+const SIDES = ['L', 'R'] as const;
+
+/** Where the middle of her helmet is, seen from her own feet, and how it is turned. */
+interface Held {
+  readonly at: Vector3;
+  readonly turn: Quaternion;
+}
+const turned = (pitch: number, yaw: number, roll: number): Quaternion => new Quaternion().setFromAxisAngle(Y, yaw).multiply(q.setFromAxisAngle(X, pitch)).multiply(p.setFromAxisAngle(Z, roll)).clone();
+
+/** The way the helmet goes: from under her arm, up in front of her, over her head and down on to the ring. */
+const CARRIED: Held = { at: new Vector3(0.305, 1.0, 0.12), turn: turned(0.1, 0.42, -0.06) };
+const LOOKED_AT: Held = { at: new Vector3(0.015, 1.2, 0.385), turn: turned(-0.62, 0.05, 0.02) };
+const RAISED: Held = { at: new Vector3(0.0, 1.74, 0.31), turn: turned(-0.3, 0, 0) };
+const OVER: Held = { at: new Vector3(0, 1.875, 0.045), turn: turned(0.03, 0, 0) };
+
+interface Hand {
+  readonly clavicle: Object3D;
+  readonly upper: Object3D;
+  readonly fore: Object3D;
+  readonly hand: Object3D;
+  readonly fingers: readonly Object3D[];
+  /** The way its fingers point and the way its palm faces, as the hand itself sees them. */
+  readonly own: Quaternion;
+  readonly sign: 1 | -1;
+}
+interface Leg {
+  readonly thigh: Object3D;
+  readonly calf: Object3D;
+  readonly foot: Object3D;
+  /** Where it stands, in the world. */
+  readonly at: Vector3;
+  yaw: number;
+  lift: number;
+  readonly sign: 1 | -1;
+}
+
+/** An astronaut. A person whose movements were recorded moves underneath; on top of that she looks, blinks, breathes, keeps her feet where they are, and holds things. */
+export class Pip {
+  readonly root = new Group();
+  private readonly mixer: AnimationMixer;
+  private readonly clips = new Map<string, AnimationAction>();
+  private readonly parts = new Map<string, Object3D>();
+  private readonly faces: Mesh[] = [];
+  private readonly helmet: Object3D;
+  /** What is inside her hair. */
+  private readonly knot: Object3D | null;
+  /** The middle of the helmet, as it sees itself. */
+  private readonly core = new Vector3(0, 0.05, 0.755);
+  private readonly fits = new Matrix4();
+  private readonly hands: Readonly<Record<Side, Hand>>;
+  private readonly legs: Readonly<Record<Side, Leg>>;
+  private yaw = 0;
+  /** What she does with the helmet: 0 it hangs under her arm, 1 to 4 on its way, 5 locked. */
+  private stage = 0;
+  private twist = 0;
+  private both = 0;
+  private isOn = false;
+  private readonly look = { goal: new Vector3(0, 1.2, 6), yaw: still(0) as Spring, pitch: still(0) as Spring, eyes: [0, 0] as [number, number] };
+  private readonly mood = { smile: 0.25, brows: 0, wide: 0, jaw: 0 };
+  private readonly feel = { smile: 0.25, brows: 0, wide: 0, jaw: 0 };
+  private blink = 1.6;
+  /** Which way her eyes look when they look straight ahead. */
+  private readonly ahead = new Map<Side, Quaternion>();
+  private dip: Spring = still(0);
+  private dipGoal = 0;
+  private lean = 0;
+  private thumb = 0;
+  private playing: AnimationAction | null = null;
+
+  constructor({ scene, animations }: GLTF) {
+    this.root.add(scene);
+    scene.traverse((o) => {
+      if (o instanceof Bone) this.parts.set(o.name.replace(/_/g, ' '), o);
+      if (!(o instanceof Mesh)) return;
+      o.castShadow = o.receiveShadow = true;
+      o.frustumCulled = false;
+      if (o.morphTargetDictionary) { this.faces.push(o); o.morphTargetInfluences?.fill(0); }
+      o.material = this.finish(o.material as MeshStandardMaterial);
+    });
+    this.helmet = scene.getObjectByName('helmet') as Object3D;
+    this.knot = scene.getObjectByName('knot') ?? null;
+    scene.updateWorldMatrix(true, true);
+    const head = this.part('Head');
+    this.fits.copy(head.matrixWorld).invert().multiply(this.helmet.matrixWorld);
+    // The middle of the helmet, on the outside, was measured on the suit as it was modelled.
+    this.core.set(0, 0.755, -0.05);
+    this.hands = { L: this.handOf('L'), R: this.handOf('R') };
+    this.legs = { L: this.legOf('L'), R: this.legOf('R') };
+    for (const s of SIDES) this.ahead.set(s, this.part(`${s}Eye`).quaternion.clone());
+    this.mixer = new AnimationMixer(scene);
+    for (const clip of animations) {
+      const action = this.mixer.clipAction(clip);
+      if (clip.name !== 'idle') { action.setLoop(LoopOnce, 1); action.clampWhenFinished = true; }
+      this.clips.set(clip.name, action);
+    }
+    this.clips.get('idle')?.play();
+    this.root.attach(this.helmet);
+  }
+
+  private finish(from: MeshStandardMaterial): MeshStandardMaterial {
+    if (from.name === 'suit') return Object.assign(new MeshPhysicalMaterial(), { map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, metalnessMap: from.metalnessMap, aoMap: from.roughnessMap, aoMapIntensity: 0.9, roughness: 1.05, metalness: 0, sheen: 0.35, sheenRoughness: 0.6, normalScale: from.normalScale.multiplyScalar(1.35), name: 'suit' });
+    if (from.name === 'head') return Object.assign(new MeshPhysicalMaterial(), { map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, roughness: 1, metalness: 0, sheen: 0.5, sheenRoughness: 0.45, sheenColor: from.color.clone().setRGB(0.5, 0.16, 0.09), specularIntensity: 0.7, name: 'head' });
+    if (from.name === 'hair') { from.alphaTest = 0.35; from.transparent = false; from.depthWrite = true; from.side = 2; }
+    if (from.name === 'parts') { from.aoMap = from.roughnessMap; from.envMapIntensity = 1.15; }
+    return from;
+  }
+
+  private part(name: string): Object3D {
+    const found = this.parts.get(name);
+    if (!found) throw new Error(`Pip has no ${name}.`);
+    return found;
+  }
+
+  private handOf(s: Side): Hand {
+    const hand = this.part(`${s} Hand`);
+    const at = (name: string): Vector3 => hand.worldToLocal(new Vector3().setFromMatrixPosition(this.part(name).matrixWorld));
+    const way = at(`${s} Finger2`);
+    const flat = new Vector3().crossVectors(way, at(`${s} Finger1`).sub(at(`${s} Finger4`))).multiplyScalar(s === 'L' ? 1 : -1);
+    const fingers = [...this.parts].filter(([name]) => name.startsWith(`${s} Finger`)).map(([, bone]) => bone);
+    return { clavicle: this.part(`${s} Clavicle`), upper: this.part(`${s} UpperArm`), fore: this.part(`${s} Forearm`), hand, fingers, own: aligned(way, flat, new Quaternion()).invert(), sign: s === 'L' ? 1 : -1 };
+  }
+
+  private legOf(s: Side): Leg {
+    const sign = s === 'L' ? 1 : -1;
+    return { thigh: this.part(`${s} Thigh`), calf: this.part(`${s} Calf`), foot: this.part(`${s} Foot`), at: new Vector3(), yaw: 0, lift: 0, sign };
+  }
+
+  /** Puts her somewhere, facing a way. */
+  stand(x: number, z: number, yaw: number): void {
+    this.root.position.set(x, 0, z);
+    this.yaw = yaw;
+    for (const s of SIDES) this.plant(this.legs[s], yaw);
+  }
+
+  private plant(leg: Leg, yaw: number): void {
+    const { x, z } = this.root.position;
+    const out = 0.135 * leg.sign;
+    leg.at.set(x + cos(yaw) * out + sin(yaw) * (leg.sign > 0 ? 0.03 : -0.01), 0, z - sin(yaw) * out + cos(yaw) * (leg.sign > 0 ? 0.03 : -0.01));
+    leg.yaw = yaw + 0.13 * leg.sign;
+  }
+
+  get helmetIsOn(): boolean {
+    return this.isOn;
+  }
+
+  /** From her feet to the top of her, for whoever wants to tap her. */
+  get tall(): number {
+    return 1.72;
+  }
+
+  /** Where one of her boots is. */
+  foot(side: Side): { readonly at: Vector3; readonly yaw: number; readonly up: number } {
+    const { at, yaw, lift } = this.legs[side];
+    return { at, yaw, up: lift };
+  }
+
+  watch(at: Vector3): void {
+    this.look.goal.copy(at);
+  }
+
+  show(mood: Partial<{ smile: number; brows: number; wide: number; jaw: number }>): void {
+    Object.assign(this.mood, mood);
+  }
+
+  // --- what she does ----------------------------------------------------------------------------------
+
+  /** Turns round on the spot, one foot after the other. */
+  *turnTo(yaw: number, steps = 4, pace = 0.42): Script {
+    const from = this.yaw;
+    const way = Math.sign(yaw - from) || 1;
+    // The foot on the side she is turning to goes first.
+    const order: readonly Side[] = way > 0 ? ['L', 'R'] : ['R', 'L'];
+    const body = over(steps * pace + 0.15, (t) => (this.yaw = from + (yaw - from) * t), (t) => t * t * (3 - 2 * t));
+    const { legs } = this;
+    const feet = (function* (self: Pip): Script {
+      for (let i = 0; i < steps; i += 1) {
+        const leg = legs[order[i % 2] as Side];
+        const start = { x: leg.at.x, z: leg.at.z, yaw: leg.yaw };
+        const last = i >= steps - 2;
+        self.plant(leg, last ? yaw : from + ((yaw - from) * (i + 1.35)) / steps);
+        const end = { x: leg.at.x, z: leg.at.z, yaw: leg.yaw };
+        self.dipGoal = 0.012;
+        yield* over(pace * 0.86, (t) => {
+          leg.at.x = start.x + (end.x - start.x) * t;
+          leg.at.z = start.z + (end.z - start.z) * t;
+          leg.yaw = start.yaw + (end.yaw - start.yaw) * t;
+          leg.lift = 0.085 * sin(PI * min(1, t * 1.02)) ** 0.9;
+        }, (t) => t * t * t * (t * (t * 6 - 15) + 10));
+        leg.lift = 0;
+        self.dipGoal = 0;
+        yield* wait(pace * 0.14);
+      }
+    })(this);
+    yield* all(body, feet);
+  }
+
+  /** Takes the helmet from under her arm and puts it on. `click` is when it locks. */
+  *putOn(click: () => void, camera: Vector3): Script {
+    const eye = (at: Vector3): void => this.watch(this.root.localToWorld(at.clone()));
+    this.show({ smile: 0.35, brows: 0.25 });
+    // First her eyes go to it, then her hand, then the rest of her.
+    eye(new Vector3(0.35, 1.0, 0.55));
+    yield* wait(0.28);
+    yield* all(over(0.55, (t) => (this.both = t)), over(1.0, (t) => (this.stage = t)), over(1.0, (t) => (this.lean = 0.05 * sin(PI * t))));
+    eye(new Vector3(0.0, 1.16, 0.5));
+    yield* over(0.42, (t) => { this.stage = 1; this.twist = 0.10 * sin(PI * t); });
+    this.show({ smile: 0.7, brows: 0.5 });
+    // Bends her knees a little, because it is heavy, and up it goes.
+    this.dipGoal = 0.032;
+    yield* wait(0.12);
+    this.watch(new Vector3().copy(camera));
+    this.dipGoal = -0.012;
+    yield* over(0.72, (t) => (this.stage = 1 + t));
+    yield* over(0.34, (t) => (this.stage = 2 + t));
+    this.dipGoal = 0.022;
+    yield* over(0.62, (t) => (this.stage = 3 + t), (t) => t * t * (2.2 - 1.2 * t));
+    this.dipGoal = 0;
+    this.stage = 4;
+    // A quarter turn until it locks.
+    yield* over(0.16, (t) => (this.twist = 0.24 * t), curves.out);
+    yield* over(0.26, (t) => (this.twist = 0.24 * (1 - t)), curves.in);
+    this.isOn = true;
+    click();
+    yield* wait(0.22);
+    yield* over(0.62, (t) => (this.both = 1 - t));
+  }
+
+  *thumbsUp(): Script {
+    this.show({ smile: 0.9 });
+    yield* over(0.5, (t) => (this.thumb = t), curves.over);
+    yield* wait(0.85);
+    yield* over(0.5, (t) => (this.thumb = 1 - t));
+  }
+
+  /** Does something that was recorded, and goes back to standing. */
+  *act(name: string, rate = 0.92, share = 1): Script {
+    const action = this.clips.get(name);
+    const idle = this.clips.get('idle');
+    if (!action || !idle) return;
+    action.reset().setEffectiveTimeScale(rate).setEffectiveWeight(share).fadeIn(0.35).play();
+    idle.fadeOut(0.35);
+    this.playing = action;
+    yield* wait(max(0.4, action.getClip().duration / rate - 0.5));
+    idle.reset().fadeIn(0.5).play();
+    action.fadeOut(0.5);
+    yield* wait(0.5);
+    this.playing = null;
+  }
+
+  get isActing(): boolean {
+    return this.playing !== null;
+  }
+
+  // --- every picture ----------------------------------------------------------------------------------
+
+  update(dt: number, time: number): void {
+    this.mixer.update(dt);
+    this.root.rotation.y = 0;
+    this.dip = pull(this.dip, this.dipGoal, 11, 0.55, dt);
+    this.root.updateWorldMatrix(true, true);
+    this.settle();
+    this.glance(dt);
+    this.handle(time);
+    this.express(dt);
+  }
+
+  /** The body stands between its feet, and the feet stay where they are. */
+  private settle(): void {
+    const { legs } = this;
+    const hips = this.part('Pelvis');
+    turnBy(hips, q.setFromAxisAngle(Y, this.yaw));
+    const drop = this.dip.at + 0.018 * max(legs.L.lift, legs.R.lift) * 6;
+    // The weight goes over the foot that is on the ground.
+    const lift = legs.L.lift - legs.R.lift;
+    v.set(cos(this.yaw), 0, -sin(this.yaw)).multiplyScalar(-lift * 0.62);
+    hips.getWorldPosition(w).add(v);
+    w.y -= drop;
+    // She turns about her own middle, not about the place where she was modelled.
+    const { x, z } = this.root.position;
+    const [dx, dz] = [w.x - v.x - x, w.z - v.z - z];
+    w.x += dx * cos(this.yaw) + dz * sin(this.yaw) - dx;
+    w.z += -dx * sin(this.yaw) + dz * cos(this.yaw) - dz;
+    hips.position.copy((hips.parent as Object3D).worldToLocal(w));
+    hips.updateWorldMatrix(true, true);
+    for (const s of SIDES) {
+      const leg = legs[s];
+      leg.foot.getWorldQuaternion(r);
+      // How the foot would be turned by itself, brought round to where it points.
+      const ankle = 0.103;
+      goal.set(leg.at.x, ankle + leg.lift, leg.at.z);
+      const tip = leg.lift * 3.2;
+      goal.x -= sin(leg.yaw) * 0.045;
+      goal.z -= cos(leg.yaw) * 0.045;
+      pole.set(sin(leg.yaw), 0, cos(leg.yaw));
+      reach(leg.thigh, leg.calf, leg.foot, goal, pole);
+      this.flat(leg, tip);
+    }
+  }
+
+  private readonly soles = new Map<Side, Quaternion>();
+
+  /** Its sole on the ground, whatever the leg above it does. */
+  private flat(leg: Leg, tip: number): void {
+    const s = leg.sign > 0 ? 'L' : 'R';
+    let sole = this.soles.get(s);
+    if (!sole) {
+      // As it was modelled, the boot stood flat, pointing towards the reader.
+      sole = (leg.foot as Bone).getWorldQuaternion(new Quaternion());
+      const bone = leg.foot as Bone & { bind?: Quaternion };
+      sole = bone.bind ?? sole;
+      this.soles.set(s, sole.clone());
+    }
+    p.setFromAxisAngle(Y, leg.yaw).multiply(r.setFromAxisAngle(X, tip)).multiply(sole);
+    faceAs(leg.foot, p);
+    leg.foot.updateWorldMatrix(false, true);
+  }
+
+  /** Remembers how the boots stood when she was modelled. Has to be called before anything moves her. */
+  measure(): void {
+    this.root.updateWorldMatrix(true, true);
+    for (const s of SIDES) this.soles.set(s, this.legs[s].foot.getWorldQuaternion(new Quaternion()));
+  }
+
+  /** Eyes first, then the head, then a little of the chest. */
+  private glance(dt: number): void {
+    const { look } = this;
+    const head = this.part('Head');
+    head.getWorldPosition(v);
+    w.copy(look.goal).sub(v);
+    const yaw = atan2(sin(atan2(w.x, w.z) - this.yaw), cos(atan2(w.x, w.z) - this.yaw));
+    const pitch = -atan2(w.y - 0.08, Math.hypot(w.x, w.z));
+    const [far, up] = [clamp(yaw, -1.25, 1.25), clamp(pitch, -0.75, 0.62)];
+    look.yaw = pull(look.yaw, far, 7.5, 0.86, dt);
+    look.pitch = pull(look.pitch, up, 7.5, 0.86, dt);
+    const across = X.clone().applyAxisAngle(Y, this.yaw);
+    for (const [name, share] of [['Spine1', 0.1], ['Spine2', 0.14], ['Neck', 0.3], ['Head', 0.42]] as const) {
+      const bone = this.part(name);
+      q.setFromAxisAngle(Y, look.yaw.at * share).multiply(p.setFromAxisAngle(across, look.pitch.at * share * (name.startsWith('Spine') ? 0.4 : 1.15) + (name.startsWith('Spine') ? this.lean : 0)));
+      turnBy(bone, q);
+      bone.updateWorldMatrix(false, true);
+    }
+    look.eyes[0] = ease(look.eyes[0], clamp(yaw - look.yaw.at, -0.5, 0.5), 28, dt);
+    look.eyes[1] = ease(look.eyes[1], clamp(pitch - look.pitch.at, -0.3, 0.3), 28, dt);
+    for (const s of SIDES) this.part(`${s}Eye`).quaternion.copy(this.ahead.get(s) as Quaternion);
+    for (const s of SIDES) turnBy(this.part(`${s}Eye`), q.setFromAxisAngle(Y, look.eyes[0]).multiply(p.setFromAxisAngle(across, look.eyes[1])));
+  }
+
+  /** Where the helmet is now. */
+  private held(): Held {
+    const head = this.part('Head');
+    head.updateWorldMatrix(true, false);
+    m.multiplyMatrices(head.matrixWorld, this.fits);
+    const worn = { at: this.core.clone().applyMatrix4(m), turn: new Quaternion().setFromRotationMatrix(m.clone().scale(v.setScalar(1 / 0.94))) };
+    const around = new Quaternion().setFromAxisAngle(Y, this.yaw);
+    const own = ({ at, turn }: Held, follow = 0): Held => {
+      const chest = this.part('Spine2').getWorldPosition(new Vector3());
+      const sway = new Vector3(chest.x - this.root.position.x, 0, chest.z - this.root.position.z).multiplyScalar(follow);
+      return { at: at.clone().applyQuaternion(around).add(this.root.position).add(sway).setY(at.y - this.dip.at), turn: around.clone().multiply(turn) };
+    };
+    const way = [own(CARRIED, 0.9), own(LOOKED_AT, 0.8), own(RAISED, 0.5), own(OVER, 1), worn];
+    const i = min(3, Math.floor(this.stage));
+    const t = this.stage - i;
+    const at = (k: number): Held => way[clamp(k, 0, 4)] as Held;
+    // Through all of them in one smooth line.
+    const [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    const place = new Vector3();
+    for (const axis of ['x', 'y', 'z'] as const) {
+      const [pa, pb, pc, pd] = [a.at[axis], b.at[axis], c.at[axis], d.at[axis]];
+      const [ma, mb] = [i === 0 ? 0 : (pc - pa) * 0.42, i === 3 ? 0 : (pd - pb) * 0.42];
+      place[axis] = (2 * t ** 3 - 3 * t ** 2 + 1) * pb + (t ** 3 - 2 * t ** 2 + t) * ma + (-2 * t ** 3 + 3 * t ** 2) * pc + (t ** 3 - t ** 2) * mb;
+    }
+    const turn = b.turn.clone().slerp(c.turn, smoothstep(0, 1, t));
+    if (this.twist) turn.multiply(q.setFromAxisAngle(Y, this.twist));
+    return { at: place, turn };
+  }
+
+  private handle(time: number): void {
+    const { hands, helmet } = this;
+    const held = this.held();
+    helmet.visible = true;
+    // Its middle goes where it is held.
+    helmet.scale.setScalar(0.94);
+    helmet.quaternion.copy(held.turn);
+    helmet.position.copy(held.at).sub(v.copy(this.core).multiplyScalar(0.94).applyQuaternion(held.turn)).sub(this.root.position);
+    helmet.updateWorldMatrix(true, true);
+    const out = new Vector3(cos(this.yaw), 0, -sin(this.yaw));
+    const ahead = new Vector3(sin(this.yaw), 0, cos(this.yaw));
+    const busy = this.isOn ? this.both : 1;
+    // Her elbows go up with it, and come down again when it is on.
+    const high = smoothstep(1.2, 2.6, this.stage) * (1 - 0.9 * smoothstep(3.05, 3.9, this.stage));
+    for (const s of SIDES) {
+      const h = hands[s];
+      const share = s === 'L' ? busy : this.both;
+      if (share > 0.001) {
+        if (high) { turnBy(h.clavicle, q.setFromAxisAngle(ahead, h.sign * 0.3 * high * share)); h.clavicle.updateWorldMatrix(false, true); }
+        const front = smoothstep(0, 0.8, this.stage);
+        // Under her arm it lies on her wrist, with her hand round the front of it. In front of her there is a hand on either side.
+        const under = new Vector3(0.05, -0.135, 0.13);
+        const beside = new Vector3(0.124 * h.sign, -0.062 - 0.03 * smoothstep(3.2, 4, this.stage), 0.012);
+        const spot = (s === 'L' ? under.lerp(beside, front) : beside).applyQuaternion(held.turn).add(held.at);
+        const inward = v.copy(held.at).sub(spot).normalize().clone();
+        const fingers = new Vector3().copy(ahead).multiplyScalar(0.55 + 0.45 * (1 - front)).addScaledVector(Y, 0.65 * front + 0.1).addScaledVector(out, s === 'L' ? -0.6 * (1 - front) : 0);
+        aligned(fingers, inward, r).multiply(h.own);
+        const wrist = w.copy(spot).addScaledVector(fingers.normalize(), -0.082).addScaledVector(inward, -0.02).clone();
+        // With the helmet on, her hands are close to her shoulders, and there is only room for her elbows in front.
+        const late = smoothstep(2.5, 3.4, this.stage);
+        pole.copy(out).multiplyScalar(h.sign * (0.9 + 0.35 * high)).addScaledVector(Y, (-0.75 + 0.35 * high) * (1 - late) - 0.55 * late).addScaledVector(ahead, (-0.45 + 0.75 * high) * (1 - late) + 0.8 * late);
+        reach(h.upper, h.fore, h.hand, wrist, pole, share);
+        faceAs(h.hand, r, share);
+        h.hand.updateWorldMatrix(false, true);
+        this.curl(h, 0.32 * share, 0.1);
+      } else this.curl(h, 0.22 + 0.03 * sin(time * 0.8 + h.sign), 0.1);
+      if (s === 'R' && this.thumb > 0.001) this.thumbs(h, out, ahead);
+    }
+    for (const face of this.faces) face.visible = this.stage < 3.62;
+    if (this.knot) this.knot.visible = this.stage < 3.4;
+  }
+
+  private thumbs(h: Hand, out: Vector3, ahead: Vector3): void {
+    const at = this.part('Spine2').getWorldPosition(new Vector3()).addScaledVector(out, -0.25).addScaledVector(ahead, 0.40).addScaledVector(Y, 0.05);
+    pole.copy(out).multiplyScalar(-0.55).addScaledVector(Y, -1).addScaledVector(ahead, -0.35);
+    const share = clamp(this.thumb, 0, 1.06);
+    reach(h.upper, h.fore, h.hand, at, pole, min(1, share));
+    // Fingers across, palm to the side: that leaves the thumb on top.
+    aligned(new Vector3().copy(out).addScaledVector(ahead, 0.75), new Vector3().copy(ahead).multiplyScalar(-1).addScaledVector(out, 0.75), r).multiply(h.own);
+    faceAs(h.hand, r, min(1, share));
+    h.hand.updateWorldMatrix(false, true);
+    this.curl(h, 1.42 * min(1, share), 0);
+    h.hand.updateWorldMatrix(false, true);
+    // And that one goes straight up.
+    const [a, b, c] = ['0', '01', '02'].map((n) => h.fingers.find((f) => f.name.endsWith(`Finger${n}`)) as Object3D) as [Object3D, Object3D, Object3D];
+    for (const [bone, next, tilt] of [[a, b, 0.55], [b, c, 0.12], [c, null, -0.12]] as const) {
+      const from = bone.getWorldPosition(new Vector3());
+      const way = next ? next.getWorldPosition(new Vector3()).sub(from).normalize() : from.clone().sub(b.getWorldPosition(new Vector3())).normalize();
+      const up = Y.clone().addScaledVector(out, tilt).normalize();
+      turnBy(bone, new Quaternion().slerp(q.setFromUnitVectors(way, up), min(1, share)));
+      bone.updateWorldMatrix(false, true);
+    }
+  }
+
+  /** Closes a hand. The thumb goes its own way. */
+  private curl(h: Hand, much: number, thumb: number): void {
+    for (const finger of h.fingers) {
+      const isThumb = finger.name.includes('Finger0');
+      // The bones of these people bend about their third axis.
+      finger.quaternion.multiply(q.setFromAxisAngle(Z, (isThumb ? thumb : much) * -1));
+    }
+  }
+
+  private express(dt: number): void {
+    this.blink -= dt;
+    if (this.blink < -0.16) this.blink = Math.random() < 0.16 ? 0.12 : 1.8 + Math.random() * 3.4;
+    const shut = this.blink < 0 ? sin((-this.blink / 0.16) * PI) ** 0.7 : 0;
+    const { feel, mood } = this;
+    for (const k of ['smile', 'brows', 'wide', 'jaw'] as const) feel[k] = ease(feel[k], mood[k], 5, dt);
+    const values: Record<string, number> = {
+      blinkL: shut, blinkR: shut, smileL: feel.smile * 0.85, smileR: feel.smile * 0.8, squintL: feel.smile * 0.3, squintR: feel.smile * 0.3, cheekL: feel.smile * 0.35, cheekR: feel.smile * 0.35,
+      browUp: feel.brows * 0.6, browL: feel.brows * 0.35, browR: feel.brows * 0.35, wideL: feel.wide, wideR: feel.wide, jaw: feel.jaw,
+    };
+    for (const { morphTargetDictionary: names, morphTargetInfluences: much } of this.faces) for (const [name, value] of Object.entries(values)) { const i = names?.[name]; if (i !== undefined && much) much[i] = value; }
+  }
+}
