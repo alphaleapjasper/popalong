@@ -111,7 +111,8 @@ export class Actor {
     this.delay = delay;
     this.side = home.x < 0 ? 'left' : 'right';
     this.fit = fitToy(def.art, def.h * parts.format.puppetScale);
-    this.lift = (def.lift ?? 0) * (parts.format.sceneryHeight / 2.55);
+    // What floats has more sky on a tall page. What is fixed to something in the place is as high as that is, or as the post that came with it.
+    this.lift = (def.lift ?? 0) * (def.glued ? (def.perch ? parts.format.puppetScale : 1) : parts.format.sceneryHeight / 2.55);
     this.yaw = factsOf(def.art).yaw * (def.flip ? -1 : 1) * RADIANS;
     this.facing = this.yaw;
     this.resting = def.startsTapped ? 'b' : 'a';
@@ -344,7 +345,7 @@ export class Actor {
   /** For an animal on real legs: tells them where its body is. */
   private carry(dt: number, size: number): { carried?: Carried | null; isUp?: boolean } {
     const { stage, toy, part, home, wasHere } = this;
-    if (!toy.carriage) return {};
+    if (!toy.legs) return {};
     const { x, y, z } = stage.position;
     const [far, risen] = [Math.hypot(x - wasHere.x, z - wasHere.z), y - wasHere.y];
     wasHere.set(x, y, z);

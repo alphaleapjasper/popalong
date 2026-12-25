@@ -77,7 +77,10 @@
       let worst = 0;
       const start = Number(ask.get('start') ?? 0.4);
       const stop = Number(ask.get('stop') ?? 999);
+      const gesture = ask.get('play');
+      let isPlaying = false;
       while (shot < frames) {
+        if (gesture && !isPlaying && time > 0.2) { toy.person?.play(gesture, 0, ask.get('mirror') === '1'); isPlaying = true; }
         const v = speed * Math.max(0, Math.min(1, (time - start) / 0.5)) * Math.max(0, Math.min(1, (stop - time) / 0.4));
         z += v * dt;
         stage.position.z = z;

@@ -1,6 +1,7 @@
 import { CatmullRomCurve3, CubicBezierCurve3, Group, Mesh, Vector3 } from 'three';
 import type { AudioEngine } from '../audio/AudioEngine';
 import type { Pace } from '../core/gaits';
+import type { ClipName } from '../core/motion';
 import { MOVE_SECONDS } from '../core/moves';
 import { all, curves, over, wait, type Curve, type Script } from '../core/script';
 import { factsOf } from '../data/toys';
@@ -80,6 +81,7 @@ const PERSON = { lift: 0, rock: 0.25, leap: 0.34 };
 const BEAST = { lift: 0.4, rock: 0.45, leap: 0.7 };
 /** Real legs do all of that by themselves. */
 const LEGS = { lift: 0, rock: 0, leap: 0.7 };
+const WALKER = { lift: 0, rock: 0, leap: 0.34 };
 /** What each way of going asks of real legs, and how low it keeps the body. */
 const ASKS: Readonly<Partial<Record<Gait, { readonly pace: Pace | null; readonly crouch?: number }>>> = {
   waddle: { pace: 'walk' }, trot: { pace: 'trot' }, gallop: { pace: 'gallop' }, hop: { pace: 'trot' }, lope: { pace: 'gallop' }, stomp: { pace: 'walk' }, sneak: { pace: 'walk', crouch: 0.5 }, crawl: { pace: 'walk', crouch: 0.85 },
@@ -114,7 +116,7 @@ export class Player {
   /** People and animals made from real ones move like them: no hopping along, no rocking from side to side, no somersaults. */
   private get calm(): { readonly lift: number; readonly rock: number; readonly leap: number } {
     if (!this.actor.isReal) return TOY;
-    if (this.toy.carriage) return LEGS;
+    if (this.toy.legs) return this.toy.has('folk') ? WALKER : LEGS;
     return this.toy.has('folk') ? PERSON : BEAST;
   }
 
@@ -177,12 +179,12 @@ export class Player {
   *turn(degrees: number, seconds = 0.4): Script {
     const from = this.part.heading;
     const to = degrees * RADIANS;
-    const { carriage } = this.toy;
-    if (carriage && this.part.walks) {
+    const { legs } = this.toy;
+    if (legs && this.part.walks) {
       const far = abs(atan2(sin(to - from), cos(to - from)));
       // Four feet have to come round with it. The bigger they are, the longer that takes.
       if (far > 0.35) yield* this.rise();
-      seconds = max(seconds, far * carriage.unhurried);
+      seconds = max(seconds, far * legs.unhurried);
     }
     yield* over(seconds, (t) => (this.part.heading = swung(from, to, t)));
   }
@@ -273,8 +275,21 @@ export class Player {
     yield* this.swing('head', [0, 32, 0], count, seconds);
   }
 
+  /** Does what a real person did, with whichever hand is free. Says whether there was one. */
+  *gesture(name: ClipName, seconds = 9): Generator<void, boolean, number> {
+    const { person } = this.toy;
+    if (!person || !this.part.walks) return false;
+    const free = (['R', 'L'] as const).find((side) => person.isFree(side));
+    if (!free) return false;
+    yield* wait(min(seconds, person.play(name, 0.05, free === 'L') - 0.3));
+    person.rest();
+    yield* wait(0.25);
+    return true;
+  }
+
   /** Waves hello with an arm or a wing. */
   *wave(seconds = 1.1, arm = this.toy.hasPart('armL') ? 'armL' : 'wingL'): Script {
+    if (yield* this.gesture('wave', seconds + 1.2)) return;
     const way = arm.endsWith('R') ? -1 : 1;
     yield* this.bend(arm, [0, 0, 118 * way], 0.32);
     yield* this.swing(arm, [0, 0, 20], 2.5, seconds);
@@ -283,6 +298,7 @@ export class Player {
 
   /** Both arms up in the air, bouncing. */
   *cheer(count = 3, high = 0.28): Script {
+    if (yield* this.gesture('cheer', 0.9 + count * 0.5)) return;
     const up = all(this.bend('armL', [0, 0, 125], 0.2), this.bend('armR', [0, 0, -125], 0.2));
     yield* all(up, this.bounce(count, high));
     yield* all(this.bend('armL', [0, 0, 0], 0.25), this.bend('armR', [0, 0, 0], 0.25));
@@ -382,7 +398,7 @@ export class Player {
     const way: Step = GAITS[gait];
     const { part, actor } = this;
     const heading = atan2(to.x - from.x, to.z - from.z) + (backwards ? PI : 0);
-    if (this.toy.carriage && part.walks) return yield* this.walk(to, heading, far, { gait, speed, faces, backwards, curve });
+    if (this.toy.legs && part.walks) return yield* this.walk(to, heading, far, { gait, speed, faces, backwards, curve });
     const ground = (at: Vector3): number => actor.groundAt(at.x, at.z);
     const clear = [from.y - ground(from), to.y - ground(to)] as const;
     const at = new Vector3();
@@ -453,7 +469,7 @@ export class Player {
   /** Goes round through several places without stopping. */
   *tour(places: readonly Vector3[], { gait = 'step', speed = 1.2, curve = curves.smooth, backwards = false }: Going = {}, along?: (t: number, dt: number) => void): Script {
     const { part, actor, toy } = this;
-    const legs = part.walks ? toy.carriage : null;
+    const legs = part.walks ? toy.legs : null;
     if (legs) {
       yield* this.rise();
       part.pace = ASKS[gait]?.pace ?? null;
@@ -590,7 +606,7 @@ export class Player {
     // Up onto something has to clear its edge. Anything else is only as high as a real one can jump.
     const rise = Math.max(high * calm.leap, Math.max(0, to.y - from.y) * 0.35);
     const [turns, rolls] = calm === TOY ? [spin, flip] : [0, 0];
-    if (this.toy.carriage && part.walks) return yield* this.leapTo(from, to, rise, seconds, quick);
+    if (this.toy.legs && part.walks) return yield* this.leapTo(from, to, rise, seconds, quick);
     if (!quick) yield* over(0.13, (t) => (part.squash = 0.2 * t));
     const heading = part.heading;
     if (rolls) part.pivot = 0.5;

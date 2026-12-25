@@ -6,6 +6,7 @@ import { mistFor } from './Puffs';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import { armAt, dipAt, HALF_ROUND, spreadOf, stepAt } from '../core/stride';
 import { Carriage, type Carried } from './Carriage';
+import { Person } from './Person';
 import type { BonePose, Model, PoseName } from './models';
 
 const RADIANS = Math.PI / 180;
@@ -138,6 +139,8 @@ export class Toy {
   ride: { readonly pitch: number; readonly roll: number; readonly heave: number; readonly steer: number } | null = null;
   /** For animals on real legs. */
   readonly carriage: Carriage | null;
+  /** For people. */
+  readonly person: Person | null;
   /** What it takes along in its mouth, and where that is. */
   private readonly carries: readonly (readonly [string, Vector3])[];
   private readonly shift: Vector3 | null;
@@ -193,6 +196,7 @@ export class Toy {
     });
     this.carriage = Carriage.for(this.named, this.traits.habit, (name, by) => this.turn(name, by));
     if (this.carriage) this.carriage.up = this.risen.at;
+    this.person = Person.for(this.named, this.traits);
     this.root.add(top, this.mesh);
     this.coat = furFor(model, this.mesh);
     if (this.coat) this.root.add(this.coat);
@@ -205,6 +209,11 @@ export class Toy {
       (this.named.get('body')?.bone ?? this.root).add(this.halo);
       this.mesh.castShadow = false;
     }
+  }
+
+  /** Whatever carries it over the ground by itself, if it has that. */
+  get legs(): { readonly unhurried: number } | null {
+    return this.carriage ?? this.person;
   }
 
   has(trait: string): boolean {
@@ -244,6 +253,7 @@ export class Toy {
     }
     for (const joint of this.joints) this.place(joint, k);
     carriage?.update(dt, doing.carried ?? null);
+    this.person?.update(dt, doing.carried ?? null);
     this.animate(t, doing, clamp(this.blend.at));
     for (const [name, limb] of this.limbs) this.pull(name, limb);
     for (const [name, at] of this.carries) this.carriage?.hold(name, at);
@@ -347,6 +357,8 @@ export class Toy {
       const chest = this.named.get('ribs')?.bone;
       const breath = sin(t * (2.1 + 3 * walking)) * 0.014 * alive;
       chest?.scale.multiply(spare.set(1 + breath, 1 + breath * 0.7, 1));
+    } else if (this.person) {
+      this.person.apply(t, alive);
     } else if (torso) {
       const breath = sin(t * 2.1) * 0.012 * alive;
       torso.scale.x *= 1 - breath * 0.6;
@@ -361,7 +373,7 @@ export class Toy {
     for (const [side, sign] of [['L', 1], ['R', -1]] as const) {
       this.twist(`ear${side}`, Z, -this.sway.at * 0.8 + sin(t * 26) * flick * 0.4 * alive * (sign > 0 ? 1 : 0));
       if (!this.traits.flutters) this.twist(`wing${side}`, Z, sign * (0.03 + 0.03 * sin(t * 2.1)) * alive);
-      if (!this.carriage) this.twist(`arm${side}`, Z, sign * sin(t * 2.1 + 0.4) * 0.025 * alive);
+      if (!this.legs) this.twist(`arm${side}`, Z, sign * sin(t * 2.1 + 0.4) * 0.025 * alive);
     }
     const wag = this.has('swims') ? 0.34 : 0.13 + 0.42 * tapped;
     const beat = this.has('swims') ? 3.2 : 2.4 + 7 * tapped;
@@ -370,7 +382,7 @@ export class Toy {
       this.twist('tail1', Y, sin(t * beat) * wag * alive + this.sway.at);
       this.twist('tail2', Y, sin(t * beat - 0.9) * wag * 1.2 * alive + this.sway.at);
     }
-    if (this.carriage) this.stride = 0;
+    if (this.legs) this.stride = 0;
     else if (steps) this.stepOut(walking, spreadOf(steps.long));
     else this.walk(walking);
     this.habits(t, alive, tapped);

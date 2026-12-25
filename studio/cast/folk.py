@@ -9,17 +9,19 @@ from typing import Sequence
 from anatomy import angles
 from clay import noise
 from kinds import *  # noqa: F403
-from pelt import Pelt, look, pelt, smooth
+from pelt import FOUND, Pelt, look, pelt, smooth
 from workshop import toy
 
 LR = ((1, "L"), (-1, "R"))
 FACE = "Neck|Head|Jaw|Eye|Mouth|Lip|lip|Cheek|Nose|Masseter|Caninus|Tongue"
 BONES = [
-    ("body", "Pelvis"), ("torso", "Spine|Clavicle"), ("head", "Head|REye|LEye|UpperLip|Upperlip|Cheek|Nose|Caninus|Eyebrow|MouthCorner|Neck"), ("head.jaw", "Jaw|Bottom|Tongue|Masseter"),
-    ("armL", " L UpperArm"), ("armL.elbowL", " L Forearm"), ("elbowL.handL", " L (Hand|Finger)"), ("armR", " R UpperArm"), ("armR.elbowR", " R Forearm"), ("elbowR.handR", " R (Hand|Finger)"),
-    ("legL", " L Thigh"), ("legL.kneeL", " L Calf"), ("kneeL.footL", " L (Foot|Toe)"), ("legR", " R Thigh"), ("legR.kneeR", " R Calf"), ("kneeR.footR", " R (Foot|Toe)"),
+    ("body", "Pelvis"), ("torso", "Spine|Clavicle"), ("torso.head", "Head|REye|LEye|UpperLip|Upperlip|Cheek|Nose|Caninus|Eyebrow|MouthCorner|Neck"), ("head.jaw", "Jaw|Bottom|Tongue|Masseter"),
+    ("torso.armL", " L UpperArm"), ("armL.elbowL", " L Forearm"), ("elbowL.handL", " L (Hand|Finger)"), ("torso.armR", " R UpperArm"), ("armR.elbowR", " R Forearm"), ("elbowR.handR", " R (Hand|Finger)"),
+    ("legL", " L Thigh"), ("legL.kneeL", " L Calf"), ("kneeL.footL", " L Foot"), ("footL.toeL", " L Toe"), ("legR", " R Thigh"), ("legR.kneeR", " R Calf"), ("kneeR.footR", " R Foot"), ("footR.toeR", " R Toe"),
 ]
 PIVOTS = {"head": "Neck", "jaw": "MJaw", "torso": "Spine$", "handL": " L Hand$", "handR": " R Hand$", "footL": " L Foot$", "footR": " R Foot$"}
+#: The bones whose turns were recorded, where that is not the first of a group.
+HEART = {"torso": "Spine2$", "head": "Head$"}
 #: The parts of a limb: the two bones that bend, and the one at the end.
 LIMBS = {"arm": ("UpperArm$", "Forearm$", "Hand$", "arm", "elbow", "hand"), "leg": ("Thigh$", "Calf$", "Foot$", "leg", "knee", "foot")}
 
@@ -34,6 +36,15 @@ def frame(first: np.ndarray, second: np.ndarray) -> np.ndarray:
     a = unit(first)
     b = unit(second - a * (a @ second))
     return np.stack([a, b, np.cross(a, b)], axis=1)
+
+
+def _spin(r: np.ndarray) -> list[float]:
+    """A turn as the four numbers that the app keeps it in."""
+    w = math.sqrt(max(0.0, 1 + float(np.trace(r)))) / 2
+    if w > 1e-4:
+        return [float(r[2, 1] - r[1, 2]) / (4 * w), float(r[0, 2] - r[2, 0]) / (4 * w), float(r[1, 0] - r[0, 1]) / (4 * w), w]
+    values, vectors = np.linalg.eigh((r + r.T) / 2)
+    return [*(float(q) for q in vectors[:, values.argmax()]), 0.0]
 
 
 def _stuff(p: Pelt, scale: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -194,6 +205,9 @@ class Folk:
         if speaks:
             self.m.pose("b", jaw=(9, 0, 0))
         self.m.traits["folk"] = 1
+        # How each bone is turned from the way it was when the motions of real people were recorded: see studio/motion.py.
+        own = {name: next(i for i, n in enumerate(self.p.names) if re.search(HEART.get(name, PIVOTS.get(name, pattern)), n)) for name, pattern in self.p.groups if name != "jaw"}
+        self.m.traits["made"] = {name: [round(q, 4) for q in _spin(self.p.spun[i])] for name, i in own.items()}
         if holds:  # Arms that do not swing when they walk.
             self.m.traits["holds"] = holds
         return self.m
@@ -237,6 +251,7 @@ def shepherd() -> Model:
     f.hang("L").grip("R", 0.92, 0.7)
     f.reach("R", (-0.215, 0.6, 0.13), elbow=(-0.6, -0.7, -0.4), fingers=(0.5, 0.1, 0.85), facing_=(0.85, 0, -0.5)).settle({"Neck": (3, 0, 2)}).mood(smile=0.4)
     crook = f.m.bone("crook", (-0.2, 0.27, 0.16))
+    f.m.traits["tools"] = {"crook": "handR"}
     f.reach("L", (0.03, 0.885, 0.1), elbow=(0.7, -0.5, 0.2), fingers=(-0.6, 0.7, 0.2), facing_=(0, 0, -1), pose="b")
     m = f.done(holds="R")
     hand, _, _ = f.palm("R")
@@ -264,6 +279,7 @@ def shepherd_scared() -> Model:
     f.grip("R", 0.92, 0.7).reach("R", (-0.215, 0.6, 0.13), elbow=(-0.6, -0.7, -0.4), fingers=(0.5, 0.1, 0.85), facing_=(0.85, 0, -0.5))
     f.grip("L", 0.25).reach("L", (0.01, 0.8, 0.115), elbow=(0.7, -0.7, 0.1), fingers=(-0.8, 0.5, 0.1), facing_=(0, 0, -1))
     crook = f.m.bone("crook", (-0.2, 0.27, 0.16))
+    f.m.traits["tools"] = {"crook": "handR"}
     for side, s in (("L", 1), ("R", -1)):
         f.reach(side, (s * 0.2, 0.93, 0.1), elbow=(s, -0.4, -0.2), fingers=(s * 0.2, 1, 0.1), facing_=(0, 0, 1), pose="b")
     m = f.done(holds="LR")
@@ -310,6 +326,7 @@ def farmer() -> Model:
     hand, _, _ = f.palm("R")
     x, _, z = (float(q) for q in hand)
     fork, ash, iron = f.m.bone("broom", (x, 0.3, z), "root"), timber("#a08058"), steel("#5c5c5c", 0.4)
+    f.m.traits["tools"] = {"broom": "handR"}
     f.m.solid(fork, ash, rod([(x, 0.02, z), (x + 0.002, 0.4, z), (x, 0.74, z)], [0.0098, 0.0092, 0.009], 12, 20))
     f.m.solid(fork, iron, rod([(x, 0.7, z), (x, 0.77, z)], [0.0115, 0.008], 12, 3), rod([(x - 0.045, 0.79, z), (x, 0.772, z), (x + 0.045, 0.79, z)], 0.0042, 8, 12))
     for k in (-0.045, -0.015, 0.015, 0.045):
@@ -383,7 +400,7 @@ def gardener_seeds() -> Model:
         f.grip(side, 0.3, 0.1).reach(side, (s * 0.03, 0.66, 0.155), elbow=(s * 0.7, -0.6, -0.4), fingers=(-s * 0.55, 0.12, 0.8), facing_=(-s * 0.35, 0.94, 0))
         f.reach(side, (s * 0.2, 0.96, 0.1), elbow=(s, -0.5, 0), fingers=(s * 0.3, 0.9, 0.2), facing_=(-s * 0.3, 0.2, 0.9), pose="b")
     m = f.m
-    heap, air = m.bone("heap", (0, 0.68, 0.17), "body"), m.bone("spinseeds", (0, 0.98, 0.05), "body")
+    heap, air = m.bone("heap", (0, 0.68, 0.17), "torso"), m.bone("spinseeds", (0, 0.98, 0.05), "torso")
     g = np.random.default_rng(5)
     husk, stripe = Mat("#3a322c", rough=0.6, fuzz=0, stuff="plain"), Mat("#c8c0b0", rough=0.6, fuzz=0, stuff="plain")
     for i in range(74):
@@ -534,7 +551,7 @@ def traveller_warm() -> Model:
     where = f.carried(f.palm("L")[0])
     f.reach("R", (-0.24, 0.94, 0.1), elbow=(-1, -0.3, 0), fingers=(-0.2, 1, 0), facing_=(0, 0, 1), pose="b")
     # Over his arm, folded once.
-    held = f.m.bone("held", tuple(where), "body")
+    held = f.m.bone("held", tuple(where), "torso")
     x, y, z = (float(q) for q in where)
 
     def draped(u: np.ndarray, w: np.ndarray) -> np.ndarray:
@@ -608,12 +625,12 @@ def firefighter_hose() -> Model:
     f.grip("R", 0.7, 0.5).reach("R", right + vec((0, 0.0, -0.028)), elbow=(-0.8, -0.4, -0.6), fingers=(0.9, -0.1, 0.35), facing_=(0.1, 0.1, 1))
     f.step("L", (0.12, 0.06, 0.09), foot=(0, 20, 0)).step("R", (-0.085, 0.06, -0.1), foot=(0, 6, 0))
     canvas = Mat("#8c7c5c", rough=0.95, fuzz=0.2, stuff="cloth")
-    hose = m.bone("hose", (0.1, 0.55, 0.17), "body")
+    hose = m.bone("hose", (0.1, 0.55, 0.17), "torso")
     tip = left + way * 0.045
     path = [(-0.5, 0.03, -0.2), (-0.36, 0.03, 0.02), (-0.22, 0.09, 0.12), (-0.12, 0.38, 0.13), tuple(right), tuple(left), tuple(tip)]
     m.solid(hose, canvas, rod(path, 0.021, 14, 60))
     m.solid(hose, BRASS, lathe([(0, 0.12), (0.011, 0.12), (0.0135, 0.115), (0.0135, 0.104), (0.0118, 0.098), (0.018, 0.036), (0.0245, 0.03), (0.0245, 0.016), (0.0225, 0.012), (0.0225, -0.01), (0, -0.01)], 26, 40, "z").moved(tuple(tip), facing(way)))
-    spray = m.bone("spray", tuple(tip + way * 0.12), "body")
+    spray = m.bone("spray", tuple(tip + way * 0.12), "torso")
     g = np.random.default_rng(6)
     for i in range(22):
         a, q = i * 2.4, math.sqrt((i + 0.5) / 22)
@@ -634,9 +651,24 @@ def firefighter_hose() -> Model:
 # --- the astronaut -------------------------------------------------------------------------------
 
 SUIT = [
-    ("body", ""), ("torso", "hips|spine"), ("head", "head"), ("armL", "armL$"), ("armL.elbowL", "armL"), ("armR", "armR$"), ("armR.elbowR", "armR"),
-    ("legL", "legL$"), ("legL.kneeL", "legL2"), ("kneeL.footL", "legL"), ("legR", "legR$"), ("legR.kneeR", "legR2"), ("kneeR.footR", "legR"),
+    ("body", ""), ("torso", "hips|spine"), ("torso.head", "head"), ("torso.armL", "armL$"), ("armL.elbowL", "armL2$"), ("torso.armR", "armR$"), ("armR.elbowR", "armR2$"),
+    ("legL", "legL$"), ("legL.kneeL", "legL2$"), ("kneeL.footL", "legL3$"), ("legR", "legR$"), ("legR.kneeR", "legR2$"), ("kneeR.footR", "legR3$"),
 ]
+
+
+def _like_people(m: Model) -> None:
+    """For a body with a skeleton of its own: how its limbs are turned from those of the people whose motions were recorded."""
+    with np.load(FOUND / "man.npz") as box:
+        them = {str(n): j[:3].astype(float) for n, j in zip(box["names"], box["joints"])}
+    where = lambda q: next(v for n, v in them.items() if n.endswith(q))  # noqa: E731
+    m.traits["made"] = {name: [0.0, 0.0, 0.0, 1.0] for name in ("body", "torso", "head", "footL", "footR")}
+    for side in "LR":
+        ends = {f"{side} Hand": m.bones[f"elbow{side}"].at + (m.bones[f"elbow{side}"].at - m.bones[f"arm{side}"].at) + vec((0, 0, 0.1))}
+        for own, below, a, b in (("arm", "elbow", "UpperArm", "Forearm"), ("elbow", None, "Forearm", "Hand"), ("leg", "knee", "Thigh", "Calf"), ("knee", "foot", "Calf", "Foot")):
+            there = unit(where(f"{side} {b}") - where(f"{side} {a}"))
+            here = unit((m.bones[f"{below}{side}"].at if below else ends[f"{side} Hand"]).astype(float) - m.bones[f"{own}{side}"].at.astype(float))
+            half = unit(there + here)
+            m.traits["made"][f"{own}{side}"] = [*(round(float(q), 4) for q in np.cross(there, half)), round(float(there @ half), 4)]
 
 
 def _astronaut(name: str, yaw: float, bare_in: str = "") -> tuple[Model, Pelt]:
@@ -660,7 +692,7 @@ def _astronaut(name: str, yaw: float, bare_in: str = "") -> tuple[Model, Pelt]:
     p.tint(visor * 1.0, "#c89030").bare(visor, Mat("#ffffff", rough=0.06, metal=0.85, fuzz=0, stuff="gloss"))
     on = helmet_ | visor
     whole = p.f
-    p.f = whole[~on[whole].any(axis=1)]
+    p.f = whole[~on[whole].any(axis=1) & ~(p.v[:, 1] > 0.9)[whole].any(axis=1)]
     hat = m.bone("helmet", tuple(p.at("head")), "head")
     alone = lambda bone: Pelt("helmet", p.v, p.n, whole[on[whole].all(axis=1)], p.rgb, p.long, p.lie, p.what, p.mats, p.part, np.zeros((0, 4)), p.names, p.joints, p.weight, [(bone, "")])  # noqa: E731
     m.pelts.append(alone(hat))
@@ -689,6 +721,7 @@ def _astronaut(name: str, yaw: float, bare_in: str = "") -> tuple[Model, Pelt]:
         held.v, held.n = ((held.v - middle) @ turned.T + hand + vec((-0.02, 0.0, 0.085))).astype(F), (held.n @ turned.T).astype(F)
         m.pelts.append(held)
         m.only(bare_in, spare)
+    _like_people(m)
     return m, p
 
 
