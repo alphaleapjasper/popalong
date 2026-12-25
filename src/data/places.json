@@ -461,6 +461,32 @@
   "night": 0,
   "print": "place"
  },
+ "feel-4": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    -8.4,
+    4.6,
+    1.2
+   ],
+   "colour": "#8fb0ff",
+   "power": 0.65
+  },
+  "sky": 1.244,
+  "night": 0.8,
+  "print": "place"
+ },
  "fire-1": {
   "pitch": 10,
   "far": 12.4,
