@@ -38,11 +38,11 @@ def pad(p, seed, stand_clear):
 
 @place('space-1')
 def suit_up(p):
-    p.sky('kiara_1_dawn', look=0.6, ev=0.95, sun=0.8, colour=(1, .7, .6), photo_sun=0.6, high=14); p.thick = 0.42; p.night, p.haze, p.mist = 0.5, [0.7, 0.5, 0.6], 46; pad(p, 2, feet((-0.34, 0.56, 0.5), (0.36, 0.34, 0.6), (0.72, 0.78, 0.4)))
+    p.sky('kiara_1_dawn', look=0.6, ev=0.6, sun=0.8, colour=(1, .7, .6), photo_sun=0.6, high=14); p.thick = 0.42; p.night, p.haze, p.mist = 0.5, [0.7, 0.5, 0.6], 46; pad(p, 2, feet((-0.34, 0.56, 0.5), (0.36, 0.34, 0.6), (0.72, 0.78, 0.4)))
 
 @place('space-2')
 def countdown(p):
-    p.sky('rogland_clear_night', look=0.5, ev=0.9, sun=0.4, colour=(.7, .8, 1), photo_sun=0.2, high=40, strength=0.22); p.thick = 0.42; p.night, p.haze, p.mist = 0.9, [0.16, 0.14, 0.2], 46; pad(p, 5, feet((0, 0.3, 0.7), (0, 0.8, 2.4)))
+    p.sky('rogland_clear_night', look=0.5, ev=2.6, sun=0.4, colour=(.7, .8, 1), photo_sun=0.2, high=40, strength=0.22); p.thick = 0.42; p.night, p.haze, p.mist = 0.9, [0.16, 0.14, 0.2], 46; pad(p, 5, feet((0, 0.3, 0.7), (0, 0.8, 2.4)))
 
 def stars(strength=1.0, tint=(1, 1, 1), nebula=None, seed=1):
     """A clear sky without air: hard little stars, and the faint band of the Milky Way."""
