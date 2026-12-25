@@ -2021,6 +2021,32 @@
   "night": 0.55,
   "print": "place"
  },
+ "sun-2-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -8.99,
+    3.28,
+    0.72
+   ],
+   "colour": "#eedbff",
+   "power": 1.17
+  },
+  "sky": 1.122,
+  "night": 0.55,
+  "print": "place"
+ },
  "sun-3": {
   "pitch": 10,
   "far": 12.4,
