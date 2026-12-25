@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { Bone, Color, Group, Object3D, PerspectiveCamera, Vector3, type WebGLRenderer } from 'three';
+import { Bone, Color, Group, MeshStandardMaterial, Object3D, PerspectiveCamera, ShaderLib, Vector3, type Material, type WebGLRenderer } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it, vi } from 'vitest';
 import { filmFile, filmFiles, filmOf } from '../../src/data/files';
@@ -10,7 +10,9 @@ import { reach } from '../../src/film/limbs';
 import { Projector, type Makers } from '../../src/film/Projector';
 import { Rocket } from '../../src/film/Rocket';
 import type { Shot } from '../../src/film/Shot';
+import { skin, wet } from '../../src/film/skin';
 import type { Smoke } from '../../src/film/Smoke';
+import { tame } from '../../src/film/look';
 
 const FRAME = 1 / 60;
 
@@ -126,6 +128,35 @@ describe('the robot on one wheel', () => {
     run(quick, 1 / 60);
     run(slow, 1 / 20);
     expect(slow.place.z).toBeCloseTo(quick.place.z, 0);
+  });
+});
+
+describe('skin and eyes', () => {
+  /** What three.js would hand to the graphics chip. */
+  const compiled = (material: Material): { vertexShader: string; fragmentShader: string } => {
+    const shader = { uniforms: {}, vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader };
+    material.onBeforeCompile(shader as never, {} as WebGLRenderer);
+    return shader;
+  };
+
+  it('still finds the places in three.js where light falls on skin', () => {
+    const { fragmentShader } = compiled(skin(new MeshStandardMaterial()));
+    expect(fragmentShader).toContain('open * scattered( geometryNormal');
+    expect(fragmentShader).toContain('open = smoothstep(');
+  });
+
+  it('keeps her eyes clear, and lets the shade of her lids fall on them', () => {
+    const material = wet();
+    expect(material.depthWrite).toBe(false);
+    expect(compiled(material).fragmentShader).toContain('shade * 0.86');
+  });
+
+  it('can tame a material that already has a mind of its own', () => {
+    const material = skin(new MeshStandardMaterial());
+    tame(material, 3);
+    const { fragmentShader } = compiled(material);
+    expect(fragmentShader).toContain('scattered(');
+    expect(fragmentShader).toContain('3.00 / max(');
   });
 });
 

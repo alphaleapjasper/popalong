@@ -12,6 +12,8 @@ await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization]).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 /** Things that the app picks up and moves itself. Squeezing a shape moves it as well, so the two have to be kept apart. */
 const HELD = ['helmet'];
+/** What is left of the triangles of some of her parts. The sizes of the errors make sure that nobody sees it. */
+const SHARE = { full: { skin: 0.6, gear: 0.62, parts: 0.6, mouth: 0.5, suit: 0.9 }, small: { skin: 0.24, gear: 0.22, parts: 0.25, mouth: 0.15, suit: 0.4, cap: 0.4, lash: 0.99 } };
 
 for (const name of names) {
   for (const size of ['full', 'small']) {
@@ -22,22 +24,27 @@ for (const name of names) {
       node.setMesh(null).addChild(shape);
     }
     for (const texture of root.listTextures()) {
-      const [wide] = texture.getSize();
+      const [wide, high] = texture.getSize();
       const isColour = !/normal|orm|Image_[12]/.test(texture.getName());
+      // The picture of a slope goes wrong in blocks long before one of a colour does.
+      const isSlope = /normal/.test(texture.getName());
       const goal = size === 'full' ? wide : Math.max(512, wide / 2);
-      texture.setImage(new Uint8Array(await sharp(texture.getImage()).resize(goal, goal, { kernel: 'lanczos3' }).webp({ quality: isColour ? 88 : 80, alphaQuality: 95, effort: 6 }).toBuffer()));
+      texture.setImage(new Uint8Array(await sharp(texture.getImage()).resize(goal, Math.round((goal * high) / wide), { kernel: 'lanczos3' }).webp({ quality: isColour ? 88 : isSlope ? 86 : 78, alphaQuality: 95, effort: 6 }).toBuffer()));
     }
-    if (size === 'small') {
-      for (const mesh of root.listMeshes()) {
-        for (const part of mesh.listPrimitives()) {
-          // Nobody's face gets simpler.
-          if (part.listTargets().length || part.getIndices().getCount() < 15000) continue;
-          weldPrimitive(part);
-          simplifyPrimitive(part, { simplifier: MeshoptSimplifier, ratio: 0.45, error: 0.0015 });
-        }
+    for (const mesh of root.listMeshes()) {
+      for (const part of mesh.listPrimitives()) {
+        const share = SHARE[size][part.getMaterial()?.getName().replace(/\.\d+$/, '')] ?? (size === 'small' && part.getIndices().getCount() > 15000 ? 0.45 : 1);
+        if (share === 1) continue;
+        weldPrimitive(part);
+        simplifyPrimitive(part, { simplifier: MeshoptSimplifier, ratio: share, error: size === 'small' ? 0.0015 : 0.0004 });
       }
     }
-    await document.transform(prune({ keepAttributes: false }), meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeGeneric: 8, quantizeWeight: 8 }));
+    // Her wet eyes keep something in the place where others say how a picture lies on them. Nothing may think that nobody needs it.
+    const wet = root.listMaterials().filter((m) => m.getName().startsWith('wet'));
+    for (const material of wet) material.setBaseColorTexture(root.listTextures()[0]);
+    await document.transform(prune({ keepAttributes: false }));
+    for (const material of wet) material.setBaseColorTexture(null);
+    await document.transform( meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeGeneric: 8, quantizeWeight: 8 }));
     await mkdir(`${to}/${size}`, { recursive: true });
     const file = await io.writeBinary(document);
     await writeFile(`${to}/${size}/${name}.glb`, file);

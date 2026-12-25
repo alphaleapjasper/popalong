@@ -36,10 +36,26 @@ export class Darkroom {
   private readonly up: Sheet;
   private readonly print: Sheet;
   private readonly size = new Vector2();
+  private readonly soft: readonly [WebGLRenderTarget, WebGLRenderTarget];
+  private readonly disc: Sheet;
+  private readonly over: Sheet;
 
   constructor(private readonly renderer: WebGLRenderer, { exposure = 0.95, contrast = 1.16 } = {}) {
     this.film = new WebGLRenderTarget(4, 4, { type: HalfFloatType, format: RGBAFormat, samples: 4, depthBuffer: true, generateMipmaps: false });
     for (let i = 0; i < STEPS; i += 1) this.glows.push(new WebGLRenderTarget(2, 2, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping }));
+    const half = (): WebGLRenderTarget => new WebGLRenderTarget(2, 2, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: ClampToEdgeWrapping, wrapT: ClampToEdgeWrapping });
+    this.soft = [half(), half()];
+    this.disc = sheetOf(/* glsl */ `
+      uniform sampler2D uFrom; uniform vec2 uReach; uniform float uTurn; varying vec2 vUv;
+      void main() {
+        vec3 sum = min(texture2D(uFrom, vUv).rgb, 40.0); float n = 1.0;
+        for (int i = 1; i <= 22; i++) {
+          float k = float(i), r = sqrt(k / 22.0), a = k * 2.39996 + uTurn;
+          sum += min(texture2D(uFrom, vUv + vec2(cos(a), sin(a)) * r * uReach).rgb, 40.0); n += 1.0;
+        }
+        gl_FragColor = vec4(sum / n, 1.0);
+      }`, { uFrom: { value: null }, uReach: { value: new Vector2() }, uTurn: { value: 0 } });
+    this.over = sheetOf('uniform sampler2D uFrom; uniform float uSolid; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(uFrom, vUv).rgb, uSolid); }', { uFrom: { value: null }, uSolid: { value: 1 } }, 'over');
     const common = { uFrom: { value: null }, uStep: { value: new Vector2() } };
     this.down = sheetOf(/* glsl */ `
       uniform sampler2D uFrom; uniform vec2 uStep; varying vec2 vUv;
@@ -67,11 +83,34 @@ export class Darkroom {
       }`, { uFilm: { value: this.film.texture }, uGlow: { value: this.glows[0]?.texture ?? null }, uExposure: { value: exposure }, uContrast: { value: contrast }, uSolid: { value: 1 }, uTime: { value: 0 }, uFlash: { value: 0 }, uShape: { value: new Vector2(1, 1) } }, 'over');
   }
 
+  /**
+   * Puts everything drawn so far out of focus, as a lens does with what is far behind the one it looks at. `much` is how large a point of
+   * light becomes, as a share of the height of the picture.
+   */
+  soften(much: number): void {
+    if (much < 0.0004) return;
+    const { renderer, disc, over, soft: [a, b], film } = this;
+    const { uFrom, uReach, uTurn } = disc.material.uniforms as { uFrom: IUniform; uReach: IUniform<Vector2>; uTurn: IUniform<number> };
+    // A wide ring of samples first, and then a small one that fills what lies between them.
+    for (const [from, to, share, turn] of [[film, a, 1, 0], [a, b, 0.34, 0.6]] as const) {
+      uFrom.value = from.texture;
+      uReach.value.set((much * share * film.height) / film.width, much * share);
+      uTurn.value = turn;
+      renderer.setRenderTarget(to);
+      disc.draw(renderer);
+    }
+    (over.material.uniforms.uFrom as IUniform).value = b.texture;
+    (over.material.uniforms.uSolid as IUniform<number>).value = Math.min(1, much / 0.002);
+    renderer.setRenderTarget(film);
+    over.draw(renderer);
+  }
+
   resize(): void {
     this.renderer.getDrawingBufferSize(this.size);
     const { x, y } = this.size;
     if (this.film.width === x && this.film.height === y) return;
     this.film.setSize(x, y);
+    for (const soft of this.soft) soft.setSize(Math.max(2, x >> 1), Math.max(2, y >> 1));
     this.glows.forEach((glow, i) => glow.setSize(Math.max(2, x >> (i + 1)), Math.max(2, y >> (i + 1))));
     (this.print.material.uniforms.uShape as IUniform<Vector2>).value.set(Math.max(1, x / y) * 0.9, Math.max(1, y / x) * 0.9);
   }
@@ -108,7 +147,8 @@ export class Darkroom {
 
   dispose(): void {
     this.film.dispose();
+    for (const soft of this.soft) soft.dispose();
     for (const glow of this.glows) glow.dispose();
-    for (const sheet of [this.down, this.up, this.print]) sheet.material.dispose();
+    for (const sheet of [this.down, this.up, this.print, this.disc, this.over]) sheet.material.dispose();
   }
 }

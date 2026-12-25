@@ -164,14 +164,18 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
 - What never changes was drawn once by a path tracer, all round the camera and with the full range of light. The camera can turn and
   zoom but not walk, so it always fits exactly. The light of the engines was drawn separately, and is added as they burn.
 - Everything that is alive is drawn live, in the same light: `Pip.ts` keeps her feet on the ground and her hands on what she holds,
+  light goes into her skin and comes out redder (`skin.ts`),
   `Bot.ts` balances on one wheel, `Rocket.ts` flies by thrust and weight, `Smoke.ts` is lit from six sides, and puddles
   show whoever is there. `Darkroom.ts` develops it all like film.
 - `Launch.ts` is the director: who does what, when, and what the camera makes of it. `Projector.ts` fades films in over the book.
 - `src/data/files.ts` says which pages have one. Without a graphics chip, a page is a pop-up as before.
 
 ```bash
-export FOUND=studio/places/.found           # the models in THIRD-PARTY.md: a-suit, a-complex, a-sls and a-wheelbot, each with a model.glb
-python3 studio/shots/pip.py <microsoft-rocketbox> made/pip.glb      # and bot.py, rocket.py, smoke.py, sound.py
+export FOUND=studio/places/.found           # the models in THIRD-PARTY.md, each with a model.glb: a-suit, a-glove11, a-helmet11, a-headd, a-complex, a-sls and a-wheelbot
+# Pip: her head and its expressions, the cap round it, skin and eyes and lashes, the folds of her suit, and then all of it on one skeleton
+python3 studio/shots/head.py <microsoft-rocketbox> made/pip/head.blend && python3 studio/shots/cap.py made/pip/head.blend made/pip/cap.blend
+python3 studio/shots/face.py <microsoft-rocketbox> made/pip/cap.blend made/pip/face.blend && python3 studio/shots/cloth.py made/pip
+python3 studio/shots/pip.py <microsoft-rocketbox> made/pip made/pip.glb      # and bot.py, rocket.py, smoke.py, sound.py
 python3 studio/shots/launch.py made/shot/plate 4104 2356 56 --plate # and --near, --pool, --fire, --high, --around
 python3 studio/shots/print.py made/shot public/films/space-1/full   # and .../small .5 for phones
 node studio/shots/pack.mjs made public/films/space-1 pip bot rocket

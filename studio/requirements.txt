@@ -3,6 +3,7 @@ bpy>=5.1
 numpy
 scikit-image
 scipy
+opencv-python-headless
 fast-simplification
 fonttools
 brotli

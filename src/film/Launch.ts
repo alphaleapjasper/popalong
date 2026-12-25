@@ -103,8 +103,8 @@ export class Launch implements Shot {
   private readonly contacts: { readonly mesh: Mesh<BufferGeometry, ShaderMaterial>; readonly where: () => { readonly at: Vector3; readonly yaw: number; readonly up: number } }[] = [];
   private readonly firelight = new Color();
   private scripts: { readonly id: string; readonly script: Script }[] = [];
-  private view = { yaw: still(0) as Spring, pitch: still(2.1) as Spring, fov: still(38.8) as Spring };
-  private aim: { yaw: number; pitch: number; fov: number; eager: number } | null = null;
+  private view = { yaw: still(0) as Spring, pitch: still(2.1) as Spring, fov: still(38.8) as Spring, soft: still(0) as Spring };
+  private aim: { yaw: number; pitch: number; fov: number; eager: number; soft?: number } | null = null;
   private shake = 0;
   private flash = 0;
   private time = 0;
@@ -258,7 +258,7 @@ export class Launch implements Shot {
     const fov = max(portrait ? 36 : REST.top - REST.bottom, upright);
     const middle = (REST.top + REST.bottom) / 2;
     this.rest = { yaw: 0.8, pitch: middle + (portrait ? -3.5 - (fov - 38) * 0.06 : (fov - 38.8) * 0.1), fov };
-    this.view = { yaw: still(this.rest.yaw), pitch: still(this.rest.pitch), fov: still(fov) };
+    this.view = { yaw: still(this.rest.yaw), pitch: still(this.rest.pitch), fov: still(fov), soft: still(0) };
     this.dark.resize();
     this.mirror.setSize(Math.ceil(this.dark.film.width / 2), Math.ceil(this.dark.film.height / 2));
   }
@@ -308,9 +308,17 @@ export class Launch implements Shot {
     const { pip, bot } = this;
     bot.watch(new Vector3(this.pip.root.position.x, 1.5, this.pip.root.position.z));
     const { x, z } = pip.root.position;
-    this.aim = { yaw: atan2(x * 0.72, -z) / RAD, pitch: 3.4, fov: this.isPortrait ? this.rest.fov * 0.72 : 31, eager: 1.7 };
-    if (!pip.helmetIsOn) yield* pip.putOn(() => this.sounds('helmet', { volume: 0.7 }), EYE);
-    else pip.watch(EYE);
+    // Close enough to see her eyes. What is behind her goes out of focus.
+    const closer = (from: number, to: number, soft: number, eager = 1.7): void => { const far = Math.hypot(x, z); const [a, b] = [atan((from - EYE.y) / far) / RAD, atan((to - EYE.y) / far) / RAD]; const across = 2 * atan(tan(9.6 * RAD) * (this.shape.high / this.shape.wide)) / RAD; this.aim = { yaw: atan2(x, -z) / RAD + (this.isPortrait ? 0 : 1.6), pitch: (a + b) / 2, fov: max(b - a, across), eager, soft }; };
+    if (pip.helmetIsOn) {
+      closer(0.98, 1.92, 0.0075);
+      pip.watch(EYE);
+      yield* wait(0.35);
+    } else {
+      closer(1.02, 1.80, 0.0095);
+      const smiles = after(1.55, () => closer(1.20, 1.80, 0.013, 1.9));
+      yield* all(smiles, pip.putOn({ camera: EYE, rise: () => closer(0.96, 2.16, 0.0065, 2.3), click: () => { this.sounds('helmet', { volume: 0.7 }); closer(0.98, 1.92, 0.0075); } }));
+    }
     yield* all(pip.thumbsUp(), after(0.4, () => bot.blink()));
     this.aim = null;
     yield* wait(0.3);
@@ -421,11 +429,12 @@ export class Launch implements Shot {
   private aimCamera(dt: number, time: number): void {
     // Readers who asked for less movement watch from where they are, except that they would miss the rocket.
     const aim = this.calm && !this.rocket.isAway ? null : this.aim;
-    const goal = aim ?? { ...this.rest, eager: 1.3 };
+    const goal: NonNullable<typeof this.aim> = aim ?? { ...this.rest, eager: 1.3 };
     const { view } = this;
     view.yaw = pull(view.yaw, goal.yaw, goal.eager * 1.7, 0.95, dt);
     view.pitch = pull(view.pitch, goal.pitch, goal.eager * 1.7, 0.95, dt);
     view.fov = pull(view.fov, goal.fov, goal.eager * 1.5, 1, dt);
+    view.soft = pull(view.soft, goal.soft ?? 0, goal.eager * 1.5, 1, dt);
     // Held by hand, and shaken by thunder.
     const alive = this.calm ? 0 : 1;
     const sway = [(sin(time * 0.61) * 0.10 + sin(time * 1.37 + 1) * 0.045) * alive, (sin(time * 0.47 + 2) * 0.08 + sin(time * 1.13) * 0.04) * alive] as const;
@@ -458,6 +467,8 @@ export class Launch implements Shot {
     this.back.draw(renderer);
     renderer.render(this.far, this.farther);
     this.front.draw(renderer);
+    dark.soften(this.view.soft.at);
+    renderer.setRenderTarget(dark.film);
     renderer.clearDepth();
     renderer.render(this.near, this.camera);
     dark.develop(this.time, solid, this.flash);

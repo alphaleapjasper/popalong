@@ -86,6 +86,8 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Tortoise](https://sketchfab.com/3d-models/031b140380654dedb3b18e7cdd8c190c) | dalez92 |
 | [Ladybird](https://sketchfab.com/3d-models/9b46e54611c543f3aeeacd2580994c34) | suttonj94 |
 | [Space suit](https://sketchfab.com/3d-models/bdc42075279746dab4c8b54784276a20), with badges of our own | IgorSholopov |
+| [Helmet Apollo 11](https://sketchfab.com/3d-models/2a7a1444b6214b2199817715e7eca7f8) and [Apollo 11 Lunar Extravehicular Gloves](https://sketchfab.com/3d-models/f7df16f14b6a44b49753ce349c2d646e) | andriano82 |
+| [Female Head Textured](https://sketchfab.com/3d-models/e774147bf2224e6f83ec89f67ec2ecb6), with the proportions, the colours and the expressions of someone else | Dessen |
 | [SATURN V & LAUNCH COMPLEX](https://sketchfab.com/3d-models/61b48e7a6c384e17ae1681c50d8e67b6), the tower and the launch pad | adastra |
 | [Space Launch System (SLS)](https://sketchfab.com/3d-models/8f4714d8ea4f44f983efa8ae2a53e0de), painted and without its emblems | clarence365 |
 | [Wheeled Robot](https://sketchfab.com/3d-models/6701a4f2603a44bdbd9139967025858b) | milinam2002 |

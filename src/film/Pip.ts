@@ -4,6 +4,7 @@ import { all, curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, smoothstep, still, type Spring } from '../core/spring';
 import { aligned, faceAs, reach, turnBy } from './limbs';
 import { tame } from './look';
+import { skin, wet } from './skin';
 
 const { PI, atan2, cos, max, min, sin } = Math;
 const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
@@ -12,6 +13,9 @@ const [q, p, r] = [new Quaternion(), new Quaternion(), new Quaternion()];
 const m = new Matrix4();
 type Side = 'L' | 'R';
 const SIDES = ['L', 'R'] as const;
+
+/** How bright each of her materials may get. The visor and metal may flash, and so may a wet eye. Cloth, skin and hair may not. */
+const BRIGHTEST: Readonly<Record<string, number>> = { suit: 2.6, cap: 2.0, patch: 2.4, skin: 3.0, lash: 0.6, gear: 3.4, mouth: 2.0, lining: 1.0, black: 2.0 };
 
 /** Where the middle of her helmet is, seen from her own feet, and how it is turned. */
 interface Held {
@@ -55,8 +59,6 @@ export class Pip {
   private readonly parts = new Map<string, Object3D>();
   private readonly faces: Mesh[] = [];
   private readonly helmet: Object3D;
-  /** What is inside her hair. */
-  private readonly knot: Object3D | null;
   /** The middle of the helmet, as it sees itself. */
   private readonly core = new Vector3(0, 0.05, 0.755);
   private readonly fits = new Matrix4();
@@ -88,20 +90,20 @@ export class Pip {
       if (!(o instanceof Mesh)) return;
       o.castShadow = o.receiveShadow = true;
       o.frustumCulled = false;
-      if (o.morphTargetDictionary) { this.faces.push(o); o.morphTargetInfluences?.fill(0); }
+      o.morphTargetInfluences?.fill(0);
       const material = this.finish(o.material as MeshStandardMaterial);
       // The visor and the metal may flash. Cloth, skin and hair may not.
-      tame(material, material.name === 'parts' || material.name === 'ring' ? 14 : material.name === 'hair' || material.name === 'knot' ? 0.8 : 2.6);
+      if (material.name !== 'wet') tame(material, BRIGHTEST[material.name] ?? 14);
       o.material = material;
+      if (['skin', 'eye', 'wet', 'lash', 'mouth', 'cap', 'black'].includes(material.name)) this.faces.push(o);
     });
     this.helmet = scene.getObjectByName('helmet') as Object3D;
-    this.knot = scene.getObjectByName('knot') ?? null;
     scene.updateWorldMatrix(true, true);
     // It locks on to the ring of the suit, so it goes where her shoulders go. Inside it, her head can turn by itself.
     const chest = this.part('Spine2');
     this.fits.copy(chest.matrixWorld).invert().multiply(this.helmet.matrixWorld);
     // The middle of the helmet, on the outside, was measured on the suit as it was modelled.
-    this.core.set(0, 0.755, -0.05);
+    this.core.set(0.001, 0.806, -0.01);
     this.hands = { L: this.handOf('L'), R: this.handOf('R') };
     this.legs = { L: this.legOf('L'), R: this.legOf('R') };
     for (const s of SIDES) this.ahead.set(s, this.part(`${s}Eye`).quaternion.clone());
@@ -116,10 +118,21 @@ export class Pip {
   }
 
   private finish(from: MeshStandardMaterial): MeshStandardMaterial {
-    if (from.name === 'suit') return Object.assign(new MeshPhysicalMaterial(), { map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, metalnessMap: from.metalnessMap, aoMap: from.roughnessMap, aoMapIntensity: 0.9, roughness: 1.05, metalness: 0, sheen: 0.35, sheenRoughness: 0.6, normalScale: from.normalScale.multiplyScalar(1.35), name: 'suit' });
-    if (from.name === 'head') return Object.assign(new MeshPhysicalMaterial(), { map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, roughness: 1, metalness: 0, sheen: 0.5, sheenRoughness: 0.45, sheenColor: from.color.clone().setRGB(0.5, 0.16, 0.09), specularIntensity: 0.7, name: 'head' });
-    if (from.name === 'hair') { from.alphaTest = 0.35; from.transparent = false; from.depthWrite = true; from.side = 2; }
-    if (from.name === 'parts') { from.aoMap = from.roughnessMap; from.envMapIntensity = 1.15; }
+    // Blender numbers things that have the same name.
+    const name = (from.name = from.name.replace(/\.\d+$/, ''));
+    if (name === 'skin') return skin(from);
+    if (name === 'wet') return wet();
+    if (from.roughnessMap) { from.aoMap = from.roughnessMap; from.aoMapIntensity = 1; }
+    // Cloth has a little fluff on it that catches the light along its edges.
+    if (name === 'suit' || name === 'cap' || name === 'patch') {
+      const cloth = Object.assign(new MeshPhysicalMaterial(), { name, map: from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, metalnessMap: name === 'suit' ? from.metalnessMap : null, aoMap: from.aoMap, roughness: from.roughnessMap ? 1 : 0.8, metalness: name === 'suit' ? 1 : 0, sheen: name === 'cap' ? 0.55 : 0.4, sheenRoughness: 0.55, normalScale: from.normalScale.clone() });
+      if (name === 'cap') cloth.sheenColor.setRGB(0.3, 0.22, 0.17);
+      else cloth.sheenColor.setRGB(0.5, 0.48, 0.45);
+      return cloth;
+    }
+    if (name === 'visor') { from.envMapIntensity = 1.1; from.side = 2; }
+    // What shines on an eye is the water on it, and that is a part of its own.
+    if (name === 'eye') return Object.assign(new MeshPhysicalMaterial(), { name, map: from.map, roughness: 0.6, metalness: 0, specularIntensity: 0.15 });
     return from;
   }
 
@@ -212,8 +225,8 @@ export class Pip {
     yield* all(body, feet);
   }
 
-  /** Takes the helmet from under her arm and puts it on. `click` is when it locks. */
-  *putOn(click: () => void, camera: Vector3): Script {
+  /** Takes the helmet from under her arm and puts it on. `rise` is when she lifts it, and `click` when it locks. */
+  *putOn({ camera, rise, click }: { readonly camera: Vector3; readonly rise: () => void; readonly click: () => void }): Script {
     const eye = (at: Vector3): void => this.watch(this.root.localToWorld(at.clone()));
     this.show({ smile: 0.35, brows: 0.25 });
     // First her eyes go to it, then her hand, then the rest of her.
@@ -222,11 +235,16 @@ export class Pip {
     yield* all(over(0.55, (t) => (this.both = t)), over(1.0, (t) => (this.stage = t)), over(1.0, (t) => (this.lean = 0.05 * sin(PI * t))));
     eye(new Vector3(0.0, 1.16, 0.5));
     yield* over(0.42, (t) => { this.stage = 1; this.twist = 0.10 * sin(PI * t); });
-    this.show({ smile: 0.7, brows: 0.5 });
+    // She looks up, straight at you, and cannot help smiling.
+    this.watch(camera);
+    yield* wait(0.22);
+    this.show({ smile: 1, brows: 0.4, jaw: 0.12 });
+    yield* over(0.95, (t) => (this.twist = -0.05 * sin(PI * t)));
+    rise();
     // Bends her knees a little, because it is heavy, and up it goes.
     this.dipGoal = 0.032;
     yield* wait(0.12);
-    this.watch(new Vector3().copy(camera));
+    this.show({ smile: 0.6, jaw: 0 });
     this.dipGoal = -0.012;
     yield* over(0.72, (t) => (this.stage = 1 + t));
     yield* over(0.34, (t) => (this.stage = 2 + t));
@@ -435,7 +453,6 @@ export class Pip {
       if (s === 'R' && this.thumb > 0.001) this.thumbs(h, out, ahead);
     }
     for (const face of this.faces) face.visible = this.stage < 3.62;
-    if (this.knot) this.knot.visible = this.stage < 3.4;
   }
 
   private thumbs(h: Hand, out: Vector3, ahead: Vector3): void {
@@ -479,6 +496,6 @@ export class Pip {
       blinkL: shut, blinkR: shut, smileL: feel.smile * 0.85, smileR: feel.smile * 0.8, squintL: feel.smile * 0.3, squintR: feel.smile * 0.3, cheekL: feel.smile * 0.35, cheekR: feel.smile * 0.35,
       browUp: feel.brows * 0.6, browL: feel.brows * 0.35, browR: feel.brows * 0.35, wideL: feel.wide, wideR: feel.wide, jaw: feel.jaw,
     };
-    for (const { morphTargetDictionary: names, morphTargetInfluences: much } of this.faces) for (const [name, value] of Object.entries(values)) { const i = names?.[name]; if (i !== undefined && much) much[i] = value; }
+    for (const { morphTargetDictionary: names, morphTargetInfluences: much } of this.faces) if (names && much) for (const [name, value] of Object.entries(values)) { const i = names[name]; if (i !== undefined) much[i] = value; }
   }
 }
