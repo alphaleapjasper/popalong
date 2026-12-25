@@ -1709,6 +1709,32 @@
   "night": 0.7,
   "print": "place"
  },
+ "night-1-tall": {
+  "pitch": 13,
+  "far": 11.6,
+  "frame": {
+   "left": -0.26,
+   "right": 0.26,
+   "bottom": -0.36,
+   "top": 0.74
+  },
+  "grid": [
+   120,
+   254
+  ],
+  "sun": {
+   "at": [
+    -3.97,
+    2.65,
+    8.33
+   ],
+   "colour": "#ffcdba",
+   "power": 1.66
+  },
+  "sky": 1.011,
+  "night": 0.7,
+  "print": "place"
+ },
  "night-2": {
   "pitch": 10,
   "far": 12.4,
