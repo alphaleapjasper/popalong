@@ -46,8 +46,13 @@ const tickle: Act = act(['hare'], function* (c, me) {
   const hare = c.who('hare');
   const { home } = me;
   const nose = (): Vector3 => above(hare.spotOf('head'), hare.tall * 0.12, 0, hare.tall * 0.34);
+  // A little run first. Then its case opens, and out come the wings.
   me.pose('b');
-  yield* me.fly([above(home, 0.7, 0.4, 0.1), above(nose(), 0.6, -0.5, 0.4), nose()], 2, { bank: 1 });
+  yield* me.go(above(home, 0, Math.sign(nose().x - home.x) * 0.32, 0.03), { gait: 'scuttle', speed: 0.8, faces: true });
+  me.toy.airborne = true;
+  yield* wait(0.3);
+  me.toy.airborne = false;
+  yield* me.fly([above(me.feet, 0.7, 0.2, 0.1), above(nose(), 0.6, -0.5, 0.4), nose()], 1.9, { bank: 1 });
   const perched = (): Script => always(() => me.put(nose()));
   yield* during(all(me.front(0.2), wait(0.7)), perched());
   yield* during(all(hare.swell(1.09, 0.7), hare.bend('head', [-10, 0, 0], 0.7)), perched());

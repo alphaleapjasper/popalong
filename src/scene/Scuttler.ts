@@ -19,7 +19,10 @@ const [one, two] = [new Quaternion(), new Quaternion()];
 /** How high a tip is held over the ground, so that its point just touches it. */
 const TOUCH = 0.006;
 
-/** Eight legs that step in turn, whichever way their owner goes. */
+/** Where the tip of a leg is, and, if it is held up in the air there, where on the ground it belongs: to the left, and towards the nose. */
+type Tip = readonly [number, number, number, number?, number?];
+
+/** Six or eight legs that step in turn, whichever way their owner goes. */
 export class Scuttler {
   readonly walker: Walker;
   private readonly legs: readonly Leg[];
@@ -29,17 +32,17 @@ export class Scuttler {
 
   static for(named: ReadonlyMap<string, Hinge>, tips: unknown): Scuttler | null {
     const habit = habitOf('crab');
-    return tips && habit ? new Scuttler(named, habit, tips as Readonly<Record<string, readonly [number, number, number]>>) : null;
+    return tips && habit ? new Scuttler(named, habit, tips as Readonly<Record<string, Tip>>) : null;
   }
 
-  private constructor(named: ReadonlyMap<string, Hinge>, habit: Habit, tips: Readonly<Record<string, readonly [number, number, number]>>) {
+  private constructor(named: ReadonlyMap<string, Hinge>, habit: Habit, tips: Readonly<Record<string, Tip>>) {
     const legs = Object.entries(tips).flatMap(([name, at]) => {
       const [upper, lower] = [named.get(`walk${name}`), named.get(`shin${name}`)];
-      return upper && lower ? [{ name, upper, lower, at: new Vector3(...at) }] : [];
+      return upper && lower ? [{ name, upper, lower, at: new Vector3(at[0], at[1], at[2]), left: at[3] ?? at[0], on: at[4] ?? at[2] }] : [];
     });
     const body = named.get('body')?.home ?? new Vector3();
     const high = legs.reduce((sum, { upper }) => sum + upper.home.y + body.y, 0) / Math.max(1, legs.length);
-    this.walker = new Walker(habit, high, legs.map(({ name, at }) => ({ left: at.x, on: at.z, front: false, turn: (Number(name[0]) + (name.endsWith('L') ? 0 : 1)) % 2 ? 2 : 0 })));
+    this.walker = new Walker(habit, high, legs.map(({ name, left, on }) => ({ left, on, front: false, turn: (Number(name[0]) + (name.endsWith('L') ? 0 : 1)) % 2 ? 2 : 0 })));
     this.legs = legs.map(({ upper, lower, at }, i) => ({ foot: this.walker.feet[i] as Foot, upper: upper.bone, lower: lower.bone, tip: at.clone().sub(body).sub(upper.home).sub(lower.home) }));
   }
 

@@ -130,7 +130,7 @@ export const night: readonly PageActs[] = [
   {
     rabbit: bedtime(function* (_c, me) {
       yield* me.bounce(2, 0.22, 0.5);
-    }),
+    }, { blanket: 1.6 }),
     mouse: bedtime(function* (c, me) {
       yield* me.tour(round(c, me, 0.6, 0.3), { gait: 'scuttle', speed: 1.5 });
       yield* me.front(0.2);

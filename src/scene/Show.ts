@@ -171,7 +171,7 @@ export class Player {
   /** Sits or lies down again, as it was before it got up. */
   *settle(seconds = 0.9): Script {
     const { part, toy } = this;
-    if (!toy.legs || !part.walks) return;
+    if (!toy.carriage || !part.walks) return;
     part.isUp = false;
     yield* over(seconds, () => undefined);
   }

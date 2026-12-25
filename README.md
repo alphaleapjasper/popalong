@@ -185,8 +185,9 @@ Nobody slides, and hardly anything is a fixed animation. The app works out every
   `src/core/legs.ts` bends the leg to reach it, and `src/scene/Carriage.ts` moves the back, shoulders, neck, ears and tail along.
 - **People** move the way real people did when they were recorded: `studio/motion.py` turns the recordings of Rocketbox into
   `src/data/motion.json`. `src/scene/Person.ts` blends them by speed, keeps the feet on the ground, and plays gestures.
-- **What swims** has its own stroke (`src/core/strokes.ts`), and crabs go sideways on eight legs (`src/scene/Scuttler.ts`).
-- **Vehicles** sit on springs and steer (`src/core/chassis.ts`). Helicopters, planes, boats and balloons have weight
+- **What swims** has its own stroke (`src/core/strokes.ts`). Crabs go sideways on eight legs, and the ladybird on six, three at a time
+  (`src/scene/Scuttler.ts`). The snail reaches forwards and hauls its shell after it (`src/scene/Crawler.ts`).
+- **Vehicles** sit on springs and steer (`src/core/chassis.ts`), and a scooter leans into its bends. Helicopters, planes, boats and balloons have weight
   (`src/core/craft.ts`): they tip to go forwards, bank or heel in a turn, and rock when they stop.
 - `studio/frames.py` says where the joints of each kind of skeleton are. `studio/stance.py` lets an animal that was scanned sitting
   or lying down stand up.

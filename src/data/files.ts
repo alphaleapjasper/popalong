@@ -19,7 +19,7 @@ export const fileSize = (): FileSize => (typeof screen === 'undefined' ? 'full' 
  * Saved copies are shown before new ones are fetched, so a picture that has changed needs a new address, or readers would
  * see the old one again. Raise this when models, covers or surfaces change.
  */
-const EDITION = 6;
+const EDITION = 7;
 const edition = `?v=${EDITION}`;
 
 /** Tall covers, for upright phones and tablets, come in one size. */
