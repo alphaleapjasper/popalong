@@ -1241,6 +1241,32 @@
   "night": 0.5,
   "print": "place"
  },
+ "space-5": {
+  "pitch": 10,
+  "far": 12.4,
+  "frame": {
+   "left": -0.66,
+   "right": 0.66,
+   "bottom": -0.26,
+   "top": 0.5
+  },
+  "grid": [
+   288,
+   166
+  ],
+  "sun": {
+   "at": [
+    -6.4,
+    5.0,
+    5.2
+   ],
+   "colour": "#fff5ee",
+   "power": 2.5
+  },
+  "sky": 0.88,
+  "night": 0.8,
+  "print": "place"
+ },
  "sun-1": {
   "pitch": 10,
   "far": 12.4,
