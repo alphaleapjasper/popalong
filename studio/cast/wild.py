@@ -286,7 +286,7 @@ def baby_trike() -> Model:
 @toy
 def brachiosaurus() -> Model:
     """After the long-necked one by PusztaiAndras. The leaves it finds are the studio's own."""
-    m = Model("brachiosaurus", yaw=48)
+    m = Model("brachiosaurus", yaw=24)
     p = pelt(m, "longneck", SCANNED, Mat("#ffffff", rough=0.72, fuzz=0, stuff="leather"))
     m.traits["quad"] = 1
     light = (p.rgb @ vec((0.35, 0.4, 0.25)))[:, None]

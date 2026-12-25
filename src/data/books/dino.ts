@@ -29,7 +29,7 @@ export const dinoBook: BookDef = {
       scenery: 'dino-2',
       mood: MOODS.dinoTall,
       puppets: [
-        { id: 'brachiosaurus', art: 'brachiosaurus', name: 'Brachiosaurus', x: -0.24, z: 0.36, h: 1.75, move: 'wiggle', sound: 'brachiosaurus', word: 'Munch!', say: 'name-brachiosaurus' },
+        { id: 'brachiosaurus', art: 'brachiosaurus', name: 'Brachiosaurus', x: -0.24, z: 0.36, h: 2.4, move: 'wiggle', sound: 'brachiosaurus', word: 'Munch!', say: 'name-brachiosaurus' },
         { id: 'stegosaurus', art: 'stegosaurus', name: 'Stegosaurus', x: 0.54, z: 0.52, h: 1.35, move: 'wiggle', sound: 'stegosaurus', word: 'Swish!', say: 'name-stegosaurus' },
         { id: 'baby', art: 'baby-trike', name: 'Baby Triceratops', x: 0.1, z: 0.84, h: 0.75, move: 'hop', sound: 'baby-dino', word: 'Hee hee!', say: 'name-baby' },
       ],

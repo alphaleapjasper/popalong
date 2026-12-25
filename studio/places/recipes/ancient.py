@@ -31,7 +31,7 @@ def stomp(p):
 
 @place('dino-2')
 def tall(p):
-    p.sky('noga', look=0.62, ev=1.35, sun=2.8, colour=(1, .84, .58), high=26); p.haze, p.mist, p.thick = [0.92, 0.86, 0.66], 46, 0.42; valley(p, feet((-0.24, 0.36, 1.1), (0.54, 0.52, 0.95), (0.1, 0.84, 0.4)), seed=5)
+    p.sky('noga', look=0.62, ev=2.15, sun=2.8, colour=(1, .84, .58), high=26); p.haze, p.mist, p.thick = [0.92, 0.86, 0.66], 46, 0.42; valley(p, feet((-0.24, 0.36, 1.1), (0.54, 0.52, 0.95), (0.1, 0.84, 0.4)), seed=5)
 
 @place('dino-3')
 def river(p):
