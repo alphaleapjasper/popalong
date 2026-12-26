@@ -230,8 +230,8 @@ export class Alien {
       arm.up = pull(arm.up, arm.goal, 9.5, 0.5, dt);
       const up = arm.up.at;
       const swing = 0.06 * sin(time * 1.5 + sign) + 0.35 * clamp(this.speed.y, -1, 1) * (1 - up);
-      this.set(`arm${s}`, q.setFromAxisAngle(Z, (up * 1.65 + swing * 0.4) * sign).multiply(p.setFromAxisAngle(X, -up * 0.35)));
-      this.set(`fore${s}`, q.setFromAxisAngle(Z, (up * 0.85 + this.wag * up * 0.42 + swing * 0.2) * sign));
+      this.set(`arm${s}`, q.setFromAxisAngle(Z, (up * 1.12 + swing * 0.4) * sign).multiply(p.setFromAxisAngle(X, -up * 0.30)));
+      this.set(`fore${s}`, q.setFromAxisAngle(Z, (up * 0.62 + this.wag * up * 0.46 + swing * 0.2) * sign).multiply(p.setFromAxisAngle(X, -up * 0.35)));
       this.set(`hand${s}`, q.setFromAxisAngle(Z, (up * 0.25 + this.wag * up * 0.5) * sign));
       for (const i of [0, 1, 2]) this.set(`finger${s}${i}`, q.setFromAxisAngle(Z, (i - 1) * -0.16 * up * sign + 0.05 * sin(time * 1.7 + i)));
       this.set(`foot${s}`, q.setFromAxisAngle(X, clamp(this.hop * 1.2, 0, 0.5)));
@@ -252,7 +252,9 @@ export class Alien {
     }
     const { skin } = this;
     const [names, much] = [skin?.morphTargetDictionary, skin?.morphTargetInfluences];
-    if (names && much) for (const k of ['smile', 'open', 'oh'] as const) { const i = names[k]; if (i !== undefined) much[i] = feel[k]; }
+    // It was modelled with its mouth open.
+    const ways: Record<string, number> = { shut: clamp(1 - feel.open * 0.95 - feel.oh * 0.85), open: feel.open, smile: feel.smile, oh: feel.oh };
+    if (names && much) for (const [k, value] of Object.entries(ways)) { const i = names[k]; if (i !== undefined) much[i] = value; }
     // Its lights breathe, and flash when it is excited.
     this.shine = ease(this.shine, 0, 2.6, dt);
     for (const material of this.glow) material.emissiveIntensity = 1.5 + 0.5 * sin(time * 1.6) + this.shine * (1.6 + 1.2 * sin(time * 17));

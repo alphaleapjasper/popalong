@@ -24,4 +24,5 @@ export const NOISES: Readonly<Record<BookId, readonly string[]>> = {
 export const FILM_NOISES: Readonly<Record<FilmName, readonly string[]>> = {
   'space-1': ['alarm', 'helmet', 'liftoff', 'robot', 'whirr'],
   'space-2': ['alarm', 'click', 'liftoff', 'tap-light'],
+  'space-4': ['alien', 'boing', 'buggy', 'robot'],
 };

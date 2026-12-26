@@ -222,6 +222,16 @@ export class Pip {
     for (const s of SIDES) { this.legs[s].at.x += x; this.legs[s].at.z += z; }
   }
 
+  get facing(): number {
+    return this.yaw;
+  }
+
+  /** Turns all of her at once. That only works in the air. */
+  spin(yaw: number): void {
+    this.yaw = yaw;
+    for (const s of SIDES) this.plant(this.legs[s], yaw);
+  }
+
   /** Sinks down a little, or straightens up. */
   sink(deep: number): void {
     this.dipGoal = deep;

@@ -1,5 +1,5 @@
 """Turns what was drawn for a shot into files for the app: python3 studio/shots/print.py <folder with .exr> <out folder> [share of the size]
-[--haze=r,g,b] the colour of the air, [--far=metres] how far one sees through it, [--stars] adds the stars, [--night] keeps more of what is dark, [--smoke] also prints the smoke.
+[--haze=r,g,b] the colour of the air, [--far=metres] how far one sees through it, [--stars] adds the stars, [--night] keeps more of what is dark, [--smoke] also prints the smoke, [--black] leaves out the sky.
 Without a picture of the sky above, that comes from the photograph of the evening of the first page."""
 import math
 import os
@@ -40,7 +40,7 @@ def logged(light):
 
 
 def write(name, light, alpha=None, quality=90, share=1.0):
-    h, w = light.shape[:2]; size = (round(w * SHARE * share / 4) * 4, round(h * SHARE * share / 4) * 4)
+    h, w = light.shape[:2]; alpha = alpha if alpha is None or alpha.shape == (h, w) else cv2.resize(alpha, (w, h), interpolation=cv2.INTER_LINEAR); size = (round(w * SHARE * share / 4) * 4, round(h * SHARE * share / 4) * 4)
     if size != (w, h): light = cv2.resize(light, size, interpolation=cv2.INTER_AREA); alpha = None if alpha is None else cv2.resize(alpha, size, interpolation=cv2.INTER_AREA)
     a = logged(light)
     if alpha is not None: a = np.dstack([a, np.clip(alpha * 255 + .5, 0, 255).astype(np.uint8)])
@@ -67,7 +67,8 @@ if f.exists():  # What the ground is made of. Where it is see-through, water sta
     size = (round(a.shape[1] * SHARE * .75 / 4) * 4, round(a.shape[0] * SHARE * .75 / 4) * 4); a = cv2.resize(a.astype(np.float32), size, interpolation=cv2.INTER_AREA); a[..., :3] = np.sqrt(a[..., :3]); Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(OUT / 'ground.webp', quality=88, method=5, exact=True, alpha_quality=88); print('ground', a.shape, (OUT / 'ground.webp').stat().st_size // 1024, 'KB')
 # The sky above what was drawn, from the photograph itself.
 f = HERE / 'sky.exr'
-if f.exists(): light = negative(str(f))[0]; write('sky', with_stars(light, (-62, 62, 30, 88), np.ones(light.shape[:2])), quality=95)
+if 'black' in FLAGS: pass  # Above it there is only darkness.
+elif f.exists(): light = negative(str(f))[0]; write('sky', with_stars(light, (-62, 62, 30, 88), np.ones(light.shape[:2])), quality=95)
 else:
     s = cv2.imread(str(FOUND / 'skies/belfast_8k.hdr'), -1)[:, :, ::-1]; H, W = s.shape[:2]; lon, lat = np.meshgrid(np.linspace(-62, 62, 1984), np.linspace(88, 18, 1120))
     u = (.5 - np.radians(12.45 - lon) / (2 * math.pi)) % 1; v = .5 - np.radians(lat) / math.pi

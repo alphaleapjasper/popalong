@@ -23,11 +23,25 @@ interface Film {
 }
 
 /** A computer without a graphics chip gets the pop-up, unless it is told to show the film. With this few pixels it can. */
-const openFilm = async (page: Page, query = '?look=2'): Promise<void> => {
+const openFilm = async (page: Page, query = '?look=2', book = 'space', number = 1): Promise<void> => {
   await page.addInitScript(() => Object.defineProperty(window, 'devicePixelRatio', { get: () => 0.12 }));
-  await page.goto(`./${query}#space`);
+  await page.goto(`./${query}#${book}`);
   // Without a graphics chip, the works take a while to unpack.
-  await page.waitForFunction(() => (window as never as { studio?: Backstage }).studio?.stage.film.solid === 1, null, { timeout: 90_000 });
+  const isShowing = (): Promise<unknown> => page.waitForFunction(() => (window as never as { studio?: Backstage }).studio?.stage.film.solid === 1, null, { timeout: 90_000 });
+  if (number === 1) await isShowing();
+  for (let i = 1; i < number; i += 1) {
+    await pageIsOpen(page, i);
+    await everybodyIsHere(page);
+    await page.locator('.next').click();
+    await pageIsOpen(page, i + 1);
+  }
+  await isShowing();
+};
+
+/** Who can be tapped in the other films. */
+const OTHERS: Readonly<Record<string, readonly string[]>> = {
+  'space-2': ['light-1', 'light-2', 'light-3', 'light-4', 'light-5', 'rocket'],
+  'space-4': ['pip', 'buggy', 'alien'],
 };
 
 test.describe('a page that is made like a film', () => {
@@ -124,6 +138,47 @@ test.describe('a page that is made like a film', () => {
     expect(seen.rocketWent).toBeGreaterThan(450);
     expect(errors).toEqual([]);
   });
+
+  // The first page has a test of its own, because so much happens on it.
+  for (const [name, who] of Object.entries(OTHERS)) {
+    test(`${name}: everybody is there, everybody does something, and all of it comes to an end`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      const [book, number] = name.split('-') as [string, string];
+      await openFilm(page, '?look=2', book, Number(number));
+      const { boxes, wide, high, seconds } = await page.evaluate(async ({ name, longest }) => {
+        const app = (window as never as { studio: Backstage }).studio;
+        app.loop.stop();
+        const film = app.projector.film(name) as Film;
+        for (let i = 0; i < 60; i += 1) app.step(1 / 40);
+        const boxes = film.targets(innerWidth, innerHeight);
+        const seconds: Record<string, number> = {};
+        for (const { id } of boxes) {
+          for (let i = 0; i < 40; i += 1) app.step(1 / 40);
+          app.open.reader.tap(id);
+          let t = 0;
+          for (; film.isBusy && t < longest + 10; t += 1 / 40) {
+            app.step(1 / 40);
+            if (Math.round(t * 40) % 80 === 0) { app.stage.render(0); await new Promise((go) => setTimeout(go, 0)); }
+          }
+          seconds[id] = t;
+        }
+        return { boxes, wide: innerWidth, high: innerHeight, seconds };
+      }, { name, longest: LONGEST });
+      expect(boxes.map(({ id }) => id).sort()).toEqual([...who].sort());
+      for (const { id, bounds } of boxes) {
+        expect((bounds.left + bounds.right) / 2, id).toBeGreaterThan(0);
+        expect((bounds.left + bounds.right) / 2, id).toBeLessThan(wide);
+        expect(bounds.top, id).toBeLessThan(high * 0.9);
+        expect(bounds.bottom, id).toBeGreaterThan(high * 0.1);
+        // A small finger needs something to aim at.
+        expect(Math.max(bounds.bottom - bounds.top, bounds.right - bounds.left), id).toBeGreaterThan(Math.min(wide, high) * 0.09);
+        expect(seconds[id], id).toBeGreaterThan(0.4);
+        expect(seconds[id], id).toBeLessThan(LONGEST);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
 
   test('is still a pop-up on a computer that could not draw it', async ({ page }) => {
     await page.goto('./#space');

@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import link, mesh_of  # noqa: E402
 
 OUT = Path(sys.argv[1]); WORK = OUT.parent / 'alien'; WORK.mkdir(parents=True, exist_ok=True)
-STEP = float(next((a[7:] for a in sys.argv if a.startswith('--step=')), .0027)); LOW, HIGH = np.array([-.305, -.235, -.006]), np.array([.305, .195, .80])
+STEP = float(next((a[7:] for a in sys.argv if a.startswith('--step=')), .0024)); LOW, HIGH = np.array([-.305, -.235, -.006]), np.array([.305, .195, .80])
 EYE, BALL = np.array([.0855, -.1020, .5380]), .0640
 rng = np.random.default_rng(12)
 JOINTS = {
@@ -27,6 +27,11 @@ JOINTS = {
     'antL0': (.052, -.004, .655), 'antL1': (.074, -.012, .712),
 }
 UP = {'chest': 'hips', 'head': 'chest', 'footL': 'hips', 'armL': 'chest', 'foreL': 'armL', 'handL': 'foreL', 'fingerL0': 'handL', 'fingerL1': 'handL', 'fingerL2': 'handL', 'antL0': 'head', 'antL1': 'antL0'}
+
+
+#: Its mouth: how wide and how high it is when it is open, and the line along which it shuts.
+WIDE, GAP = .080, .0115
+def line_of(ax): return .4475 + 2.0 * ax ** 2 + 60 * ax ** 4
 
 
 def smin(a, b, k): h = np.clip(.5 + .5 * (b - a) / k, 0, 1); return b * (1 - h) + a * h - k * h * (1 - h)
@@ -53,8 +58,9 @@ def shape(P):
     for i in range(3): arm = smin(arm, parts[f'fingerL{i}'], .008)
     d = smin(d, arm, .026); d = smin(d, smin(parts['antL0'], parts['antL1'], .003), .016)
     # Where its eyes are there is room for them. Its mouth is a long line that turns up at both ends.
-    d = smax(d, -(np.sqrt((ax - EYE[0]) ** 2 + (y - EYE[1]) ** 2 + (z - EYE[2]) ** 2) - BALL * 1.035), .006)
-    lip = z - (.4470 + 1.9 * ax ** 2 + 60 * ax ** 4); inside = np.sqrt((ax / .088) ** 2 + (lip / .0032) ** 2) - 1; deep = np.where(y < -.02, 1, 0); mouth = np.where(deep > 0, inside * .0030, .05); d = smin(d, np.maximum(np.sqrt((lip) ** 2 + (d - .001) ** 2) - .0075, ax - .092), .006); d = smax(d, -np.maximum(mouth, -(d + .040)), .0035)
+    d = smax(d, -(np.sqrt((ax - EYE[0]) ** 2 + (y - EYE[1]) ** 2 + (z - EYE[2]) ** 2) - BALL * 1.060), .010)
+    # It is grown with its mouth open, so that there is an inside. The skin knows how to shut it.
+    lip = z - line_of(ax); inside = np.sqrt((ax / WIDE) ** 2 + (lip / GAP) ** 2) - 1; edge = np.sqrt(np.minimum(np.abs(inside) * GAP, .05) ** 2 + (d - .0005) ** 2) - .0058; d = smin(d, np.where(y < -.03, edge, .05), .006); d = smax(d, -np.where(y < -.03, np.maximum(inside * GAP, -(d + .046)), .05), .003)
     for n_ in (1,): d = d + .0045 * np.exp(-(((ax - .012) / .0042) ** 2 + ((z - .5005) / .0036) ** 2)) * (y < -.12)
     # A soft fold under its eyes, one over its belly, and a dent where its chest begins.
     d = d + .0022 * np.exp(-((np.sqrt((ax - EYE[0]) ** 2 + (z - EYE[2] + .004) ** 2) - BALL * 1.42) / .0050) ** 2) * (z < EYE[2] - .02) * (y < -.05); d = d + .003 * np.exp(-((z - .262 + .9 * ax ** 2) / .008) ** 2) * (y < .02) * (ax < .10)
@@ -83,16 +89,16 @@ def skin_of(v, n, parts):
     for i in range(3): tips = np.maximum(tips, np.clip((.004 - parts[f'fingerL{i}']) / .004, 0, 1) * (z < .172))
     c = c * (1 - tips[:, None] * .6) + np.array([.70, .33, .25]) * tips[:, None] * .6; edge = np.exp(-((np.sqrt((ax - EYE[0]) ** 2 + (y - EYE[1]) ** 2 + (z - EYE[2]) ** 2) - BALL * 1.02) / .010) ** 2); c = c * (1 - edge[:, None] * .5) + np.array([.030, .060, .075]) * edge[:, None] * .5
     fin = np.clip((ax - .185) / .03, 0, 1) * (z > .45); c = c * (1 - fin[:, None] * .7) + np.array([.52, .20, .24]) * fin[:, None] * .7; bulb = np.clip((.0195 - np.sqrt((ax - .095) ** 2 + (y + .0235) ** 2 + (z - .760) ** 2)) / .004, 0, 1); glow = np.maximum(bulb, .55 * np.clip((.30 - dots(v, .021, 9, .42)) / .08, 0, 1) * np.clip((ax - .125) / .03, 0, 1) * (z > .50) * (y > -.08)); c = c * (1 - glow[:, None]) + np.array([.30, .85, .78]) * glow[:, None]
-    lip = z - (.4470 + 1.9 * ax ** 2 + 60 * ax ** 4); mouth = np.exp(-(lip / .0045) ** 2) * (ax < .092) * (y < -.05); c = c * (1 - mouth[:, None] * .55) + np.array([.30, .085, .095]) * mouth[:, None] * .55
+    lip = z - line_of(ax); u = (np.sqrt((ax / WIDE) ** 2 + (lip / GAP) ** 2) - 1) * GAP; lips = np.exp(-(u / .0050) ** 2) * (y < -.05); c = c * (1 - lips[:, None] * .5) + np.array([.34, .110, .115]) * lips[:, None] * .5; deep = np.clip(-n[:, 1] * -1 + .2, 0, 1) * 0 + np.clip(-(u + .0005) / .0012, 0, 1) * (ax < WIDE) * (y < -.02) * (np.abs(lip) < GAP * 1.4); c = c * (1 - deep[:, None]) + np.array([.115, .018, .024]) * deep[:, None]
     rough = np.clip(.40 + .10 * noise(v, .01, 6) + .16 * belly - .12 * s, .2, .8); return np.clip(c, 0, 1), rough, glow
 
 
 def eyes():
     """An eye like a pool: gold round a wide pupil, then green, then a dark edge."""
-    n = 1024; y, x = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1; r, a = np.hypot(x, y), np.arctan2(y, x); g = np.random.default_rng(3); I, U = .600, .300; t = np.clip((r - U) / (I - U), 0, 1)
+    n = 1024; y, x = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1; r, a = np.hypot(x, y), np.arctan2(y, x); g = np.random.default_rng(3); I, U = .800, .400; t = np.clip((r - U) / (I - U), 0, 1)
     ring = lambda m, k: np.interp((a / (2 * math.pi) % 1) * m, np.arange(m + 1), np.append(q := nd.gaussian_filter1d(g.standard_normal(m), k, mode='wrap'), q[0])) / (k ** -.5 * .6); fibre = ring(70, 1) * .5 + ring(170, 1) * .6 + ring(420, 1) * .5; wave = np.sin(a * 34 + 4 * np.sin(a * 5) + t * 9)
     gold, green, deep = np.array([.62, .36, .065]), np.array([.055, .30, .22]), np.array([.010, .045, .065]); k = np.clip(t * 1.9 - .15 + ring(40, 1) * .10, 0, 1)[..., None]; c = gold * (1 - k) + green * k; k = np.clip((t - .62) / .34, 0, 1)[..., None] ** 1.4; c = c * (1 - k) + deep * k; c = c * np.clip(1 + (fibre * .30 + wave * .10) * (.3 + np.sin(math.pi * t)), .25, 2.2)[..., None]; c = c * np.clip((r - U + .012) / .024, 0, 1)[..., None] + .003
-    white = np.array([.50, .52, .50]) * (1 - .55 * np.clip((r - I) / .30, 0, 1))[..., None]; e = np.clip((r - I + .02) / .045, 0, 1)[..., None]; c = c * (1 - e) + white * e; c = np.where(c < .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - .055); Image.fromarray((np.clip(c, 0, 1) * 255 + .5).astype(np.uint8)).save(WORK / 'alien-eye-colour.png')
+    white = np.array([.30, .30, .27]) * (1 - .6 * np.clip((r - I) / .20, 0, 1))[..., None]; e = np.clip((r - I + .02) / .045, 0, 1)[..., None]; c = c * (1 - e) + white * e; c = np.where(c < .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - .055); Image.fromarray((np.clip(c, 0, 1) * 255 + .5).astype(np.uint8)).save(WORK / 'alien-eye-colour.png')
 
 
 def paint(name, dye=(1, 1, 1), rough=.5, **pictures):
@@ -129,8 +135,10 @@ def main():
     at, q1, q2, add, bump = t.nodes.new('ShaderNodeNewGeometry'), t.nodes.new('ShaderNodeTexVoronoi'), t.nodes.new('ShaderNodeTexNoise'), t.nodes.new('ShaderNodeMath'), t.nodes.new('ShaderNodeBump'); q1.feature = 'SMOOTH_F1'; q1.inputs['Scale'].default_value = 210; q2.inputs['Scale'].default_value = 420; q2.inputs['Detail'].default_value = 3; t.links.new(at.outputs['Position'], q1.inputs['Vector']); t.links.new(at.outputs['Position'], q2.inputs['Vector']); add.operation = 'MULTIPLY_ADD'; add.inputs[1].default_value = -1.1; t.links.new(q1.outputs['Distance'], add.inputs[0]); t.links.new(q2.outputs[0], add.inputs[2]); bump.inputs['Distance'].default_value = .0011; bump.inputs['Strength'].default_value = .75; t.links.new(add.outputs[0], bump.inputs['Height']); t.links.new(bump.outputs[0], p.inputs['Normal'])
     o = link(fine.copy()); o.data = me.copy(); o.name = 'skin'; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; z = o.modifiers.new('fewer', 'DECIMATE'); z.ratio = 22000 / len(f); bpy.ops.object.modifier_apply(modifier=z.name); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.005); bpy.ops.object.mode_set(mode='OBJECT'); o.data.shade_smooth(); o.data.uv_layers[0].name = 'UVMap'
     size = 1024; k = bpy.data.materials.new('b'); k.use_nodes = True; t = k.node_tree; o.data.materials.clear(); o.data.materials.append(k); s.render.engine = 'CYCLES'; s.cycles.use_denoising = False; e = s.render.bake; e.use_selected_to_active = True; e.cage_extrusion, e.max_ray_distance, e.margin = .004, .011, 10; got = {}
-    for name, what, samples in (('colour', 'DIFFUSE', 4), ('shine', 'EMIT', 4), ('normal', 'NORMAL', 10), ('ao', 'AO', 40)):
-        img = bpy.data.images.new(name, size, size, float_buffer=True); img.colorspace_settings.name = 'Non-Color'; i = t.nodes.new('ShaderNodeTexImage'); i.image = img; t.nodes.active = i; s.cycles.samples = samples; bpy.ops.object.select_all(action='DESELECT'); fine.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type=what, **({'pass_filter': {'COLOR'}} if what == 'DIFFUSE' else {})); q = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(q); got[name] = q.reshape(size, size, 4)[::-1, :, :3].copy()
+    for name, what, samples in (('colour', 'DIFFUSE', 4), ('shine', 'EMIT', 4), ('normal', 'NORMAL', 10), ('ao', 'AO', 24)):
+        img = bpy.data.images.new(name, size, size, float_buffer=True); img.colorspace_settings.name = 'Non-Color'; i = t.nodes.new('ShaderNodeTexImage'); i.image = img; t.nodes.active = i; s.cycles.samples = samples
+        if name == 'ao': [m.node_tree.links.remove(k_) for k_ in list(p.inputs['Normal'].links)]; s.world = s.world or bpy.data.worlds.new('w'); s.world.light_settings.distance = .12  # Bumps that small throw no shadow.
+        bpy.ops.object.select_all(action='DESELECT'); fine.select_set(True); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.bake(type=what, **({'pass_filter': {'COLOR'}} if what == 'DIFFUSE' else {})); q = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(q); got[name] = q.reshape(size, size, 4)[::-1, :, :3].copy()
     ao = nd.gaussian_filter(got['ao'][:, :, 0], 1); c = np.clip(got['colour'], 0, 1); c = np.where(c < .0031308, c * 12.92, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - .055); save = lambda n_, q: Image.fromarray((np.clip(q, 0, 1) * 255 + .5).astype(np.uint8)).save(WORK / f'alien-{n_}.png'); save('colour', c); save('normal', got['normal']); save('orm', np.stack([np.maximum(ao, .12), got['shine'][:, :, 1], got['shine'][:, :, 0] * 0], -1)); save('glow', np.repeat(got['shine'][:, :, :1], 3, 2)); bpy.data.objects.remove(fine); eyes()
     o.data.materials.clear(); hide = paint('alien', colour='alien-colour.png', orm='alien-orm.png', normal='alien-normal.png'); t = hide.node_tree; i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(str(WORK / 'alien-glow.png')); t.links.new(i.outputs[0], t.nodes['Principled BSDF'].inputs['Emission Color']); t.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 1; o.data.materials.append(hide)
     # The bones, and how much of its skin goes with each.
@@ -153,20 +161,24 @@ def main():
         for j in np.argsort(row)[-4:]:
             if row[j] > .01: k_ = order[j]; k_ = k_.replace('L', 'R', 1) if 'L' in k_ and w[i, 0] < 0 else k_; groups[k_].add([i], float(row[j]), 'REPLACE')
     # Ways for its mouth to move, which are written down as other shapes of the same skin.
-    x, y, z = w.T; ax = np.abs(x); lip = z - (.4470 + 1.9 * ax ** 2 + 60 * ax ** 4); front = np.clip((-y - .03) / .06, 0, 1); below = np.clip(-lip / .004 + .5, 0, 1); near_ = np.exp(-(lip / .030) ** 2) * front * np.clip((.135 - ax) / .04, 0, 1); o.shape_key_add(name='Basis')
-    def key(name, move): o.shape_key_add(name=name).data.foreach_set('co', (w + move).astype(np.float32).ravel())
-    open_ = below * np.exp(-(np.minimum(lip, 0) / .040) ** 2) * front * np.clip(1 - (ax / .098) ** 2, 0, 1); key('open', np.stack([x * 0, open_ * .004, -open_ * .030 + (1 - below) * near_ * .004], 1)); key('smile', np.stack([np.sign(x) * near_ * np.clip(ax / .08, 0, 1) ** 2 * .010, near_ * np.clip(ax / .08, 0, 1) * .004, near_ * np.clip((ax - .035) / .05, 0, 1) * .013], 1)); key('oh', np.stack([-x * near_ * .38, -near_ * .006, -open_ * .016 + (1 - below) * near_ * .005], 1))
+    x, y, z = w.T; ax = np.abs(x); lip = z - line_of(ax); front = np.clip((-y - .03) / .05, 0, 1); high = GAP * np.sqrt(np.clip(1 - (ax / WIDE) ** 2, 0, 1)); side = np.sign(lip); over = np.maximum(np.abs(lip) - high, 0); near_ = np.exp(-(lip / .032) ** 2) * front * np.clip((.135 - ax) / .04, 0, 1); below = np.clip(-lip / .006 + .5, 0, 1); o.shape_key_add(name='Basis')
+    def key(name, move): o.shape_key_add(name=name).data.foreach_set('co', (w + move).astype(np.float32).ravel()); o.data.shape_keys.key_blocks[name].value = 0
+    shut = np.where(np.abs(lip) < high, -lip * .96, -side * high * np.exp(-(over / .024) ** 2)) * front; open_ = below * np.exp(-(np.minimum(lip + high, 0) / .034) ** 2) * front * np.clip(1 - (ax / (WIDE * 1.15)) ** 2, 0, 1)
+    key('shut', np.stack([x * 0, x * 0, shut], 1)); key('open', np.stack([x * 0, open_ * .003, -open_ * .017 + (1 - below) * near_ * .003], 1)); key('smile', np.stack([np.sign(x) * near_ * np.clip(ax / .07, 0, 1) ** 2 * .009, near_ * np.clip(ax / .08, 0, 1) * .004, near_ * np.clip((ax - .030) / .05, 0, 1) * .012], 1)); key('oh', np.stack([-x * near_ * .42, -near_ * .006, -open_ * .006 + (1 - below) * near_ * .004], 1))
     def bind(q, bone=None):
         q.parent = rig; r = q.modifiers.new('rig', 'ARMATURE'); r.object = rig
         if bone: q.vertex_groups.new(name=bone).add(list(range(len(q.data.vertices))), 1.0, 'REPLACE')
-    bind(o); ball, wet = paint('eye', rough=.35, colour='alien-eye-colour.png'), paint('wet', (0, 0, 0), .03); lid = paint('lid', (.10, .245, .225), .42)
+    bind(o); ball, wet = paint('eye', rough=.35, colour='alien-eye-colour.png'), paint('wet', (0, 0, 0), .03); lid = paint('lid', (.062, .185, .175), .40)
+    m = bmesh.new(); bmesh.ops.create_uvsphere(m, u_segments=28, v_segments=16, radius=1); m.transform(Matrix.Translation((0, -.082, .4385)) @ Matrix.Diagonal((.044, .038, .0085, 1))); q = mesh_of('tongue', m, paint('tongue', (.42, .10, .11), .30)); q.data.shade_smooth(); q.data.uv_layers.new(name='UVMap'); bind(q, 'head')
     for side, sx in (('L', 1), ('R', -1)):
-        m = bmesh.new(); bmesh.ops.create_uvsphere(m, u_segments=40, v_segments=28, radius=BALL * .965); uv = m.loops.layers.uv.new('UVMap'); turn = Matrix.Rotation(math.radians(9 * sx), 4, 'Z'); inv = turn.inverted()
+        m = bmesh.new(); bmesh.ops.create_uvsphere(m, u_segments=40, v_segments=28, radius=BALL * .965); uv = m.loops.layers.uv.new('UVMap'); turn = Matrix.Rotation(math.radians(-2 * sx), 4, 'Z'); inv = turn.inverted()
         for fc in m.faces:
             for l in fc.loops: q = inv @ l.vert.co; l[uv].uv = (.5 + q.x / BALL / .965 * .5, .5 + q.z / BALL / .965 * .5)
         m.transform(Matrix.Translation(EYE * (sx, 1, 1))); q = mesh_of(f'eye{side}', m, ball); q.data.shade_smooth(); bind(q, f'eye{side}')
         m = bmesh.new(); bmesh.ops.create_uvsphere(m, u_segments=40, v_segments=28, radius=BALL); m.transform(Matrix.Translation(EYE * (sx, 1, 1))); q = mesh_of(f'wet{side}', m, wet); q.data.shade_smooth(); q.data.uv_layers.new(name='UVMap'); q.data.uv_layers[0].data.foreach_set('uv', np.tile(np.float32((1, 0)), len(q.data.loops))); bind(q, f'eye{side}')
-        bind(shell(f'upper{side}', sx, BALL * 1.045, True, lid, (52, 150)), f'upper{side}'); bind(shell(f'lower{side}', sx, BALL * 1.040, False, lid, (-46, -140)), f'lower{side}')
+        bind(shell(f'upper{side}', sx, BALL * 1.042, True, lid, (40, 150)), f'upper{side}'); bind(shell(f'lower{side}', sx, BALL * 1.034, False, lid, (-44, -140)), f'lower{side}')
+    for q in bpy.data.objects:  # Nothing may have the same name as a bone.
+        if q.type == 'MESH' and q.name in names: q.name = f'{q.name}-shape'
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT.with_suffix('.blend'))); bpy.ops.export_scene.gltf(filepath=str(OUT), export_format='GLB', export_animations=False, export_yup=True, export_morph_normal=False, export_tangents=True); print('written', OUT.stat().st_size // 1024, 'KB', {q.name: len(q.data.polygons) for q in bpy.data.objects if q.type == 'MESH'})
 
 
