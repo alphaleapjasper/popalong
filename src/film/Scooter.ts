@@ -97,6 +97,11 @@ export class Scooter {
     return at.clone().sub(HEAD).applyQuaternion(this.steers.quaternion).add(HEAD);
   }
 
+  /** Where the wrists of whoever rides it are (see studio/shots/bear.py). */
+  grip(side: number): Vector3 {
+    return this.onBar(new Vector3(0.285 * side, 0.945, 0.236));
+  }
+
   get bar(): Quaternion {
     return this.steers.quaternion;
   }

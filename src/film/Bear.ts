@@ -1,12 +1,12 @@
-import { Bone, Group, Mesh, MeshPhysicalMaterial, Quaternion, SkinnedMesh, Vector3, type MeshStandardMaterial, type Object3D } from 'three';
+import { Bone, Color, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, SkinnedMesh, Vector3, type Object3D } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, still, type Spring } from '../core/spring';
 import { Coat } from './Coat';
 import { faceAs, reach } from './limbs';
+import { brim } from './hats';
 import { tame } from './look';
 import { CLOSE } from './Pip';
-import type { Scooter } from './Scooter';
 import { wet } from './skin';
 
 const { atan2, cos, hypot, max, min, PI, random, sin } = Math;
@@ -14,11 +14,30 @@ const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0,
 const [q, p, o, world] = [new Quaternion(), new Quaternion(), new Quaternion(), new Quaternion()];
 type Side = 'L' | 'R';
 const SIDES = ['L', 'R'] as const;
-/** Where its wrists are while it rides, seen from the scooter (see studio/shots/bear.py). */
-const WRIST = new Vector3(0.285, 0.945, 0.236);
+/** Its behind, where it sits (see studio/shots/bear.py). */
+const SITS = new Vector3(0, 0.815, -0.285);
+/** What only somebody on a scooter wears. */
+const GOGGLES = /^(band|bridge|cup|glass|rim)/;
+/** Anything that it can sit on and steer. */
+export interface Seat {
+  readonly root: Object3D;
+  /** What carries it. */
+  readonly sprung: Object3D;
+  /** Where it sits on that. Without this it sits as it does on its scooter. */
+  readonly seat?: Vector3;
+  readonly speed: number;
+  readonly facing: number;
+  readonly tilt: number;
+  readonly pushes: { readonly ahead: number };
+  /** Where its wrists are, as seen from what carries it: 1 is its left one. */
+  grip(side: number): Vector3;
+  /** How its paws are turned. */
+  readonly bar: Quaternion;
+}
+
 interface Joint { readonly bone: Object3D; readonly rest: Quaternion; readonly home: Vector3 }
 
-/** A young bear on a scooter. Its paws hold the handlebar wherever that turns, its body goes with every bend, and its head stays level. */
+/** A young bear who drives. Its paws hold the handlebar or the wheel wherever that turns, its body goes with every bend, and its head stays level. */
 export class Bear {
   readonly root = new Group();
   private readonly joints = new Map<string, Joint>();
@@ -37,8 +56,9 @@ export class Bear {
   private hop: Spring = still(0);
   private flick = { side: 'L' as Side, left: 0 };
 
-  constructor({ scene }: GLTF, private readonly scooter: Scooter) {
+  constructor({ scene }: GLTF, private readonly ride: Seat, isBuilder = false) {
     this.root.add(scene);
+    if (ride.seat) this.root.position.copy(ride.seat).sub(SITS);
     const skins: SkinnedMesh[] = [];
     scene.traverse((part) => {
       if (part instanceof Bone) this.joints.set(part.name, { bone: part, rest: part.quaternion.clone(), home: part.position.clone() });
@@ -58,7 +78,25 @@ export class Bear {
     });
     const [skin] = skins;
     if (skin) { this.coat = new Coat(skin, { apart: 0.0034, layers: 16, stands: 0.62, lies: 1.05, soft: 0.6 }); skin.parent?.add(this.coat.mesh); }
-    scooter.sprung.add(this.root);
+    ride.sprung.add(this.root);
+    if (isBuilder) this.buildWith(scene);
+  }
+
+  /** Its helmet becomes a hard hat: yellow, with a brim, and without goggles. */
+  private buildWith(scene: Object3D): void {
+    const yellow = Object.assign(new MeshStandardMaterial(), { name: 'hard-hat', color: new Color(0.80, 0.42, 0.012), roughness: 0.32, metalness: 0 });
+    tame(yellow, 6);
+    scene.traverse((part) => {
+      if (!(part instanceof Mesh)) return;
+      if (GOGGLES.test(part.name)) part.visible = false;
+      if (/^(helmet|edge|stripes)/.test(part.name)) part.material = yellow;
+    });
+    scene.updateMatrixWorld(true);
+    const [edge, head] = [brim(yellow, { wide: 0.170, long: 0.172, out: 0.062 }), this.joints.get('head')?.bone];
+    edge.position.set(0, 1.486, -0.150);
+    edge.rotation.x = -0.34;
+    scene.add(edge);
+    head?.attach(edge);
   }
 
   watch(at: Vector3): void {
@@ -93,9 +131,9 @@ export class Bear {
   }
 
   update(dt: number, time: number): void {
-    const { scooter } = this;
-    const { speed } = scooter;
-    const [tilt, push] = [scooter.tilt, scooter.pushes.ahead];
+    const { ride } = this;
+    const { speed } = ride;
+    const [tilt, push] = [ride.tilt, ride.pushes.ahead];
     const breath = sin(time * 1.9);
     const idle = speed ? 0 : 1;
     // Its back gives when it is pushed: back when they pull away, forwards when they brake. In a bend it leans a little more than the scooter does.
@@ -108,7 +146,7 @@ export class Bear {
     this.set('chest', q.setFromAxisAngle(X, this.sag.at * 0.65 + breath * 0.008).multiply(p.setFromAxisAngle(Z, this.lean.at * 0.6)));
     this.joints.get('chest')?.bone.scale.set(1 + breath * 0.009, 1 + breath * 0.003, 1 + breath * 0.013);
     this.set('neck', q.setFromAxisAngle(X, -this.sag.at * 0.5).multiply(p.setFromAxisAngle(Z, -this.lean.at * 0.5 - tilt * 0.22)));
-    scooter.root.updateMatrixWorld(true);
+    ride.root.updateMatrixWorld(true);
     this.turnHead(dt, time, tilt);
     this.hold(dt);
     this.soft(dt, time, speed);
@@ -116,9 +154,9 @@ export class Bear {
   }
 
   private turnHead(dt: number, time: number, tilt: number): void {
-    const { look, scooter } = this;
+    const { look, ride } = this;
     const to = look.goal.clone().sub(this.head);
-    const yaw = atan2(sin(atan2(to.x, to.z) - scooter.facing), cos(atan2(to.x, to.z) - scooter.facing));
+    const yaw = atan2(sin(atan2(to.x, to.z) - ride.facing), cos(atan2(to.x, to.z) - ride.facing));
     const pitch = -atan2(to.y, hypot(to.x, to.z));
     look.yaw = pull(look.yaw, clamp(yaw, -1.35, 1.35) * 0.88, 8.5, 0.8, dt);
     look.pitch = pull(look.pitch, clamp(pitch, -0.6, 0.45) * 0.85, 8.5, 0.8, dt);
@@ -131,8 +169,8 @@ export class Bear {
 
   /** Its paws are on the grips, unless one of them waves. */
   private hold(dt: number): void {
-    const { scooter } = this;
-    const ride = scooter.sprung.getWorldQuaternion(new Quaternion());
+    const { sprung, bar } = this.ride;
+    const ride = sprung.getWorldQuaternion(new Quaternion());
     for (const s of SIDES) {
       const sign = s === 'L' ? 1 : -1;
       const arm = this.arms[s];
@@ -140,12 +178,12 @@ export class Bear {
       const up = clamp(arm.up.at, 0, 1.1);
       const [upper, fore, hand] = ['arm', 'fore', 'hand'].map((k) => this.joints.get(k + s)?.bone);
       if (!upper || !fore || !hand) return;
-      const grip = scooter.sprung.localToWorld(scooter.onBar(new Vector3(WRIST.x * sign, WRIST.y, WRIST.z)));
-      const high = scooter.sprung.localToWorld(new Vector3((0.40 + this.wag * 0.09) * sign, 1.60 + 0.02 * this.wag, 0.02));
+      const grip = sprung.localToWorld(this.ride.grip(sign));
+      const high = this.root.localToWorld(new Vector3((0.40 + this.wag * 0.09) * sign, 1.60 + 0.02 * this.wag, 0.02));
       // On its way up it goes round in front, not through the handlebar.
       const goal = grip.clone().lerp(high, up).addScaledVector(new Vector3(0.10 * sign, 0.04, 0.08).applyQuaternion(ride), sin(PI * clamp(up)));
       reach(upper, fore, hand, goal, new Vector3(0.75 * sign, -0.6, -0.35 - up * 0.3).applyQuaternion(ride));
-      const held = ride.clone().multiply(scooter.bar);
+      const held = ride.clone().multiply(bar);
       const waves = ride.clone().multiply(q.setFromAxisAngle(Z, (-0.12 - this.wag * 0.42) * sign)).multiply(p.setFromAxisAngle(X, -1.45));
       faceAs(hand, held.slerp(waves, clamp(up)));
     }
@@ -157,8 +195,8 @@ export class Bear {
     for (const [k, late] of [['A', 0], ['B', 1.7]] as const) {
       const end = this.ends[k];
       const flap = wind * (0.20 * sin(time * 13 + late) + 0.12 * sin(time * 21.7 + late * 2));
-      end.x = pull(end.x, wind * 1.02 + flap - this.scooter.pushes.ahead * 0.02 + 0.03 * sin(time * 1.1 + late), 9, 0.32, dt);
-      end.z = pull(end.z, -this.scooter.tilt * 0.8 + wind * 0.22 * sin(time * 9.3 + late * 1.6), 8, 0.35, dt);
+      end.x = pull(end.x, wind * 1.02 + flap - this.ride.pushes.ahead * 0.02 + 0.03 * sin(time * 1.1 + late), 9, 0.32, dt);
+      end.z = pull(end.z, -this.ride.tilt * 0.8 + wind * 0.22 * sin(time * 9.3 + late * 1.6), 8, 0.35, dt);
       const [x, z] = [clamp(end.x.at, -0.12, 1.5), clamp(end.z.at, -0.7, 0.7)];
       this.set(`scarf${k}0`, q.setFromAxisAngle(X, x * 0.72).multiply(p.setFromAxisAngle(Z, z * 0.6)));
       this.set(`scarf${k}1`, q.setFromAxisAngle(X, x * 0.38 + clamp(end.x.speed * 0.03, -0.4, 0.4)).multiply(p.setFromAxisAngle(Z, z * 0.7 + wind * 0.25 * sin(time * 15 + late))));

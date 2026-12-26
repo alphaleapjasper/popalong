@@ -66,8 +66,9 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Seahorse](https://sketchfab.com/3d-models/2651aa6a55944f34abdd12f29dcf99a2), scanned from a real one | Rigsters |
 | [TRex PD](https://sketchfab.com/3d-models/1c7266374504408891d386aad9289079), [Brontosaurus](https://sketchfab.com/3d-models/d6f0c59430c346c6adcfb07fb5424756) and [Stegosaurus](https://sketchfab.com/3d-models/b2545ed6031e49939b823b1c8435989e) | PAndras (PusztaiAndras) |
 | [Strong Bear](https://sketchfab.com/3d-models/1d1bb459a39a428282ce4cb46bdc3ed5) | Pebegou |
-| [Hyundai Excavator](https://sketchfab.com/3d-models/a805e66f565a412682ac8ce45ab9ac3e), scanned from a real one | thesidekick |
+| [Hyundai Excavator](https://sketchfab.com/3d-models/a805e66f565a412682ac8ce45ab9ac3e), scanned from a real one. On the building site it has rams and a cab of our own, and no emblems | thesidekick |
 | [Small Dump Truck](https://sketchfab.com/3d-models/ac775d1288e84833b3d1ed9fced5b228), scanned from a real one | leoskateman |
+| [Cement Mixer](https://sketchfab.com/3d-models/a7947baf2e7144458c75be8e4142fb4c) | Andrej Grave (andrej.grave) |
 | [80s Generic police car](https://sketchfab.com/3d-models/61766c1e6e1e4b2b803c174f33433a74) | Daniel Zhabotinsky |
 | [Hot Air Balloon](https://sketchfab.com/3d-models/a0fe31afa2274bd78a13bbbf06f30aaa) | volbergd |
 | [Tree Frog](https://sketchfab.com/3d-models/f0e348fa1b694fc5b49f990d8f1e3324), [North Pacific Giant Octopus](https://sketchfab.com/3d-models/7fb48f6cbcd54149bb23837a3ac09b2e), [Puffer](https://sketchfab.com/3d-models/7cbf59ce656e4bab827d80e0a55a624f) and [Carpenter Bee](https://sketchfab.com/3d-models/83a27b2b104e4f7f8b42c3c8654153db), scanned from real ones | ffishAsia and floraZia |

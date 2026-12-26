@@ -3,6 +3,8 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, still, type Spring } from '../core/spring';
 import { Coat } from './Coat';
+import { hardHat } from './hats';
+import { faceAs, reach } from './limbs';
 import { tame } from './look';
 import { wet } from './skin';
 
@@ -31,6 +33,8 @@ export interface Leaps {
   /** Called whenever its feet touch the ground. */
   readonly lands?: (at: Vector3) => void;
 }
+/** Where the middle of its hat is, seen from the ground. */
+const HAT = new Vector3(0, 0.532, 0.012);
 type Side = 'L' | 'R';
 const SIDES = ['L', 'R'] as const;
 interface Joint { readonly bone: Object3D; readonly rest: Quaternion; readonly home: Vector3 }
@@ -63,6 +67,8 @@ export class Bunny {
   /** Its arms swing: back is below 0. */
   private pump = 0;
   private leaping = false;
+  private held: ((side: Side) => { readonly at: Vector3; readonly way: Quaternion }) | null = null;
+  private holding = 0;
   private sink: Spring = still(0);
   private sunk = 0;
   private readonly look = { goal: new Vector3(0, 1, 6), yaw: still(0) as Spring, pitch: still(0) as Spring, eyes: [0, 0] as [number, number] };
@@ -135,6 +141,38 @@ export class Bunny {
   /** The lamps of a bus shine on it, as strongly as this. */
   lamplight(much: number): void {
     for (const material of this.dress) material.emissiveIntensity = much;
+  }
+
+  /** Between its ears there is room for a small hard hat. */
+  wearHat(): void {
+    const head = this.joints.get('head')?.bone;
+    if (!head) return;
+    const hat = hardHat();
+    hat.position.copy(HAT);
+    hat.rotation.x = -0.30;
+    this.root.updateMatrixWorld(true);
+    this.root.add(hat);
+    head.attach(hat);
+  }
+
+  /** Both of its paws hold on to something, or let go of it. */
+  hold(at: ((side: Side) => { readonly at: Vector3; readonly way: Quaternion }) | null): void {
+    this.held = at;
+  }
+
+  /** It hangs somewhere, and its legs dangle: 0 is standing, and 1 is hanging. */
+  dangle(at: Vector3, yaw: number, much: number, swing: number, leans = 0): void {
+    this.root.position.copy(at);
+    this.facing = yaw;
+    this.tip = leans;
+    for (const s of SIDES) {
+      const foot = this.feet[s];
+      const ball = mirrored(REST.ball, s);
+      ball.y -= 0.030 * much;
+      ball.z += (swing - 0.045 + (s === 'L' ? 0.012 : -0.012)) * much;
+      foot.ball.copy(ball.applyAxisAngle(Y, yaw).add(at));
+      [foot.heel, foot.toe] = [0.85 * much, 0.4 * much];
+    }
   }
 
   /** Whatever it stands on takes it along. */
@@ -389,6 +427,7 @@ export class Bunny {
     this.legs();
     this.head(dt, time);
     this.limbs(dt, time);
+    this.grasp(dt);
     this.soft(dt, time);
     this.face(dt, time);
   }
@@ -479,6 +518,21 @@ export class Bunny {
       this.set(`hand${s}`, q.setFromAxisAngle(Z, (up * 0.1 + this.wag * up * 0.55) * sign).multiply(p.setFromAxisAngle(X, up * -0.3 + (holds ? 0.35 : 0))));
     }
     this.set('tail', q.setFromAxisAngle(X, -0.4 * (this.leaping ? 1 : 0) + 0.10 * sin(time * 2.1)).multiply(p.setFromAxisAngle(Y, 0.16 * sin(time * 9) * exp(-((time % 3.7) * 2.4)))));
+  }
+
+  private grasp(dt: number): void {
+    this.holding = ease(this.holding, this.held ? 1 : 0, 14, dt);
+    if (!this.held || this.holding < 0.02) return;
+    this.root.updateWorldMatrix(true, true);
+    for (const s of SIDES) {
+      // A paw that waves lets go.
+      const share = this.holding * clamp(1 - this.arms[s].up.at * 1.6);
+      const [upper, fore, hand] = ['arm', 'fore', 'hand'].map((k) => this.joints.get(k + s)?.bone);
+      if (!upper || !fore || !hand || share < 0.02) continue;
+      const { at, way } = this.held(s);
+      reach(upper, fore, hand, at, new Vector3(s === 'L' ? 0.8 : -0.8, -0.7, -0.4).applyAxisAngle(Y, this.facing), share);
+      faceAs(hand, way, share);
+    }
   }
 
   /** Its ears, its scarf, and what it carries: nothing pushes them but what they hang on. */

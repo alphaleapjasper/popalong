@@ -54,6 +54,7 @@ export function placeFiles(scenery: string, shape: 'wide' | 'tall' = 'wide'): st
 const FILMS = {
   'bus-1': ['plate.webp', 'water.webp', 'around.webp', 'cast/bus.glb', 'cast/signal.glb', 'cast/bunny.glb', 'cast/suitcase.glb', 'cast/crate.glb'],
   'bus-2': ['plate.webp', 'water.webp', 'around.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/train.glb', 'cast/boat.glb', 'cast/scooter.glb', 'cast/bear.glb', 'cast/bunny.glb'],
+  'bus-3': ['plate.webp', 'water.webp', 'around.webp', 'cast/soil-colour.webp', 'cast/soil-normal.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/digger.glb', 'cast/dumper.glb', 'cast/mixer.glb', 'cast/bear.glb', 'cast/bunny.glb'],
   'space-1': ['plate.webp', 'fire.webp', 'high.webp', 'sky.webp', 'around.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/pip.glb', 'cast/bot.glb', 'cast/rocket.glb'],
   'space-2': ['plate.webp', 'fire.webp', 'high.webp', 'sky.webp', 'ground.webp', 'around.webp', 'tube.glb', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/rocket.glb'],
   'space-3': ['telescope.glb', 'cast/ship.glb', 'cast/earth-day.webp', 'cast/earth-more.webp', 'cast/milkyway.webp'],
