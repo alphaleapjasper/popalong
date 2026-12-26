@@ -2,6 +2,7 @@
 (src/film/look.ts), so that nobody can tell what is alive and what is not."""
 import os
 import sys
+from pathlib import Path
 
 os.environ['OPENCV_IO_ENABLE_OPENEXR'] = '1'
 import cv2
@@ -11,7 +12,8 @@ import numpy as np
 def negative(path):
     """The light in the picture, and how far away everything is."""
     import bpy  # noqa: F401  (its libraries come first)
-    import OpenImageIO as oiio
+    try: import OpenImageIO as oiio
+    except ModuleNotFoundError: sys.path += [str(p) for p in Path(bpy.utils.resource_path('LOCAL')).glob('python/lib/python*/site-packages')]; import OpenImageIO as oiio  # Blender brings one along.
     f = oiio.ImageInput.open(path); layers = {}; k = 0
     while f.seek_subimage(k, 0):
         px = f.read_image(format='float'); px = px.reshape(px.shape[0], px.shape[1], -1)

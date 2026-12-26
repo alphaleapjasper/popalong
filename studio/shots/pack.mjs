@@ -13,7 +13,7 @@ const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWeb
 /** Things that the app picks up and moves itself. Squeezing a shape moves it as well, so the two have to be kept apart. */
 const HELD = ['helmet'];
 /** Machines are made of many parts. Those that never move against each other can be drawn at once. */
-const JOINED = ['engine', 'police', 'copter'];
+const JOINED = ['engine', 'police', 'copter', 'biplane', 'basket'];
 /** What is left of the triangles of some of her parts. The sizes of the errors make sure that nobody sees it. */
 const SHARE = { full: { skin: 0.4, gear: 0.42, parts: 0.42, mouth: 0.4, suit: 0.36, cap: 0.6 }, small: { skin: 0.24, gear: 0.22, parts: 0.25, mouth: 0.15, suit: 0.4, cap: 0.4, lash: 0.99 } };
 

@@ -66,6 +66,7 @@ if 'flat' in FLAGS and (HERE / 'pool.exr').exists():  # Where water stands on th
     if FLAGS.get('dry'):  # Small puddles that would only show a patch of something large: left, right, bottom and top of the picture and of the dry part, as shares of it.
         l, r_, b, t = (float(q) for q in FLAGS['dry'].split(',')); h, w = a.shape; a[int((1 - t) * h):int((1 - b) * h), int(l * w):int(r_ * w)] = 0
     a = cv2.resize(a, (round(a.shape[1] * SHARE * .5 / 4) * 4, round(a.shape[0] * SHARE * .5 / 4) * 4), interpolation=cv2.INTER_AREA); Image.fromarray((a * 255 + .5).astype(np.uint8)).save(OUT / 'water.webp', quality=88, method=5); print('water', a.shape, (OUT / 'water.webp').stat().st_size // 1024, 'KB')
+elif 'flat' in FLAGS and (HERE / 'plate.exr').exists(): Image.new('L', (8, 8), 0).save(OUT / 'water.webp')  # Nowhere.
 f = HERE / 'around.exr'
 if f.exists():
     a = np.roll(negative(str(f))[0], -negative(str(f))[0].shape[1] // 4, axis=1); a = cv2.resize(a, (int(1024 * SHARE), int(512 * SHARE)), interpolation=cv2.INTER_AREA)
