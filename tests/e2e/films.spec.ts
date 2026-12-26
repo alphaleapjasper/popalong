@@ -161,6 +161,8 @@ test.describe('a page that is made like a film', () => {
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
       const [book, number] = name.split('-') as [string, string];
+      // Every page before it has to be unpacked first.
+      test.setTimeout(120_000 + 20_000 * Number(number));
       await openFilm(page, '?look=2', book, Number(number));
       const { boxes, wide, high, seconds } = await page.evaluate(async ({ name, longest }) => {
         const app = (window as never as { studio: Backstage }).studio;
