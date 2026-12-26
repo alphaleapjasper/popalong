@@ -9,6 +9,7 @@ import bpy
 import bmesh  # isort: skip
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent; PIP, OUT = Path(sys.argv[1]), Path(sys.argv[2]); FRAMES = int(sys.argv[3]) if len(sys.argv) > 3 else 45
 SIZE = 1.74
@@ -63,20 +64,28 @@ def main():
                 for q in e.verts:
                     if q in left: left.discard(q); piece.append(q); todo.append(q)
         if len(piece) > len(best): best = piece
-    best = set(best); bmesh.ops.delete(b, geom=[q for q in b.verts if q not in best], context='VERTS'); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.verts.index_update(); ids = [q[own] for q in b.verts]; b.to_mesh(m); b.free(); w, at, rgb = w[ids], at[ids], rgb[ids]; print('welded', len(m.vertices), len(m.polygons))
-    # What each point knows goes along when the mesh gets finer.
-    layers = [m.attributes.new(f'k{i}', 'FLOAT_VECTOR', 'POINT') for i in range((w.shape[1] + 2) // 3)]; pad = np.pad(w, ((0, 0), (0, len(layers) * 3 - w.shape[1])))
-    for i, l in enumerate(layers): l.data.foreach_set('vector', pad[:, 3 * i:3 * i + 3].astype(np.float32).ravel())
-    m.attributes.new('was', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', at.astype(np.float32).ravel()); m.attributes.new('dye', 'FLOAT_VECTOR', 'POINT').data.foreach_set('vector', (rgb / 255).astype(np.float32).ravel())
-    m.shade_smooth()
-    while len(o.data.vertices) < 22000: q = o.modifiers.new('fine', 'SUBSURF'); q.levels = 1; bpy.ops.object.modifier_apply(modifier=q.name)
-    m = o.data; read = lambda n: (lambda a: (m.attributes[n].data.foreach_get('vector', a), a.reshape(-1, 3))[1])(np.empty(len(m.vertices) * 3, np.float32)); w = np.concatenate([read(f'k{i}') for i in range(len(layers))], 1)[:, :len(kept)]; w = np.clip(w, 0, None); w /= w.sum(1, keepdims=True); at, rgb = read('was'), read('dye'); v = points(o); n = np.empty(len(v) * 3); m.vertices.foreach_get('normal', n); n = n.reshape(-1, 3); print('finer', len(v))
+    best = set(best); bmesh.ops.delete(b, geom=[q for q in b.verts if q not in best], context='VERTS'); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.verts.index_update(); ids = [q[own] for q in b.verts]; b.to_mesh(m); b.free(); w, at, rgb = w[ids], at[ids], rgb[ids].astype(float); print('welded', len(m.vertices), len(m.polygons))
+    m.shade_smooth(); old = o.copy(); old.data = m.copy(); of = [tuple(p.vertices) for p in old.data.polygons]; was_at = points(old); tree = BVHTree.FromPolygons([tuple(p) for p in was_at], of)
+    # The same shape again, in squares that are all as large as each other: long thin triangles make cloth look like paper.
+    b = bmesh.new(); b.from_mesh(m); bmesh.ops.holes_fill(b, edges=[e for e in b.edges if e.is_boundary], sides=0); b.to_mesh(m); b.free(); q = o.modifiers.new('even', 'REMESH'); q.mode = 'VOXEL'; q.voxel_size = .0078; bpy.ops.object.modifier_apply(modifier=q.name); q = o.modifiers.new('soft', 'SMOOTH'); q.factor, q.iterations = .5, 3; bpy.ops.object.modifier_apply(modifier=q.name)
+    m = o.data; m.shade_smooth(); v = points(o); n = np.empty(len(v) * 3); m.vertices.foreach_get('normal', n); n = n.reshape(-1, 3); own = np.zeros((len(v), 3), int); share = np.zeros((len(v), 3)); print('finer', len(v))
+    for i, p in enumerate(v):
+        hit, _, k, _ = tree.find_nearest(Vector(p)); q = was_at[list(of[k])]; e0, e1, e2 = q[1] - q[0], q[2] - q[0], np.array(hit) - q[0]; d = e0 @ e0 * (e1 @ e1) - (e0 @ e1) ** 2 + 1e-18; s1 = ((e1 @ e1) * (e2 @ e0) - (e0 @ e1) * (e2 @ e1)) / d; s2 = ((e0 @ e0) * (e2 @ e1) - (e0 @ e1) * (e2 @ e0)) / d; own[i] = of[k]; share[i] = np.clip((1 - s1 - s2, s1, s2), 0, 1)
+    share /= share.sum(1, keepdims=True); mix = lambda a: (a[own] * share[..., None]).sum(1); w, at, rgb = mix(w), mix(at), mix(rgb / 255); w /= w.sum(1, keepdims=True)
+    # Seams and edges are stiff, and stay where they are.
+    e = np.array([q.vertices[:] for q in m.edges]); turn = 1 - np.einsum('ij,ij->i', n[e[:, 0]], n[e[:, 1]]); sharp = np.zeros(len(v)); np.maximum.at(sharp, e.ravel(), np.repeat(turn, 2)); sharp = np.clip((sharp - .22) / .25, 0, 1)
+    for i in range(9): q = sharp.copy(); np.maximum.at(q, e[:, 0], sharp[e[:, 1]] - (0 if i < 2 else .14)); np.maximum.at(q, e[:, 1], sharp[e[:, 0]] - (0 if i < 2 else .14)); sharp = q
     keep = lambda *names: w[:, [i for i, k in enumerate(kept) if any(q in k for q in names)]].sum(1); ramp = lambda x: np.clip(x, 0, 1)
     body = o.copy(); body.data = o.data.copy(); s.collection.objects.link(body); body.data.vertices.foreach_set('co', (v - n * .011).astype(np.float32).ravel()); body.modifiers.new('hard', 'COLLISION'); body.collision.thickness_outer = .002; body.collision.cloth_friction = 10
     # Held at the neck, by the gloves, in the boots, and a little down the front, where it is closed, and over the shoulders.
-    held = np.maximum.reduce([ramp((at[:, 1] - .775) / .02), ramp((keep('Hand', 'Finger') - .25) / .3), ramp((.075 - at[:, 1]) / .02), .35 * np.exp(-((at[:, 0] + .012) / .012) ** 2) * (at[:, 2] > 0) * (at[:, 1] > .46), .25 * ramp((at[:, 1] - .72) / .05) * (np.abs(at[:, 0]) < .13)])
+    arms = keep('UpperArm', 'Forearm', 'Hand', 'Finger') > .5; t_ = np.zeros(len(v)); goal = {b.name: np.array(rig.matrix_world @ b.head_local) for b in rig.data.bones}
+    for side in 'LR': a, c = goal[f'{side} Forearm'], goal[f'{side} Hand']; on = (v[:, 0] > 0) == (side == 'L'); t_[on] = (((v - a) @ (c - a)) / ((c - a) @ (c - a)))[on]
+    near = lambda x, w: np.exp(-(x / w) ** 2)
+    # The hems are double, and the long cuffs of the gloves are leather.
+    hems = np.maximum.reduce([.85 * near(at[:, 1] - .492, .018) * ~arms, .85 * ramp((.085 - at[:, 1]) / .025), ramp((t_ - .36) / .10) * arms])
+    held = np.maximum.reduce([sharp, hems, ramp((at[:, 1] - .74) / .06), ramp((keep('Hand', 'Finger') - .25) / .3), ramp((.075 - at[:, 1]) / .02), .35 * np.exp(-((at[:, 0] + .012) / .012) ** 2) * (at[:, 2] > 0) * (at[:, 1] > .46), .25 * ramp((at[:, 1] - .72) / .05) * (np.abs(at[:, 0]) < .13)])
     g = o.vertex_groups.new(name='held'); [g.add([int(i)], float(held[i]), 'REPLACE') for i in np.flatnonzero(held > .01)]
-    k = o.modifiers.new('cloth', 'CLOTH'); q = k.settings; q.quality = 5; q.mass = .45; q.tension_stiffness = q.compression_stiffness = 24; q.shear_stiffness = 9; q.bending_stiffness = 1.1; q.tension_damping = q.compression_damping = 12; q.shear_damping = 8; q.bending_damping = .8; q.air_damping = 4; q.vertex_group_mass = 'held'; q.pin_stiffness = 1.0; q.shrink_min = -.07; q.effector_weights.gravity = .7
+    k = o.modifiers.new('cloth', 'CLOTH'); q = k.settings; q.quality = 5; q.mass = .45; q.tension_stiffness = q.compression_stiffness = 24; q.shear_stiffness = 9; q.bending_stiffness = 3.5; q.tension_damping = q.compression_damping = 12; q.shear_damping = 8; q.bending_damping = .8; q.air_damping = 4; q.vertex_group_mass = 'held'; q.pin_stiffness = 1.0; q.shrink_min = -.075; q.effector_weights.gravity = .35
     k.collision_settings.collision_quality = 3; k.collision_settings.distance_min = .0025; k.collision_settings.use_self_collision = False; k.point_cache.frame_start, k.point_cache.frame_end = 1, FRAMES; s.frame_start, s.frame_end = 1, FRAMES; t = time.time()
     faces = np.array([p.vertices[:] for p in m.polygons])
     for i in range(1, FRAMES + 1):

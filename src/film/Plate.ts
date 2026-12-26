@@ -25,6 +25,8 @@ export interface Pictures {
   readonly water?: Texture;
   /** How much that water moves, in degrees. Everything it mirrors in the picture moves with it. */
   readonly ripples?: number;
+  /** The ground is not under water, but polished: it keeps its own colour, and shows whoever stands on it less sharply. */
+  readonly polish?: boolean;
   /** Without a picture of the ground, the first layer says where there is water. */
   readonly isWet?: boolean;
   /** How many lamps may shine on the ground. */
@@ -62,7 +64,7 @@ export class Plate {
   readonly beams: readonly { readonly from: Vector4; readonly light: Vector3 }[];
   private readonly uniforms: Record<string, IUniform>;
 
-  constructor({ plate, frame, sky, layers = [], ground, water, ripples = 0, isWet = false, lamps = 0, foot = [0, 0], beams = 0, time = 'day', eye }: Pictures, mirror: Texture) {
+  constructor({ plate, frame, sky, layers = [], ground, water, ripples = 0, polish = false, isWet = false, lamps = 0, foot = [0, 0], beams = 0, time = 'day', eye }: Pictures, mirror: Texture) {
     this.frame = frame;
     const four = ({ left, right, bottom, top }: Frame): number[] => [left * RAD, bottom * RAD, right * RAD, top * RAD];
     this.shares = layers.map(() => 0);
@@ -128,11 +130,17 @@ export class Plate {
       /** Water that stands on the ground shows whatever is alive as well: that was drawn from below, by a camera on the other side of the mirror. */
       vec3 mirrored(vec3 light, float pool, vec2 at) {
         if (uWet * pool < 0.01 || at.y > 0.0) return light;
+        float shine = 0.03 + 0.97 * pow(1.0 - sin(-at.y), 5.0);
+${polish ? `
+        // What is further above the floor is less sharp in it.
+        vec4 seen = vec4(0.0); vec2 to = vec2(vUv.x, 1.0 - vUv.y); float rough = mix(0.018, 0.0012, smoothstep(0.35, 0.95, pool));
+        for (int i = 0; i < 7; i++) { float k = float(i) / 6.0 * 2.0 - 1.0; seen += texture2D(uMirror, to + vec2(k * k * k * 0.35, k) * rough) * (1.0 - 0.6 * k * k); }
+        seen /= 5.133;
+        return light * (1.0 - min(seen.a, 1.0) * min(1.0, pool * (0.25 + 2.2 * shine))) + seen.rgb * pool * shine * 1.25;` : `
         float d = uEye / tan(-at.y);
         vec2 ripple = vec2(sin(d * 31.0 + uTime * 1.7) + sin(d * 53.0 - uTime * 2.3 + at.x * 60.0), sin(d * 23.0 - uTime * 1.3 + at.x * 40.0)) * uBend;
         vec4 seen = texture2D(uMirror, vec2(vUv.x, 1.0 - vUv.y) + ripple);
-        float shine = 0.03 + 0.97 * pow(1.0 - sin(-at.y), 5.0);
-        return light * (1.0 - min(seen.a, 1.0) * pool) + seen.rgb * pool * shine;
+        return light * (1.0 - min(seen.a, 1.0) * pool) + seen.rgb * pool * shine;`}
       }`;
     this.back = sheetOf(/* glsl */ `
       ${view}

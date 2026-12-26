@@ -11,19 +11,29 @@ const [from, to, ...names] = process.argv.slice(2);
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWebP, KHRMeshQuantization]).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 /** Things that the app picks up and moves itself. Squeezing a shape moves it as well, so the two have to be kept apart. */
-const HELD = ['helmet'];
+const HELD = ['helmet', 'visor'];
+/** Whoever is one of many wears the same as somebody else, and hides behind a visor: only the shape is written down again, with fewer triangles. */
+const LIKE = { crew: { of: 'firefighter', without: ['cap', 'wet', 'eye', 'lash', 'flesh', 'mouth'], moves: ['idle', 'wave'], share: { full: { skin: 0.12, turnout: 0.5, shell: 0.22, visor: 0.4 }, small: { skin: 0.08, turnout: 0.24, shell: 0.12, visor: 0.25 } } } };
 /** Machines are made of many parts. Those that never move against each other can be drawn at once. */
 const JOINED = ['engine', 'police', 'copter', 'biplane', 'basket'];
 /** What is left of the triangles of some of her parts. The sizes of the errors make sure that nobody sees it. */
-const SHARE = { full: { skin: 0.4, gear: 0.42, parts: 0.42, mouth: 0.4, suit: 0.36, cap: 0.6 }, small: { skin: 0.24, gear: 0.22, parts: 0.25, mouth: 0.15, suit: 0.4, cap: 0.4, lash: 0.99 } };
+const SHARE = { full: { skin: 0.4, gear: 0.42, parts: 0.42, mouth: 0.4, suit: 0.36, cap: 0.6, shell: 0.5 }, small: { skin: 0.24, gear: 0.22, parts: 0.25, mouth: 0.15, suit: 0.4, cap: 0.4, lash: 0.99, shell: 0.22, turnout: 0.42, visor: 0.5 } };
 
 for (const name of names) {
   for (const size of ['full', 'small']) {
-    const document = (await io.readBinary(new Uint8Array(await readFile(`${from}/${name}.glb`)))).setLogger(new Logger(Logger.Verbosity.ERROR));
+    const document = (await io.readBinary(new Uint8Array(await readFile(`${from}/${LIKE[name]?.of ?? name}.glb`)))).setLogger(new Logger(Logger.Verbosity.ERROR));
     const root = document.getRoot();
     for (const node of root.listNodes().filter((n) => HELD.includes(n.getName()) && n.getMesh())) {
       const shape = document.createNode(`${node.getName()}-shape`).setMesh(node.getMesh());
       node.setMesh(null).addChild(shape);
+    }
+    const like = LIKE[name];
+    if (like) {
+      const own = (thing) => thing.getName().replace(/\.\d+$/, '');
+      for (const mesh of root.listMeshes()) for (const part of mesh.listPrimitives()) if (like.without.includes(own(part.getMaterial()))) mesh.removePrimitive(part);
+      for (const mesh of root.listMeshes()) if (!mesh.listPrimitives().length) mesh.dispose();
+      for (const animation of root.listAnimations()) if (!like.moves.includes(animation.getName())) animation.dispose();
+      for (const texture of root.listTextures()) texture.dispose();
     }
     if (JOINED.includes(name)) for (const joint of root.listNodes()) {
       const parts = joint.listChildren().filter((n) => { const mesh = n.getMesh(); return mesh && !n.listChildren().length && mesh.listPrimitives().length === 1 && mesh.listPrimitives()[0].getMaterial()?.getName().startsWith('machine') && mesh.listParents().filter((p) => p.propertyType === 'Node').length === 1; });
@@ -44,7 +54,7 @@ for (const name of names) {
     }
     for (const mesh of root.listMeshes()) {
       for (const part of mesh.listPrimitives()) {
-        const share = SHARE[size][part.getMaterial()?.getName().replace(/\.\d+$/, '')] ?? (size === 'small' && part.getIndices().getCount() > 15000 ? 0.45 : 1);
+        const share = (like?.share ?? SHARE)[size][part.getMaterial()?.getName().replace(/\.\d+$/, '')] ?? (size === 'small' && part.getIndices().getCount() > 15000 ? 0.45 : 1);
         if (share === 1) continue;
         weldPrimitive(part);
         simplifyPrimitive(part, { simplifier: MeshoptSimplifier, ratio: share, error: size === 'small' ? 0.0015 : 0.0004 });
@@ -52,7 +62,7 @@ for (const name of names) {
     }
     // Her wet eyes keep something in the place where others say how a picture lies on them. Nothing may think that nobody needs it.
     const wet = root.listMaterials().filter((m) => m.getName().startsWith('wet'));
-    for (const material of wet) material.setBaseColorTexture(root.listTextures()[0]);
+    for (const material of wet) if (!like) material.setBaseColorTexture(root.listTextures()[0]);
     await document.transform(prune({ keepAttributes: false }));
     for (const material of wet) material.setBaseColorTexture(null);
     await document.transform( meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeGeneric: 8, quantizeWeight: 8 }));
