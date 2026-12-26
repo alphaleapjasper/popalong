@@ -43,6 +43,8 @@ export interface Pelt {
   readonly stands?: number;
   readonly lies?: number;
   readonly soft?: number;
+  /** How light it is between the hairs. In a short coat there is hardly any room for a shadow. */
+  readonly deep?: number;
 }
 
 /**
@@ -54,7 +56,7 @@ export class Coat {
   /** Which way the tips are pushed, in metres, as the animal itself sees it. */
   readonly push = new Vector3();
 
-  constructor(skin: SkinnedMesh, { apart = 0.0021, layers = 15, stands = 0.55, lies = 1.15, soft = 0.5 }: Pelt = {}) {
+  constructor(skin: SkinnedMesh, { apart = 0.0021, layers = 15, stands = 0.55, lies = 1.15, soft = 0.5, deep = 0.30 }: Pelt = {}) {
     const from: BufferGeometry = skin.geometry;
     const shape = new InstancedBufferGeometry();
     for (const [name, attribute] of Object.entries(from.attributes)) shape.setAttribute(name, attribute);
@@ -86,9 +88,9 @@ export class Coat {
           // Short down hides nothing, so it looks like the skin under it.
           // Light comes through the tips from the other side, most of all at the edge of the animal.
           diffuseColor.rgb *= 1.0 + ${soft.toFixed(2)} * vHigh * pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 3.0);
-          diffuseColor.rgb *= mix(1.0, mix(0.30, 1.0, pow(vHigh, 0.75)) * (0.80 + 0.40 * hair.g) * (1.0 - 0.22 * smoothstep(0.45, 0.62, vHigh) * smoothstep(0.86, 0.70, vHigh)) * 1.14, smoothstep(0.0012, 0.0055, vHair));`);
+          diffuseColor.rgb *= mix(1.0, mix(${deep.toFixed(2)}, 1.0, pow(vHigh, 0.75)) * (${(deep > 0.5 ? 0.9 : 0.8).toFixed(3)} + ${(deep > 0.5 ? 0.2 : 0.4).toFixed(3)} * hair.g) * (1.0 - 0.22 * smoothstep(0.45, 0.62, vHigh) * smoothstep(0.86, 0.70, vHigh)) * 1.14, smoothstep(0.0012, 0.0055, vHair));`);
     };
-    material.customProgramCacheKey = () => `coat-${stands}-${lies}-${metre.toFixed(8)}`;
+    material.customProgramCacheKey = () => `coat-${stands}-${lies}-${deep}-${metre.toFixed(8)}`;
     tame(material, 2.2);
     this.mesh = new SkinnedMesh(shape, material);
     this.mesh.bind(skin.skeleton, skin.bindMatrix);
