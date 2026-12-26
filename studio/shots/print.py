@@ -1,5 +1,6 @@
 """Turns what was drawn for a shot into files for the app: python3 studio/shots/print.py <folder with .exr> <out folder> [share of the size]
-[--haze=r,g,b] the colour of the air, [--far=metres] how far one sees through it, [--stars] adds the stars, [--night] keeps more of what is dark, [--smoke] also prints the smoke, [--black] leaves out the sky.
+[--haze=r,g,b] the colour of the air, [--far=metres] how far one sees through it, [--stars] adds the stars, [--night] keeps more of what is dark, [--smoke] also prints the smoke, [--black] leaves out the sky,
+[--flat] is for places where nobody is ever behind anything: the picture hides nobody, and where water stands is a picture of its own.
 Without a picture of the sky above, that comes from the photograph of the evening of the first page."""
 import math
 import os
@@ -44,7 +45,7 @@ def write(name, light, alpha=None, quality=90, share=1.0):
     if size != (w, h): light = cv2.resize(light, size, interpolation=cv2.INTER_AREA); alpha = None if alpha is None else cv2.resize(alpha, size, interpolation=cv2.INTER_AREA)
     a = logged(light)
     if alpha is not None: a = np.dstack([a, np.clip(alpha * 255 + .5, 0, 255).astype(np.uint8)])
-    Image.fromarray(a).save(OUT / f'{name}.webp', quality=quality, method=5, exact=True, alpha_quality=90); print(name, a.shape, (OUT / f'{name}.webp').stat().st_size // 1024, 'KB')
+    Image.fromarray(a).save(OUT / f'{name}.webp', quality=int(quality), method=5, exact=True, alpha_quality=90); print(name, a.shape, (OUT / f'{name}.webp').stat().st_size // 1024, 'KB')
 
 
 for name in ('fire', 'high'):
@@ -55,7 +56,9 @@ for name in ('fire', 'high'):
 f = HERE / 'plate.exr'
 if f.exists():
     light, z, _ = negative(str(f)); near = negative(str(HERE / 'near.exr'))[2] if (HERE / 'near.exr').exists() else (z < 40).astype(np.float32)
-    write('plate', haze(with_stars(light, (-54, 54, -35, 40), (z > 9000).astype(np.float32)), z, AIR, FAR), near, quality=93)
+    write('plate', haze(with_stars(light, (-54, 54, -35, 40), (z > 9000).astype(np.float32)), z, AIR, FAR), None if 'flat' in FLAGS else near, quality=float(FLAGS.get('quality') or 93))
+if 'flat' in FLAGS and (HERE / 'pool.exr').exists():  # Where water stands on the ground.
+    a = np.clip(negative(str(HERE / 'pool.exr'))[0][:, :, 0], 0, 1); a = cv2.resize(a, (round(a.shape[1] * SHARE * .5 / 4) * 4, round(a.shape[0] * SHARE * .5 / 4) * 4), interpolation=cv2.INTER_AREA); Image.fromarray((a * 255 + .5).astype(np.uint8)).save(OUT / 'water.webp', quality=88, method=5); print('water', a.shape, (OUT / 'water.webp').stat().st_size // 1024, 'KB')
 f = HERE / 'around.exr'
 if f.exists():
     a = np.roll(negative(str(f))[0], -negative(str(f))[0].shape[1] // 4, axis=1); a = cv2.resize(a, (int(1024 * SHARE), int(512 * SHARE)), interpolation=cv2.INTER_AREA)

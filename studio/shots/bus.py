@@ -58,6 +58,19 @@ def sign(m, l, at, across, up, uv):
     for q, p in zip(f.loops, ((x0, 1 - y1), (x1, 1 - y1), (x1, 1 - y0), (x0, 1 - y0))): q[l].uv = p
 
 
+def outwards(o):
+    """Joins what is flat into whole panels, and turns every panel towards the street. In this model many faced inwards."""
+    from mathutils.bvhtree import BVHTree
+    b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.remove_doubles(b, verts=b.verts, dist=.0006); bmesh.ops.dissolve_limit(b, angle_limit=.022, verts=b.verts, edges=b.edges, delimit={'MATERIAL'}); bmesh.ops.triangulate(b, faces=b.faces); b.normal_update(); tree = BVHTree.FromBMesh(b); turned = []
+    def free(p, d): hit = tree.ray_cast(p + d * .004, d, 12); return 12 if hit[0] is None else hit[3]
+    for f in b.faces:
+        c, n = f.calc_center_median(), f.normal
+        if n.length < .5: continue
+        lean = [Vector((0, 0, .35)), Vector((0, 0, -.35)), Vector((0, .35, 0)), Vector((0, -.35, 0)), Vector()]; out, back = (sum(min(3, free(c, (n * k + q).normalized())) for q in lean) for k in (1, -1))
+        if back > out + .5: turned.append(f)
+    bmesh.ops.reverse_faces(b, faces=turned); print('turned', len(turned), 'of', len(b.faces)); b.to_mesh(o.data); b.free()
+
+
 def tyre(r, wide, name, mat):
     """A tyre with a tread, round x."""
     m = bmesh.new(); l = m.loops.layers.uv.new('UVMap'); n = 72; w = wide / 2; line = [(-w * .80, r * .66), (-w * .98, r * .74), (-w, r * .84), (-w * .96, r * .93), (-w * .84, r * .982), (-w * .62, r * .997), (-w * .60, r * .980), (-w * .54, r * .980), (-w * .52, r), (-w * .18, r), (-w * .16, r * .982), (-w * .10, r * .982), (-w * .08, r)]; line += [(-x, y) for x, y in reversed(line)]
@@ -92,9 +105,9 @@ def main():
         o = join([o, *more], name); o.location = hub; done.append(o)
     # --- its body, with the rain of many years on it -----------------------------------
     for o in groups['ivory']: o.data.materials.clear(); o.data.materials.append(paint('ivory', IVORY))
-    body = join(groups.pop('red') + groups.pop('ivory'), 'body'); lighter(body, 36000)
+    body = join(groups.pop('red') + groups.pop('ivory'), 'body'); outwards(body)
     while body.data.uv_layers: body.data.uv_layers.remove(body.data.uv_layers[0])
-    body.data.uv_layers.new(name='UVMap'); bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.remove_doubles(threshold=.0008); bpy.ops.mesh.normals_make_consistent(inside=False); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.0018); bpy.ops.object.mode_set(mode='OBJECT'); body.data.shade_smooth(); body.data.set_sharp_from_angle(angle=.62)
+    body.data.uv_layers.new(name='UVMap'); bpy.ops.object.select_all(action='DESELECT'); body.select_set(True); bpy.context.view_layer.objects.active = body; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.0018); bpy.ops.object.mode_set(mode='OBJECT'); body.data.shade_smooth(); body.data.set_sharp_from_angle(angle=.55); w = body.modifiers.new('w', 'WEIGHTED_NORMAL'); w.keep_sharp = True; w.weight = 100; bpy.ops.object.modifier_apply(modifier=w.name)
     for g in ('glass', 'lens'): [setattr(o, 'hide_render', True) for o in groups[g]]
     floor = bpy.data.objects.new('street', bpy.data.meshes.new('street')); b = bmesh.new(); bmesh.ops.create_grid(b, size=9); b.to_mesh(floor.data); b.free(); link(floor); s.cycles.use_denoising = False; s.render.bake.margin = 8; px = {}
     for what in ('ao', 'where', 'edge'):
@@ -108,7 +121,7 @@ def main():
     bpy.data.objects.remove(floor); ao = nd.gaussian_filter(px['ao'][..., 0], .8); at = (px['where'] - (.5, .5, 0)) * (3, 9, 5); x, y, z = at[..., 0], at[..., 1], at[..., 2]; ivory, sharp = px['edge'][..., 0] > .5, px['edge'][..., 1]
     r = np.random.default_rng(4); table = [nd.zoom(r.standard_normal((n_, n_)), 512 / n_, order=3)[:512, :512] for n_ in (8, 24, 80, 200)]; side = np.abs(x) > np.abs(y) * .27; u = np.where(side, y, x * 2 + 4)
     def field(k, su, sv): return nd.map_coordinates(table[k], [np.mod(z * sv, 511), np.mod(u * su, 511)], order=1)
-    patch, fine, streak = field(0, 40, 40) * .5 + field(1, 40, 40) * .5, field(2, 60, 60) * .5 + field(3, 90, 90) * .5, field(2, 55, 3.0) * .6 + field(3, 60, 2.2) * .6; splash = np.clip((1.15 - z) / .85, 0, 1) ** 1.4; grime = np.clip(splash * (.55 + .5 * patch + .3 * fine) + np.clip(.72 - ao, 0, 1) * 1.1 + np.clip(streak - .55, 0, 1) * .22 * (z < 4.05), 0, 1); worn = np.clip((sharp - .535) * 22, 0, 1) * np.clip(fine * .9 + .1, 0, 1)
+    patch, fine, streak = field(0, 40, 40) * .5 + field(1, 40, 40) * .5, field(2, 60, 60) * .5 + field(3, 90, 90) * .5, field(2, 55, 3.0) * .6 + field(3, 60, 2.2) * .6; splash = np.clip((1.15 - z) / .85, 0, 1) ** 1.4; grime = np.clip(splash * (.55 + .5 * patch + .3 * fine) + np.clip(.72 - ao, 0, 1) * 1.1 + np.clip(streak - .55, 0, 1) * .22 * (z < 4.05), 0, 1); worn = np.clip((sharp - .60) * 9, 0, 1) * np.clip(fine * .9 - .35, 0, 1) * .5
     c = np.where(ivory[..., None], np.array(IVORY), np.array(RED)); c = c * (1 + .07 * patch + .03 * fine)[..., None]; c = c * (1 - grime[..., None] * .78) + np.array([.085, .072, .056]) * grime[..., None] * .78; c = c * (1 - worn[..., None] * .6) + np.array([.36, .34, .31]) * worn[..., None] * .6; c = np.where(c < .0031, c * 12.92, 1.055 * np.maximum(c, 1e-6) ** (1 / 2.4) - .055); rough = np.clip(.20 + .06 * fine + grime * .55 + worn * .3, .08, .95); save = lambda f, a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).save(WORK / f); save('colour.png', c); save('orm.png', np.stack([.15 + .85 * ao, rough, ao * 0], -1))
     def pictured(name, colour, orm=None):
         m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; p = t.nodes['Principled BSDF']; i = t.nodes.new('ShaderNodeTexImage'); i.image = bpy.data.images.load(str(WORK / colour)); t.links.new(i.outputs[0], p.inputs['Base Color'])

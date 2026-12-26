@@ -21,6 +21,8 @@ export interface Pictures {
   readonly layers?: readonly Texture[];
   /** What the ground is made of, for lamps that were not there when it was photographed. Where it is see-through there is water. */
   readonly ground?: Texture;
+  /** Where water stands. Then the picture hides nobody, and is drawn only once. */
+  readonly water?: Texture;
   /** Without a picture of the ground, the first layer says where there is water. */
   readonly isWet?: boolean;
   /** How many lamps may shine on the ground. */
@@ -38,25 +40,25 @@ export interface Pictures {
  */
 export class Plate {
   readonly back: Sheet;
-  readonly front: Sheet;
+  readonly front: Sheet | null;
   /** How strongly each layer shines. */
   readonly shares: number[];
   readonly lamps: readonly { readonly at: Vector3; readonly light: Vector3 }[];
   private readonly uniforms: Record<string, IUniform>;
 
-  constructor({ plate, frame, sky, layers = [], ground, isWet = false, lamps = 0, foot = [0, 0], time = 'day', eye }: Pictures, mirror: Texture) {
+  constructor({ plate, frame, sky, layers = [], ground, water, isWet = false, lamps = 0, foot = [0, 0], time = 'day', eye }: Pictures, mirror: Texture) {
     const four = ({ left, right, bottom, top }: Frame): number[] => [left * RAD, bottom * RAD, right * RAD, top * RAD];
     this.shares = layers.map(() => 0);
     this.lamps = Array.from({ length: lamps }, () => ({ at: new Vector3(0, 1, 0), light: new Vector3() }));
     this.uniforms = {
-      uPlate: { value: plate }, uSkyPlate: { value: sky?.picture ?? null }, uGround: { value: ground ?? null }, uUnproject: { value: new Matrix4() }, uTurn: { value: new Matrix4() },
+      uPlate: { value: plate }, uSkyPlate: { value: sky?.picture ?? null }, uGround: { value: ground ?? null }, uWater: { value: water ?? null }, uUnproject: { value: new Matrix4() }, uTurn: { value: new Matrix4() },
       uFrame: { value: four(frame) }, uSkyFrame: { value: sky ? four(sky.frame) : [0, 0, 1, 1] }, uMirror: { value: mirror }, uWet: { value: 0 }, uTime: { value: 0 }, uEye: { value: eye }, uBend: { value: new Vector2(0.00016, 0.0006) }, uFoot: { value: new Vector2(...foot) }, uLog: { value: new Vector2(...LOGS[time]) },
       ...(layers.length ? { uShares: { value: this.shares } } : {}), ...Object.fromEntries(layers.map((value, i) => [`uLayer${i}`, { value }])),
       ...(lamps ? { uLampAt: { value: this.lamps.map(({ at }) => at) }, uLampLight: { value: this.lamps.map(({ light }) => light) } } : {}),
     };
     const view = /* glsl */ `
       ${UNLOG}
-      uniform sampler2D uPlate, uSkyPlate, uGround, uMirror${layers.map((_, i) => `, uLayer${i}`).join('')};
+      uniform sampler2D uPlate, uSkyPlate, uGround, uWater, uMirror${layers.map((_, i) => `, uLayer${i}`).join('')};
       ${layers.length ? `uniform float uShares[${layers.length}];` : ''} ${lamps ? `uniform vec3 uLampAt[${lamps}], uLampLight[${lamps}];` : ''}
       uniform float uWet, uTime, uEye; uniform vec2 uBend, uFoot; uniform mat4 uUnproject, uTurn; uniform vec4 uFrame, uSkyFrame; varying vec2 vUv;
       vec2 lonlat() {
@@ -95,9 +97,10 @@ export class Plate {
         vec2 at = lonlat(), uv = inside(at, uFrame);
         vec3 light = place(uv);
         ${sky ? 'light = mix(light, unlogged(texture2D(uSkyPlate, inside(at, uSkyFrame)).rgb), smoothstep(0.985, 0.999, uv.y));' : ''}
+        ${water ? 'light = mirrored(light, texture2D(uWater, uv).r, at);' : ''}
         gl_FragColor = vec4(light, 1.0);
       }`, this.uniforms);
-    this.front = sheetOf(/* glsl */ `
+    this.front = water ? null : sheetOf(/* glsl */ `
       ${view}
       void main() {
         vec2 at = lonlat(), uv = inside(at, uFrame);
@@ -127,11 +130,12 @@ export class Plate {
   }
 
   drawFront(renderer: WebGLRenderer): void {
-    this.front.draw(renderer);
+    this.front?.draw(renderer);
   }
 
   dispose(): void {
     for (const { value } of Object.values(this.uniforms)) if ((value as Texture | null)?.isTexture) (value as Texture).dispose();
-    for (const { material } of [this.back, this.front]) material.dispose();
+    this.back.material.dispose();
+    this.front?.material.dispose();
   }
 }
