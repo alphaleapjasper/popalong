@@ -3,7 +3,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { PickTarget } from '../core/pick';
 import { after, all, during, every, wait, type Script } from '../core/script';
-import { clamp } from '../core/spring';
+import { clamp, ease } from '../core/spring';
 import { FIELD, fence, spot } from './airfield';
 import { Balloon } from './Balloon';
 import { Bear } from './Bear';
@@ -207,16 +207,19 @@ export class Goodbye extends Film {
     return id === 'plane' ? this.flies() : id === 'balloon' ? this.rises() : id === 'bus' ? this.leaves() : id === 'bunny' ? this.waves() : null;
   }
 
-  /** The camera keeps something in the picture. `near` is how far away it is when it needs an angle of `fov`; what is further away gets less, down to `least`. */
-  private *follow(at: () => Vector3, fov: number, eager: number, { near = 0, least = 0, lift = 0, most = 58 } = {}): Script {
-    for (;;) {
+  /** The camera keeps something in the picture. `near` is how far away it is when it needs an angle of `fov`; what is further away gets less, down to `least`. `leads` is how much it looks ahead of something fast, so that it does not trail behind it. */
+  private *follow(at: () => Vector3, fov: number, eager: number, { near = 0, least = 0, lift = 0, most = 58, leads = 0 } = {}): Script {
+    for (let [was, turns, dt] = [NaN, 0, 0]; ; ) {
       const way = at().sub(this.eye);
       const flat = hypot(way.x, way.z);
       const need = near ? clamp((near * fov) / flat, least, fov) : fov;
       const wide = min(this.isPortrait ? need * 1.35 : need, this.rest.fov * 1.06);
       const pitch = max(-14 + wide / 2, min(atan2(way.y, flat) / RAD + lift * wide, FIELD.plate.top - 1.5 - wide / 2));
-      this.aim = { yaw: clamp(atan2(way.x, -way.z) / RAD, -most, most), pitch, fov: wide, eager };
-      yield;
+      const yaw = atan2(way.x, -way.z) / RAD;
+      if (dt > 0) turns = ease(turns, clamp((yaw - was) / dt, -60, 60), 6, dt);
+      was = yaw;
+      this.aim = { yaw: clamp(yaw + (turns * leads * 1.12) / eager, -most, most), pitch, fov: wide, eager };
+      dt = yield;
     }
   }
 
@@ -250,12 +253,14 @@ export class Goodbye extends Film {
       yield* during(plane.go(swing, { pace: (t) => 3.4 + 3.4 * t, speedsUp: 4.2, brakes: 4 }), self.follow(() => plane.on(0, 1.5, 0), 27, 1.5, { near: 24, least: 18, lift: 0.03 }), self.blast());
       plane.power = 1;
       pilot.show({ open: 0.3 });
+      // A tall picture is narrow: there the plane has to stay in the middle of it.
+      const leads = self.isPortrait ? 0.85 : 0.3;
       // Down the strip and up into the light, round behind the balloon, and back past us.
       const up = [along(12), along(27), along(33, 0.35), along(46, 3.6), along(60, 8.2), spot(60, 85, 12.2), spot(57, 100, 15.6), spot(46, 112, 18.2), spot(30, 117, 19.6), spot(13, 113, 19.6), spot(0, 101, 18.2), spot(-6, 85, 15.8), spot(-4, 67, 12.8), spot(4, 51, 10.0), spot(16, 39, 8.4), spot(31, 32.5, 9.0), spot(50, 29, 13)];
       yield* during(
         plane.go(up, { pace: (t) => (t < 0.30 ? 27 : t < 0.72 ? 24 : 27), speedsUp: 6.2, brakes: 3 }),
-        during(wait(8.6), self.follow(() => plane.on(0, 1.5, 0), 27, 2.2, { near: 27, least: 9.5, lift: 0.02, most: 54 })),
-        after(8.6, self.follow(() => plane.on(0, 1.5, 3.5), 27, 3.4, { near: 40, least: 14, most: 54 })),
+        during(wait(8.6), self.follow(() => plane.on(0, 1.5, 0), 27, 2.2, { near: 27, least: 9.5, lift: 0.02, most: 54, leads })),
+        after(8.6, self.follow(() => plane.on(0, 1.5, 3.5), 27, 3.4, { near: 40, least: 14, most: 54, leads })),
         self.blast(),
         (function* (): Script { while (plane.place.z < -57 || plane.place.y < 5 || plane.place.x > 20) yield; self.sounds('whoosh', { volume: 0.55 }); pilot.watch(self.eye); pilot.show({ smile: 1, open: 0.8 }); plane.rocks = 1; self.start('hello', all(self.bunny.wave('L', 1.6), after(0.2, rider.wave('L', 1.5)), after(0.3, rider.wave('R', 1.3)))); yield* wait(2.1); plane.rocks = 0; })(),
       );
