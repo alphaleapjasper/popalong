@@ -183,6 +183,9 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
   bring the cage somewhere. In `Hose.ts` every slice of the water flies by itself, and `Rainbow.ts` is where it is because of the sun behind us. `Copter.ts` can
   only go somewhere by leaning that way, and whoever hangs on its winch swings. `PoliceCar.ts` knows what a handbrake is for. The lamps on the roofs
   (`Beacon.ts`) never flash more than three times a second. `Leaves.ts` lie still until a wind gets under them.
+- `Goodbye.ts` is an airfield in the evening (`airfield.ts` has its measures). `Biplane.ts` stands on its wheels until it is fast enough, and leans into a bend as far as
+  its speed asks for. The cloth of `Balloon.ts` lets the sun through, and glows when the burner is on. `Windsock.ts` says where the wind comes from. No scan and no
+  photograph went into this page: its sky, its meadow and its machines are all made by the scripts below.
 - `src/data/files.ts` says which pages have one. Without a graphics chip, a page is a pop-up as before.
 
 ```bash
@@ -193,6 +196,9 @@ export FOUND=studio/places/.found           # the models in THIRD-PARTY.md, each
 python3 studio/shots/head.py <microsoft-rocketbox> made/pip/head.blend && python3 studio/shots/cap.py made/pip/head.blend made/pip/cap.blend
 python3 studio/shots/face.py <microsoft-rocketbox> made/pip/cap.blend made/pip/face.blend && python3 studio/shots/cloth.py made/pip && python3 studio/shots/boots.py made/pip
 python3 studio/shots/pip.py <microsoft-rocketbox> made/pip made/pip.glb      # and bot.py, rocket.py, smoke.py, sound.py
+python3 studio/shots/evening.py made/evening.exr 8192                       # the sky over the airfield, and then the airfield itself
+python3 studio/shots/airfield.py made/air/plate.exr 4104 2972 56 --plate --sky=made/evening.exr    # and --around
+python3 studio/shots/biplane.py made/cast/biplane.glb 2048 && python3 studio/shots/basket.py made/cast/basket.glb 1024
 python3 studio/shots/launch.py made/shot/plate 4104 2356 56 --plate # and --near, --pool, --fire, --high, --around
 python3 studio/shots/print.py made/shot public/films/space-1/full   # and .../small .5 for phones
 node studio/shots/pack.mjs made public/films/space-1 pip bot rocket
