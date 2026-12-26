@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { everybodyIsHere, expect, pageIsOpen, test } from './helpers';
+import { everybodyIsHere, expect, pageIsOpen, snapshot, test } from './helpers';
 
 /** Longer than this, and a toddler has turned the page. */
 const LONGEST = 18.5;
@@ -10,7 +10,7 @@ interface Backstage {
   loop: { stop(): void };
   stage: { render(took: number): void; film: { solid: number } };
   open: { reader: { tap(id: string): void; isBusy: boolean } };
-  projector: { film(name: string): Film | null };
+  projector: { film(name: string): Film | null; showing: Film | null };
 }
 interface Spot { x: number; y: number; z: number }
 interface Film {
@@ -28,36 +28,43 @@ const openFilm = async (page: Page, query = '?look=2', book = 'space', number = 
   await page.goto(`./${query}#${book}`);
   // Without a graphics chip, the works take a while to unpack.
   const isShowing = (): Promise<unknown> => page.waitForFunction(() => (window as never as { studio?: Backstage }).studio?.stage.film.solid === 1, null, { timeout: 90_000 });
-  if (number === 1) await isShowing();
-  for (let i = 1; i < number; i += 1) {
-    await pageIsOpen(page, i);
-    await everybodyIsHere(page);
-    await page.locator('.next').click();
-    await pageIsOpen(page, i + 1);
-  }
   await isShowing();
+  for (let i = 1; i < number; i += 1) {
+    // Without a graphics chip, the next film is still being unpacked while this one is shown.
+    await expect.poll(async () => (await snapshot(page)).ready, { timeout: 60_000 }).toBe(true);
+    await page.locator('.next').click();
+    await filmIsOpen(page, i + 1);
+  }
+};
+
+/** The page is open, and the film that belongs to it has taken the place of the one before. */
+const filmIsOpen = async (page: Page, number: number): Promise<void> => {
+  await expect.poll(async () => (await snapshot(page)).page, { timeout: 60_000 }).toBe(number);
+  await page.waitForFunction((name) => {
+    const { projector, stage } = (window as never as { studio: Backstage }).studio;
+    return stage.film.solid === 1 && projector.showing !== null && projector.showing === projector.film(name);
+  }, `space-${number}`, { timeout: 90_000 });
 };
 
 /** Who can be tapped in the other films. */
 const OTHERS: Readonly<Record<string, readonly string[]>> = {
   'space-2': ['light-1', 'light-2', 'light-3', 'light-4', 'light-5', 'rocket'],
+  'space-3': ['rocket', 'earth', 'satellite'],
   'space-4': ['pip', 'buggy', 'alien'],
+  'space-5': ['saturn', 'mars', 'rocket', 'alien'],
 };
 
 test.describe('a page that is made like a film', () => {
   test.beforeEach(({}, { project }) => test.skip(!['laptop', 'android-phone'].includes(project.name), 'These need a screen with very few pixels.'));
 
-  test('fades in over the book, can be left, and comes back', async ({ page }) => {
-    await openFilm(page);
-    await everybodyIsHere(page);
-    await page.locator('.next').click();
-    await pageIsOpen(page, 2);
-    await everybodyIsHere(page);
-    const solid = (): Promise<number> => page.evaluate(() => (window as never as { studio: Backstage }).studio.stage.film.solid);
-    await expect.poll(solid).toBe(0);
+  test('fades in over the book, makes way for the next one, comes back, and can be left', async ({ page }) => {
+    await openFilm(page, '?look=2', 'space', 2);
+    await expect.poll(async () => (await snapshot(page)).ready, { timeout: 60_000 }).toBe(true);
     await page.locator('.back').click();
-    await pageIsOpen(page, 1);
-    await expect.poll(solid, { timeout: 30_000 }).toBe(1);
+    await filmIsOpen(page, 1);
+    await page.locator('.home').click();
+    await expect.poll(async () => (await snapshot(page)).scene, { timeout: 60_000 }).toBe('shelf');
+    expect(await page.evaluate(() => (window as never as { studio: Backstage }).studio.stage.film.solid)).toBe(0);
   });
 
   test('has everybody in the picture, large enough to be tapped by a small finger', async ({ page }) => {

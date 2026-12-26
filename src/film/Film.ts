@@ -25,7 +25,8 @@ export interface Aim {
 
 /** What stays in view while nothing happens. */
 export interface Rest {
-  readonly yaw: number;
+  /** One number, or two: for a wide screen, and for an upright one. */
+  readonly yaw: number | readonly [number, number];
   /** Degrees above and below the horizon. */
   readonly top: number;
   readonly bottom: number;
@@ -164,7 +165,7 @@ export abstract class Film implements Shot {
     const upright = 2 * atan(tan((quiet.across[portrait ? 1 : 0] / 2) * RAD) / shape) / RAD;
     const least = quiet.top - quiet.bottom;
     const fov = max(portrait ? least * 0.933 : least, upright);
-    this.rest = { yaw: quiet.yaw, pitch: (quiet.top + quiet.bottom) / 2 + (portrait ? -3.5 - (fov - 38) * 0.06 : (fov - least - 0.2) * 0.1), fov };
+    this.rest = { yaw: typeof quiet.yaw === 'number' ? quiet.yaw : quiet.yaw[portrait ? 1 : 0], pitch: (quiet.top + quiet.bottom) / 2 + (portrait ? -3.5 - (fov - 38) * 0.06 : (fov - least - 0.2) * 0.1), fov };
     this.view = { yaw: still(this.rest.yaw), pitch: still(this.rest.pitch), fov: still(fov), soft: still(0) };
     this.dark.resize();
     this.mirror.setSize(Math.ceil(this.dark.film.width / 2), Math.ceil(this.dark.film.height / 2));
@@ -210,7 +211,7 @@ export abstract class Film implements Shot {
     }
     const way = new Vector3(at[0], at[1], 0.5).unproject(this.camera).sub(this.eye).normalize();
     // Something on the ground is where the ground is, and something in the sky is far away.
-    const far = way.y < -0.02 ? Math.min(60, this.eye.y / -way.y) : 60;
+    const far = way.y < -0.02 && this.eye.y > 0 ? Math.min(60, this.eye.y / -way.y) : 60;
     this.scripts.push({ id: 'look', script: this.lookRound(this.eye.clone().addScaledVector(way, far), 1.75) });
   }
 
@@ -227,7 +228,11 @@ export abstract class Film implements Shot {
 
   update(dt: number, time: number): void {
     this.time = time;
-    this.scripts = this.scripts.filter(({ script }) => !script.next(dt).done);
+    // A scene may start another one. That one has to be there afterwards as well.
+    const running = this.scripts;
+    this.scripts = [];
+    const left = running.filter(({ script }) => !script.next(dt).done);
+    this.scripts = [...left, ...this.scripts];
     this.live(dt, time);
     for (const { mesh, where } of this.contacts) {
       const { at, yaw, up } = where();

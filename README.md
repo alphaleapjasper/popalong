@@ -168,10 +168,14 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
   `Bot.ts` balances on one wheel, `Rocket.ts` flies by thrust and weight, `Smoke.ts` is lit from six sides, and puddles
   show whoever is there. `Darkroom.ts` develops it all like film.
 - `Launch.ts` is the director: who does what, when, and what the camera makes of it. `Projector.ts` fades films in over the book.
+- `Film.ts` is what they all have in common. `PadFilm.ts` is for pages with a rocket on its pad (`Launch.ts`, `Countdown.ts`), and `SpaceFilm.ts` for
+  pages out in space (`Orbit.ts`, `Homeward.ts`). There is no plate there: `Heavens.ts` works out the light on the Earth, Mars, Saturn and its rings,
+  and the stars are really all round us. `MoonWalk.ts` is on the ground again, with a sixth of our weight.
 - `src/data/files.ts` says which pages have one. Without a graphics chip, a page is a pop-up as before.
 
 ```bash
-export FOUND=studio/places/.found           # the models in THIRD-PARTY.md, each with a model.glb: a-suit, a-glove11, a-helmet11, a-headd, a-complex, a-sls and a-wheelbot
+export FOUND=studio/places/.found           # the models in THIRD-PARTY.md, each with a model.glb: a-suit, a-glove11, a-helmet11, a-headd, a-complex, a-sls, a-wheelbot, a-marte, m-lander, m-wheel, m-hubble, m-saturn and m-saturn2,
+                                            # and npm-globe, which is the package three-globe
 # Pip: her head and its expressions, the cap round it, skin and eyes and lashes, the folds of her suit, her boots, and then all of it on one skeleton
 python3 studio/shots/head.py <microsoft-rocketbox> made/pip/head.blend && python3 studio/shots/cap.py made/pip/head.blend made/pip/cap.blend
 python3 studio/shots/face.py <microsoft-rocketbox> made/pip/cap.blend made/pip/face.blend && python3 studio/shots/cloth.py made/pip && python3 studio/shots/boots.py made/pip
@@ -179,7 +183,15 @@ python3 studio/shots/pip.py <microsoft-rocketbox> made/pip made/pip.glb      # a
 python3 studio/shots/launch.py made/shot/plate 4104 2356 56 --plate # and --near, --pool, --fire, --high, --around
 python3 studio/shots/print.py made/shot public/films/space-1/full   # and .../small .5 for phones
 node studio/shots/pack.mjs made public/films/space-1 pip bot rocket
-node tools/dev/shot.mjs strip.png --tap=rocket --at=1,3,6,10,14     # pictures of a scene (needs `npm run dev -- --port 5199`)
+node tools/dev/shot.mjs strip.png --film=space-1 --tap=rocket --at=1,3,6,10,14     # pictures of a scene (needs `npm run dev -- --port 5199`)
+
+# the other pages. Everybody who is on more than one of them is in public/films/cast
+python3 studio/shots/countdown.py made/night/plate 4104 2850 48 --plate  # and --near, --fire, --high, --around; print it with --night --stars --haze=.03,.042,.075
+python3 studio/shots/tubes.py made/tube.glb                                # five tubes that glow one after the other
+python3 studio/shots/moon.py made/moon/plate.exr 4104 2888 40 --plate      # and --near, --around; print it with --night --black --haze=0,0,0 --far=9e9
+python3 studio/shots/rover.py made/rover.glb && python3 studio/shots/pack.py made/pack.glb && python3 studio/shots/alien.py made/alien.glb
+python3 studio/shots/ship.py made/rocket.glb made/ship.glb && python3 studio/shots/telescope.py made/telescope.glb && python3 studio/shots/asteroid.py made/asteroid.glb
+python3 studio/shots/heavens.py public/films                               # planets, rings and the Milky Way
 ```
 
 ## Real animals and people

@@ -11,7 +11,7 @@ export class Dust {
   private next = 0;
   private alive = 0;
 
-  constructor(private readonly gravity: number, private readonly most = 4200, colour = new Color(0.78, 0.755, 0.71)) {
+  constructor(private readonly gravity: number, private readonly most = 4200, colour = new Color(0.78, 0.755, 0.71), private readonly grain = 1) {
     this.at = new Float32Array(most * 3).fill(-9);
     this.speed = new Float32Array(most * 3);
     this.size = new Float32Array(most);
@@ -39,7 +39,7 @@ export class Dust {
       this.at.set([from.x + (random() - 0.5) * 0.14, Math.max(0.004, from.y + random() * 0.03), from.z + (random() - 0.5) * 0.14], k * 3);
       this.speed.set([speed.x * share + (random() - 0.5) * stray, speed.y * share * (0.6 + 0.6 * random()) + random() * stray * 0.35, speed.z * share + (random() - 0.5) * stray], k * 3);
       // Most of it is a veil of very fine dust, and in it there are a few crumbs.
-      this.size[k] = random() < 0.4 ? large * (2.2 + random() * 3.4) : 0.005 + random() * 0.011;
+      this.size[k] = this.grain * (random() < 0.4 ? large * (2.2 + random() * 3.4) : 0.005 + random() * 0.011);
     }
     this.alive = 6;
   }

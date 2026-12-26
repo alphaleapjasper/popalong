@@ -91,6 +91,12 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [SATURN V & LAUNCH COMPLEX](https://sketchfab.com/3d-models/61b48e7a6c384e17ae1681c50d8e67b6), the tower and the launch pad | adastra |
 | [Space Launch System (SLS)](https://sketchfab.com/3d-models/8f4714d8ea4f44f983efa8ae2a53e0de), painted and without its emblems | clarence365 |
 | [Wheeled Robot](https://sketchfab.com/3d-models/6701a4f2603a44bdbd9139967025858b) | milinam2002 |
+| [Apollo-11 Lunar Module](https://sketchfab.com/3d-models/464e8b887cd849e497d96b4c3873c278), scanned from a real one | tushevs |
+| [LRV- Wheel](https://sketchfab.com/3d-models/f263db29997e47d8a5aa49abb992bbfb), the wheels of the moon buggy | gfjarvis3 |
+| [Hubble Space Telescope](https://sketchfab.com/3d-models/e668becf33134030ac2de62104cbd23d), without its emblems, and with a lid that shuts | ycq201 |
+| [Mars](https://sketchfab.com/3d-models/2b46962637ee4311af8f0d1d0709fbb2), its colours | miekeroth |
+| [Saturn (planet)](https://sketchfab.com/3d-models/9ab1eb3bb97f4e4a9305c0aae2d280a6), its clouds | SebastianSosnowski |
+| [Saturn](https://sketchfab.com/3d-models/c09a1970148c43ad99db134a9d6d00b5), its rings | Nestaeric |
 
 The people, the way they move (`src/data/motion.json` and `public/films`), the cow, the sheep, the deer, the pig, the duck and the small birds come from
 [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), under the MIT licence:
@@ -118,7 +124,9 @@ SOFTWARE.
 ```
 
 The Earth in the sky of the space book is [the photograph the crew of Apollo 17 took of
-it](https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg) in 1972. Pictures by NASA are in the public domain.
+it](https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg) in 1972. Pictures by NASA are in the public domain. So are its
+Blue Marble, its map of the lights of our cities and its clouds, which came with [three-globe](https://github.com/vasturiano/three-globe) (MIT licence, Copyright (c)
+2019 Vasco Asturiano).
 
 The film response of the pages that are made like a film (`src/film/look.ts`) uses Benjamin Wrensch's
 [small fit of AgX](https://iolite-engine.com/blog_posts/minimal_agx_implementation), the way of developing pictures by Troy Sobotka.

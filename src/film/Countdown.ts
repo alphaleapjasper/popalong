@@ -21,7 +21,7 @@ const DUSK = new Vector3(sin(38 * RAD), 0.05, -cos(38 * RAD));
 const NIGHT: PadPlace = {
   eye: EYE, pad: PAD, turn: 66 * RAD, haze: new Color(0.030, 0.042, 0.075), hazeFar: 2600, sun: DUSK, sunlight: new Color(1, 0.42, 0.18), sunPower: 0.35, floods: [4.4, 9], glare: 0.62,
   smoke: { sunlight: new Color(0.62, 0.58, 0.52), sky: new Color(0.045, 0.062, 0.12), ground: new Color(0.05, 0.04, 0.045) },
-  rest: { yaw: 0.5, top: 28.6, bottom: -15.6, across: [44, 27] },
+  rest: { yaw: [0.5, 1.7], top: 28.6, bottom: -15.6, across: [44, 29] },
 };
 /** As in every countdown. */
 const FROM = 5;
@@ -145,7 +145,7 @@ export class Countdown extends PadFilm {
     yield* tube.wake(number);
     yield* wait(0.35);
     if (this.lit === FROM && this.rocket.clock < 0) {
-      yield* wait(0.45);
+      yield* wait(0.2);
       this.start('rocket', this.lift());
     } else if (this.lit < FROM) this.aim = null;
   }
@@ -158,25 +158,25 @@ export class Countdown extends PadFilm {
       const number = FROM - this.lit;
       this.lit += 1;
       this.sounds('tap-light', { volume: 0.7 });
-      yield* tube.wake(number, 0.34);
-      yield* wait(0.22);
+      yield* tube.wake(number, 0.26);
+      yield* wait(0.14);
     }
     this.sounds('alarm', { volume: 0.35, length: 1.6 });
     this.aim = { yaw: atan2(PAD.x, -PAD.z) / RAD, pitch: rest.pitch + 1.4, fov: rest.fov * 0.86, eager: 1.1 };
     // All five beat like a heart, faster and faster.
-    for (const pause of [0.42, 0.34, 0.26]) {
+    for (const pause of [0.36, 0.26]) {
       for (const tube of tubes) tube.flash();
       this.sounds('click', { volume: 0.4 });
       yield* wait(pause);
     }
     rocket.light();
     this.sounds('liftoff', { volume: 1 });
-    yield* all(this.follow(), after(6.5, () => { for (const tube of tubes) tube.dim(); }));
+    yield* all(this.follow(290), after(6.5, () => { for (const tube of tubes) tube.dim(); }));
     this.aim = { ...rest, eager: 1.05 };
-    yield* wait(0.9);
+    yield* wait(0.6);
     rocket.reset();
     this.lit = 0;
-    yield* over(2.2, () => undefined);
+    yield* over(1.3, () => undefined);
     this.aim = null;
   }
 

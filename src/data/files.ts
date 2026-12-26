@@ -54,7 +54,9 @@ export function placeFiles(scenery: string, shape: 'wide' | 'tall' = 'wide'): st
 const FILMS = {
   'space-1': ['plate.webp', 'fire.webp', 'high.webp', 'sky.webp', 'around.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/pip.glb', 'cast/bot.glb', 'cast/rocket.glb'],
   'space-2': ['plate.webp', 'fire.webp', 'high.webp', 'sky.webp', 'ground.webp', 'around.webp', 'tube.glb', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/rocket.glb'],
+  'space-3': ['telescope.glb', 'cast/ship.glb', 'cast/earth-day.webp', 'cast/earth-more.webp', 'cast/milkyway.webp'],
   'space-4': ['plate.webp', 'around.webp', 'earth.webp', 'pack.glb', 'rover.glb', 'cast/pip.glb', 'cast/bot.glb', 'cast/alien.glb'],
+  'space-5': ['asteroid.glb', 'cast/ship.glb', 'cast/alien.glb', 'cast/saturn.webp', 'cast/saturn-ring.webp', 'cast/mars-colour.webp', 'cast/mars-normal.webp', 'cast/milkyway.webp'],
 } as const;
 export type FilmName = keyof typeof FILMS;
 

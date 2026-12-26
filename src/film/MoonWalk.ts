@@ -53,7 +53,7 @@ export class MoonWalk extends Film {
   }
 
   private constructor(renderer: WebGLRenderer, files: Files, sounds: Sounds) {
-    super(renderer, sounds, EYE, { yaw: -1.5, top: 27.6, bottom: -18.4, across: [50, 27.5] }, { exposure: 1.05, contrast: 1.2 });
+    super(renderer, sounds, EYE, { yaw: [-1.5, 1.6], top: 27.6, bottom: -18.4, across: [50, 29] }, { exposure: 1.05, contrast: 1.2 });
     const light = this.keep(lightOf(renderer, files.around));
     this.near.environment = light.texture;
     this.plate = new Plate({ plate: files.plate, frame: PLATE, time: 'night', eye: EYE.y }, this.mirror.texture);
@@ -100,7 +100,7 @@ export class MoonWalk extends Film {
     this.near.add(shade);
     this.shades.push(shade);
     for (const [x, z, r] of HOLES) {
-      const line = Array.from({ length: 30 }, (_, i) => { const u = (i / 29) * 1.7; return new Vector2(max(1e-4, u * r), ((u < 1 ? (u * u - 1) * 0.34 : 0) + exp(-(((u - 1.02) / (u < 1 ? 0.16 : 0.42)) ** 2)) * 0.085) * r * 0.95); });
+      const line = Array.from({ length: 44 }, (_, i) => { const u = i < 30 ? (i / 29) * 1.7 : 1.7 + ((i - 29) / 14) * 2.6; return new Vector2(max(1e-4, u * r), ((u < 1 ? (u * u - 1) * 0.34 : 0) + exp(-(((u - 1.02) / (u < 1 ? 0.16 : 0.42)) ** 2)) * 0.085) * r * 0.95); });
       const bowl = new Mesh(new LatheGeometry(line, 48), new MeshBasicMaterial({ colorWrite: false, side: 2 }));
       bowl.position.set(x, 0, z);
       bowl.renderOrder = -3;

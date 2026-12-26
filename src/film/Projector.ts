@@ -10,8 +10,10 @@ export type Maker = (renderer: WebGLRenderer, file: (part: string) => string, so
 export type Makers = Readonly<Record<FilmName, () => Promise<Maker>>>;
 export const MAKERS: Makers = {
   'space-1': async () => (await import('./Launch')).Launch.load,
+  'space-3': async () => (await import('./Orbit')).Orbit.load,
   'space-4': async () => (await import('./MoonWalk')).MoonWalk.load,
   'space-2': async () => (await import('./Countdown')).Countdown.load,
+  'space-5': async () => (await import('./Homeward')).Homeward.load,
 };
 
 /** Shows the pages that are made like a film: over the book, and then instead of it. */

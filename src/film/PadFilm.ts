@@ -79,7 +79,7 @@ export abstract class PadFilm extends Film {
   }
 
   /** The camera follows it until it is out of sight, and everybody else looks after it as well. */
-  protected *follow(): Script {
+  protected *follow(until = 590): Script {
     const { rocket, rest, eye } = this;
     const { pad } = this.at;
     const bearing = atan2(pad.x - eye.x, -(pad.z - eye.z)) / RAD;
@@ -87,7 +87,7 @@ export abstract class PadFilm extends Film {
     while (!rocket.isAway) yield;
     this.flash = this.calm ? 0 : 0.16;
     const [low, wide] = [this.aim?.pitch ?? rest.pitch, (this.aim?.fov ?? rest.fov) / rest.fov];
-    for (let t = 0; rocket.height < 590 && t < 11.2; ) {
+    for (let t = 0; rocket.height < until && t < 11.2; ) {
       const dt: number = yield;
       t += dt;
       const { x, y, z } = rocket.heart;
