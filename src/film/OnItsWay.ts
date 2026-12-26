@@ -588,7 +588,7 @@ export class OnItsWay extends Film {
     // Nobody can see who is in the helicopter while it is far away.
     const isNear = copter.place.distanceTo(this.eye) < 37;
     pilot.root.visible = seats[2].visible = isNear;
-    if (isNear) { pilot.update(dt, time); this.hangs(dt, time); }
+    if (isNear) { pilot.update(dt, time); this.hangs(time); }
     copter.rope.visible = isNear && this.steps > 0.02;
     if (isNear) { gusts(jumper, copter.hook, new Vector3()); jumper.update(dt, time); }
 
@@ -650,7 +650,7 @@ export class OnItsWay extends Film {
   }
 
   /** Whoever hangs on the winch: in the door, on the rope, or with both feet on the ground. */
-  private hangs(dt: number, time: number): void {
+  private hangs(time: number): void {
     const { copter, jumper, steps, stands } = this;
     const seat = this.seats[2];
     const top = copter.winch;
@@ -667,7 +667,6 @@ export class OnItsWay extends Film {
     const held = new Quaternion().setFromAxisAngle(Y, yaw).multiply(new Quaternion().setFromAxisAngle(X, -1.7));
     // Both paws on the straps, on either side of its face.
     jumper.hold(steps < 0.05 ? null : (side) => { const s = side === 'L' ? 1 : -1; return { at: seat.localToWorld(new Vector3(0.050 * s * cos(yaw) + 0.045 * sin(yaw), -0.285, -0.050 * s * sin(yaw) + 0.045 * cos(yaw))), way: held }; });
-    void dt;
   }
 
   /** What comes out of the chimney: black smoke, and white steam once there is water in it. */
