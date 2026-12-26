@@ -157,7 +157,7 @@ def lamps():
 
 def coats(kit):
     """Everybody's things, ready to jump into: a steel frame with a place for each, a helmet on the shelf, a coat on the hook, and boots below."""
-    frame, shelf = steel('frame', (.42, .040, .026), .3), painted('sheet', (.30, .31, .31), .42, .6); x0, deep, wide, tall = W0 + .06, .52, .66, 2.08; parts = {}
+    frame, shelf = steel('frame', (.16, .018, .013), .3), painted('sheet', (.30, .31, .31), .42, .6); x0, deep, wide, tall = W0 + .06, .52, .66, 2.08; parts = {}
     if kit:
         with bpy.data.libraries.load(kit) as (src, dst): dst.objects = [n for n in src.objects if n in ('coat', 'coat-tan', 'peg-helmet', 'peg-boots')]
         for o in dst.objects: link(o); o.location = (0, 0, -40); parts[o.name] = o
@@ -177,13 +177,13 @@ def coats(kit):
 
 def things():
     """What else stands about in a fire station."""
-    red, oak, chrome, dark = steel('chest', (.27, .016, .012), .24, (.74, .82)), wood('crate', (.46, .30, .15), (.30, .18, .085), 'X', .55), painted('chrome', (.72, .72, .72), .12, 1.0), painted('black', (.02, .02, .021), .5)
+    red, oak, chrome, dark = steel('chest', (.20, .012, .010), .24, (.74, .82)), wood('crate', (.46, .30, .15), (.30, .18, .085), 'X', .55), painted('chrome', (.72, .72, .72), .12, 1.0), painted('black', (.02, .02, .021), .5)
     x, y = CHEST; soft(box('tools', (x, y, .47), (.72, .46, .78), red), .012); soft(box('toolslid', (x, y, .885), (.74, .48, .05), dark), .012); [soft(box('drawer', (x, y - .236, z), (.66, .014, h), red), .004) for z, h in ((.74, .15), (.58, .13), (.43, .13), (.23, .23))]; [pipe('pull', [(x - .24, y - .24, z), (x - .23, y - .262, z), (x + .23, y - .262, z), (x + .24, y - .24, z)], .007, chrome) for z in (.785, .62, .47, .31)]; [drum('wheel', (x + dx, y + dy, .045), .045, .03, dark, Matrix.Rotation(math.pi / 2, 3, 'Y')) for dx in (-.29, .29) for dy in (-.17, .17)]
     # Hoses, rolled up, on a rack at the back wall.
     cloth = [painted(f'hose{i}', c, .85) for i, c in enumerate(((.62, .56, .42), (.50, .10, .055), (.66, .60, .50), (.60, .46, .10)))]; r = np.random.default_rng(8); [box('rack', (-1.2, BACK - .30, z), (4.4, .55, .03), steel('rack', (.05, .06, .06), .5)) for z in (.35, .95, 1.55)]; [box('rackpost', (x, BACK - .30, .95), (.04, .5, 1.9), steel('rack', (.05, .06, .06), .5)) for x in (-3.4, -1.2, 1.0)]
     for z in (.35, .95, 1.55):
         for x in np.arange(-3.1, .9, .47): roll((x, BACK - .33, z + .23), cloth[r.integers(4)], math.radians(90 + r.normal(0, 5)))
-    roll((.42, 6.9, .032), cloth[1], 0, lying=True); roll((-2.75, 5.35, .032), cloth[0], .4, lying=True)
+    roll((.42, 6.9, .032), cloth[1], 0, lying=True); roll((-3.25, 6.6, .032), cloth[0], .4, lying=True)
     # A fire extinguisher or two, a ladder on the wall on the right, and a clock that says it is early.
     for x, y in ((SLAB - .02, 9.05), (W1 - .2, 5.0)): drum('bottle', (x, y, .40), .078, .52, red); ball('top', (x, y, .655), .075, red); drum('valve', (x, y, .755), .022, .07, chrome); pipe('hose', [(x, y, .76), (x + .05, y + .03, .78), (x + .10, y + .02, .66), (x + .095, y, .42)], .010, dark)
     alu = painted('alu', (.62, .63, .64), .3, 1.0)

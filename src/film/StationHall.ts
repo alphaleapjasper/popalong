@@ -65,7 +65,7 @@ export class StationHall extends Film {
   }
 
   private constructor(renderer: WebGLRenderer, files: Files, sounds: Sounds) {
-    super(renderer, sounds, HALL.eye, { yaw: [0, -0.2], top: 22, bottom: -18.5, across: [58, 34], lift: 2 }, { exposure: 1.0, contrast: 1.12 });
+    super(renderer, sounds, HALL.eye, { yaw: [0, -0.9], top: 20.5, bottom: -18.2, across: [56, 37], lift: 2 }, { exposure: 1.0, contrast: 1.12 });
     this.near.environment = this.keep(lightOf(renderer, files.around)).texture;
     this.plate = new Plate({ plate: files.plate, frame: HALL.plate, layers: [files.alarmA, files.alarmB], water: files.shine, polish: true, eye: HALL.eye.y }, this.mirror.texture);
     this.sun.color.setRGB(1, 0.72, 0.45);
@@ -84,7 +84,7 @@ export class StationHall extends Film {
     const wears = { suits: dark } as unknown as Firefighter;
     this.crew = [new Firefighter(again(), { like: wears }), new Firefighter(again(), { like: wears })];
     this.bell = new Bell(files.bell);
-    this.motes = new Motes(420, spot(-4.5, 11, 0.1), spot(4.5, 1, 4.2), [3.2, 5.6], tan(15 * RAD) / cos(22 * RAD), new Color(3.2, 2.2, 1.35));
+    this.motes = new Motes(420, spot(-4.5, 11, 0.1), spot(4.5, 1, 4.2), [3.2, 5.6], tan(15 * RAD) / cos(22 * RAD), new Color(1.25, 0.9, 0.58));
 
     const hidden = building();
     this.shades.push(...(hidden.children as Mesh[]));
@@ -158,7 +158,7 @@ export class StationHall extends Film {
 
   protected settle(): void {
     this.watch(this.eye);
-    this.her.show({ smile: 0.55, brows: 0, wide: 0, jaw: 0 });
+    this.her.show({ smile: 0.8, brows: 0, wide: 0, jaw: 0 });
     for (const who of this.crew) who.show({ smile: 0.8, brows: 0, wide: 0, jaw: 0 });
   }
 
@@ -272,9 +272,9 @@ export class StationHall extends Film {
     this.aim = null;
     yield* her.go(OUT_RIGHT, 3.6, { starts: 0.5, step: () => sounds('steps', { volume: 0.45, length: 0.22 }) });
     her.stand(1.75, -0.2, PI);
-    yield* wait(0.7);
+    yield* wait(0.4);
     her.watch(spot(0.6, 5, 1.4));
-    yield* her.go([spot(1.35, 2.2), spot(1.0, 3.6), spot(0.60, 4.55), spot(0.44, 4.72)], 1.9, { stops: true, step: () => sounds('steps', { volume: 0.25, length: 0.2 }) });
+    yield* her.go([spot(1.35, 2.2), spot(1.0, 3.6), spot(0.60, 4.55), spot(0.44, 4.72)], 2.7, { stops: true, step: () => sounds('steps', { volume: 0.25, length: 0.2 }) });
     her.watch(HELMET.at);
     yield* her.turnTo(this.nearest(her.facing, 0.95), 3, 0.30);
     yield* her.putBack();

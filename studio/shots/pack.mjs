@@ -63,7 +63,7 @@ for (const name of names) {
     // Her wet eyes keep something in the place where others say how a picture lies on them. Nothing may think that nobody needs it.
     const wet = root.listMaterials().filter((m) => m.getName().startsWith('wet'));
     for (const material of wet) if (!like) material.setBaseColorTexture(root.listTextures()[0]);
-    await document.transform(prune({ keepAttributes: false }));
+    await document.transform(prune({ keepAttributes: Boolean(like) }));
     for (const material of wet) material.setBaseColorTexture(null);
     await document.transform( meshopt({ encoder: MeshoptEncoder, level: 'high', quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12, quantizeGeneric: 8, quantizeWeight: 8 }));
     await mkdir(`${to}/${size}`, { recursive: true });

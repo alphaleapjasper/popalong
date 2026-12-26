@@ -52,7 +52,7 @@ def block(size, mat, at, r=.006): m = bmesh.new(); bmesh.ops.create_cube(m, size
 
 
 H = 1.86  # How high the middle of the gong is.
-post = [turned([(.038, .02), (.038, 2.20)], IRON, lay=False, n=32), block((.34, .30, .022), IRON, (0, 0, .011)), turned([(.062, .02), (.062, .05), (.045, .075), (.038, .08)], IRON, lay=False, n=32), block((.15, .11, .24), RED, (0, -.085, H), .014), turned([(.050, 2.20), (.056, 2.205), (.056, 2.235), (.03, 2.24)], IRON, lay=False, n=40), block((.10, .016, .10), STEEL, (0, -.045, H + .22), .003)]
+post = [turned([(.038, .02), (.038, 2.20)], IRON, lay=False, n=32), block((.34, .30, .022), IRON, (0, 0, .011)), turned([(.062, .02), (.062, .05), (.045, .075), (.038, .08)], IRON, lay=False, n=32), block((.15, .11, .24), RED, (0, -.085, H), .014), turned([(.050, 2.20), (.056, 2.205), (.056, 2.235), (.03, 2.24)], IRON, lay=False, n=40)]
 for x, y in ((-.13, -.11), (.13, -.11), (-.13, .11), (.13, .11)): post.append(turned([(.013, .02), (.013, .034), (.010, .037)], STEEL, (x, y, 0), 6, False))
 for dx in (-.055, .055): post.append(turned([(.006, 0), (.006, .008), (.004, .010)], STEEL, (dx, -.140, H + .10), 12))
 wire = [(-.052, -.03, .10 + z) for z in np.linspace(0, H - .32, 12)] + [(-.052 - .012 * math.sin(t * 3.14), -.03 - .05 * t, H - .22 + .10 * t) for t in np.linspace(0, 1, 8)]; m = bmesh.new(); rows = [[m.verts.new((p[0] + .009 * math.cos(a), p[1] + .009 * math.sin(a), p[2])) for a in np.linspace(0, 6.283, 10, endpoint=False)] for p in wire]; [m.faces.new((p[i], p[(i + 1) % 10], q[(i + 1) % 10], q[i])) for p, q in zip(rows, rows[1:]) for i in range(10)]; m.normal_update(); post.append(put(m, IRON))

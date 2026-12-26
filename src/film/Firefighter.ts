@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, Vector3, type Bone, type Object3D, type SkinnedMesh, type Texture } from 'three';
+import { CatmullRomCurve3, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Vector3, type Bone, type Object3D, type SkinnedMesh, type Texture } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { all, curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, smoothstep } from '../core/spring';
@@ -78,6 +78,12 @@ export class Firefighter extends Pip {
 
   constructor(file: GLTF, { cloth, like }: { readonly cloth?: Texture; readonly like?: Firefighter } = {}) {
     super(file);
+    if (cloth) {
+      // A picture inside a model starts at its top, and one that comes by itself at the bottom.
+      cloth.colorSpace = SRGBColorSpace;
+      cloth.wrapT = RepeatWrapping;
+      cloth.repeat.y = -1;
+    }
     const { scene } = file;
     const [shade, left, right] = ['visor', 'bootL', 'bootR'].map((n) => scene.getObjectByName(n) ?? this.root.getObjectByName(n));
     if (!shade || !left || !right) throw new Error('A part of the firefighter is missing.');
