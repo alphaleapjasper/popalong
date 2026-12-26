@@ -1,5 +1,6 @@
-import { DataTexture, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, MeshPhysicalMaterial, RepeatWrapping, RGBAFormat, SkinnedMesh, Vector3, type BufferGeometry, type MeshStandardMaterial } from 'three';
+import { DataTexture, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
 import { tame } from './look';
+import { CLOSE } from './Pip';
 
 const { hypot, max, min, round, sqrt } = Math;
 /** Hairs from one side of the pattern to the other. */
@@ -53,7 +54,7 @@ export class Coat {
   /** Which way the tips are pushed, in metres, as the animal itself sees it. */
   readonly push = new Vector3();
 
-  constructor(skin: SkinnedMesh, { apart = 0.0021, layers = 22, stands = 0.55, lies = 1.15, soft = 0.5 }: Pelt = {}) {
+  constructor(skin: SkinnedMesh, { apart = 0.0021, layers = 15, stands = 0.55, lies = 1.15, soft = 0.5 }: Pelt = {}) {
     const from: BufferGeometry = skin.geometry;
     const shape = new InstancedBufferGeometry();
     for (const [name, attribute] of Object.entries(from.attributes)) shape.setAttribute(name, attribute);
@@ -66,8 +67,7 @@ export class Coat {
     const inverse = skin.skeleton.boneInverses[0];
     const metre = inverse ? new Vector3().setFromMatrixColumn(inverse, 0).length() : 1;
     const hide = skin.material as MeshStandardMaterial;
-    const material = Object.assign(new MeshPhysicalMaterial(), { name: `coat-${hide.name}`, map: hide.map, roughness: 0.92, specularIntensity: 0.25, sheen: soft, sheenRoughness: 0.55, alphaToCoverage: true, transparent: false });
-    material.sheenColor.setRGB(0.36, 0.30, 0.24);
+    const material = Object.assign(new MeshStandardMaterial(), { name: `coat-${hide.name}`, map: hide.map, roughness: 0.94, alphaToCoverage: true, transparent: false });
     const uniforms = { uHairs: { value: this.repeats(from, metre) / (apart * HAIRS) }, uPattern: { value: pattern() }, uPush: { value: this.push } };
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
@@ -84,6 +84,8 @@ export class Coat {
           if (diffuseColor.a < 0.04) discard;
           // Dark between the hairs, a darker band below the tips, and pale at the very end.
           // Short down hides nothing, so it looks like the skin under it.
+          // Light comes through the tips from the other side, most of all at the edge of the animal.
+          diffuseColor.rgb *= 1.0 + ${soft.toFixed(2)} * vHigh * pow(1.0 - abs(dot(normalize(vNormal), normalize(vViewPosition))), 3.0);
           diffuseColor.rgb *= mix(1.0, mix(0.30, 1.0, pow(vHigh, 0.75)) * (0.80 + 0.40 * hair.g) * (1.0 - 0.22 * smoothstep(0.45, 0.62, vHigh) * smoothstep(0.86, 0.70, vHigh)) * 1.14, smoothstep(0.0012, 0.0055, vHair));`);
     };
     material.customProgramCacheKey = () => `coat-${stands}-${lies}-${metre.toFixed(8)}`;
@@ -95,6 +97,8 @@ export class Coat {
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
     this.mesh.renderOrder = 1;
+    // Nobody can count its hairs in a puddle.
+    this.mesh.layers.set(CLOSE);
   }
 
   /** How many metres of skin there are in the whole picture of it, from one side to the other. */

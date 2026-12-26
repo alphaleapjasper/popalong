@@ -1,13 +1,16 @@
-import { Color, DoubleSide, MeshPhysicalMaterial, Vector3, type Mesh, type MeshStandardMaterial } from 'three';
+import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, Vector3, type Mesh } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { wait, type Script } from '../core/script';
 import { ease } from '../core/spring';
 import { Glow } from './Glow';
 import { tame } from './look';
+import { CLOSE } from './Pip';
 import { Vehicle, type Frame } from './Vehicle';
 
 /** An AEC Regent of 1947 weighs seven and a half tonnes, and rolls like a ship. The numbers of its wheels are in studio/shots/bus.py. */
 const FRAME: Frame = { front: 3.415, back: -1.74, side: [1.02, 0.885], hub: 0.545, radius: 0.522, tall: 4.23, long: 8.15, springs: { quick: 6.2, damp: 0.2, nods: 0.0125, sways: 0.019 }, idles: 1 };
+
+const INSIDE = new Set(['seats', 'floor', 'reflector', 'bulb', 'amber', 'lens', 'glass']);
 
 /** The big red bus. */
 export class Bus extends Vehicle {
@@ -36,9 +39,12 @@ export class Bus extends Vehicle {
 
   private static dress(mesh: Mesh, material: MeshStandardMaterial, name: string, found: { bulbs?: MeshStandardMaterial; amber?: MeshStandardMaterial }): void {
     if (material.roughnessMap) material.aoMap = material.roughnessMap;
+    // What is small, or inside, throws no shadow that anybody would miss, and is not in the puddles either.
+    if (INSIDE.has(name)) { mesh.castShadow = false; mesh.layers.set(CLOSE); }
+    if (name === 'chrome') mesh.castShadow = false;
     if (name === 'body' || name === 'wheel-red') {
       // Many coats of enamel, with varnish over them.
-      const enamel = Object.assign(new MeshPhysicalMaterial(), { name, map: material.map, color: material.color, roughnessMap: material.roughnessMap, aoMap: material.roughnessMap, roughness: material.roughness, metalness: 0, clearcoat: 0.85, clearcoatRoughness: 0.09, side: DoubleSide });
+      const enamel = Object.assign(new MeshStandardMaterial(), { name, map: material.map, color: material.color, roughnessMap: material.roughnessMap, aoMap: material.roughnessMap, roughness: material.roughness * 0.72, metalness: 0, envMapIntensity: 1.25, side: DoubleSide });
       enamel.color = material.color.clone().multiplyScalar(0.74);
       tame(enamel, 9);
       mesh.material = enamel;

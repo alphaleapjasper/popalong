@@ -57,7 +57,7 @@ export class BusStop extends Film {
     this.near.environment = this.keep(lightOf(renderer, files.around)).texture;
     this.plate = new Plate({ plate: files.plate, frame: TOWN.plate, water: files.water, eye: TOWN.eye.y }, this.mirror.texture);
     this.sun.color.setRGB(1, 0.92, 0.80);
-    this.shadowed(this.sun, street(9, 4, 1), { left: -17, right: 17, bottom: -10, top: 12 }, 4096);
+    this.shadowed(this.sun, street(9, 4, 1), { left: -17, right: 17, bottom: -10, top: 12 }, 3072);
     this.sun.shadow.camera.far = 130;
     this.sun.shadow.radius = 2;
     this.sun.shadow.normalBias = 0.02;
