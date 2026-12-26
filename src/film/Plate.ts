@@ -36,11 +36,21 @@ export interface Pictures {
   readonly eye: number;
 }
 
+/** How far to the left and to the right a camera may turn before a corner of its view leaves the picture. All in degrees; `shape` is how wide the view is for its height. */
+export function room(frame: Frame, pitch: number, fov: number, shape: number): readonly [number, number] {
+  const [up, high] = [Math.abs(pitch) * RAD, Math.tan((fov / 2) * RAD)];
+  // The corners on the side that it is tilted to are the furthest round.
+  const half = Math.atan2(high * shape, Math.cos(up) - high * Math.sin(up)) / RAD + 0.4;
+  const middle = (frame.left + frame.right) / 2;
+  return [Math.min(middle, frame.left + half), Math.max(middle, frame.right - half)];
+}
+
 /**
  * A place, drawn beforehand as it is seen from where the camera stands. The camera only ever turns, so it is exactly right from wherever it
  * looks. Live lamps light its ground, and water on the ground mirrors whoever is alive.
  */
 export class Plate {
+  readonly frame: Frame;
   readonly back: Sheet;
   readonly front: Sheet | null;
   /** How strongly each layer shines. */
@@ -49,6 +59,7 @@ export class Plate {
   private readonly uniforms: Record<string, IUniform>;
 
   constructor({ plate, frame, sky, layers = [], ground, water, ripples = 0, isWet = false, lamps = 0, foot = [0, 0], time = 'day', eye }: Pictures, mirror: Texture) {
+    this.frame = frame;
     const four = ({ left, right, bottom, top }: Frame): number[] => [left * RAD, bottom * RAD, right * RAD, top * RAD];
     this.shares = layers.map(() => 0);
     this.lamps = Array.from({ length: lamps }, () => ({ at: new Vector3(0, 1, 0), light: new Vector3() }));

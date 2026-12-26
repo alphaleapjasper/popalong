@@ -1,8 +1,9 @@
-import { Group, Vector3 } from 'three';
+import { Group, PerspectiveCamera, Vector3 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
 import type { Script } from '../../src/core/script';
 import { Boat } from '../../src/film/Boat';
+import { room } from '../../src/film/Plate';
 import { RIVER, viaduct } from '../../src/film/river';
 import { Scooter } from '../../src/film/Scooter';
 import type { Smoke } from '../../src/film/Smoke';
@@ -110,5 +111,27 @@ describe('the boat', () => {
       const top = boat.at(0, 5, 0).sub(boat.at(0, 0, 0));
       expect(top.z).toBeLessThan(-0.1);
     }
+  });
+});
+
+describe('the picture of a place', () => {
+  it('never ends in view, however wide the screen is', () => {
+    const frame = { left: -58, right: 58, bottom: -38, top: 46 };
+    const camera = new PerspectiveCamera();
+    for (const shape of [0.46, 1.6, 16 / 9, 21 / 9])
+      for (const [pitch, fov] of [[2, 41], [-3.5, 62], [12, 20]] as const) {
+        const [left, right] = room(frame, pitch, fov, shape);
+        expect(left).toBeLessThanOrEqual(right);
+        for (const yaw of [left, right]) {
+          Object.assign(camera, { fov, aspect: shape });
+          camera.updateProjectionMatrix();
+          camera.rotation.set((pitch * Math.PI) / 180, (-yaw * Math.PI) / 180, 0, 'YXZ');
+          camera.updateMatrixWorld();
+          for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+            const way = new Vector3(x, y, 0.5).unproject(camera);
+            expect(Math.abs(Math.atan2(way.x, -way.z)) * (180 / Math.PI)).toBeLessThan(58);
+          }
+        }
+      }
   });
 });

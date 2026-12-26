@@ -5,10 +5,10 @@ import { wait, type Script } from '../core/script';
 import { ease, pull, still, type Spring } from '../core/spring';
 import { Darkroom } from './Darkroom';
 import { CLOSE } from './Pip';
-import type { Plate } from './Plate';
+import { room, type Plate } from './Plate';
 import type { Shot, Sounds } from './Shot';
 
-const { atan, atan2, exp, max, PI, sin, tan } = Math;
+const { atan, atan2, exp, max, min, PI, sin, tan } = Math;
 export const RAD = PI / 180;
 
 /** What somebody does only to be friendly, or to show the way. It never keeps a scene waiting. */
@@ -259,7 +259,9 @@ export abstract class Film implements Shot {
     const aim = this.calm && !this.mustFollow ? null : this.aim;
     const goal: Aim = aim ?? { ...this.rest, eager: 0.8 };
     const { view } = this;
-    view.yaw = pull(view.yaw, goal.yaw, goal.eager * 1.7, 0.95, dt);
+    // It never turns so far that the picture of the place ends. On a very wide screen, that is sooner than on others.
+    const [left, right] = this.plate ? room(this.plate.frame, view.pitch.at, max(view.fov.at, goal.fov), this.shape.wide / this.shape.high) : [-1e3, 1e3];
+    view.yaw = pull(view.yaw, max(left, min(right, goal.yaw)), goal.eager * 1.7, 0.95, dt);
     view.pitch = pull(view.pitch, goal.pitch, goal.eager * 1.7, 0.95, dt);
     view.fov = pull(view.fov, goal.fov, goal.eager * 1.5, 1, dt);
     view.soft = pull(view.soft, goal.soft ?? 0, goal.eager * 1.5, 1, dt);
