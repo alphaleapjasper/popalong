@@ -75,6 +75,9 @@ export class Bot {
     for (const s of SIDES) for (let i = 0; i < LINKS; i += 1) this.swing[s].push([still(0), still(0)]);
   }
 
+  /** Whatever it rides on takes it along. It only feels how that speeds up, slows down and turns. */
+  ride: { ahead: number; aside: number; readonly at: Vector3; yaw: number } | null = null;
+
   private uniforms: { uLens: { value: number } } | null = null;
 
   get tall(): number {
@@ -183,6 +186,18 @@ export class Bot {
   }
 
   update(dt: number, time: number): void {
+    const { ride } = this;
+    if (ride) {
+      this.pitch = ease(this.pitch, clamp(-ride.ahead * 0.045, -0.3, 0.3), 5, dt);
+      this.roll = ease(this.roll, clamp(ride.aside * 0.045, -0.3, 0.3), 5, dt);
+      this.pitching = this.spin = this.speed = 0;
+      this.at.copy(ride.at);
+      this.heading = ride.yaw;
+      this.root.rotation.set(0, 0, 0);
+      this.suspension = pull(this.suspension, 0, 30, 0.25, dt);
+      this.pose(dt, time);
+      return;
+    }
     const steps = Math.max(1, Math.ceil(dt * 240));
     for (let i = 0; i < steps; i += 1) this.step(dt / steps, time);
     const [sh, ch] = [sin(this.heading), cos(this.heading)];
@@ -227,7 +242,7 @@ export class Bot {
     about('wheel', new Quaternion().setFromAxisAngle(X, this.rolled));
     about('fork');
     // Its head is the whole upper half: it looks where something is going on, and keeps level when it can.
-    const from = new Vector3(this.at.x, 0.78, this.at.z);
+    const from = new Vector3(this.at.x, this.at.y + 0.78, this.at.z);
     const to = look.goal.clone().sub(from);
     const yaw = atan2(sin(atan2(to.x, to.z) - this.heading), cos(atan2(to.x, to.z) - this.heading));
     look.yaw = pull(look.yaw, clamp(yaw, -1.35, 1.35), 9, 0.6, dt);

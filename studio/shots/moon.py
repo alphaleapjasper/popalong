@@ -22,7 +22,7 @@ SUN, HIGH = math.radians(107), math.radians(20)
 #: Where people walk and drive it is level: the middle, and how far that goes.
 STAGE = (0.2, 6.6, 6.2, 4.3)
 #: A few craters that have a part in the story: x, y, radius.
-CRATERS = ((-2.05, 4.05, .62), (3.2, 3.55, .48), (-4.6, 8.6, 1.5), (5.9, 9.4, 1.9), (1.2, 12.8, 2.6), (-1.1, 19, 4.2), (-13, 17, 6.5), (15, 24, 8))
+CRATERS = ((-2.05, 4.05, .62), (.66, 3.55, .46), (3.2, 3.55, .48), (-4.6, 8.6, 1.5), (5.9, 9.4, 1.9), (1.2, 12.8, 2.6), (-1.1, 19, 4.2), (-13, 17, 6.5), (15, 24, 8))
 
 
 def crater(d, r, fresh=1.0):

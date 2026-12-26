@@ -95,6 +95,10 @@ export class Pip {
   private lean = 0;
   private stiff = 0;
   private thumb = 0;
+  /** How high she is above the ground, how far she has drawn up her legs, and how much her arms float. */
+  air = 0;
+  tuck = 0;
+  float = 0;
   private playing: AnimationAction | null = null;
 
   constructor({ scene, animations }: GLTF) {
@@ -194,6 +198,35 @@ export class Pip {
     leg.yaw = yaw + 0.13 * leg.sign;
   }
 
+  /** Her helmet has been on for a while when the page opens. */
+  wearHelmet(): void {
+    this.stage = 4;
+    this.isOn = true;
+    this.both = 0;
+  }
+
+  /** Something that she carries on her back. */
+  wear(thing: Object3D): void {
+    const chest = this.part('Spine2');
+    const suit = this.part('Pelvis').parent as Object3D;
+    chest.updateWorldMatrix(true, false);
+    suit.updateWorldMatrix(true, false);
+    thing.applyMatrix4(new Matrix4().copy(chest.matrixWorld).invert().multiply(suit.matrixWorld));
+    chest.add(thing);
+  }
+
+  /** All of her moves, feet and all. */
+  shift(x: number, z: number): void {
+    this.root.position.x += x;
+    this.root.position.z += z;
+    for (const s of SIDES) { this.legs[s].at.x += x; this.legs[s].at.z += z; }
+  }
+
+  /** Sinks down a little, or straightens up. */
+  sink(deep: number): void {
+    this.dipGoal = deep;
+  }
+
   get helmetIsOn(): boolean {
     return this.isOn;
   }
@@ -206,7 +239,7 @@ export class Pip {
   /** Where one of her boots is. */
   foot(side: Side): { readonly at: Vector3; readonly yaw: number; readonly up: number } {
     const { at, yaw, lift } = this.legs[side];
-    return { at, yaw, up: lift };
+    return { at, yaw, up: lift + this.air };
   }
 
   watch(at: Vector3): void {
@@ -341,7 +374,7 @@ export class Pip {
     const lift = legs.L.lift - legs.R.lift;
     v.set(cos(this.yaw), 0, -sin(this.yaw)).multiplyScalar(-lift * 0.62);
     hips.getWorldPosition(w).add(v);
-    w.y -= drop;
+    w.y += this.air - drop;
     // She turns about her own middle, not about the place where she was modelled.
     const { x, z } = this.root.position;
     const [dx, dz] = [w.x - v.x - x, w.z - v.z - z];
@@ -354,8 +387,10 @@ export class Pip {
       leg.foot.getWorldQuaternion(r);
       // How the foot would be turned by itself, brought round to where it points.
       const ankle = 0.103;
-      goal.set(leg.at.x, ankle + leg.lift, leg.at.z);
-      const tip = leg.lift * 3.2;
+      // In the air her legs hang down, and then come forward to meet the ground.
+      const [up, back] = [this.tuck * (s === 'L' ? 0.17 : 0.10), this.tuck * (s === 'L' ? 0.16 : 0.05)];
+      goal.set(leg.at.x - sin(leg.yaw) * back, ankle + leg.lift + this.air + up, leg.at.z - cos(leg.yaw) * back);
+      const tip = leg.lift * 3.2 + this.tuck * 0.55;
       goal.x -= sin(leg.yaw) * 0.045;
       goal.z -= cos(leg.yaw) * 0.045;
       pole.set(sin(leg.yaw), 0, cos(leg.yaw));
@@ -481,6 +516,13 @@ export class Pip {
         h.hand.updateWorldMatrix(false, true);
         // A glove full of air keeps its fingers bent. Round something as large as this they have to open a little.
         this.curl(h, (s === 'L' ? -0.16 - 0.10 * front : -0.26) * share, -0.12 * share, share);
+      } else if (this.float > 0.001) {
+        // Nothing pulls her arms down, so they come up by themselves.
+        turnBy(h.upper, q.setFromAxisAngle(ahead, h.sign * 0.72 * this.float).multiply(p.setFromAxisAngle(out, -0.42 * this.float)));
+        h.upper.updateWorldMatrix(false, true);
+        turnBy(h.fore, q.setFromAxisAngle(out, -0.62 * this.float));
+        h.fore.updateWorldMatrix(false, true);
+        this.curl(h, 0.06, 0.04);
       } else this.curl(h, 0.06 + 0.03 * sin(time * 0.8 + h.sign), 0.04);
       if (s === 'R' && this.thumb > 0.001) this.thumbs(h, out, ahead);
     }
