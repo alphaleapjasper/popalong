@@ -45,7 +45,7 @@ interface Place { readonly at: Vector3; readonly yaw: number }
 /** Where everybody is: in a wide picture, and in a tall one. */
 interface Home { readonly bus: Place; readonly plane: Place; readonly balloon: Vector3; readonly bunny: Place }
 const WIDE: Home = { bus: { at: spot(-3.6, 15.5), yaw: -56 * RAD }, plane: { at: spot(9.4, 27), yaw: 22 * RAD }, balloon: spot(8.5, 84, 3.0), bunny: { at: spot(0.75, 5.75), yaw: -10 * RAD } };
-const TALL: Home = { bus: { at: spot(-1.9, 16.7), yaw: -53 * RAD }, plane: { at: spot(8.2, 34), yaw: 12 * RAD }, balloon: spot(-1.5, 88, 14), bunny: { at: spot(0.95, 5.9), yaw: -8 * RAD } };
+const TALL: Home = { bus: { at: spot(-1.9, 16.7), yaw: -53 * RAD }, plane: { at: spot(8.2, 34), yaw: 12 * RAD }, balloon: spot(-1.5, 88, 19), bunny: { at: spot(0.95, 5.9), yaw: -8 * RAD } };
 
 const ahead = (yaw: number, far: number): Vector3 => new Vector3(sin(yaw) * far, 0, cos(yaw) * far);
 

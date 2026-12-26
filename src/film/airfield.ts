@@ -26,7 +26,7 @@ export function fence(): Group {
     all.add(post);
     const before = POSTS[i - 1];
     if (!before) return;
-    const [a, b] = [spot(...before), spot(right, ahead)];
+    const [a, b] = [spot(before[0], before[1]), spot(right, ahead)];
     for (const high of [0.96, 0.54]) {
       const rail = new Mesh(new BoxGeometry(0.035, 0.11, a.distanceTo(b)), nothing);
       rail.position.copy(a).add(b).multiplyScalar(0.5).setY(high);
