@@ -171,6 +171,8 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
 - `Film.ts` is what they all have in common. `PadFilm.ts` is for pages with a rocket on its pad (`Launch.ts`, `Countdown.ts`), and `SpaceFilm.ts` for
   pages out in space (`Orbit.ts`, `Homeward.ts`). There is no plate there: `Heavens.ts` works out the light on the Earth, Mars, Saturn and its rings,
   and the stars are really all round us. `MoonWalk.ts` is on the ground again, with a sixth of our weight.
+- `BusStop.ts` is a street in an old town. `Vehicle.ts` drives anything on wheels: its front wheels follow the road, the back ones are pulled along, and
+  the body dips and leans on its springs. `Coat.ts` is fur, `Bunny.ts` hops as high and as long as its weight allows.
 - `src/data/files.ts` says which pages have one. Without a graphics chip, a page is a pop-up as before.
 
 ```bash
@@ -192,6 +194,10 @@ python3 studio/shots/moon.py made/moon/plate.exr 4104 2888 40 --plate      # and
 python3 studio/shots/rover.py made/rover.glb && python3 studio/shots/pack.py made/pack.glb && python3 studio/shots/alien.py made/alien.glb
 python3 studio/shots/ship.py made/rocket.glb made/ship.glb && python3 studio/shots/telescope.py made/telescope.glb && python3 studio/shots/asteroid.py made/asteroid.glb
 python3 studio/shots/heavens.py public/films                               # planets, rings and the Milky Way
+python3 studio/shots/town.py made/town/plate.exr 4104 2972 26 --plate      # and --pool, --around; print it with --flat --black --haze=.62,.66,.74 --far=1500 --quality=92 --dry=.49,.66,.16,.38
+python3 studio/shots/bus.py made/bus.glb && python3 studio/shots/traffic.py made/signal.glb && python3 studio/shots/suitcase.py made/suitcase.glb
+python3 studio/shots/bunny.py made/bunny.glb                               # grown with flesh.py, which is there for every animal
+python3 studio/shots/prop.py wooden_crate_02 made/crate.glb --tall=.46     # any scan from Poly Haven
 ```
 
 ## Real animals and people
