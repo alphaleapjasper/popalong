@@ -186,6 +186,11 @@ for (const [look, what] of Object.entries({ 0: 'everything', 1: 'a softer pictur
 
 test('the street on the page runs on past the edge of the book, and the bus goes down it and comes back', async ({ page }, { project }) => {
   test.skip(project.name !== 'laptop', 'Real places are for wide screens.');
+  // Where a graphics chip can keep very bright light, this page is a film. Everywhere else it is a pop-up in a real street.
+  await page.addInitScript(() => {
+    const ask = WebGL2RenderingContext.prototype.getExtension as (this: WebGL2RenderingContext, name: string) => unknown;
+    WebGL2RenderingContext.prototype.getExtension = function (this: WebGL2RenderingContext, name: string) { return /color_buffer_(half_)?float/.test(name) ? null : ask.call(this, name); } as typeof WebGL2RenderingContext.prototype.getExtension;
+  });
   await page.goto('./?look=2#bus');
   await expect.poll(async () => { const { scene, ready, open } = await snapshot(page); return scene === 'reading' && ready && open > 0.99; }, { timeout: 90_000 }).toBe(true);
   const trip = await page.evaluate(async () => {

@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<canvas id="c"></canvas>
+<script type="module">
+  // One page at the new standard, by itself: time only passes when it is told to.
+  import { WebGLRenderer } from 'three';
+  import { MAKERS } from '/src/film/Projector.ts';
+  const ask = new URLSearchParams(location.search);
+  const [wide, high] = (ask.get('size') ?? '1280x720').split('x').map(Number);
+  const renderer = new WebGLRenderer({ canvas: document.querySelector('#c'), antialias: false, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(Number(ask.get('dpr') ?? 1)); renderer.setSize(wide, high);
+  let time = 0;
+  const heard = [], when = [], film = ask.get('film') ?? 'space-1';
+  const shot = await (await MAKERS[film]())(renderer, (part) => part.startsWith('cast/') ? `/films/cast/full/${part.slice(5)}` : `/films/${film}/full/${part}`, (name, how) => { heard.push(name); when.push([time, name, how ?? {}]); });
+  shot.resize(wide, high);
+  window.studio = { shot, renderer, heard, when, step(dt) { time += dt; shot.update(dt, time); }, run(seconds, dt = 1 / 60) { for (let t = 0; t < seconds - 1e-6; t += dt) this.step(dt); }, draw() { shot.render(); }, get time() { return time; } };
+  document.documentElement.classList.add('ready');
+</script>

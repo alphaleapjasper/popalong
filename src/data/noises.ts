@@ -1,3 +1,4 @@
+import type { FilmName } from './files';
 import type { BookId } from './types';
 
 /** Sounds that the scenes of each book make (see `src/acts`), besides everybody's own. A test keeps this list right. */
@@ -17,4 +18,17 @@ export const NOISES: Readonly<Record<BookId, readonly string[]>> = {
   space: ['alien', 'boing', 'launch', 'pop', 'rocket-fly', 'tap', 'tap-light'],
   seed: ['munch', 'pop', 'snail', 'splash'],
   feel: ['aww', 'bounce', 'breeze', 'click', 'munch', 'pop', 'sneeze', 'sparkle', 'spray'],
+};
+
+/** And the sounds of the pages that are made like a film (see `src/film`). */
+export const FILM_NOISES: Readonly<Record<FilmName, readonly string[]>> = {
+  'bus-1': ['bump', 'bunny-hello', 'bus', 'sizzle', 'steps', 'tap-light', 'traffic-light'],
+  'bus-2': ['bunny-hello', 'sailboat', 'scooter', 'sizzle', 'spray', 'train'],
+  'bus-3': ['bump', 'bunny-hello', 'digger', 'dumptruck', 'mixer', 'sizzle'],
+  'bus-4': ['bump', 'bunny-hello', 'fire-engine', 'helicopter', 'police-car', 'sizzle', 'spray', 'steps'],
+  'space-1': ['alarm', 'helmet', 'liftoff', 'robot', 'whirr'],
+  'space-2': ['alarm', 'click', 'liftoff', 'tap-light'],
+  'space-3': ['launch', 'planet', 'robot', 'rocket-fly', 'sparkle'],
+  'space-4': ['alien', 'boing', 'buggy', 'robot'],
+  'space-5': ['alien', 'boing', 'launch', 'planet', 'rocket-fly', 'sparkle'],
 };

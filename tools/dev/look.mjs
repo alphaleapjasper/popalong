@@ -50,7 +50,7 @@ for (const shot of shots) {
     for (let i = 0; i < 400; i += 1) {
       await pass(0.3);
       await new Promise((go) => setTimeout(go, 20));
-      if (window.popalong.page === Number(page) && window.popalong.ready && window.popalong.open > 0.99 && app.open.book.spread(Number(page))?.rise.value > 0.99) break;
+      if (window.popalong.page === Number(page) && window.popalong.ready && window.popalong.open > 0.99 && (app.projector.solid === 1 || app.open.book.spread(Number(page))?.rise.value > 0.99)) break;
     }
     await pass(1.5);
     if (tap) { app.open.reader.tap(tap); await pass(after); }

@@ -50,6 +50,28 @@ export function placeFiles(scenery: string, shape: 'wide' | 'tall' = 'wide'): st
   return parts.map((part) => placeFile(place, part));
 }
 
+/** Pages that are made like a film instead of a pop-up: everything on them is real, and so is how it moves. */
+const FILMS = {
+  'bus-1': ['plate.webp', 'water.webp', 'around.webp', 'cast/bus.glb', 'cast/signal.glb', 'cast/bunny.glb', 'cast/suitcase.glb', 'cast/crate.glb'],
+  'bus-2': ['plate.webp', 'water.webp', 'around.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/train.glb', 'cast/boat.glb', 'cast/scooter.glb', 'cast/bear.glb', 'cast/bunny.glb'],
+  'bus-3': ['plate.webp', 'water.webp', 'around.webp', 'cast/soil-colour.webp', 'cast/soil-normal.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/digger.glb', 'cast/dumper.glb', 'cast/mixer.glb', 'cast/bear.glb', 'cast/bunny.glb'],
+  'bus-4': ['plate.webp', 'water.webp', 'around.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/engine.glb', 'cast/police.glb', 'cast/copter.glb', 'cast/bear.glb', 'cast/bunny.glb'],
+  'space-1': ['plate.webp', 'fire.webp', 'high.webp', 'sky.webp', 'around.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/pip.glb', 'cast/bot.glb', 'cast/rocket.glb'],
+  'space-2': ['plate.webp', 'fire.webp', 'high.webp', 'sky.webp', 'ground.webp', 'around.webp', 'tube.glb', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/rocket.glb'],
+  'space-3': ['telescope.glb', 'cast/ship.glb', 'cast/earth-day.webp', 'cast/earth-more.webp', 'cast/milkyway.webp'],
+  'space-4': ['plate.webp', 'around.webp', 'earth.webp', 'pack.glb', 'rover.glb', 'cast/pip.glb', 'cast/bot.glb', 'cast/alien.glb'],
+  'space-5': ['asteroid.glb', 'cast/ship.glb', 'cast/alien.glb', 'cast/saturn.webp', 'cast/saturn-ring.webp', 'cast/mars-colour.webp', 'cast/mars-normal.webp', 'cast/milkyway.webp'],
+} as const;
+export type FilmName = keyof typeof FILMS;
+
+/** The film of a page, or null if it is still a pop-up. */
+export const filmOf = ({ scenery }: Pick<SpreadDef, 'scenery'>): FilmName | null => (scenery in FILMS ? (scenery as FilmName) : null);
+
+/** The folder that a film is in. Phones have their own, with everything made for a small screen. The cast is in a folder that all films share. */
+export const filmFile = (film: FilmName, part: string, size: FileSize = fileSize()): string => part.startsWith('cast/') ? `./films/cast/${size}/${part.slice(5)}${edition}` : `./films/${film}/${size}/${part}${edition}`;
+
+export const filmFiles = (film: FilmName, size: FileSize = fileSize()): string[] => FILMS[film].map((part) => filmFile(film, part, size));
+
 /** Every model on the scenery of a page. */
 export function setModels(scenery: string): string[] {
   const set = SETS[scenery];
