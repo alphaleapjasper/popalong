@@ -1,6 +1,7 @@
 """Turns what was drawn for a shot into files for the app: python3 studio/shots/print.py <folder with .exr> <out folder> [share of the size]
 [--haze=r,g,b] the colour of the air, [--far=metres] how far one sees through it, [--stars] adds the stars, [--night] keeps more of what is dark, [--smoke] also prints the smoke, [--black] leaves out the sky,
-[--flat] is for places where nobody is ever behind anything: the picture hides nobody, and where water stands is a picture of its own.
+[--flat] is for places where nobody is ever behind anything: the picture hides nobody, and where water stands is a picture of its own;
+[--dry=left,right,bottom,top] is a part of that, as shares of the picture, that shows nobody.
 Without a picture of the sky above, that comes from the photograph of the evening of the first page."""
 import math
 import os
@@ -58,7 +59,10 @@ if f.exists():
     light, z, _ = negative(str(f)); near = negative(str(HERE / 'near.exr'))[2] if (HERE / 'near.exr').exists() else (z < 40).astype(np.float32)
     write('plate', haze(with_stars(light, (-54, 54, -35, 40), (z > 9000).astype(np.float32)), z, AIR, FAR), None if 'flat' in FLAGS else near, quality=float(FLAGS.get('quality') or 93))
 if 'flat' in FLAGS and (HERE / 'pool.exr').exists():  # Where water stands on the ground.
-    a = np.clip(negative(str(HERE / 'pool.exr'))[0][:, :, 0], 0, 1); a = cv2.resize(a, (round(a.shape[1] * SHARE * .5 / 4) * 4, round(a.shape[0] * SHARE * .5 / 4) * 4), interpolation=cv2.INTER_AREA); Image.fromarray((a * 255 + .5).astype(np.uint8)).save(OUT / 'water.webp', quality=88, method=5); print('water', a.shape, (OUT / 'water.webp').stat().st_size // 1024, 'KB')
+    a = np.clip(negative(str(HERE / 'pool.exr'))[0][:, :, 0], 0, 1)
+    if FLAGS.get('dry'):  # Small puddles that would only show a patch of something large: left, right, bottom and top of the picture and of the dry part, as shares of it.
+        l, r_, b, t = (float(q) for q in FLAGS['dry'].split(',')); h, w = a.shape; a[int((1 - t) * h):int((1 - b) * h), int(l * w):int(r_ * w)] = 0
+    a = cv2.resize(a, (round(a.shape[1] * SHARE * .5 / 4) * 4, round(a.shape[0] * SHARE * .5 / 4) * 4), interpolation=cv2.INTER_AREA); Image.fromarray((a * 255 + .5).astype(np.uint8)).save(OUT / 'water.webp', quality=88, method=5); print('water', a.shape, (OUT / 'water.webp').stat().st_size // 1024, 'KB')
 f = HERE / 'around.exr'
 if f.exists():
     a = np.roll(negative(str(f))[0], -negative(str(f))[0].shape[1] // 4, axis=1); a = cv2.resize(a, (int(1024 * SHARE), int(512 * SHARE)), interpolation=cv2.INTER_AREA)

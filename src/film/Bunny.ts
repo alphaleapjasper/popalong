@@ -245,8 +245,8 @@ export class Bunny {
       arm.up = pull(arm.up, arm.goal, 11, 0.55, dt);
       const up = arm.up.at;
       const idle = 0.05 * sin(time * 1.3 + sign);
-      this.set(`arm${s}`, q.setFromAxisAngle(Z, (up * 1.75 + idle * 0.4 + (holds ? 0.10 : 0)) * sign).multiply(p.setFromAxisAngle(X, -up * 0.75 - stretch * 0.7 + (holds ? 0.55 : 0) - lean * 0.3)));
-      this.set(`fore${s}`, q.setFromAxisAngle(Z, (up * 0.35 + this.wag * up * 0.5) * sign).multiply(p.setFromAxisAngle(X, -up * 0.55 + idle + (holds ? 0.75 : 0))));
+      this.set(`arm${s}`, q.setFromAxisAngle(Z, (up * 1.95 + idle * 0.4 + (holds ? 0.10 : 0)) * sign).multiply(p.setFromAxisAngle(X, -up * 0.10 - stretch * 0.7 + (holds ? 0.55 : 0) - lean * 0.3)));
+      this.set(`fore${s}`, q.setFromAxisAngle(Z, (up * -0.10 + this.wag * up * 0.45) * sign).multiply(p.setFromAxisAngle(X, up * 0.55 + idle + (holds ? 0.75 : 0))));
       this.set(`hand${s}`, q.setFromAxisAngle(Z, (up * 0.1 + this.wag * up * 0.55) * sign).multiply(p.setFromAxisAngle(X, up * -0.3 + (holds ? 0.35 : 0))));
     }
     this.set('tail', q.setFromAxisAngle(X, -0.3 * flying + 0.10 * sin(time * 2.1)).multiply(p.setFromAxisAngle(Y, 0.16 * sin(time * 9) * exp(-((time % 3.7) * 2.4)))));

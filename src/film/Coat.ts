@@ -53,7 +53,7 @@ export class Coat {
   /** Which way the tips are pushed, in metres, as the animal itself sees it. */
   readonly push = new Vector3();
 
-  constructor(skin: SkinnedMesh, { apart = 0.0021, layers = 22, stands = 0.62, lies = 0.95, soft = 0.5 }: Pelt = {}) {
+  constructor(skin: SkinnedMesh, { apart = 0.0021, layers = 22, stands = 0.55, lies = 1.15, soft = 0.5 }: Pelt = {}) {
     const from: BufferGeometry = skin.geometry;
     const shape = new InstancedBufferGeometry();
     for (const [name, attribute] of Object.entries(from.attributes)) shape.setAttribute(name, attribute);
@@ -77,13 +77,14 @@ export class Coat {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform sampler2D uPattern; uniform float uHairs; varying float vHigh, vHair;')
         .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
-          if (vHair < 0.0006) discard;
+          if (vHair < 0.0004) discard;
           vec4 hair = texture2D(uPattern, vMapUv * uHairs); vec4 tuft = texture2D(uPattern, vMapUv * uHairs * 0.13 + 0.37);
           float covered = hair.r * (0.72 + 0.62 * tuft.r);
           diffuseColor.a = clamp((covered - vHigh) / max(fwidth(covered), 0.05) + 0.5, 0.0, 1.0);
           if (diffuseColor.a < 0.04) discard;
           // Dark between the hairs, a darker band below the tips, and pale at the very end.
-          diffuseColor.rgb *= mix(0.30, 1.0, pow(vHigh, 0.75)) * (0.80 + 0.40 * hair.g) * (1.0 - 0.22 * smoothstep(0.45, 0.62, vHigh) * smoothstep(0.86, 0.70, vHigh)) * 1.14;`);
+          // Short down hides nothing, so it looks like the skin under it.
+          diffuseColor.rgb *= mix(1.0, mix(0.30, 1.0, pow(vHigh, 0.75)) * (0.80 + 0.40 * hair.g) * (1.0 - 0.22 * smoothstep(0.45, 0.62, vHigh) * smoothstep(0.86, 0.70, vHigh)) * 1.14, smoothstep(0.0012, 0.0055, vHair));`);
     };
     material.customProgramCacheKey = () => `coat-${stands}-${lies}-${metre.toFixed(8)}`;
     tame(material, 2.2);

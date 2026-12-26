@@ -18,7 +18,7 @@ const FRAME = 1 / 60;
 
 describe('the files of a film', () => {
   it('belong to a page of a book', () => {
-    expect(LIBRARY.flatMap((book) => book.spreads).filter(filmOf).map(filmOf)).toEqual(['space-1', 'space-2', 'space-3', 'space-4', 'space-5']);
+    expect(LIBRARY.flatMap((book) => book.spreads).filter(filmOf).map(filmOf)).toEqual(['bus-1', 'space-1', 'space-2', 'space-3', 'space-4', 'space-5']);
   });
 
   it('come in a lighter version for phones', () => {
@@ -28,7 +28,7 @@ describe('the files of a film', () => {
 
   it('include every sound that is made in it', () => {
     // Every page has a director of its own, and only directors make sounds, or whoever they share their page with.
-    const directors = { 'space-1': ['Launch', 'PadFilm'], 'space-2': ['Countdown', 'PadFilm'], 'space-3': ['Orbit'], 'space-4': ['MoonWalk'], 'space-5': ['Homeward'] } as const;
+    const directors = { 'bus-1': ['BusStop'], 'space-1': ['Launch', 'PadFilm'], 'space-2': ['Countdown', 'PadFilm'], 'space-3': ['Orbit'], 'space-4': ['MoonWalk'], 'space-5': ['Homeward'] } as const;
     const madeIn = (file: string): string[] => [...readFileSync(`src/film/${file}`, 'utf8').matchAll(/sounds\('([\w-]+)'/g)].map(([, name]) => name as string);
     for (const [film, files] of Object.entries(directors)) expect([...FILM_NOISES[film as keyof typeof directors]].sort(), film).toEqual([...new Set(files.flatMap((file) => madeIn(`${file}.ts`)))].sort());
     const all = new Set(Object.values(directors).flat().map((file) => `${file}.ts`));

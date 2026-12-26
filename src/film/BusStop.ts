@@ -97,7 +97,7 @@ export class BusStop extends Film {
     const { bus, bunny, signal } = this;
     const at = street(REST, LANE);
     bus.stand(at.x, 0, at.z, DOWN);
-    const [rabbit, light] = this.isPortrait ? [street(3.0, 0.78), street(2.75, 2.45)] : [street(3.05, 0.22), street(2.25, 2.66)];
+    const [rabbit, light] = this.isPortrait ? [street(3.0, 0.78), street(3.0, 2.34)] : [street(3.05, 0.22), street(2.25, 2.66)];
     rabbit.y = CRATE;
     this.crate.position.copy(rabbit).setY(0);
     this.crate.rotation.y = DOWN + 0.42;

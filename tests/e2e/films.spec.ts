@@ -35,21 +35,22 @@ const openFilm = async (page: Page, query = '?look=2', book = 'space', number = 
     // Without a graphics chip, the next film is still being unpacked while this one is shown.
     await expect.poll(async () => (await snapshot(page)).ready, { timeout: 60_000 }).toBe(true);
     await page.locator('.next').click();
-    await filmIsOpen(page, i + 1);
+    await filmIsOpen(page, i + 1, book);
   }
 };
 
 /** The page is open, and the film that belongs to it has taken the place of the one before. */
-const filmIsOpen = async (page: Page, number: number): Promise<void> => {
+const filmIsOpen = async (page: Page, number: number, book = 'space'): Promise<void> => {
   await expect.poll(async () => (await snapshot(page)).page, { timeout: 60_000 }).toBe(number);
   await page.waitForFunction((name) => {
     const { projector, stage } = (window as never as { studio: Backstage }).studio;
     return stage.film.solid === 1 && projector.showing !== null && projector.showing === projector.film(name);
-  }, `space-${number}`, { timeout: 90_000 });
+  }, `${book}-${number}`, { timeout: 90_000 });
 };
 
 /** Who can be tapped in the other films. */
 const OTHERS: Readonly<Record<string, readonly string[]>> = {
+  'bus-1': ['bus', 'bunny', 'light'],
   'space-2': ['light-1', 'light-2', 'light-3', 'light-4', 'light-5', 'rocket'],
   'space-3': ['rocket', 'earth', 'satellite'],
   'space-4': ['pip', 'buggy', 'alien'],
