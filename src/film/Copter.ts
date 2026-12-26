@@ -104,7 +104,7 @@ export class Copter {
     this.veils[0]!.position.set(0, 0.10, 0);
     this.veils[1]!.position.copy(TAIL).sub(HEAD);
     this.veils[1]!.rotation.z = -PI / 2;
-    this.lamps = [[RED_, -1.0, 0.75, 0.2], [GREEN, 1.0, 0.75, 0.2], [WHITE, 0, 0.60, 3.05]].map(([colour, x, y, z]) => { const glow = new Glow(colour as Color, colour === WHITE ? 3.2 : 1.6, 0.6); glow.mesh.position.set(x as number, y as number, z as number).sub(HEAD); this.body.add(glow.mesh); return glow; }) as unknown as [Glow, Glow, Glow];
+    this.lamps = [[RED_, -0.60, 0.99, -1.40], [GREEN, 0.60, 0.99, -1.40], [WHITE, 0, 0.60, 2.98]].map(([colour, x, y, z]) => { const glow = new Glow(colour as Color, colour === WHITE ? 3.2 : 1.6, 0.6); glow.mesh.position.set(x as number, y as number, z as number).sub(HEAD); this.body.add(glow.mesh); return glow; }) as unknown as [Glow, Glow, Glow];
     this.body.add(...this.veils);
     this.root.add(this.body);
     this.root.rotation.order = 'YXZ';

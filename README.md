@@ -187,7 +187,7 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
 
 ```bash
 export FOUND=studio/places/.found           # the models in THIRD-PARTY.md, each with a model.glb: a-suit, a-glove11, a-helmet11, a-headd, a-complex, a-sls, a-wheelbot, a-marte, m-lander, m-wheel, m-hubble, m-saturn and m-saturn2,
-                                            # a-train, a-sailboat and a-scooter, a-excavator, a-dump and a-mixer, a-devine, a-heli and a-police,
+                                            # a-train, a-sailboat and a-scooter, a-excavator, a-dump and a-mixer, a-devine and a-police,
                                             # and npm-globe, which is the package three-globe
 # Pip: her head and its expressions, the cap round it, skin and eyes and lashes, the folds of her suit, her boots, and then all of it on one skeleton
 python3 studio/shots/head.py <microsoft-rocketbox> made/pip/head.blend && python3 studio/shots/cap.py made/pip/head.blend made/pip/cap.blend

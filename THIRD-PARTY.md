@@ -85,7 +85,7 @@ made simpler, posed, painted and lit again, and the surroundings have been turne
 | [Sailboat](https://sketchfab.com/3d-models/84f398b362bf47b495822f529d69a696) | YevheniiDubiaha |
 | [Train Class A4 Union of South Africa](https://sketchfab.com/3d-models/636ed4890b72429da4a10abec0551373) | timblewee |
 | [Plane](https://sketchfab.com/3d-models/cedc8a07370747f7b0d14400cdf2faf9) | osmosikum |
-| [Lynx Helicopter](https://sketchfab.com/3d-models/9028fe1f38a74a789a023300e034efd3), scanned from a real one. Over the square it is yellow, with a nose, a cabin and a winch of our own | artfletch |
+| [Lynx Helicopter](https://sketchfab.com/3d-models/9028fe1f38a74a789a023300e034efd3), scanned from a real one. The helicopter over the square was measured on it, and drawn anew over those numbers | artfletch |
 | [Tortoise](https://sketchfab.com/3d-models/031b140380654dedb3b18e7cdd8c190c) | dalez92 |
 | [Ladybird](https://sketchfab.com/3d-models/9b46e54611c543f3aeeacd2580994c34) | suttonj94 |
 | [Space suit](https://sketchfab.com/3d-models/bdc42075279746dab4c8b54784276a20), with badges of our own | IgorSholopov |
