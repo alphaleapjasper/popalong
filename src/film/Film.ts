@@ -52,6 +52,8 @@ export abstract class Film implements Shot {
   protected plate: Plate | null = null;
   protected readonly mirror = new WebGLRenderTarget(8, 8, { type: HalfFloatType, samples: 4 });
   private readonly below = [new PerspectiveCamera(), new PerspectiveCamera()] as const;
+  /** Whether anything on the ground shows a reflection. Where it is dry, nobody has to be drawn twice. */
+  protected hasWater = true;
   /** Things that only darken the ground, and are not there as far as a mirror is concerned. */
   protected readonly shades: Mesh[] = [];
   private readonly contacts: { readonly mesh: Mesh<BufferGeometry, ShaderMaterial>; readonly where: () => Contact }[] = [];
@@ -307,7 +309,7 @@ export abstract class Film implements Shot {
     const { renderer, mirror, below, shades, view, plate } = this;
     if (!plate) return;
     // Looking up, there is no ground to see.
-    const wet = view.pitch.at < 24;
+    const wet = this.hasWater && view.pitch.at < 24;
     plate.isMirroring = wet;
     if (!wet) return;
     [this.farther, this.camera].forEach((camera, i) => {

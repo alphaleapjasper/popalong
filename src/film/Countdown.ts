@@ -144,7 +144,8 @@ export class Countdown extends PadFilm {
     this.aim = { yaw: this.rest.yaw + (yaw - this.rest.yaw) * 0.3, pitch: this.rest.pitch - 1.1, fov: this.rest.fov * 0.94, eager: 1.5 };
     yield* tube.wake(number);
     yield* wait(0.35);
-    if (this.lit === FROM && this.rocket.clock < 0) {
+    // Only the last number launches it, even when somebody taps so quickly that the one before is not finished yet.
+    if (number === 1 && this.rocket.clock < 0) {
       yield* wait(0.2);
       this.start('rocket', this.lift());
     } else if (this.lit < FROM) this.aim = null;

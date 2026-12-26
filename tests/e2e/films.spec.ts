@@ -19,7 +19,9 @@ interface Film {
   targets(width: number, height: number): { id: string; bounds: { left: number; right: number; top: number; bottom: number } }[];
   pip: { helmetIsOn: boolean; look: { goal: Spot }; root: { position: Spot }; hands: Record<'L' | 'R', { hand: { getWorldPosition(into: unknown): Spot } }>; helmet: { position: { constructor: new () => unknown } } };
   bot: { place: Spot };
-  rocket: { height: number; clock: number };
+  rocket: { height: number; clock: number; light(): void };
+  tap(id: string): boolean;
+  update(dt: number, time: number): void;
 }
 
 /** A computer without a graphics chip gets the pop-up, unless it is told to show the film. With this few pixels it can. */
@@ -186,6 +188,26 @@ test.describe('a page that is made like a film', () => {
       expect(errors).toEqual([]);
     });
   }
+
+  test('space-2: the rocket leaves once, however quickly somebody counts', async ({ page }) => {
+    await openFilm(page, '?look=2', 'space', 2);
+    const launches = await page.evaluate(() => {
+      const app = (window as never as { studio: Backstage }).studio;
+      app.loop.stop();
+      const film = app.projector.film('space-2') as Film;
+      let launches = 0;
+      const light = film.rocket.light.bind(film.rocket);
+      film.rocket.light = () => { launches += 1; light(); };
+      for (let i = 0; i < 20; i += 1) app.step(1 / 40);
+      for (let i = 1; i <= 5; i += 1) {
+        film.tap(`light-${i}`);
+        for (let k = 0; k < 6; k += 1) film.update(1 / 40, 0);
+      }
+      for (let t = 0; film.isBusy && t < 30; t += 1 / 40) film.update(1 / 40, t);
+      return launches;
+    });
+    expect(launches).toBe(1);
+  });
 
   test('is still a pop-up on a computer that could not draw it', async ({ page }) => {
     await page.goto('./#space');

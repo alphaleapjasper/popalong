@@ -57,6 +57,7 @@ export class MoonWalk extends Film {
     const light = this.keep(lightOf(renderer, files.around));
     this.near.environment = light.texture;
     this.plate = new Plate({ plate: files.plate, frame: PLATE, time: 'night', eye: EYE.y }, this.mirror.texture);
+    this.hasWater = false;
     // The Earth, much larger than it looks from there. The photograph was taken by the crew of Apollo 17.
     const earth = new Mesh(new CircleGeometry(4.5 * RAD * 4000, 96), new ShaderMaterial({
       transparent: true, depthWrite: false, toneMapped: false, uniforms: { uEarth: { value: files.earth } }, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
