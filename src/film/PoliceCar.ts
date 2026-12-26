@@ -9,7 +9,7 @@ import { Vehicle, type Frame } from './Vehicle';
 
 const { atan2, cos, max, min, sin } = Math;
 /** A large old saloon on soft springs. The numbers are in studio/shots/police.py. */
-const FRAME: Frame = { front: 1.455, back: -1.205, side: [0.735, 0.735], hub: 0.297, radius: 0.295, tall: 1.55, long: 5.05, springs: { quick: 8.2, damp: 0.24, nods: 0.0125, sways: 0.026 }, idles: 0.6 };
+const FRAME: Frame = { front: 1.455, back: -1.205, side: [0.735, 0.735], hub: 0.297, radius: 0.295, tall: 1.55, long: 5.05, springs: { quick: 8.2, damp: 0.24, nods: 0.0088, sways: 0.021 }, idles: 0.6 };
 /** The middle of its steering wheel, how far that leans, and how far it is from there to the paws. */
 const [HELM, LEAN, RIM] = [new Vector3(-0.34, 0.84, 0.40), 0.55, 0.165];
 const AXIS = new Vector3(0, sin(LEAN), -cos(LEAN));
@@ -75,8 +75,8 @@ export class PoliceCar extends Vehicle {
       this.speed = max(0, fast * (1 - u));
       this.root.position.copy(from).addScaledVector(way, fast * t - (slows * t * t) / 2);
       // First the tail breaks away, then it swings round, and the tyres catch it.
-      const share = u < 0.12 ? 0 : (u - 0.12) / 0.88;
-      const now = share * share * (3 - 2 * share) * 0.35 + (1 - (1 - share) ** 2.4) * 0.65;
+      const share = max(0, (u - 0.08) / 0.92);
+      const now = 1 - (1 - share) ** 2.2 * (1 + 2.2 * share);
       this.yaw = heading + turn * now;
       const slip = atan2(sin(goes - this.yaw), cos(goes - this.yaw));
       // It looks where it wants to go.
@@ -100,7 +100,7 @@ export class PoliceCar extends Vehicle {
     this.helm?.quaternion.setFromAxisAngle(AXIS, -this.turned);
     this.stops = ease(this.stops, this.pushes.ahead < -0.8 ? 1 : 0, 14, dt);
     const shines = this.beacons[0]?.strength ?? 0;
-    for (const material of found.bulbs) material.emissiveIntensity = 0.35 + shines * 8;
+    for (const material of found.bulbs) material.emissiveIntensity = 0.10 + shines * 8;
     for (const material of found.amber) material.emissiveIntensity = 0.06;
     for (const material of found.stops) material.emissiveIntensity = 0.15 + this.stops * 6;
     for (const glow of this.glows) glow.strength = 0.05 + shines * 0.8;

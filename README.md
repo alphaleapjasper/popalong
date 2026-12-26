@@ -179,11 +179,15 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
 - `Digging.ts` is a building site (`works.ts` has its measures). `Soil.ts` is loose earth: it can be cut, poured and tipped, it slides wherever it is too
   steep, and none of it is ever lost. `Fall.ts` and `Clods.ts` are the earth on its way down. `Digger.ts` works out how long its rams have to be to hold
   the bucket where its driver wants it, `Dumper.ts` bends in the middle and goes home in its own tracks, and `Mixer.ts` pours when somebody hangs on its lever.
+- `OnItsWay.ts` is a square after a thunderstorm (`square.ts` has its measures). `FireEngine.ts` works out how far its ladder has to turn, rise and slide out to
+  bring the cage somewhere. In `Hose.ts` every slice of the water flies by itself, and `Rainbow.ts` is where it is because of the sun behind us. `Copter.ts` can
+  only go somewhere by leaning that way, and whoever hangs on its winch swings. `PoliceCar.ts` knows what a handbrake is for. The lamps on the roofs
+  (`Beacon.ts`) never flash more than three times a second. `Leaves.ts` lie still until a wind gets under them.
 - `src/data/files.ts` says which pages have one. Without a graphics chip, a page is a pop-up as before.
 
 ```bash
 export FOUND=studio/places/.found           # the models in THIRD-PARTY.md, each with a model.glb: a-suit, a-glove11, a-helmet11, a-headd, a-complex, a-sls, a-wheelbot, a-marte, m-lander, m-wheel, m-hubble, m-saturn and m-saturn2,
-                                            # a-train, a-sailboat and a-scooter, a-excavator, a-dump and a-mixer,
+                                            # a-train, a-sailboat and a-scooter, a-excavator, a-dump and a-mixer, a-devine, a-heli and a-police,
                                             # and npm-globe, which is the package three-globe
 # Pip: her head and its expressions, the cap round it, skin and eyes and lashes, the folds of her suit, her boots, and then all of it on one skeleton
 python3 studio/shots/head.py <microsoft-rocketbox> made/pip/head.blend && python3 studio/shots/cap.py made/pip/head.blend made/pip/cap.blend
@@ -207,6 +211,8 @@ python3 studio/shots/river.py made/river/plate.exr 4104 2972 26 --plate    # and
 python3 studio/shots/train.py made/train.glb && python3 studio/shots/boat.py made/boat.glb && python3 studio/shots/scooter.py made/scooter.glb && python3 studio/shots/bear.py made/bear.glb
 python3 studio/shots/works.py made/works/plate.exr 4104 2972 72 --plate    # and --pool, --around; print it like the river
 python3 studio/shots/digger.py made/digger.glb && python3 studio/shots/dumper.py made/dumper.glb && python3 studio/shots/mixer.py made/mixer.glb && python3 studio/shots/soil.py made
+python3 studio/shots/square.py made/square/plate.exr 4104 2972 30 --plate  # and --pool, --around; print it like the river
+python3 studio/shots/engine.py made/engine.glb 3072 && python3 studio/shots/copter.py made/copter.glb && python3 studio/shots/police.py made/police.glb
 python3 studio/shots/bunny.py made/bunny.glb                               # grown with flesh.py, which is there for every animal
 python3 studio/shots/prop.py wooden_crate_02 made/crate.glb --tall=.46     # any scan from Poly Haven
 ```

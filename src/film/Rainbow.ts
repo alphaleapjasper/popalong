@@ -50,7 +50,7 @@ export class Rainbow {
           float round = atan(way.x, -way.z) * 57.2958;
           float sky = uRain * smoothstep(${(clear[0] - 2).toFixed(1)}, ${(clear[0] + 3).toFixed(1)}, round) * (1.0 - smoothstep(${(clear[1] - 5).toFixed(1)}, ${(clear[1] + 1).toFixed(1)}, round));
           float off = acos(clamp(dot(way, normalize(uCloud)), -1.0, 1.0)) * 57.2958;
-          gl_FragColor = vec4(light * (sky + uMist * hill(off, 7.0)), 1.0);
+          gl_FragColor = vec4(light * (sky + uMist * hill(off, 5.5)), 1.0);
         }`,
     }));
     this.mesh.frustumCulled = false;

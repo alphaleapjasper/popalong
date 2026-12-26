@@ -58,7 +58,7 @@ export class Smoke {
       uniforms: { uOne: { value: one }, uTwo: { value: two }, uSun: { value: light.sun }, uSunlight: { value: light.sunlight }, uSky: { value: light.sky }, uGround: { value: light.ground }, uFire: { value: light.fire }, uFirelight: { value: light.firelight }, uHaze: haze, uHazeFar: far, uFloor: { value: 0 } },
       vertexShader: /* glsl */ `
         attribute vec4 where, how;
-        varying vec2 vA, vB; varying float vMix, vSolid, vHeat, vFar; varying vec3 vSun, vUp, vFire; varying float vNear, vHigh;
+        varying vec2 vA, vB, vCell; varying float vMix, vSolid, vHeat, vFar; varying vec3 vSun, vUp, vFire; varying float vNear, vHigh;
         uniform vec3 uSun, uFire; uniform float uFloor;
         void main() {
           // where: its middle and its size. how: how far along it is, how solid, how hot, and how it is turned.
@@ -66,7 +66,7 @@ export class Smoke {
           float a = floor(shot), b = min(a + 1.0, ${(SHOTS - 1).toFixed(1)});
           vMix = shot - a; vSolid = how.y; vHeat = how.z;
           float flip = fract(how.w * 0.159155 * 7.0) > 0.5 ? -1.0 : 1.0;
-          vec2 cell = (uv - 0.5) * 0.985 + 0.5;
+          vec2 cell = (uv - 0.5) * 0.985 + 0.5; vCell = uv;
           cell.x = flip > 0.0 ? cell.x : 1.0 - cell.x;
           vA = (vec2(mod(a, ${ACROSS}.0), ${ACROSS - 1}.0 - floor(a / ${ACROSS}.0)) + cell) / ${ACROSS}.0;
           vB = (vec2(mod(b, ${ACROSS}.0), ${ACROSS - 1}.0 - floor(b / ${ACROSS}.0)) + cell) / ${ACROSS}.0;
@@ -85,11 +85,13 @@ export class Smoke {
       fragmentShader: /* glsl */ `
         ${HAZE}
         uniform sampler2D uOne, uTwo; uniform vec3 uSunlight, uSky, uGround, uFirelight;
-        varying vec2 vA, vB; varying float vMix, vSolid, vHeat, vFar, vNear, vHigh; varying vec3 vSun, vUp, vFire;
+        varying vec2 vA, vB, vCell; varying float vMix, vSolid, vHeat, vFar, vNear, vHigh; varying vec3 vSun, vUp, vFire;
         float from(vec3 way, vec3 plus, vec3 minus) { vec3 w = way * way; return dot(w, mix(minus, plus, step(0.0, way))); }
         void main() {
           vec4 one = mix(texture2D(uOne, vA), texture2D(uOne, vB), vMix), two = mix(texture2D(uTwo, vA), texture2D(uTwo, vB), vMix);
-          float solid = one.a * vSolid * smoothstep(0.0, 1.0, vHigh);
+          // Late in its life a puff is wider than its picture. Nobody may see where that ends.
+          vec2 rim = min(vCell, 1.0 - vCell);
+          float solid = one.a * vSolid * smoothstep(0.0, 1.0, vHigh) * smoothstep(0.0, 0.11, min(rim.x, rim.y));
           if (solid < 0.004) discard;
           // Right, above and in front; left, below and behind.
           vec3 plus = vec3(one.r, one.b, two.g), minus = vec3(one.g, two.r, two.b);

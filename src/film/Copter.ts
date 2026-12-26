@@ -70,6 +70,7 @@ export class Copter {
   private turned = 0;
   /** How much cable is out, in metres, and what hangs at the end of it. */
   out = 0.45;
+  private wasOut = 0.45;
   readonly hook = new Vector3();
   private readonly swings = new Vector3();
   /** The end of the cable is held by somebody who stands on the ground at this height. */
@@ -139,6 +140,7 @@ export class Copter {
     this.lean = [still(0), still(0)];
     this.pose(0);
     this.hook.copy(this.winch).y -= this.out;
+    this.wasOut = this.out;
     this.swings.set(0, 0, 0);
   }
 
@@ -167,8 +169,8 @@ export class Copter {
       const goal = min(pace, sqrt(2 * brakes * left) * 0.96 + 0.02);
       // It cannot lean at once, so it cannot push at once either.
       push = ease(push, clamp((goal - speed) * 3, -brakes * 1.3, speedsUp), 2.6, dt);
-      if (speed > goal * 1.02 && left < 6) push = min(push, (goal - speed) * 4);
       speed = max(0.03, speed + push * dt);
+      if (speed > goal) speed = max(goal, speed - brakes * 0.9 * dt);
       s = min(total, s + speed * dt);
       this.at.copy(line.getPointAt(s / total));
       if (looks) this.turn(looks(s / total));
@@ -208,8 +210,11 @@ export class Copter {
 
   /** The end of the cable: it falls, the wind of the rotor pushes it about, and the cable never gets longer than it is. */
   private hang(dt: number): void {
-    const { hook, swings, out, cable } = this;
+    const { hook, swings, out, wasOut, cable } = this;
     const top = this.winch;
+    // How fast the winch lets it out just now.
+    const pays = (out - wasOut) / max(dt, 1e-4);
+    this.wasOut = out;
     for (let left = dt; left > 0; left -= 1 / 240) {
       const step = min(left, 1 / 240);
       swings.y -= G * step;
@@ -217,12 +222,13 @@ export class Copter {
       hook.addScaledVector(swings, step);
       const line = hook.clone().sub(top);
       const long = line.length();
-      if (long > out) {
+      const most = out - pays * (left - step);
+      if (long > most) {
         line.divideScalar(long);
-        hook.copy(top).addScaledVector(line, out);
+        hook.copy(top).addScaledVector(line, most);
         // It is reeled in, or let out, along the cable, and swings across it.
         const along = swings.dot(line);
-        if (along > 0) swings.addScaledVector(line, -along);
+        if (along > pays) swings.addScaledVector(line, pays - along);
       }
       if (this.ground !== null && hook.y < this.ground) {
         hook.y = this.ground;

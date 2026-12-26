@@ -31,6 +31,11 @@ const JET = 12.6;
 /** From the hook of the winch down to the feet of whoever hangs there. */
 const STROP = 1.22;
 
+/** Under the roof of a car there is no room for ears like these. */
+const LOW = -0.75;
+/** How much of the rainbow is still there when nobody is making one. */
+const FAINT = 0.07;
+
 interface Files {
   readonly plate: Texture;
   readonly water: Texture;
@@ -79,11 +84,16 @@ export class OnItsWay extends Film {
   /** How far the jumper has stepped out of the door: 0 is inside, and 1 is on the rope. And whether its feet are on the ground. */
   private steps = 0;
   private stands = 0;
-  private isAway = false;
+  /** Its way home. Nobody has to wait for that: everybody else may do something meanwhile. */
+  private homeward: Script | null = null;
+  /** How strong the rainbow wants to be: in the last of the rain, and in the water from the gun. */
+  private readonly bow = { rain: FAINT, mist: 0 };
   /** Whether the water gun points at the chimney. */
   private isAimed = false;
   /** How far the one in the cage has turned round to us, from 0 to 1, and how far it wants to. */
   private turns = { now: 0, goal: 0 };
+  /** The same for the driver of the police car, who leans out of the window. */
+  private leans = { now: 0, goal: 0 };
   private readonly puffs = { soot: 0, steam: 0, mist: 0 };
 
   static async load(this: void, renderer: WebGLRenderer, at: (part: string) => string, sounds: Sounds): Promise<OnItsWay> {
@@ -123,7 +133,7 @@ export class OnItsWay extends Film {
     this.seats[2].add(harness());
 
     this.hose = new Hose(sunlight, new Color(0.62, 0.66, 0.74), (at, speed) => this.arrives(at, speed));
-    this.rainbow = new Rainbow(SQUARE.eye, SQUARE.sun, [3, 33]);
+    this.rainbow = new Rainbow(SQUARE.eye, SQUARE.sun, [6, 33]);
     this.leaves = new Leaves(Array.from({ length: 90 }, () => spot(-7.5 + random() * 15, 3.4 + random() * 13)));
     const [none, haze, far] = [new Vector3(0, -900, 0), { value: new Color(0.34, 0.37, 0.44) }, { value: 900 }];
     // Smoke of burning soot is nearly black. Steam and spray are white.
@@ -182,8 +192,9 @@ export class OnItsWay extends Film {
     copter.stand(home.copter.at, home.copter.yaw);
     engine.gun.pitch = 0.30;
     for (const who of [this.gunner, this.officer, this.jumper]) who.stand(0, 0, 0, 0);
-    [this.steps, this.stands, this.isAway, this.isAimed] = [0, 0, false, false];
-    this.turns = { now: 0, goal: 0 };
+    [this.steps, this.stands, this.isAimed, this.homeward] = [0, 0, false, null];
+    [this.bow.rain, this.bow.mist] = [FAINT, 0];
+    [this.turns, this.leans] = [{ now: 0, goal: 0 }, { now: 0, goal: 0 }];
     this.settle();
   }
 
@@ -202,9 +213,19 @@ export class OnItsWay extends Film {
 
   protected greets(id: string): { readonly id: 'wave' | 'hello'; readonly script: Script } | null {
     if (id === 'fire') return { id: 'wave', script: all(this.gunner.wave('L', 1.1), after(0.3, this.bear.wave('L', 1.0))) };
-    if (id === 'police') return { id: 'wave', script: this.officer.wave('R', 1.1) };
-    if (id === 'helicopter') return { id: 'hello', script: this.nods() };
+    if (id === 'police') return { id: 'wave', script: this.leansOut(1.1) };
+    if (id === 'helicopter' && !this.homeward) return { id: 'hello', script: this.nods() };
     return null;
+  }
+
+  /** Out of the window with its head, and it waves. Out there is room for its ears. */
+  private *leansOut(seconds: number): Script {
+    const { officer, leans } = this;
+    leans.goal = 1;
+    yield* all(after(0.35, () => officer.show({ ears: 0.75 })), after(0.30, officer.wave('R', seconds)));
+    officer.show({ ears: LOW });
+    leans.goal = 0;
+    yield* wait(0.4);
   }
 
   /** The helicopter says hello: it drops a little, and comes up again. */
@@ -220,10 +241,12 @@ export class OnItsWay extends Film {
   }
 
   protected override canStart(id: string): boolean {
-    return id !== 'helicopter' || !this.isAway;
+    return id !== 'helicopter' || !this.homeward;
   }
 
   protected does(id: string): Script | null {
+    this.leans.goal = 0;
+    this.officer.show({ ears: LOW });
     return id === 'fire' ? this.rescues() : id === 'helicopter' ? this.winches() : id === 'police' ? this.chases() : null;
   }
 
@@ -250,13 +273,14 @@ export class OnItsWay extends Film {
 
   /** Nee-naw! Off it goes, round the houses and back down the street. Up goes the ladder, and the bunny in the cage puts out the chimney. */
   private *rescues(): Script {
-    const { engine, bear, gunner, officer, car, home, hose, rainbow } = this;
-    const { at, yaw } = home.engine;
+    const { engine, bear, gunner, officer, home, hose, bow } = this;
+    const { at } = home.engine;
+    const [here, yaw] = [engine.place.clone(), engine.facing];
     const splash = (wheel: Vector3, speed: number): void => this.splash(wheel, speed, 1.5);
     const siren = (loud: number): Script => every(2.2, (i) => { if (i) this.sounds('fire-engine', { volume: loud }); });
     this.burns = max(this.burns, 0.55);
     this.rests = 0;
-    engine.siren = car.siren = true;
+    engine.siren = true;
     engine.engine = 2.2;
     this.sounds('fire-engine', { volume: 0.95 });
     engine.ring();
@@ -268,7 +292,7 @@ export class OnItsWay extends Film {
 
     // Right past us.
     bear.watch(engine.at(0, 1.5, 14));
-    const out = [at.clone(), at.clone().add(ahead(yaw, 4)), spot(6.8, 6.6), spot(12, 4.0), spot(20, 2.6)];
+    const out = [here, here.clone().add(ahead(yaw, 4)), spot(6.8, 6.6), spot(12, 4.0), spot(15.5, 3.2)];
     yield* during(engine.drive(out, { pace: 9.5, speedsUp: 2.9, brakes: 4, stops: false }, splash), siren(0.7), this.stare(() => engine.at(0, 1.6, 2), officer), after(0.5, during(wait(2.0), this.follow(() => engine.at(0, 1.7, 2.5), 36, 1.0))));
 
     // Behind the houses it is only to be heard. Then it comes out of the street on the left.
@@ -278,11 +302,10 @@ export class OnItsWay extends Film {
     officer.watch(street);
     bear.watch(this.eye);
     gunner.watch(this.eye);
-    const back = [spot(-13.4, 64), spot(-11.3, 48), ...(this.isPortrait ? [spot(-8.8, 38), spot(-5.0, 29.0)] : [spot(-8.7, 36), spot(-5.9, 26), spot(-4.1, 20.2)]), at.clone().add(ahead(yaw, -4.2)), at.clone()];
+    const back = [spot(-12.4, 56), spot(-11.3, 48), ...(this.isPortrait ? [spot(-8.8, 38), spot(-5.0, 29.0)] : [spot(-8.7, 36), spot(-5.9, 26), spot(-4.1, 20.2)]), at.clone().add(ahead(home.engine.yaw, -4.2)), at.clone()];
     engine.stand(...(back[0] as Vector3).toArray(), 0.1);
     yield* wait(0.35);
     yield* during(engine.drive(back, { pace: 14.5, speedsUp: 3, brakes: 4.3, from: 14 }, splash), siren(0.8), this.stare(() => engine.at(0, 1.6, 2), officer), after(0.2, this.follow(() => engine.at(0, 1.7, 1.5), 33, 1.5, { near: 15, least: 13, lift: 0.02 })));
-    engine.stand(at.x, 0, at.z, yaw);
     engine.engine = 1.6;
 
     // Its legs come out, and the ladder goes up.
@@ -291,7 +314,7 @@ export class OnItsWay extends Film {
     gunner.show({ open: 0.3 });
     this.sounds('bump', { volume: 0.4, delay: 0.95, rate: 0.7 });
     const reach = engine.towards(this.perch());
-    yield* all(engine.brace(true, 1.0), after(0.4, during(engine.move(reach, 3.4), this.follow(() => engine.inCage(0, 0.4, 0.4).lerp(SQUARE.chimney, 0.25), 33, 1.4, { lift: -0.10 }))));
+    yield* all(engine.brace(true, 1.0), after(0.4, during(engine.move(reach, 3.1), this.follow(() => engine.inCage(0, 0.4, 0.4).lerp(SQUARE.chimney, 0.25), 33, 1.4, { lift: -0.10 }))));
 
     // Water!
     const view = SQUARE.chimney.clone().lerp(engine.inCage(0, 0.6, 0.6), 0.5);
@@ -304,11 +327,11 @@ export class OnItsWay extends Film {
     this.sounds('spray', { volume: 0.8 });
     gunner.show({ smile: 0.8, open: 0.8, wide: 0.5, ears: 0.4 });
     yield* during(
-      after(0.8, () => sees(this.isPortrait ? 28 : 18.5, 0.75)),
       (function* (self: OnItsWay): Script { yield* wait(1.1); while (self.burns > 0) { const dt: number = yield; self.burns = max(0, self.burns - dt / 2.6); } yield* wait(0.9); })(this),
       every(1.3, (i) => { if (i) this.sounds('spray', { volume: 0.6 }); }),
+      after(0.8, () => sees(this.isPortrait ? 28 : 18.5, 0.75)),
       after(1.0, () => this.sounds('sizzle', { volume: 0.7 })),
-      (function* (): Script { yield* wait(0.7); for (;;) { const dt: number = yield; rainbow.mist = ease(rainbow.mist, 0.8, 1.1, dt); rainbow.rain = ease(rainbow.rain, 0.24, 0.7, dt); } })(),
+      after(0.7, () => { [bow.rain, bow.mist] = [0.17, 0.52]; }),
     );
     hose.isOn = this.isAimed = false;
     [this.burns, this.rests] = [0, 26];
@@ -320,15 +343,16 @@ export class OnItsWay extends Film {
     bear.watch(this.eye);
     gunner.show({ smile: 1, open: 0.9, wide: 0.2, ears: 1.1 });
     bear.show({ smile: 1, open: 0.7, wide: 0 });
-    this.closer3(engine.inCage(0, 0.62, 0.4), this.isPortrait ? 14 : 11);
+    this.closer3(engine.inCage(0, 0.62, 0.4), this.isPortrait ? 7.5 : 5.0, 2.8);
     this.sounds('bunny-hello', { volume: 0.7, delay: 0.2 });
-    yield* all(gunner.wave('L', 1.5), after(0.2, gunner.wave('R', 1.2)));
-    engine.siren = car.siren = false;
-    this.start('fades', (function* (): Script { for (let t = 0; t < 12; ) { const dt: number = yield; t += dt; rainbow.mist = ease(rainbow.mist, 0, 1.0, dt); rainbow.rain = ease(rainbow.rain, FAINT, 0.22, dt); } })());
+    yield* wait(0.25);
+    yield* all(gunner.wave('L', 1.7), after(0.2, gunner.wave('R', 1.4)));
+    engine.siren = false;
+    [bow.rain, bow.mist] = [FAINT, 0];
     this.aim = null;
     this.turns.goal = 0;
     this.watch(this.eye);
-    yield* all(engine.move(FOLDED, 3.6), after(2.9, engine.brace(false, 0.9)), after(0.6, bear.wave('L', 1.2)));
+    yield* all(engine.move(FOLDED, 3.2), after(2.6, engine.brace(false, 0.8)), after(0.6, bear.wave('L', 1.2)));
     engine.engine = 1;
     this.settle();
     yield* wait(0.3);
@@ -345,7 +369,7 @@ export class OnItsWay extends Film {
   /** The camera looks at something that is not on the ground. */
   private closer3(at: Vector3, fov: number, eager = 1.6): void {
     const way = at.clone().sub(this.eye);
-    this.aim = { yaw: atan2(way.x, -way.z) / RAD, pitch: atan2(way.y, hypot(way.x, way.z)) / RAD, fov, eager };
+    this.aim = { yaw: atan2(way.x, -way.z) / RAD, pitch: atan2(way.y, hypot(way.x, way.z)) / RAD, fov, eager, soft: 0.0016 };
   }
 
   /** Water has got somewhere: into the chimney, or on to a roof. */
@@ -396,7 +420,7 @@ export class OnItsWay extends Film {
       self.closer(lands, -0.12, 1.75, 0.0014, 1.7, self.isPortrait ? 11 : 15);
       yield* over(0.35, (t) => { self.stands = t; });
       self.sounds('bunny-hello', { volume: 0.9 });
-      yield* all(jumper.wave('L', 1.7), after(0.5, gunner.wave('L', 1.2)), after(0.8, officer.wave('R', 1.0)));
+      yield* all(jumper.wave('L', 1.7), after(0.5, gunner.wave('L', 1.2)), after(0.8, self.leansOut(1.0)));
       // And up again.
       jumper.show({ open: 0.4 });
       jumper.watch(copter.door);
@@ -407,13 +431,13 @@ export class OnItsWay extends Film {
     })(this), motor(near), looks);
     this.aim = null;
     this.settle();
-    // It goes home by itself. Nobody has to wait for that.
-    this.isAway = true;
-    this.start('returns', during((function* (self: OnItsWay): Script {
+    // It goes home by itself.
+    this.homeward = during((function* (): Script {
       yield* copter.fly([copter.place.clone().add(new Vector3(0.6, 1.4, -2.5)), spot(-1.6, 21, 10.2), spot(-5.4, 33, 12.2), home.copter.at.clone()], { pace: 10, speedsUp: 2.8, brakes: 2.2 }, (share) => (share < 0.70 ? 165 * RAD : home.copter.yaw));
       copter.turn(home.copter.yaw);
-      self.isAway = false;
-    })(this), motor(near)));
+      yield* wait(1);
+    })(), motor(near));
+    this.homeward.next();
     yield* wait(0.2);
   }
 
@@ -439,7 +463,7 @@ export class OnItsWay extends Film {
 
     // Now it is behind us. It comes back on the left.
     const way = new Vector3(sin(16 * RAD), 0, -cos(16 * RAD));
-    const [fast, far] = [9.2, PoliceCar.slides(9.2)];
+    const [fast, far] = [9.6, PoliceCar.slides(9.6)];
     const start = at.clone().addScaledVector(way, -far);
     const round = [start.clone().add(new Vector3(-4.2, 0, 10.5)), start.clone().addScaledVector(way, -4.6), start];
     car.stand(...(round[0] as Vector3).toArray(), 0.3 + PI);
@@ -448,8 +472,7 @@ export class OnItsWay extends Film {
     const left = car.place;
     for (const who of [bear, gunner]) who.watch(spot(-6, 2, 1));
     yield* wait(0.25);
-    yield* during(car.drive(round, { pace: 12, speedsUp: 5, brakes: 5, from: 11.5, stops: false }, splash), this.stare(() => left.clone().setY(1), bear, gunner));
-    car.speed = fast;
+    yield* during(car.drive(round, { pace: fast, speedsUp: 5, brakes: 5, from: fast, stops: false }, splash), this.stare(() => left.clone().setY(1), bear, gunner));
     officer.show({ open: 1, wide: 0.7 });
     this.sounds('spray', { volume: 0.75, rate: 1.25 });
     yield* during(car.slide(at, yaw, (wheel, speed) => this.skids(wheel, speed, way)), this.stare(() => car.at(0, 1, 0), bear, gunner), after(0.2, this.follow(() => at.clone().setY(0.9), 30, 1.6)));
@@ -462,7 +485,7 @@ export class OnItsWay extends Film {
     this.closer(at.clone().add(ahead(yaw, 0.6)), -0.25, 2.2, 0.0010, 1.6, this.isPortrait ? 20 : 26);
     this.sounds('bunny-hello', { volume: 0.7, delay: 0.25 });
     yield* wait(0.2);
-    yield* all(officer.wave('R', 1.6), after(0.3, gunner.wave('L', 1.1)), after(1.3, () => { car.siren = false; }));
+    yield* all(this.leansOut(1.7), after(0.3, gunner.wave('L', 1.1)), after(1.3, () => { car.siren = false; }));
     this.aim = null;
     this.settle();
     yield* wait(0.3);
@@ -518,6 +541,7 @@ export class OnItsWay extends Film {
 
   protected live(dt: number, time: number): void {
     const { engine, car, copter, bear, pilot, gunner, officer, jumper, hose, rainbow, leaves, spray, soot, steam, seats } = this;
+    if (this.homeward?.next(dt).done) this.homeward = null;
     engine.update(dt, time);
     car.update(dt, time);
     copter.update(dt, time);
@@ -548,9 +572,17 @@ export class OnItsWay extends Film {
     gunner.update(dt, time);
 
     // The driver of the police car holds the steering wheel.
-    officer.carry(car.at(...PoliceCar.seat.toArray()).divideScalar(DRIVES), car.facing);
+    const { leans } = this;
+    leans.now = ease(leans.now, leans.goal, 6, dt);
+    const out = smoothstep(0, 1, leans.now);
+    const [x, y, z] = PoliceCar.seat.toArray();
+    const [seat, hips] = [seats[1], car.at(x, y + 0.12, z)];
+    seat.quaternion.setFromAxisAngle(ahead(car.facing, 1), 0.46 * out);
+    seat.position.copy(hips).sub(hips.clone().applyQuaternion(seat.quaternion));
+    officer.carry(car.at(x - 0.27 * out, y + 0.33 * out, z - 0.02 * out).divideScalar(DRIVES), car.facing - 0.12 * out);
     const held = new Quaternion().setFromAxisAngle(Y, car.facing).multiply(new Quaternion().setFromAxisAngle(X, -0.75));
-    officer.hold((side) => ({ at: car.grip(side === 'L' ? 1 : -1), way: held }));
+    // The paw that does not wave holds on to the door.
+    officer.hold((side) => ({ at: car.grip(side === 'L' ? 1 : -1).lerp(car.at(-0.70, 0.94, 0.16), side === 'L' ? out : 0), way: held }));
     officer.update(dt, time);
 
     // Nobody can see who is in the helicopter while it is far away.
@@ -564,8 +596,10 @@ export class OnItsWay extends Film {
     if (this.rests > 0) this.rests -= dt;
     else if (!hose.isOn) this.burns = min(1, this.burns + dt / 14);
     this.fumes(dt);
-    if (!this.isBusy) rainbow.rain = ease(rainbow.rain, FAINT, 0.4, dt);
-    rainbow.cloud.copy(SQUARE.chimney).lerp(engine.inCage(0, 0.5, 1), 0.45).sub(this.eye);
+    // It comes quickly and goes slowly.
+    rainbow.rain = ease(rainbow.rain, this.bow.rain, this.bow.rain > rainbow.rain ? 0.7 : 0.22, dt);
+    rainbow.mist = ease(rainbow.mist, this.bow.mist, 1.1, dt);
+    rainbow.cloud.copy(SQUARE.chimney).lerp(engine.inCage(0, 0.5, 1), 0.35).sub(this.eye);
     rainbow.update();
     leaves.update(dt, time);
     spray.update(dt, this.dark.film.height);
@@ -609,7 +643,7 @@ export class OnItsWay extends Film {
       if (!beam) return;
       const at = on === engine ? engine.at(x, 2.35, 4) : car.at(x, 1.45, -0.2);
       beam.from.set(at.x, at.y, at.z, lamp.way + on.facing);
-      const much = lamp.strength * (this.calm ? 0 : on === engine ? 16 : 8);
+      const much = lamp.strength * (this.calm ? 0 : on === engine ? 19 : 9);
       if (i % 2 === (on === engine ? 1 : 0)) beam.light.set(1, 0.05, 0.03); else beam.light.set(0.05, 0.20, 1);
       beam.light.multiplyScalar(much);
     });
@@ -658,22 +692,18 @@ export class OnItsWay extends Film {
   }
 }
 
-/** Under the roof of a car there is no room for ears like these. */
-const LOW = -0.75;
-/** How much of the rainbow is still there when nobody is making one. */
-const FAINT = 0.07;
-
 /** A broad orange strop under its arms, and two straps from there up to the hook. As the bunny itself measures, with the hook at the top. */
 function harness(): Object3D {
   const all_ = new Group();
   const band = Object.assign(new MeshStandardMaterial(), { name: 'strop', color: new Color(0.72, 0.16, 0.015), roughness: 0.62 });
   const steel = Object.assign(new MeshStandardMaterial(), { name: 'hook', color: new Color(0.6, 0.6, 0.62), roughness: 0.25, metalness: 0.9 });
-  const ring = new Mesh(new TorusGeometry(0.076, 0.0115, 10, 32), band);
-  ring.position.y = -0.470;
+  const ring = new Mesh(new TorusGeometry(0.100, 0.0125, 10, 36), band);
+  ring.position.set(0, -0.478, 0.006);
   ring.rotation.x = PI / 2;
+  ring.scale.y = 1.08;
   const loop = new Mesh(new TorusGeometry(0.018, 0.0045, 8, 20), steel);
   all_.add(ring, loop);
-  for (const x of [1, -1]) all_.add(new Mesh(new TubeGeometry(new LineCurve3(new Vector3(0.076 * x, -0.470, 0), new Vector3(0.006 * x, -0.012, 0)), 1, 0.0050, 6), band));
+  for (const x of [1, -1]) all_.add(new Mesh(new TubeGeometry(new LineCurve3(new Vector3(0.100 * x, -0.478, 0.006), new Vector3(0.006 * x, -0.012, 0)), 1, 0.0050, 6), band));
   for (const part of all_.children) part.castShadow = part.receiveShadow = true;
   return all_;
 }

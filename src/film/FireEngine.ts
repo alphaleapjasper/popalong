@@ -195,7 +195,7 @@ export class FireEngine extends Vehicle {
     this.winks -= dt;
     this.stops = ease(this.stops, this.pushes.ahead < -0.6 ? 1 : 0, 12, dt);
     const shines = this.beacons[0]?.strength ?? 0;
-    for (const material of found.bulbs) material.emissiveIntensity = 0.35 + shines * 8;
+    for (const material of found.bulbs) material.emissiveIntensity = 0.10 + shines * 8;
     for (const material of found.amber) material.emissiveIntensity = this.winks > 0 && time % 0.72 < 0.4 ? 5 : 0.06;
     for (const material of found.stops) material.emissiveIntensity = 0.10 + this.stops * 5 + shines * 0.6;
     for (const glow of this.glows) glow.strength = 0.06 + shines * 0.9;
@@ -234,7 +234,8 @@ export function dress(mesh: Mesh, material: MeshStandardMaterial, name: string, 
     return;
   }
   for (const [kind, colour, all] of [['bulb', new Color(1, 0.88, 0.66), found.bulbs], ['amber', new Color(1, 0.36, 0.02), found.amber], ['stop', new Color(1, 0.03, 0.02), found.stops]] as const) {
-    if (name === kind) { material.emissive = colour; all.push(material); tame(material, 30); return; }
+    // While they are off, one sees the mirror behind their glass.
+    if (name === kind) { material.emissive = colour; material.color.multiplyScalar(0.34); material.roughness = 0.10; material.envMapIntensity = 1.6; all.push(material); tame(material, 30); return; }
   }
   if (material.roughnessMap) material.aoMap = material.roughnessMap;
   material.envMapIntensity = 1.15;

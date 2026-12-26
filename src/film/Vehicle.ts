@@ -129,6 +129,10 @@ export class Vehicle {
     // The curve is where its front axle goes. The back axle starts behind it on the same line.
     at(frame.front, nose);
     at(frame.back, tail);
+    // Where it really stands may be a little beside that. It does not jump on to the line, it comes to it on its way.
+    const [ahead, off] = [new Vector3(sin(this.yaw), 0, cos(this.yaw)), new Vector3()];
+    off.copy(root.position).addScaledVector(ahead, frame.front).sub(nose).setY(0);
+    if (off.length() < 0.8) tail.copy(root.position).addScaledVector(ahead, frame.back); else off.set(0, 0, 0);
     this.speed = from;
     const y = (points[0] as Vector3).y;
     let push = 0;
@@ -141,10 +145,10 @@ export class Vehicle {
       if (stops && goal < pace && this.speed > goal) push = (goal - this.speed) / max(dt, 1e-3);
       this.speed = max(0.05, this.speed + push * dt);
       this.pushes.ahead = ease(this.pushes.ahead, clamp(push, -brakes * 1.3, speedsUp * 1.2), 9, dt);
-      const step = min(left, this.speed * dt);
+      const step = stops ? min(left, this.speed * dt) : this.speed * dt;
       s += step;
       this.went += step;
-      at(s + frame.front, nose);
+      at(s + frame.front, nose).addScaledVector(off, (1 - clamp(s / 4)) ** 2);
       const way = a.copy(nose).sub(tail).setY(0).normalize();
       tail.copy(nose).addScaledVector(way, -long);
       const turned = atan2(way.x, way.z);

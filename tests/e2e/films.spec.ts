@@ -3,8 +3,8 @@ import { everybodyIsHere, expect, pageIsOpen, snapshot, test } from './helpers';
 
 /** Longer than this, and a toddler has turned the page. */
 const LONGEST = 18.5;
-/** Unless it is a whole story: getting on the bus, waving from the window, once round the town, and home again. */
-const STORIES: Readonly<Record<string, number>> = { 'bus-1 bunny': 26 };
+/** Unless it is a whole story: getting on the bus, waving from the window, once round the town, and home again. Or round the houses, up the ladder, and putting out a fire. */
+const STORIES: Readonly<Record<string, number>> = { 'bus-1 bunny': 26, 'bus-4 fire': 26 };
 
 /** Enough of the app to play a film without waiting for it. */
 interface Backstage {

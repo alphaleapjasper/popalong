@@ -87,7 +87,15 @@ export class Plate {
         return vec2(atan(way.x, -way.z), asin(clamp(way.y, -1.0, 1.0)));
       }
       vec2 inside(vec2 at, vec4 frame) { return (at - frame.xy) / (frame.zw - frame.xy); }
-      vec3 place(vec2 uv) { return unlogged(texture2D(uPlate, uv).rgb)${layers.map((_, i) => ` + unlogged(texture2D(uLayer${i}, uv).rgb) * uShares[${i}]`).join('')}; }
+      /** Clouds and dark walls are written down in blocks, to save room. Through a long lens one would see those: so where hardly anything changes, it is read more softly. */
+      vec3 plain(vec2 uv) {
+        vec3 fine = texture2D(uPlate, uv).rgb;
+        float large = smoothstep(0.55, 0.25, length(fwidth(uv) * vec2(textureSize(uPlate, 0))));
+        if (large < 0.01) return fine;
+        vec3 soft = textureLod(uPlate, uv, 4.5).rgb, off = abs(fine - soft);
+        return mix(fine, soft, large * smoothstep(0.035, 0.012, max(off.r, max(off.g, off.b))));
+      }
+      vec3 place(vec2 uv) { return unlogged(plain(uv))${layers.map((_, i) => ` + unlogged(texture2D(uLayer${i}, uv).rgb) * uShares[${i}]`).join('')}; }
       /** Where on the ground one is looking, as metres to the right and ahead. */
       vec3 spot(vec2 at) { float d = uEye / tan(max(-at.y, 0.001)); return vec3(sin(at.x) * d, 0.0, -cos(at.x) * d); }
       ${lamps ? /* glsl */ `
@@ -109,9 +117,11 @@ export class Plate {
         vec3 p = spot(at), eye = normalize(vec3(0.0, uEye, 0.0) - p), sum = vec3(0.0);
         for (int i = 0; i < ${beams}; i++) {
           vec3 to = uBeamFrom[i].xyz - p; float r = length(to); to /= r;
-          float beam = pow(max(dot(normalize(-to.xz), vec2(sin(uBeamFrom[i].w), cos(uBeamFrom[i].w))), 0.0), 22.0);
+          float beam = pow(max(dot(normalize(-to.xz), vec2(sin(uBeamFrom[i].w), cos(uBeamFrom[i].w))), 0.0), 11.0);
+          // It shines flat over the ground. What is right below it stays dark.
+          beam *= exp(-to.y * to.y * 9.0);
           float shine = pow(max(normalize(to + eye).y, 0.0), 36.0);
-          sum += uBeamLight[i] * beam * (to.y * 3.0 + shine * 1.6) / (4.0 + r * r);
+          sum += uBeamLight[i] * beam * (to.y * 3.0 + shine * 1.4) / (10.0 + r * r);
         }
         return light + sum * light / (0.12 + dot(light, vec3(0.33)));
       }` : ''}
