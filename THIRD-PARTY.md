@@ -135,4 +135,4 @@ It is under the MIT licence, Copyright (c) 2024 Missing Deadlines (Benjamin Wren
 
 Everything else in the real places is from [Poly Haven](https://polyhaven.com), which gives its scans and photographs away without
 conditions (CC0): the skies, the trees, grass and flowers, the rocks and the ground, the walls and floors, and the furniture and
-tools. The names are in `studio/places/recipes`, just as they are on polyhaven.com.
+tools. The names are in `studio/places/recipes` and `studio/shots`, just as they are on polyhaven.com.

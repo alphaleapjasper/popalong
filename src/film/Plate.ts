@@ -23,6 +23,8 @@ export interface Pictures {
   readonly ground?: Texture;
   /** Where water stands. Then the picture hides nobody, and is drawn only once. */
   readonly water?: Texture;
+  /** How much that water moves, in degrees. Everything it mirrors in the picture moves with it. */
+  readonly ripples?: number;
   /** Without a picture of the ground, the first layer says where there is water. */
   readonly isWet?: boolean;
   /** How many lamps may shine on the ground. */
@@ -46,7 +48,7 @@ export class Plate {
   readonly lamps: readonly { readonly at: Vector3; readonly light: Vector3 }[];
   private readonly uniforms: Record<string, IUniform>;
 
-  constructor({ plate, frame, sky, layers = [], ground, water, isWet = false, lamps = 0, foot = [0, 0], time = 'day', eye }: Pictures, mirror: Texture) {
+  constructor({ plate, frame, sky, layers = [], ground, water, ripples = 0, isWet = false, lamps = 0, foot = [0, 0], time = 'day', eye }: Pictures, mirror: Texture) {
     const four = ({ left, right, bottom, top }: Frame): number[] => [left * RAD, bottom * RAD, right * RAD, top * RAD];
     this.shares = layers.map(() => 0);
     this.lamps = Array.from({ length: lamps }, () => ({ at: new Vector3(0, 1, 0), light: new Vector3() }));
@@ -95,6 +97,14 @@ export class Plate {
       ${view}
       void main() {
         vec2 at = lonlat(), uv = inside(at, uFrame);
+        ${water && ripples ? `
+        if (at.y < 0.0) {
+          // Small waves, that get narrower and flatter the further away they are.
+          float pool = texture2D(uWater, uv).r, d = uEye / tan(max(-at.y, 0.004)); vec2 p = vec2(sin(at.x), cos(at.x)) * d;
+          float wave = sin(p.y * 2.9 + uTime * 1.5 + sin(p.x * 0.7 + uTime * 0.4) * 1.6) + 0.6 * sin(p.y * 6.1 - uTime * 2.1 + p.x * 1.1) + 0.4 * sin(p.x * 3.7 + p.y * 4.3 + uTime * 2.7);
+          vec2 to = uv + vec2(0.35 * sin(p.y * 4.7 + p.x * 0.9 - uTime * 1.9), wave) * ${(ripples * RAD).toFixed(6)} / (uFrame.zw - uFrame.xy) * pool * smoothstep(0.0, 0.05, -at.y);
+          uv = mix(uv, to, step(0.5, texture2D(uWater, to).r));
+        }` : ''}
         vec3 light = place(uv);
         ${sky ? 'light = mix(light, unlogged(texture2D(uSkyPlate, inside(at, uSkyFrame)).rgb), smoothstep(0.985, 0.999, uv.y));' : ''}
         ${water ? 'light = mirrored(light, texture2D(uWater, uv).r, at);' : ''}

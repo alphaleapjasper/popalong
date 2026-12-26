@@ -1,4 +1,4 @@
-import { BufferGeometry, HalfFloatType, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, Vector3, WebGLRenderTarget, type DirectionalLight, type WebGLRenderer } from 'three';
+import { BufferGeometry, HalfFloatType, Mesh, NoToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, Texture, Plane, Vector3, Vector4, WebGLRenderTarget, type DirectionalLight, type WebGLRenderer } from 'three';
 import { fileSize } from '../data/files';
 import type { PickTarget } from '../core/pick';
 import { wait, type Script } from '../core/script';
@@ -54,6 +54,8 @@ export abstract class Film implements Shot {
   private readonly below = [new PerspectiveCamera(), new PerspectiveCamera()] as const;
   /** Whether anything on the ground shows a reflection. Where it is dry, nobody has to be drawn twice. */
   protected hasWater = true;
+  /** How high the water stands. The ground is at 0. */
+  protected level = 0;
   /** Things that only darken the ground, and are not there as far as a mirror is concerned. */
   protected readonly shades: Mesh[] = [];
   private readonly contacts: { readonly mesh: Mesh<BufferGeometry, ShaderMaterial>; readonly where: () => Contact }[] = [];
@@ -316,10 +318,13 @@ export abstract class Film implements Shot {
       const other = below[i] as PerspectiveCamera;
       other.copy(camera, false);
       other.layers.set(0);
-      other.position.y = -camera.position.y;
+      other.position.y = 2 * this.level - camera.position.y;
       other.rotation.set(-camera.rotation.x, camera.rotation.y, 0, 'YXZ');
       other.updateMatrixWorld();
+      if (this.level) this.cutAtWater(other);
     });
+    // Whoever is not in the mirror still needs a shadow: those are made with the picture itself.
+    if (this.level) renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(mirror);
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
@@ -328,8 +333,19 @@ export abstract class Film implements Shot {
     for (const shade of shades) shade.visible = false;
     renderer.render(this.near, below[1]);
     // The shadows are the same from above.
-    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.autoUpdate = this.level !== 0;
     for (const shade of shades) shade.visible = true;
+  }
+
+  /** The part of a boat that is under water is not in the mirror. After Eric Lengyel, as three.js does it for its own mirrors. */
+  private cutAtWater(camera: PerspectiveCamera): void {
+    const surface = new Plane().setFromNormalAndCoplanarPoint(new Vector3(0, 1, 0), new Vector3(0, this.level, 0)).applyMatrix4(camera.matrixWorldInverse);
+    const cut = new Vector4(surface.normal.x, surface.normal.y, surface.normal.z, surface.constant);
+    const e = camera.projectionMatrix.elements as unknown as number[] & Record<number, number>;
+    const at = (i: number): number => e[i] as number;
+    const q = new Vector4((Math.sign(cut.x) + at(8)) / at(0), (Math.sign(cut.y) + at(9)) / at(5), -1, (1 + at(10)) / at(14));
+    cut.multiplyScalar(2 / cut.dot(q));
+    [e[2], e[6], e[10], e[14]] = [cut.x, cut.y, cut.z + 1, cut.w];
   }
 
   /** Where something of a height is on the screen, for whoever wants to tap it. */

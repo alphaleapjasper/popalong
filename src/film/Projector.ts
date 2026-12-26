@@ -10,6 +10,7 @@ export type Maker = (renderer: WebGLRenderer, file: (part: string) => string, so
 export type Makers = Readonly<Record<FilmName, () => Promise<Maker>>>;
 export const MAKERS: Makers = {
   'bus-1': async () => (await import('./BusStop')).BusStop.load,
+  'bus-2': async () => (await import('./RiverSide')).RiverSide.load,
   'space-1': async () => (await import('./Launch')).Launch.load,
   'space-3': async () => (await import('./Orbit')).Orbit.load,
   'space-4': async () => (await import('./MoonWalk')).MoonWalk.load,

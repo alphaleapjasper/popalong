@@ -173,10 +173,14 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
   and the stars are really all round us. `MoonWalk.ts` is on the ground again, with a sixth of our weight.
 - `BusStop.ts` is a street in an old town. `Vehicle.ts` drives anything on wheels: its front wheels follow the road, the back ones are pulled along, and
   the body dips and leans on its springs. `Coat.ts` is fur, `Bunny.ts` hops as high and as long as its weight allows.
+- `RiverSide.ts` is a quay on a river, with a viaduct (`river.ts` has its measures). In `Train.ts` steam pushes the rods, the rods turn the wheels, and the wheels
+  slip before they grip. `Boat.ts` lets the wind decide where the sails are, `Wake.ts` is what it leaves behind on the water, and `Bear.ts` rides a scooter
+  (`Scooter.ts`) that leans just as far as its speed and its bend ask for. `Plate.ts` moves the reflections in the water.
 - `src/data/files.ts` says which pages have one. Without a graphics chip, a page is a pop-up as before.
 
 ```bash
 export FOUND=studio/places/.found           # the models in THIRD-PARTY.md, each with a model.glb: a-suit, a-glove11, a-helmet11, a-headd, a-complex, a-sls, a-wheelbot, a-marte, m-lander, m-wheel, m-hubble, m-saturn and m-saturn2,
+                                            # a-train, a-sailboat and a-scooter,
                                             # and npm-globe, which is the package three-globe
 # Pip: her head and its expressions, the cap round it, skin and eyes and lashes, the folds of her suit, her boots, and then all of it on one skeleton
 python3 studio/shots/head.py <microsoft-rocketbox> made/pip/head.blend && python3 studio/shots/cap.py made/pip/head.blend made/pip/cap.blend
@@ -196,6 +200,8 @@ python3 studio/shots/ship.py made/rocket.glb made/ship.glb && python3 studio/sho
 python3 studio/shots/heavens.py public/films                               # planets, rings and the Milky Way
 python3 studio/shots/town.py made/town/plate.exr 4104 2972 26 --plate      # and --pool, --around; print it with --flat --black --haze=.62,.66,.74 --far=1500 --quality=92 --dry=.49,.66,.16,.38
 python3 studio/shots/bus.py made/bus.glb && python3 studio/shots/traffic.py made/signal.glb && python3 studio/shots/suitcase.py made/suitcase.glb
+python3 studio/shots/river.py made/river/plate.exr 4104 2972 26 --plate    # and --pool, --around; print it like the town, without --dry
+python3 studio/shots/train.py made/train.glb && python3 studio/shots/boat.py made/boat.glb && python3 studio/shots/scooter.py made/scooter.glb && python3 studio/shots/bear.py made/bear.glb
 python3 studio/shots/bunny.py made/bunny.glb                               # grown with flesh.py, which is there for every animal
 python3 studio/shots/prop.py wooden_crate_02 made/crate.glb --tall=.46     # any scan from Poly Haven
 ```
