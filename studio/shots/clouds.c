@@ -82,16 +82,18 @@ int main(int n, char **v) {
     float light[3] = { 0, 0, 0 }, through = 1;
     float a = FAR(LOW), b = FAR(TOP); if (a < 95000) {
       if (b - a > 16000) b = a + 16000;
-      float dt = clampf((b - a) / 110, 14, 150), t = a + dt * rnd(i, j, 1, 5), deep = 0;
+      float dt = clampf((b - a) / 130, 22, 130), t = a + dt * rnd(i, j, 1, 5), deep = 0;
       float ph[3]; for (int o = 0; o < 3; o++) { float g = powf(.6f, o); ph[o] = lobe(cosine, .78f * g) * .62f + lobe(cosine, -.22f * g) * .38f; }
-      int empty = 0; while (t < b && through > .012f) {
+      /* Long steps through clear air, and short ones from just before a cloud begins. */
+      float small = clampf(dt * .22f, 7, 34); int empty = 9, count = 0; while (t < b && through > .012f) {
         V p = { d.x * t, d.y * t, 0 }; float h = d.z * t + (t * t * (1 - s * s)) / (2 * R), den = heap(p, h, 1);
-        if (den <= 0) { t += dt * (empty > 3 ? 2.0f : 1.0f); empty++; continue; } empty = 0;
-        float od = 0, q = 0, st = 28; for (int k = 0; k < 7; k++) { q += st * .5f; V r = { p.x + sun.x * q, p.y + sun.y * q, 0 }; od += heap(r, h + sun.z * q, k < 3) * st; q += st * .5f; st *= 1.75f; }
-        float e = K * den, step = 1 - expf(-e * dt), get[3] = { 0, 0, 0 }, up_ = clampf((h - LOW) / (TOP - LOW), 0, 1);
+        if (den <= 0) { empty++; t += empty > 8 ? dt : small; continue; }
+        if (empty > 8) { empty = 0; t -= dt - small * rnd(i, j, 2, 6); continue; } empty = 0;
+        float od = 0, q = 0, st = 16 + 18 * rnd(i, j, count++, 8); for (int k = 0; k < 8; k++) { q += st * .5f; V r = { p.x + sun.x * q, p.y + sun.y * q, 0 }; od += heap(r, h + sun.z * q, k < 3) * st; q += st * .5f; st *= 1.65f; }
+        float e = K * den, step = 1 - expf(-e * small), get[3] = { 0, 0, 0 }, up_ = clampf((h - LOW) / (TOP - LOW), 0, 1);
         for (int o = 0; o < 3; o++) { float w = powf(.52f, o), x = expf(-od * K * powf(.36f, o)) * w * ph[o] * 3.14159f * 1.15f; for (int k = 0; k < 3; k++) get[k] += gold[k] * x; }
         float dark = .30f + .70f * stepf(0, .75f, up_); for (int k = 0; k < 3; k++) get[k] += all[k] * (k == 2 ? 1.08f : 1.f) * dark * 1.05f * (.45f + .55f * expf(-den * 1.4f)) + gold[k] * .012f;
-        float seen = 1 - expf(-t / 42000); deep += step * through; for (int k = 0; k < 3; k++) light[k] += through * step * (get[k] * (1 - seen) + sky[at + k] * seen); through *= 1 - step; t += dt;
+        float seen = 1 - expf(-t / 42000); deep += step * through; for (int k = 0; k < 3; k++) light[k] += through * step * (get[k] * (1 - seen) + sky[at + k] * seen); through *= 1 - step; t += small;
       }
       float ends = stepf(70000, 95000, a); through = mixf(through, 1, ends); for (int k = 0; k < 3; k++) light[k] *= 1 - ends;
     }
