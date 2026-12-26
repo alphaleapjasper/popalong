@@ -52,15 +52,15 @@ export function placeFiles(scenery: string, shape: 'wide' | 'tall' = 'wide'): st
 
 /** Pages that are made like a film instead of a pop-up: everything on them is real, and so is how it moves. */
 const FILMS = {
-  'space-1': ['plate.webp', 'fire.webp', 'high.webp', 'sky.webp', 'around.webp', 'smoke-a.webp', 'smoke-b.webp', 'pip.glb', 'bot.glb', 'rocket.glb'],
+  'space-1': ['plate.webp', 'fire.webp', 'high.webp', 'sky.webp', 'around.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/pip.glb', 'cast/bot.glb', 'cast/rocket.glb'],
 } as const;
 export type FilmName = keyof typeof FILMS;
 
 /** The film of a page, or null if it is still a pop-up. */
 export const filmOf = ({ scenery }: Pick<SpreadDef, 'scenery'>): FilmName | null => (scenery in FILMS ? (scenery as FilmName) : null);
 
-/** The folder that a film is in. Phones have their own, with everything made for a small screen. */
-export const filmFile = (film: FilmName, part: string, size: FileSize = fileSize()): string => `./films/${film}/${size}/${part}${edition}`;
+/** The folder that a film is in. Phones have their own, with everything made for a small screen. The cast is in a folder that all films share. */
+export const filmFile = (film: FilmName, part: string, size: FileSize = fileSize()): string => part.startsWith('cast/') ? `./films/cast/${size}/${part.slice(5)}${edition}` : `./films/${film}/${size}/${part}${edition}`;
 
 export const filmFiles = (film: FilmName, size: FileSize = fileSize()): string[] => FILMS[film].map((part) => filmFile(film, part, size));
 

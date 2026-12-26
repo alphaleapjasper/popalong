@@ -1,4 +1,4 @@
-// Pictures of a page made at the new standard: node tools/dev/shot.mjs <out.png> [--tap=rocket] [--at=0,1.5,3] [--size=1280x720] [--cols=3] [--crop=x0,y0,x1,y1] [--dpr=1] [--port=5199]
+// Pictures of a page made at the new standard: node tools/dev/shot.mjs <out.png> [--tap=rocket] [--at=0,1.5,3] [--size=1280x720] [--cols=3] [--crop=x0,y0,x1,y1] [--dpr=1] [--port=5199] [--film=space-1]
 // --at: seconds after the tap. --cols: how many of them side by side, made small enough for a page of 1920.
 import { chromium } from 'playwright-core';
 import { writeFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ const size = flag('size', '1280x720'); const [w, h] = size.split('x').map(Number
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH ?? '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: w, height: h } });
 page.on('pageerror', (e) => console.log('ERROR', e.message)); page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && console.log(m.text().slice(0, 900)));
-await page.goto(`http://localhost:${flag('port', '5199')}/tools/dev/shot.html?size=${size}&dpr=${dpr}`);
+await page.goto(`http://localhost:${flag('port', '5199')}/tools/dev/shot.html?film=${flag('film', 'space-1')}&size=${size}&dpr=${dpr}`);
 await page.waitForSelector('html.ready', { state: 'attached', timeout: 40000 });
 const at = flag('at', '0').split(',').map(Number); const tap = flag('tap', ''); const crop = flag('crop', '0,0,1,1').split(',').map(Number); const cols = Number(flag('cols', String(Math.min(3, at.length))));
 const url = await page.evaluate(async ({ at, tap, crop, cols }) => {

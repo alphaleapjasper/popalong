@@ -8,7 +8,7 @@ const [FADE_IN, FADE_OUT] = [1.15, 0.5];
 export type Maker = (renderer: WebGLRenderer, file: (part: string) => string, sounds: Sounds) => Promise<Shot>;
 /** Films are only fetched by those who get to see them. */
 export type Makers = Readonly<Record<FilmName, () => Promise<Maker>>>;
-const MAKERS: Makers = {
+export const MAKERS: Makers = {
   'space-1': async () => (await import('./Launch')).Launch.load,
 };
 
