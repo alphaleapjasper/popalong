@@ -22,7 +22,7 @@ export const tray = (x: number, z: number): number => 0.350 + 0.215 * min(side(x
 export function concrete(normal: Texture): MeshPhysicalMaterial {
   const map = normal.clone();
   map.wrapS = map.wrapT = RepeatWrapping;
-  return Object.assign(new MeshPhysicalMaterial({ normalMap: map, normalScale: new Vector2(0.5, 0.5) }), { name: 'concrete', color: new Color(0.36, 0.345, 0.32), roughness: 0.55, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.4, vertexColors: true });
+  return Object.assign(new MeshPhysicalMaterial({ normalMap: map, normalScale: new Vector2(0.5, 0.5) }), { name: 'concrete', color: new Color(0.27, 0.262, 0.245), roughness: 0.48, metalness: 0, clearcoat: 0.18, clearcoatRoughness: 0.4, vertexColors: true });
 }
 
 /** What runs out of the drum: it leaves the lip slowly, falls faster and faster, and gets thinner as it does. */

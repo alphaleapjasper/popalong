@@ -76,6 +76,19 @@ def mend(o, sides=90, most=9.0):
     n = len(b.faces); bmesh.ops.holes_fill(b, edges=loops, sides=0); bmesh.ops.triangulate(b, faces=[f for f in b.faces if len(f.verts) > 3]); print(f'{o.name}: {len(b.faces) - n} triangles over holes'); b.to_mesh(o.data); b.free(); return o
 
 
+def lining(name, look, points, axis, share=50, side=.3, reach=.9):
+    """A sheet in a wall, so that nobody can look through its holes. `points` are the middles of the triangles of that wall, `axis` is the way that it is thin, and `share` of 100 of them are in front of the sheet."""
+    from scipy.spatial import ConvexHull, Delaunay
+    u, v = [k for k in range(3) if k != axis]; flat = points[:, [u, v]]; mid = flat.mean(0); lo, hi = flat.min(0), flat.max(0); tree = cKDTree(flat); hull = Delaunay(mid + (flat[ConvexHull(flat).vertices] - mid) * .955)
+    a, b = np.meshgrid(np.arange(lo[0], hi[0] + side, side), np.arange(lo[1], hi[1] + side, side), indexing='ij'); q = np.c_[a.ravel(), b.ravel()]; far, near = tree.query(q, k=36); deep = np.percentile(points[near, axis], share, axis=1); ok = (hull.find_simplex(q) >= 0) & (far[:, 0] < reach)
+    o = Own(name, look); at = {}
+    for i in np.flatnonzero(ok): c = [0, 0, 0]; c[axis], c[u], c[v] = deep[i], *q[i]; at[divmod(int(i), a.shape[1])] = o.b.verts.new(c)
+    for (i, j), w in at.items():
+        ring = [w, at.get((i + 1, j)), at.get((i + 1, j + 1)), at.get((i, j + 1))]
+        if all(ring): o.b.faces.new(ring)
+    print(f'{name}: {len(o.b.faces)} faces'); return o
+
+
 class Own:
     """Parts of our own, built from bars, plates and pins."""
     def __init__(self, name, look): self.name, self.look, self.b = name, look, bmesh.new()

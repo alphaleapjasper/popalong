@@ -56,6 +56,11 @@ export abstract class Film implements Shot {
   protected hasWater = true;
   /** How high the water stands. The ground is at 0. */
   protected level = 0;
+  /** How many pictures there were since the last change of its shape, and whether the shadows are made again for this one. */
+  private drawn = 0;
+  private isFresh = true;
+  /** Whether somebody with a shadow is not in the mirror, because nobody would see them there (see `CLOSE`). */
+  protected isPicky = false;
   /** Things that only darken the ground, and are not there as far as a mirror is concerned. */
   protected readonly shades: Mesh[] = [];
   private readonly contacts: { readonly mesh: Mesh<BufferGeometry, ShaderMaterial>; readonly where: () => Contact }[] = [];
@@ -161,6 +166,7 @@ export abstract class Film implements Shot {
 
   resize(width: number, height: number): void {
     this.shape = { wide: width, high: height };
+    this.drawn = 0;
     const shape = width / height;
     const portrait = shape < 0.95;
     if (portrait !== this.isPortrait) { this.isPortrait = portrait; if (!this.isBusy) this.place(); }
@@ -285,7 +291,10 @@ export abstract class Film implements Shot {
     const [tone, auto, shadows, kind] = [renderer.toneMapping, renderer.autoClear, renderer.shadowMap.autoUpdate, renderer.shadowMap.type];
     renderer.toneMapping = NoToneMapping;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.autoUpdate = true;
+    // While they only breathe, their shadows hardly move. Every third picture is often enough for those.
+    this.isFresh = this.isBusy || this.drawn % 3 === 0;
+    this.drawn += 1;
+    renderer.shadowMap.autoUpdate = this.isFresh;
     renderer.shadowMap.type = PCFShadowMap;
     renderer.autoClear = false;
     this.reflect();
@@ -326,7 +335,8 @@ export abstract class Film implements Shot {
       if (this.level) this.cutAtWater(other);
     });
     // Whoever is not in the mirror still needs a shadow: those are made with the picture itself.
-    if (this.level) renderer.shadowMap.autoUpdate = false;
+    const apart = this.level !== 0 || this.isPicky;
+    if (apart) renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(mirror);
     renderer.setClearColor(0x000000, 0);
     renderer.clear();
@@ -335,7 +345,7 @@ export abstract class Film implements Shot {
     for (const shade of shades) shade.visible = false;
     renderer.render(this.near, below[1]);
     // The shadows are the same from above.
-    renderer.shadowMap.autoUpdate = this.level !== 0;
+    renderer.shadowMap.autoUpdate = apart && this.isFresh;
     for (const shade of shades) shade.visible = true;
   }
 

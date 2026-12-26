@@ -1,6 +1,7 @@
 """A building site at the edge of the old town, for the third page of the bus book: earth with the tracks of machines in it, a trench that has to be
 filled, a house that is half built, and a crane. Metres; the camera stands at the origin and looks along +y. src/film/works.ts has the same numbers.
-python3 studio/shots/works.py <out> <width> <height> <samples> [--plate|--pool|--around] [--crop=left,right,bottom,top]"""
+python3 studio/shots/works.py <out> <width> <height> <samples> [--plate|--pool|--around] [--crop=left,right,bottom,top]
+[--only=left,right,bottom,top] draws a part of the plate again: call it patch.exr, and print.py puts it into the plate"""
 import math
 import sys
 from pathlib import Path
@@ -99,7 +100,7 @@ def trench():
     for z in (-.42, -1.35): plank(((l + r) / 2, f - .11, z), (r - l - .1, .11, .16)); [plank((x, (n + f) / 2, z), (.11, f - n - .1, .16)) for x in (l + .11, r - .11)]
     beam = box('beam', ((l + r) / 2 + .04, f + .24, .085), (2.36, .22, .20), lies); beam.rotation_euler.z = .012; b = beam.modifiers.new('b', 'BEVEL'); b.width, b.segments = .014, 2
     rods('pegs', [(Vector((x, f + .10, -.1)), Vector((x, f + .10, .34)), .03) for x in (l + .35, r - .3)], weathered((.10, .09, .085), .5)); lamp = painted('cone', (.62, .11, .02), .5)
-    for x, y in ((l - .42, n + .35), (r + .36, f + .55)):  # Cones.
+    for x, y in ((l - .42, n + .35), (l - .50, f + .40)):  # Cones.
         m = bmesh.new(); bmesh.ops.create_cone(m, segments=28, radius1=.125, radius2=.022, depth=.50, cap_ends=True, matrix=Matrix.Translation((x, y, .30))); mesh_of('cone', m, lamp).data.shade_smooth(); box('foot', (x, y, .035), (.34, .34, .035), painted('rubber', (.03, .03, .03), .8)); m = bmesh.new(); bmesh.ops.create_cone(m, segments=28, radius1=.090, radius2=.066, depth=.115, cap_ends=False, matrix=Matrix.Translation((x, y, .34))); mesh_of('band', m, painted('white', (.70, .70, .68), .35))
 
 
@@ -269,6 +270,10 @@ if __name__ == '__main__':
         if crop: l, r, b, t = (float(q) for q in crop.split(',')); view((0, 0, EYE), top=t, bottom=b, width=width, height=height_, across=(l, r))
         else: view((0, 0, EYE), top=21, bottom=-20, width=width, height=height_)
     if what in ('plate', 'pool'): L.all_round((0, 0, EYE), width, height_, **PLATE)
+    only = next((a[7:] for a in sys.argv if a.startswith('--only=')), None)
+    if only:
+        l, r, b, t = (float(q) for q in only.split(',')); q = s.render; w, h = PLATE['right'] - PLATE['left'], PLATE['top'] - PLATE['bottom']; q.use_border, q.use_crop_to_border = True, False
+        q.border_min_x, q.border_max_x, q.border_min_y, q.border_max_y = (l - PLATE['left']) / w, (r - PLATE['left']) / w, (b - PLATE['bottom']) / h, (t - PLATE['bottom']) / h
     if what == 'around': L.all_round((0, 11, 1.6), width, height_)
     if what == 'pool':  # White where water stands, and black everywhere else.
         for m in bpy.data.materials:

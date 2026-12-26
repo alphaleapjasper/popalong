@@ -57,9 +57,12 @@ for name in ('fire', 'high'):
 f = HERE / 'plate.exr'
 if f.exists():
     light, z, _ = negative(str(f)); near = negative(str(HERE / 'near.exr'))[2] if (HERE / 'near.exr').exists() else (z < 40).astype(np.float32)
+    if (HERE / 'patch.exr').exists():  # A part of it that was drawn again. Its edges melt into the rest.
+        new, deep, _ = negative(str(HERE / 'patch.exr')); own = cv2.distanceTransform((new.sum(2) > 0).astype(np.uint8), cv2.DIST_L2, 5); k = np.clip((own - 2) / 14, 0, 1)[..., None]; light = light * (1 - k) + new * k; hides = ((k[..., 0] > .5) & (deep < z - .2)).astype(np.float32); z = np.where(k[..., 0] > .5, deep, z)
     write('plate', haze(with_stars(light, (-54, 54, -35, 40), (z > 9000).astype(np.float32)), z, AIR, FAR), None if 'flat' in FLAGS else near, quality=float(FLAGS.get('quality') or 93))
 if 'flat' in FLAGS and (HERE / 'pool.exr').exists():  # Where water stands on the ground.
     a = np.clip(negative(str(HERE / 'pool.exr'))[0][:, :, 0], 0, 1)
+    if (HERE / 'patch.exr').exists(): a = a * (1 - cv2.dilate(cv2.resize(hides, a.shape[::-1], interpolation=cv2.INTER_AREA), np.ones((3, 3))))  # What stands there now is not wet.
     if FLAGS.get('dry'):  # Small puddles that would only show a patch of something large: left, right, bottom and top of the picture and of the dry part, as shares of it.
         l, r_, b, t = (float(q) for q in FLAGS['dry'].split(',')); h, w = a.shape; a[int((1 - t) * h):int((1 - b) * h), int(l * w):int(r_ * w)] = 0
     a = cv2.resize(a, (round(a.shape[1] * SHARE * .5 / 4) * 4, round(a.shape[0] * SHARE * .5 / 4) * 4), interpolation=cv2.INTER_AREA); Image.fromarray((a * 255 + .5).astype(np.uint8)).save(OUT / 'water.webp', quality=88, method=5); print('water', a.shape, (OUT / 'water.webp').stat().st_size // 1024, 'KB')

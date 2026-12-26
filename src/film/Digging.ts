@@ -15,6 +15,7 @@ import { Fall } from './Fall';
 import { Film, RAD } from './Film';
 import { lightOf, models, picture } from './files';
 import { concrete, Mixer, POURS } from './Mixer';
+import { CLOSE } from './Pip';
 import { Plate } from './Plate';
 import type { Sounds } from './Shot';
 import { Smoke } from './Smoke';
@@ -120,10 +121,13 @@ export class Digging extends Film {
     const hidden = ground();
     this.shades.push(...(hidden.children as Mesh[]));
     this.near.add(this.sun, this.sun.target, hidden, this.digger.root, this.dumper.root, this.mixer.root, this.mixer.barrow, this.mixer.pour.mesh, this.crate, this.heap.mesh, this.filled.mesh, this.clods.mesh, ...this.falls.map(({ mesh }) => mesh), this.dust.points, this.smoke.mesh, ...holders);
+    // The puddles only show what is large, and stands behind them.
+    this.isPicky = true;
+    for (const small of [...holders, this.mixer.root, this.mixer.barrow, this.mixer.pour.mesh, this.crate, this.filled.mesh, this.clods.mesh, ...this.falls.map(({ mesh }) => mesh)]) small.traverse((part) => part.layers.set(CLOSE));
     const { left, right, near, far } = WORKS.trench;
     this.filled.mesh.position.copy(spot((left + right) / 2, (near + far) / 2));
     // The sun does not shine through anybody: they all throw shadows on the ground, but not where the trench is.
-    for (const [l, r, n, f] of [[-26, 26, 2, near], [-26, left, near, far], [right, 26, near, far], [-26, 26, far, 34]] as const) {
+    for (const [l, r, n, f] of [[-3.2, 7.5, 3.4, near], [-4.6, left, near, far], [right, 8.6, near, far], [-8.5, 13, far, 23.5]] as const) {
       const floor = new Mesh(new PlaneGeometry(r - l, f - n), new ShadowMaterial({ color: new Color(0.026, 0.020, 0.022), opacity: 0.66, depthWrite: false }));
       floor.rotation.x = -PI / 2;
       floor.position.copy(spot((l + r) / 2, (n + f) / 2, 0.004));

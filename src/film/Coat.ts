@@ -1,4 +1,4 @@
-import { DataTexture, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, RepeatWrapping, RGBAFormat, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
+import { DataTexture, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, MeshStandardMaterial, PerspectiveCamera, RepeatWrapping, RGBAFormat, SkinnedMesh, Vector3, type BufferGeometry } from 'three';
 import { tame } from './look';
 import { CLOSE } from './Pip';
 
@@ -62,18 +62,18 @@ export class Coat {
     shape.morphAttributes = from.morphAttributes;
     shape.morphTargetsRelative = from.morphTargetsRelative;
     shape.instanceCount = layers;
-    shape.setAttribute('layer', new InstancedBufferAttribute(Float32Array.from({ length: layers }, (_, i) => (i + 1) / layers), 1));
+    shape.setAttribute('number', new InstancedBufferAttribute(Float32Array.from({ length: layers }, (_, i) => i + 1), 1));
     // The numbers in a file are packed: this is how many metres one of them is.
     const inverse = skin.skeleton.boneInverses[0];
     const metre = inverse ? new Vector3().setFromMatrixColumn(inverse, 0).length() : 1;
     const hide = skin.material as MeshStandardMaterial;
     const material = Object.assign(new MeshStandardMaterial(), { name: `coat-${hide.name}`, map: hide.map, roughness: 0.94, alphaToCoverage: true, transparent: false });
-    const uniforms = { uHairs: { value: this.repeats(from, metre) / (apart * HAIRS) }, uPattern: { value: pattern() }, uPush: { value: this.push } };
+    const uniforms = { uHairs: { value: this.repeats(from, metre) / (apart * HAIRS) }, uPattern: { value: pattern() }, uPush: { value: this.push }, uLayers: { value: layers } };
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute float layer, _hair; attribute vec3 _comb; uniform vec3 uPush; varying float vHigh, vHair;')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvHigh = layer; vHair = _hair;\ntransformed += (normalize(objectNormal) * (layer * ${stands.toFixed(3)} + 0.02) * _hair + normalize(_comb + 1e-5) * (layer * layer * ${lies.toFixed(3)}) * _hair + uPush * layer * layer * smoothstep(0.002, 0.012, _hair)) / ${metre.toFixed(8)};`);
+        .replace('#include <common>', '#include <common>\nattribute float number, _hair; attribute vec3 _comb; uniform vec3 uPush; uniform float uLayers; varying float vHigh, vHair;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nfloat layer = number / uLayers; vHigh = layer; vHair = _hair;\ntransformed += (normalize(objectNormal) * (layer * ${stands.toFixed(3)} + 0.02) * _hair + normalize(_comb + 1e-5) * (layer * layer * ${lies.toFixed(3)}) * _hair + uPush * layer * layer * smoothstep(0.002, 0.012, _hair)) / ${metre.toFixed(8)};`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform sampler2D uPattern; uniform float uHairs; varying float vHigh, vHair;')
         .replace('#include <map_fragment>', /* glsl */ `#include <map_fragment>
@@ -97,6 +97,20 @@ export class Coat {
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
     this.mesh.renderOrder = 1;
+    // From far away one sees fewer layers, so that is how many are drawn. A part of a layer counts too: nothing jumps when somebody comes closer.
+    const hairs = from.getAttribute('_hair');
+    let long = 0;
+    for (let i = 0; i < (hairs?.count ?? 0); i += 7) long = max(long, hairs?.getX(i) ?? 0);
+    const root = new Vector3();
+    this.mesh.onBeforeRender = (renderer, _, camera) => {
+      const bone = skin.skeleton.bones[0];
+      if (!bone || !(camera instanceof PerspectiveCamera)) return;
+      const far = root.setFromMatrixPosition(bone.matrixWorld).distanceTo(camera.position);
+      const high = renderer.getRenderTarget()?.height ?? renderer.domElement.height;
+      const pixels = (long * bone.matrixWorld.getMaxScaleOnAxis() * high * camera.zoom) / (2 * max(0.1, far) * Math.tan((camera.fov * Math.PI) / 360));
+      uniforms.uLayers.value = min(layers, max(4, 2 + pixels * 1.3));
+      shape.instanceCount = Math.ceil(uniforms.uLayers.value);
+    };
     // Nobody can count its hairs in a puddle.
     this.mesh.layers.set(CLOSE);
   }
