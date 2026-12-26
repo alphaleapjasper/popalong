@@ -1,5 +1,5 @@
 """The big red bus: an AEC Regent III of 1947, after the model by Rene Koh. python3 studio/shots/bus.py <out.glb>
-In metres, on its wheels, nose towards -y, so that its open platform is at +x. Four wheels turn, the front ones steer, and everything on springs is one body: paint that has seen some
+In metres, on its wheels, nose towards -y, so that its open platform is at +x. Four wheels turn, the front ones steer, the door at the back folds, and everything on springs is one body: paint that has seen some
 rain, chrome, glass, seats, lamps, and signs with our own words on them."""
 import math
 import sys
@@ -80,6 +80,23 @@ def tyre(r, wide, name, mat):
     bmesh.ops.recalc_face_normals(m, faces=m.faces); o = mesh_of(name, m, mat); o.data.shade_smooth(); return o
 
 
+def doors(red, glass, rubber, steel):
+    """Four leaves that fold up in pairs, in front of the open platform at the back. Each turns about its own edge, and the inner ones hang on the outer ones."""
+    ends, low, high, x, thick = (2.665, 3.945), .562, 2.575, 1.168, .030; wide = (ends[1] - ends[0]) / 4; out = []
+    def leaf(name, hinge, way):
+        m = bmesh.new(); looks = [red, glass, rubber, steel]; lo, hi = (0, way * wide) if way > 0 else (way * wide, 0); gap = .004; a, b = lo + gap, hi - gap
+        def block(y0, y1, z0, z1, x0, x1, mat): c = bmesh.ops.create_cube(m, size=1, matrix=Matrix.Translation(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)) @ Matrix.Diagonal((x1 - x0, y1 - y0, z1 - z0, 1))); [setattr(f, 'material_index', mat) for f in {f for v in c['verts'] for f in v.link_faces}]
+        t = thick / 2; rail = .042; sill = 1.30
+        for q in ((a, a + rail, low, high), (b - rail, b, low, high), (a + rail, b - rail, low, low + .06), (a + rail, b - rail, high - .06, high), (a + rail, b - rail, sill - .03, sill + .03)): block(*q, -t, t, 0)
+        block(a + rail, b - rail, low + .06, sill - .03, -t * .45, t * .45, 0); block(a + rail, b - rail, sill + .03, high - .06, -.003, .003, 1)  # A panel below, and glass above.
+        for z0, z1 in ((low + .06, sill - .03), (sill + .03, high - .06)):
+            for q in ((a + rail, a + rail + .008, z0, z1), (b - rail - .008, b - rail, z0, z1), (a + rail, b - rail, z0, z0 + .008), (a + rail, b - rail, z1 - .008, z1)): block(*q, -t * .8, t * .8, 2)
+        free = b if way > 0 else a
+        if name in 'BC': block(free - .010, free + .010, low, high, -t * .7, t * .7, 2); block(free - way * .055 - .009, free - way * .055 + .009, .95, 1.75, t + .012, t + .030, 3); [block(free - way * .055 - .008, free - way * .055 + .008, z - .012, z + .012, t, t + .02, 3) for z in (.98, 1.72)]
+        me = bpy.data.meshes.new(f'door{name}'); m.loops.layers.uv.new('UVMap'); m.to_mesh(me); m.free(); [me.materials.append(q) for q in looks]; o = link(bpy.data.objects.new(f'door{name}', me)); b_ = o.modifiers.new('b', 'BEVEL'); b_.width, b_.segments, b_.limit_method = .003, 1, 'ANGLE'; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier=b_.name); me.shade_smooth(); me.set_sharp_from_angle(angle=.5); o.location = (x, hinge, 0) if name in 'AD' else (0, hinge, 0); out.append(o); return o
+    a = leaf('A', ends[0], 1); b = leaf('B', wide, 1); b.parent = a; d = leaf('D', ends[1], -1); c = leaf('C', -wide, -1); c.parent = d; return out
+
+
 def main():
     start(); s = bpy.context.scene; parts = bring('bus-regent'); words(); groups = {}; tyres = []
     for o in parts:
@@ -142,7 +159,7 @@ def main():
     sign(m, l, Vector((0, 3.985, 3.07)), -X * .41, Z * .14, (24, 14, 488, 200)); sign(m, l, Vector((-.02, 3.995, 2.79)), -X * .44, Z * .045, (20, 200, 492, 230)); sign(m, l, Vector((-.5, 3.995, .615)), -X * .14, Z * .10, (556, 14, 764, 196))
     for sx, uv, uv2 in ((1, (4, 350, 1020, 550), (4, 776, 508, 1016)), (-1, (4, 562, 1020, 762), (516, 776, 1020, 1016))):
         hit = [tree.ray_cast(Vector((sx * 3, y_, z_)), Vector((-sx, 0, 0)))[0] for y_ in (-2.3, -1, .4) for z_ in (2.60, 2.90)]; print('side', sx, [round(h.x, 3) if h else None for h in hit]); x_ = max(abs(h.x) for h in hit if h) + .012; sign(m, l, Vector((sx * x_, -.95, 2.755)), Y * sx * 1.02, Z * .185, uv); sign(m, l, Vector((sx * 1.136, 3.08, 3.02)), Y * sx * .44, Z * .20, uv2)
-    done.append(mesh_of('words', m, pictured('words', 'words.png')))
+    done.append(mesh_of('words', m, pictured('words', 'words.png'))); done += doors(paint('door-red', RED, .26), looks['glass'][0], rubber, steel)
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT.with_suffix('.blend'))); bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in done]; bpy.ops.export_scene.gltf(filepath=str(OUT), export_format='GLB', use_selection=True, export_animations=False, export_yup=True, export_image_format='WEBP', export_image_quality=88); print('written', OUT.stat().st_size // 1024, 'KB', {o.name: len(o.data.polygons) for o in done})
 
 

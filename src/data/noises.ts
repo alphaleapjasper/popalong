@@ -22,7 +22,7 @@ export const NOISES: Readonly<Record<BookId, readonly string[]>> = {
 
 /** And the sounds of the pages that are made like a film (see `src/film`). */
 export const FILM_NOISES: Readonly<Record<FilmName, readonly string[]>> = {
-  'bus-1': ['bump', 'bunny-hello', 'bus', 'traffic-light'],
+  'bus-1': ['bump', 'bunny-hello', 'bus', 'sizzle', 'steps', 'tap-light', 'traffic-light'],
   'space-1': ['alarm', 'helmet', 'liftoff', 'robot', 'whirr'],
   'space-2': ['alarm', 'click', 'liftoff', 'tap-light'],
   'space-3': ['launch', 'planet', 'robot', 'rocket-fly', 'sparkle'],

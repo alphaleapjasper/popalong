@@ -1,11 +1,11 @@
 import { Color, DirectionalLight, Mesh, PlaneGeometry, ShadowMaterial, Vector3, type MeshStandardMaterial, type Object3D, type Texture, type WebGLRenderer } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { PickTarget } from '../core/pick';
-import { after, all, during, wait, type Script } from '../core/script';
+import { after, all, curves, during, over, wait, type Script } from '../core/script';
 import { Bunny } from './Bunny';
 import { Bus } from './Bus';
 import { Dust } from './Dust';
-import { Film } from './Film';
+import { Film, RAD } from './Film';
 import { lightOf, models, picture } from './files';
 import { Plate } from './Plate';
 import { Signal } from './Signal';
@@ -16,6 +16,8 @@ const { atan2, PI, random } = Math;
 /** How far across the street the middle of the bus is, at its stop. */
 const LANE = TOWN.kerb + 1.72;
 const REST = 10.2;
+/** How far along the street its door is when it picks somebody up. */
+const DOORSTEP = 5.2;
 
 interface Files {
   readonly plate: Texture;
@@ -38,8 +40,8 @@ export class BusStop extends Film {
   private readonly spray = new Dust(9.81, 1800, new Color(0.62, 0.66, 0.70), 0.55);
   private readonly sun = new DirectionalLight('#ffffff', 10.5);
   private home = { at: new Vector3(), yaw: 0 };
-  /** The bunny is on the bus, and goes wherever that goes. */
-  private aboard = false;
+  /** Where the bunny is on the bus, and which way it looks there, as the bus itself sees it. It goes wherever that goes. */
+  private riding: { readonly at: Vector3; yaw: number } | null = null;
   private away = false;
 
   static async load(this: void, renderer: WebGLRenderer, at: (part: string) => string, sounds: Sounds): Promise<BusStop> {
@@ -87,7 +89,7 @@ export class BusStop extends Film {
     for (const [x, z, wide, long] of [[0, 0.3, 2.5, 7.8], [0.95, 3.41, 0.42, 0.62], [-0.95, 3.41, 0.42, 0.62], [0.88, -1.74, 0.62, 0.62], [-0.88, -1.74, 0.62, 0.62]] as const) {
       this.touch(() => { const { place, facing } = this.bus; const [s, c] = [Math.sin(facing), Math.cos(facing)]; return { at: new Vector3(place.x + x * c + z * s, 0, place.z - x * s + z * c), yaw: facing, up: 0 }; }, wide, long, wide > 2 ? 0.95 : 1.1);
     }
-    for (const side of [-0.075, 0.075]) this.touch(() => { const { root } = this.bunny; const [s, c] = [Math.sin(root.rotation.y), Math.cos(root.rotation.y)]; return { at: new Vector3(root.position.x + side * c - 0.03 * s * 0, 0, root.position.z - side * s - 0.03 * c), yaw: root.rotation.y, up: Math.max(0, root.position.y) }; }, 0.075, 0.19, 1);
+    for (const side of ['L', 'R'] as const) this.touch(() => this.bunny.sole(side), 0.075, 0.19, 1);
     this.touch(() => ({ at: this.crate.position, yaw: this.crate.rotation.y, up: 0 }), 0.46, 0.40, 1.2);
     this.touch(() => ({ at: this.signal.root.position, yaw: 0, up: 0 }), 0.22, 0.22, 1);
     this.place();
@@ -178,49 +180,115 @@ export class BusStop extends Film {
     bunny.show({ smile: 0.8 });
     this.aim = null;
     this.signal.show('green', 'wait');
-    const back = [street(57.2, -9), street(57.2, -4), street(56.4, 1.2), street(52.6, LANE - 0.15), street(47, LANE), street(36, LANE), street(22, LANE), street(REST, LANE)];
-    yield* during(bus.drive(back, { pace: 11.5, speedsUp: 2, brakes: 2.3, from: 9 }, splash), follow, after(4.4, (function* (self: BusStop): Script { yield* self.signal.halt(); self.signal.show('red', 'wait'); })(this)));
+    yield* during(bus.drive(BACK, { pace: 11.5, speedsUp: 2, brakes: 2.3, from: 9 }, splash), follow, after(4.4, (function* (self: BusStop): Script { yield* self.signal.halt(); self.signal.show('red', 'wait'); })(this)));
     bus.stand(...street(REST, LANE).toArray(), DOWN);
     bunny.show({ smile: 1, open: 0.6 });
-    yield* bunny.hop(bunny.place.x, bunny.place.z, 0.11);
+    yield* bunny.leap([bunny.place.clone()], { high: 0.12 });
     this.settle();
     yield* wait(0.3);
   }
 
-  /** All aboard! It hops onto the platform, says goodbye, changes its mind and comes back. */
+  /** All aboard! The bus rolls up until its door is next to the bunny. That gets on, waves from the window, goes once round the town, and is back. */
   private *bunnyDoes(): Script {
-    const { bunny, bus, home } = this;
+    const { bunny, bus, home, signal } = this;
+    const splash = (wheel: Vector3, speed: number): void => this.splash(wheel, speed);
+    const pat = (): void => this.sounds('steps', { volume: 0.12, rate: 1.5, length: 0.12 });
+    this.away = true;
     this.sounds('bunny-hello', { volume: 0.9 });
     bunny.show({ smile: 1, open: 0.8, ears: 1.1 });
-    this.closer(home.at, 0.30, 1.38, 0.0022, 1.5, 21);
-    yield* bunny.hop(home.at.x, home.at.z, 0.12);
-    yield* bunny.wave('L', 1.1);
-    this.away = true;
-    this.aim = null;
-    bunny.show({ open: 0.2 });
-    const step = bus.at(...Bus.step.toArray()).setY(0);
-    bunny.watch(bus.at(0.6, 1.2, -3.2));
-    yield* bunny.travel([street(4.3, 1.0), street(6.6, 1.6), step], 1.5, 0.20);
-    const platform = bus.at(...Bus.platform.toArray());
-    yield* during(bunny.hop(platform.x, platform.z, 0.12, platform.y, 1.2), after(0.5, () => { this.sounds('bump', { volume: 0.3 }); bus.shove(0.05, -0.02, 0.03); }));
-    this.aboard = true;
-    bunny.turn(atan2(-platform.x, -platform.z));
+    this.closer(home.at, 0.30, 1.40, 0.0022, 1.5, 21);
+    bus.signal(1.2);
+    signal.show('red', 'amber');
+    const kerb = street(DOORSTEP, LANE - Bus.door.x);
+    const aboard = atan2(ACROSS.x, ACROSS.z);
+    yield* all(
+      bus.drive([street(REST, LANE), street(REST - 3, LANE), street(DOORSTEP + Bus.door.z, LANE)], { pace: 5, speedsUp: 2.1, brakes: 2.3 }, splash),
+      after(0.5, () => signal.show('green')),
+      (function* (self: BusStop): Script {
+        yield* bunny.wave('L', 0.75);
+        self.sounds('bus', { volume: 0.5, length: 0.9 });
+        bunny.show({ open: 0.15, wide: 0.5 });
+        bunny.watch(bus.at(0, 1.6, 0));
+        self.closer(street(DOORSTEP - 0.1, 2.9), -0.12, 1.95, 0.0010, 1.0, 21);
+        yield* wait(0.25);
+        yield* bunny.travel([street(3.9, 1.35), kerb], 1.2, { yaw: aboard, lands: pat });
+        yield* bunny.peer(0.25);
+      })(this),
+    );
+    // The door folds open, and in it goes.
+    bunny.watch(bus.at(0.3, 1.2, -3.3));
+    this.sounds('sizzle', { volume: 0.35, length: 0.4, rate: 1.3 });
+    yield* bus.open(true);
+    yield* bunny.leap([bus.at(...Bus.platform.toArray())], { high: 0.13, yaw: aboard, lands: () => { this.sounds('bump', { volume: 0.3 }); bus.shove(0.05, -0.02, 0.03); } });
+    this.riding = { at: Bus.platform.clone(), yaw: aboard - bus.facing };
+    bunny.show({ smile: 1, open: 0.5, ears: 1 });
+    this.sounds('sizzle', { volume: 0.3, length: 0.35, rate: 1.2 });
+    for (const delay of [0.35, 0.6]) this.sounds('tap-light', { volume: 0.4, rate: 1.7, delay });
+    bunny.lamplight(0.16);
+    this.closer(bus.at(1.15, 0, -1.95), 1.15, 2.45, 0, 1.5, 16);
+    yield* all(bus.open(false), after(0.2, this.stroll(Bus.seat, PI / 2 - 0.55, 0.65)));
+
+    // Off it goes, right past us, and somebody is at the window.
+    bus.signal(2);
+    bunny.show({ smile: 1, open: 0.8 });
     bunny.watch(this.eye);
-    bunny.show({ smile: 1, open: 0.7 });
-    this.closer(platform, 0.35, 1.75, 0.0012, 1.1, 13);
-    yield* all(bunny.wave('L', 1.4), after(0.2, this.bus.toot()));
-    this.sounds('bus', { volume: 0.5, length: 0.9 });
+    bunny.carries = false;
+    this.start('wave', all(bunny.wave('L', 3.4), after(0.35, bunny.wave('R', 2.8))));
+    yield* wait(1.05);
+    const from = DOORSTEP + Bus.door.z;
+    const out = [from, from - 2, -1.5, -4, -7].map((along, i) => street(along, LANE + [0, 0.03, 0.2, 0.4, 0.6][i]!));
+    yield* during(bus.drive(out, { pace: 8.5, speedsUp: 1.45, brakes: 3, stops: false }, splash), this.gaze(() => bunny.place.clone().add(new Vector3(0, 0.46, 0)), 19, 3));
+    signal.show('green', 'wait');
     this.aim = null;
-    this.aboard = false;
-    bunny.watch(home.at.clone().setY(0.4));
-    yield* bunny.hop(step.x, step.z, 0.06, 0, 1.2);
-    bus.shove(-0.03, 0.012, -0.02);
-    yield* bunny.travel([street(6.6, 1.6), street(4.3, 1.0)], 1.6, 0.20);
-    yield* bunny.hop(home.at.x, home.at.z, 0.10, CRATE);
-    bunny.turn(home.yaw);
+
+    // Once round the houses. Now it sits upstairs, right at the front.
+    this.riding = { at: Bus.upstairs.clone(), yaw: 0 };
+    bunny.lamplight(0.42);
+    this.sounds('bus', { volume: 0.35, delay: 0.4 });
+    yield* during(bus.drive(BACK.slice(1), { pace: 14, speedsUp: 2, brakes: 3.0, from: 11 }, splash), all(bunny.wave('L', 4.9), bunny.wave('R', 4.7)), after(0.9, this.gaze(() => bus.at(0.35, 3.45, 3.6), 9, 1.5, 17)), after(3.4, (function* (): Script { yield* signal.halt(); signal.show('red', 'wait'); })()));
+    bus.stand(...street(REST, LANE).toArray(), DOWN);
+
+    // Down the stairs, out of the door, and home.
+    const door = street(REST - Bus.door.z, LANE - 1.6);
+    this.closer(door, 0.0, 2.6, 0.0006, 1.6, 15);
+    this.sounds('sizzle', { volume: 0.3, length: 0.4, rate: 1.3 });
+    this.riding = { at: Bus.platform.clone(), yaw: PI / 2 };
+    bunny.lamplight(0);
+    bunny.carries = true;
+    bunny.watch(home.at.clone().setY(0.5));
+    yield* bus.open(true);
+    this.riding = null;
+    yield* during(bunny.travel([street(REST - Bus.door.z - 0.6, 2.2), street(8.6, 1.4), street(4.45, 0.9), home.at], 1.6, { yaw: home.yaw, lands: pat }), after(0.6, bus.open(false)), after(0.55, () => { this.aim = null; }));
     this.away = false;
     this.settle();
-    yield* wait(0.35);
+    yield* wait(0.3);
+  }
+
+  /** Along the inside of the bus to a seat, and round to the window. */
+  private *stroll(to: Vector3, yaw: number, seconds: number): Script {
+    const { riding } = this;
+    if (!riding) return;
+    const [from, turned] = [riding.at.clone(), riding.yaw];
+    const near = turned + atan2(Math.sin(-turned), Math.cos(-turned));
+    yield* over(seconds, (t) => {
+      const x = t < 0.75 ? from.x + (0.35 - from.x) * Math.min(1, t * 4) : 0.35 + (to.x - 0.35) * ((t - 0.75) / 0.25);
+      riding.at.set(x, from.y + (to.y - from.y) * Math.min(1, t * 2.2) + 0.028 * Math.abs(Math.sin(t * PI * 4)), from.z + (to.z - from.z) * Math.min(1, t / 0.85));
+      riding.yaw = t < 0.7 ? turned + (near - turned) * Math.min(1, t * 5) : near + (yaw - near) * ((t - 0.7) / 0.3);
+    }, curves.even);
+    riding.at.copy(to);
+    riding.yaw = yaw;
+  }
+
+  /** The camera keeps somebody in the middle of the picture, for as long as the picture of the street is wide enough. `fov` is for somebody close by. */
+  private *gaze(at: () => Vector3, fov: number, eager: number, near = 0): Script {
+    for (;;) {
+      const way = at().sub(this.eye);
+      const flat = Math.hypot(way.x, way.z);
+      // What comes nearer needs more room.
+      const wide = near ? Math.min(this.rest.fov, Math.max(fov, (near * fov) / flat)) : fov;
+      this.aim = { yaw: Math.max(-26, atan2(way.x, -way.z) / RAD), pitch: atan2(way.y, flat) / RAD - wide * 0.06, fov: Math.max(wide, this.isPortrait ? wide * 1.5 : wide), eager };
+      yield;
+    }
   }
 
   /** Where the rain is still standing, wheels throw it up on both sides. */
@@ -235,7 +303,7 @@ export class BusStop extends Film {
   protected live(dt: number, time: number): void {
     const { bus, bunny, signal, spray } = this;
     bus.update(dt, time);
-    if (this.aboard) { const at = bus.at(...Bus.platform.toArray()); bunny.stand(at.x, at.y, at.z, bunny.root.rotation.y); }
+    if (this.riding) bunny.carry(bus.at(...this.riding.at.toArray()), bus.facing + this.riding.yaw);
     bunny.update(dt, time);
     signal.update(dt);
     spray.update(dt, this.dark.film.height);
@@ -258,3 +326,5 @@ const CRATE = 0.46;
 /** The puddles, as in studio/shots/town.py. */
 const POOLS = [[3.2, 4.6, 2.6, 0.9], [7.4, 3.5, 1.7, 0.42], [9.6, 7.0, 2.6, 0.8], [15.5, 5.0, 2.4, 0.9], [24, 7.5, 4, 1.0]] as const;
 const [ALONG, ACROSS] = [street(1, 0), street(0, 1)];
+/** Out of the lane between the houses, and down the street to its stop. */
+const BACK = [street(57.2, -9), street(57.2, -4), street(56.4, 1.2), street(52.6, LANE - 0.15), street(47, LANE), street(36, LANE), street(22, LANE), street(REST, LANE)];
