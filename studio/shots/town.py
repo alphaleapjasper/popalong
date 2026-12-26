@@ -87,7 +87,10 @@ def bus_stop():
     """A pole, a sign and a timetable. All the words on it are ours."""
     from PIL import Image, ImageDraw, ImageFont
     k = 3; i = Image.new('RGB', (300 * k, 360 * k), (238, 236, 228)); d = ImageDraw.Draw(i); c = lambda *p: [q * k for q in p]; font = lambda z: ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', z * k)
-    d.rectangle(c(0, 0, 300, 360), outline=(190, 30, 28), width=10 * k); d.ellipse(c(62, 40, 238, 216), outline=(190, 30, 28), width=26 * k); d.rectangle(c(34, 104, 266, 152), fill=(24, 48, 110)); d.text((150 * k, 128 * k), 'BUS', font=font(36), fill=(255, 255, 255), anchor='mm'); d.text((150 * k, 262 * k), 'STOP', font=font(44), fill=(30, 30, 34), anchor='mm'); d.rectangle(c(58, 300, 118, 336), fill=(190, 30, 28)); d.text((88 * k, 318 * k), '5', font=font(26), fill=(255, 255, 255), anchor='mm'); d.text((190 * k, 318 * k), 'beep beep!', font=font(15), fill=(60, 60, 64), anchor='mm')
+    # A bus from the front: its two rows of windows, its lamps and its wheels.
+    red, blue, white, dark = (190, 30, 28), (30, 74, 128), (246, 244, 236), (30, 30, 34); d.rectangle(c(0, 0, 300, 360), outline=red, width=10 * k); d.rounded_rectangle(c(74, 34, 226, 214), 22 * k, fill=blue)
+    d.rounded_rectangle(c(102, 52, 198, 184), 14 * k, fill=white); [d.rounded_rectangle(c(112, y, 188, y + h), 5 * k, fill=blue) for y, h in ((64, 30), (108, 36))]; [d.ellipse(c(x - 7, 158, x + 7, 172), fill=blue) for x in (120, 180)]; [d.rounded_rectangle(c(x, 180, x + 18, 200), 4 * k, fill=white) for x in (108, 174)]
+    d.text((150 * k, 256 * k), 'BUS STOP', font=font(42), fill=dark, anchor='mm'); d.rounded_rectangle(c(58, 298, 118, 336), 8 * k, fill=red); d.text((88 * k, 317 * k), '5', font=font(28), fill=white, anchor='mm'); d.text((192 * k, 317 * k), 'beep beep!', font=font(17), fill=(60, 60, 64), anchor='mm')
     f = Path(bpy.app.tempdir) / 'stop.png'; i.resize((600, 720), Image.LANCZOS).save(f); n = Nodes('sign'); t = n.new('TexImage'); t.image = bpy.data.images.load(str(f)); t.image.pack(); enamel = n.set(colour=t.outputs[0], rough=.22, coat=.4)
     s, p = STOP; steel = weathered((.16, .16, .165), .12); rods('pole', [(Vector((s, p, 0)), Vector((s, p, 2.72)), .055)], steel); bpy.data.objects['pole'].data.materials[0] = painted('pole-paint', (.55, .05, .04), .3)
     # Turned towards us, so that it can be read.
@@ -148,6 +151,10 @@ if __name__ == '__main__':
         if crop: l, r, b, t = (float(q) for q in crop.split(',')); view((0, 0, EYE), top=t, bottom=b, width=width, height=height, across=(l, r))
         else: view((0, 0, EYE), top=22, bottom=-16, width=width, height=height)
     if what in ('plate', 'pool'): L.all_round((0, 0, EYE), width, height, **PLATE)
+    only = next((a[7:] for a in sys.argv if a.startswith('--only=')), None)
+    if only:  # A part of the plate again: call it patch.exr, and print.py puts it into the plate.
+        l, r, b, t = (float(q) for q in only.split(',')); q = s.render; w, h = PLATE['right'] - PLATE['left'], PLATE['top'] - PLATE['bottom']; q.use_border, q.use_crop_to_border = True, False
+        q.border_min_x, q.border_max_x, q.border_min_y, q.border_max_y = (l - PLATE['left']) / w, (r - PLATE['left']) / w, (b - PLATE['bottom']) / h, (t - PLATE['bottom']) / h
     if what == 'around': L.all_round((.2, 10.5, 1.5), width, height)
     if what == 'pool':  # White where water stands, and black everywhere else.
         for m in bpy.data.materials:
