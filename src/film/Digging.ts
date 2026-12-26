@@ -337,7 +337,7 @@ export class Digging extends Film {
     dumper.knock(0.10, 0.05);
     bear.show({ open: 0.2 });
     bear.watch(stop.clone().setY(0));
-    this.closer(stop.clone().add(spot(0, 1)), -0.55, 2.75, 0, 1.7, this.isPortrait ? 27 : 34);
+    this.closer(stop.clone().add(spot(0, 0.4)), -1.35, 2.72, 0, 1.7, this.isPortrait ? 27 : 34);
     this.sounds('sizzle', { volume: 0.12, length: 0.5, rate: 0.6 });
     // Its skip goes up. The earth holds on for a while, and then everything goes at once.
     yield* wait(0.15);
