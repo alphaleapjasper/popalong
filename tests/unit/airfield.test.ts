@@ -80,11 +80,11 @@ describe('the balloon', () => {
     let [was, fastest, before] = [3, 0, 0];
     const run = (seconds: number, from: number): void => { for (let t = 0; t < seconds; t += FRAME) { balloon.update(FRAME, from + t); const speed = (balloon.place.y - was) / FRAME; fastest = Math.max(fastest, Math.abs(speed)); expect(Math.abs(speed - before) / FRAME).toBeLessThan(14); [was, before] = [balloon.place.y, speed]; } };
     run(1, 0);
-    balloon.towards(home.clone().setY(16));
+    balloon.towards(home.clone().setY(16), 5);
     run(7, 1);
     expect(balloon.place.y).toBeGreaterThan(14);
     expect(fastest).toBeLessThan(5.5);
-    balloon.towards(home);
+    balloon.towards(home, 8);
     run(12, 8);
     expect(balloon.place.distanceTo(home)).toBeLessThan(1);
   });

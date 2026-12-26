@@ -4,7 +4,7 @@ import { ease, pull, still, type Spring } from '../core/spring';
 import { Glow } from './Glow';
 import { tame } from './look';
 
-const { cos, max, PI, sin, sqrt } = Math;
+const { cos, max, min, PI, sin, sqrt } = Math;
 /** How wide it is at its widest, how high above the floor of the basket its mouth is, and how many strips of cloth it is sewn from. */
 const [WIDE, MOUTH, STRIPS, ROWS] = [8.3, 4.28, 24, 22];
 /** Its outline: how far out, and how high above the mouth, both as shares of WIDE. */
@@ -26,7 +26,7 @@ function cloth(): BufferGeometry {
   for (let j = 0; j <= m; j += 1) for (let i = 0; i <= n; i += 1) {
     const [r, h] = outline(j / m);
     const u = (i / n) * STRIPS;
-    const swell = 1 + 0.030 * sqrt(max(0, sin((u % 1) * PI))) * Math.min(1, (j / m) * 6);
+    const swell = 1 + 0.030 * sqrt(max(0, sin((u % 1) * PI))) * min(1, (j / m) * 6);
     const a = (i / n) * PI * 2;
     at.push(sin(a) * r * swell * WIDE, MOUTH + h * WIDE, cos(a) * r * swell * WIDE);
     uv.push(u, (j / m) * ROWS);
@@ -52,6 +52,8 @@ export class Balloon {
   private high: Spring = still(0);
   private readonly drift: [Spring, Spring] = [still(0), still(0)];
   private readonly goal = new Vector3();
+  /** The way there: from where, to where, and how much of it is behind it. */
+  private readonly way = { from: new Vector3(), to: new Vector3(), spent: 1, takes: 1 };
   private burns = 0;
   /** How strongly the burner is turned on. */
   burner = 0;
@@ -139,15 +141,18 @@ export class Balloon {
 
   stand(at: Vector3): void {
     this.goal.copy(at);
+    this.way.spent = this.way.takes;
     this.high = still(at.y);
     [this.drift[0], this.drift[1]] = [still(at.x), still(at.z)];
     this.root.position.copy(at);
     this.burner = 0;
   }
 
-  /** Where the wind and the hot air take it. */
-  towards(at: Vector3): void {
-    this.goal.copy(at);
+  /** Where the wind and the hot air take it, and how long that takes. */
+  towards(at: Vector3, seconds: number): void {
+    this.way.from.copy(this.goal);
+    this.way.to.copy(at);
+    [this.way.spent, this.way.takes] = [0, seconds];
   }
 
   /** Something on the basket, where it is now. */
@@ -160,7 +165,12 @@ export class Balloon {
   }
 
   update(dt: number, time: number): void {
-    const { root, basket, goal, fire, drift } = this;
+    const { root, basket, goal, way, fire, drift } = this;
+    if (way.spent < way.takes) {
+      way.spent += dt;
+      const t = min(1, way.spent / way.takes);
+      goal.lerpVectors(way.from, way.to, t * t * t * (t * (t * 6 - 15) + 10));
+    }
     this.time.value = time % 1000;
     this.burns = ease(this.burns, this.burner, this.burner > this.burns ? 14 : 9, dt);
     fire.value = this.burns < 0.01 ? 0 : this.burns * (0.90 + 0.07 * sin(time * 27) + 0.05 * sin(time * 41));

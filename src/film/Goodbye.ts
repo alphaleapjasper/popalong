@@ -112,7 +112,7 @@ export class Goodbye extends Film {
     this.rides.add(this.rider.root);
     const basket = new Group();
     basket.scale.setScalar(FLIES);
-    basket.position.set(0, 0.16, 0.22);
+    basket.position.set(0, 0.62, 0.22);
     basket.add(this.flier.root);
     this.balloon.hold(basket);
 
@@ -323,17 +323,18 @@ export class Goodbye extends Film {
     const looks = this.stare(() => middle().setY(balloon.place.y + 5), bunny, this.rider, this.pilot, this.driver);
     yield* during((function* (self: Goodbye): Script {
       yield* during(self.puff(1.5), self.follow(middle, 25, 1.1));
-      const high = self.isPortrait ? 8 : 13;
-      balloon.towards(home.balloon.clone().add(new Vector3(4, high, -3)));
-      self.start('hello', all(after(0.8, flier.wave('L', 3.0)), after(1.2, flier.wave('R', 2.6))));
+      // The wind brings it a little closer, too.
+      balloon.towards(self.isPortrait ? spot(0, 60, 25) : spot(5.5, 55, 13), 5.6);
+      self.start('hello', flier.wave('L', 1.6));
       yield* during(wait(1.3), self.follow(middle, 25, 1.1));
       self.sounds('sizzle', { volume: 0.30, rate: 0.6 });
       yield* during(self.puff(1.1), self.follow(middle, 25, 1.1));
       yield* during(wait(0.7), self.follow(middle, 25, 1.1));
       // Somebody up there has a good view.
-      yield* during(all(after(0.3, self.puff(0.9)), wait(2.4)), self.follow(() => balloon.on(0, 1.75, 0), 5.0, 1.9, { lift: 0.05 }));
+      self.start('hello', all(flier.wave('L', 2.9), after(0.4, flier.wave('R', 2.3))));
+      yield* during(all(after(0.9, self.puff(0.9)), wait(3.0)), self.follow(() => balloon.on(0, 1.75, 0), 4.1, 2.8, { lift: 0.10 }));
       self.aim = null;
-      balloon.towards(home.balloon);
+      balloon.towards(home.balloon, 8);
       yield* wait(1.2);
       yield* self.puff(0.45);
       yield* wait(1.8);
