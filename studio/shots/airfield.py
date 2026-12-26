@@ -23,7 +23,7 @@ SUN, HIGH = math.radians(64), math.radians(8)
 LANE = ((34, 420), (12, 262), (-10, 160), (-13, 92), (-6, 52), (1.6, 34), (3.4, 25), (2.6, 20.8), (-.2, 17.8), (-3.6, 15.5), (-8, 12.6), (-14, 8.8), (-22, 4.6), (-36, -2))
 WIDE = 3.7
 #: The strip that is mown for planes: where it begins, and which way it goes.
-STRIP, ALONG = (4.0, 19.4), (.64, .77)
+STRIP, ALONG = (12.0, 17.0), (.64, .77)
 #: Where the bus stops the ground is bare: right, ahead, how wide, how deep.
 YARD = (-.1, 4.3, 3.5, 3.1)
 #: A path that feet have made, from there to the lane.
@@ -275,15 +275,16 @@ def shed(x, y, turn):
 
 def fence():
     """Old posts along the lane, with two rails."""
-    c = curve(); d = np.gradient(c, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; wood = planks('fence', (.23, .20, .165), (.33, .29, .24), 0); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]); r = np.random.default_rng(140); last = None; v, f, t = [], [], []
+    c = curve(); d = np.gradient(c, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; wood = planks('fence', (.23, .20, .165), (.33, .29, .24), 0); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))]); r = np.random.default_rng(140); last = None; posts = []; v, f, t = [], [], []
     def bar(a, b, w, h): # noqa: E306
         a, b = np.array(a), np.array(b); q = b - a; q /= np.linalg.norm(q); e = np.cross(q, (0, 0, 1) if abs(q[2]) < .9 else (0, 1, 0)); e /= np.linalg.norm(e); g = np.cross(q, e); i = len(v); v.extend(p + e * m * w / 2 + g * k * h / 2 for p in (a, b) for m, k in ((1, 1), (-1, 1), (-1, -1), (1, -1))); f.extend([(i, i + 1, i + 5, i + 4), (i + 1, i + 2, i + 6, i + 5), (i + 2, i + 3, i + 7, i + 6), (i + 3, i, i + 4, i + 7), (i, i + 3, i + 2, i + 1), (i + 4, i + 5, i + 6, i + 7)]); z = r.uniform(.75, 1.15); t.extend([(z, z, z)] * 8)
     for q in np.arange(0, s[-1], 2.6):
         p = np.array([np.interp(q, s, c[:, k]) for k in (0, 1)]); w = np.array([np.interp(q, s, d[:, k]) for k in (0, 1)]); a = p + np.array((-w[1], w[0])) * -4.3
         if not (17 < a[1] < 92 and a[0] < 0): last = None; continue
-        z = float(height(*a)); lean = r.normal(0, .025, 2); top = np.array((a[0] + lean[0], a[1] + lean[1], z + 1.12 + r.normal(0, .03))); bar((*a, z - .2), top, .12, .12)
+        z = float(height(*a)); lean = r.normal(0, .025, 2); top = np.array((a[0] + lean[0], a[1] + lean[1], z + 1.12 + r.normal(0, .03))); bar((*a, z - .2), top, .12, .12); posts.append((round(float(a[0]), 2), round(float(a[1]), 2)))
         if last is not None: bar(last + (0, 0, -.16), top + (0, 0, -.16 + r.normal(0, .02)), .035, .11); bar(last + (0, 0, -.58), top + (0, 0, -.58 + r.normal(0, .02)), .035, .11)
         last = top
+    print('POSTS', posts)  # src/film/airfield.ts needs them: they hide the bus.
     if v: link(many('fence', np.array(v), np.array(f), wood, np.array(t)))
 
 
@@ -327,7 +328,7 @@ def stand_ins():
 def site(file, light=False):
     start(); earth()
     if not light: grass(); stalks(); flowers(); pebbles()
-    woods(); shed(-15.5, 34, math.radians(18)); fence(); bales(); town(); heaven(file); sunlight(SUN, HIGH, 9.5, (1, .60, .30), wide=.55)
+    woods(); shed(-15.5, 34, math.radians(18)); fence(); bales(); town(); heaven(file); sunlight(SUN, HIGH, 15, (1, .62, .34), wide=.55)
 
 
 if __name__ == '__main__':

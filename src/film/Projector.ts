@@ -13,6 +13,7 @@ export const MAKERS: Makers = {
   'bus-2': async () => (await import('./RiverSide')).RiverSide.load,
   'bus-3': async () => (await import('./Digging')).Digging.load,
   'bus-4': async () => (await import('./OnItsWay')).OnItsWay.load,
+  'bus-5': async () => (await import('./Goodbye')).Goodbye.load,
   'space-1': async () => (await import('./Launch')).Launch.load,
   'space-3': async () => (await import('./Orbit')).Orbit.load,
   'space-4': async () => (await import('./MoonWalk')).MoonWalk.load,
