@@ -6,8 +6,11 @@ import { ShaderChunk, type Material } from 'three';
 
 /** Light is kept in pictures as a logarithm, because a lamp can be a thousand times as bright as the ground. */
 export const UNLOG = /* glsl */ `
-  vec3 unlogged(vec3 v) { return (exp2(v * 9.5868) - 1.0) / 16.0; }
+  uniform vec2 uLog;
+  vec3 unlogged(vec3 v) { return (exp2(v * uLog.x) - 1.0) / uLog.y; }
 `;
+/** By day, and by night, when most of the picture is dark and needs the finer steps. */
+export const LOGS = { day: [9.5868, 16], night: [14.2289, 400] } as const;
 
 /** After the curve of AgX by Troy Sobotka, fitted by Benjamin Wrensch, with a little more punch. */
 export const FILM = /* glsl */ `

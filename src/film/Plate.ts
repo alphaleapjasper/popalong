@@ -1,6 +1,6 @@
 import { Matrix4, Vector2, Vector3, type IUniform, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
 import { sheetOf, type Sheet } from './Darkroom';
-import { UNLOG } from './look';
+import { LOGS, UNLOG } from './look';
 
 const RAD = Math.PI / 180;
 
@@ -25,6 +25,9 @@ export interface Pictures {
   readonly isWet?: boolean;
   /** How many lamps may shine on the ground. */
   readonly lamps?: number;
+  /** The foot that every lamp stands on: how wide, and how high. Its shadow lies all round it. */
+  readonly foot?: readonly [number, number];
+  readonly time?: keyof typeof LOGS;
   /** How high above the ground the camera was. */
   readonly eye: number;
 }
@@ -41,13 +44,13 @@ export class Plate {
   readonly lamps: readonly { readonly at: Vector3; readonly light: Vector3 }[];
   private readonly uniforms: Record<string, IUniform>;
 
-  constructor({ plate, frame, sky, layers = [], ground, isWet = false, lamps = 0, eye }: Pictures, mirror: Texture) {
+  constructor({ plate, frame, sky, layers = [], ground, isWet = false, lamps = 0, foot = [0, 0], time = 'day', eye }: Pictures, mirror: Texture) {
     const four = ({ left, right, bottom, top }: Frame): number[] => [left * RAD, bottom * RAD, right * RAD, top * RAD];
     this.shares = layers.map(() => 0);
     this.lamps = Array.from({ length: lamps }, () => ({ at: new Vector3(0, 1, 0), light: new Vector3() }));
     this.uniforms = {
       uPlate: { value: plate }, uSkyPlate: { value: sky?.picture ?? null }, uGround: { value: ground ?? null }, uUnproject: { value: new Matrix4() }, uTurn: { value: new Matrix4() },
-      uFrame: { value: four(frame) }, uSkyFrame: { value: sky ? four(sky.frame) : [0, 0, 1, 1] }, uMirror: { value: mirror }, uWet: { value: 0 }, uTime: { value: 0 }, uEye: { value: eye }, uBend: { value: new Vector2(0.00016, 0.0006) },
+      uFrame: { value: four(frame) }, uSkyFrame: { value: sky ? four(sky.frame) : [0, 0, 1, 1] }, uMirror: { value: mirror }, uWet: { value: 0 }, uTime: { value: 0 }, uEye: { value: eye }, uBend: { value: new Vector2(0.00016, 0.0006) }, uFoot: { value: new Vector2(...foot) }, uLog: { value: new Vector2(...LOGS[time]) },
       ...(layers.length ? { uShares: { value: this.shares } } : {}), ...Object.fromEntries(layers.map((value, i) => [`uLayer${i}`, { value }])),
       ...(lamps ? { uLampAt: { value: this.lamps.map(({ at }) => at) }, uLampLight: { value: this.lamps.map(({ light }) => light) } } : {}),
     };
@@ -55,7 +58,7 @@ export class Plate {
       ${UNLOG}
       uniform sampler2D uPlate, uSkyPlate, uGround, uMirror${layers.map((_, i) => `, uLayer${i}`).join('')};
       ${layers.length ? `uniform float uShares[${layers.length}];` : ''} ${lamps ? `uniform vec3 uLampAt[${lamps}], uLampLight[${lamps}];` : ''}
-      uniform float uWet, uTime, uEye; uniform vec2 uBend; uniform mat4 uUnproject, uTurn; uniform vec4 uFrame, uSkyFrame; varying vec2 vUv;
+      uniform float uWet, uTime, uEye; uniform vec2 uBend, uFoot; uniform mat4 uUnproject, uTurn; uniform vec4 uFrame, uSkyFrame; varying vec2 vUv;
       vec2 lonlat() {
         vec4 far = uUnproject * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
         vec3 way = normalize((uTurn * vec4(far.xyz / far.w, 0.0)).xyz);
@@ -69,10 +72,11 @@ export class Plate {
       vec3 lit(vec2 at, vec4 ground) {
         vec3 p = spot(at), eye = normalize(vec3(0.0, uEye, 0.0) - p), sum = vec3(0.0);
         for (int i = 0; i < ${lamps}; i++) {
-          vec3 to = uLampAt[i] - p; float r = length(to); to /= r;
+          vec3 to = uLampAt[i] - p; float r = length(to), dark = uFoot.x * uLampAt[i].y / max(uLampAt[i].y - uFoot.y, 0.01); to /= r;
+          float free = uFoot.x > 0.0 ? smoothstep(dark * 0.72, dark * 1.5, length(uLampAt[i].xz - p.xz)) : 1.0;
           // Rough ground scatters light every way, and what is damp throws some of it towards the eye.
           float shine = pow(max(normalize(to + eye).y, 0.0), 90.0) * (0.05 + 0.95 * pow(1.0 - max(eye.y, 0.0), 5.0)) * 2.2;
-          sum += uLampLight[i] * max(to.y, 0.0) / (0.02 + r * r) * (ground.rgb + shine * smoothstep(0.02, 0.25, ground.g));
+          sum += uLampLight[i] * free * max(to.y, 0.0) / (0.02 + r * r) * (ground.rgb + shine * smoothstep(0.02, 0.25, ground.g));
         }
         return sum;
       }` : ''}
@@ -101,7 +105,7 @@ export class Plate {
         if (near < 0.01) discard;
         vec3 light = place(uv);
         ${ground ? 'vec4 ground = texture2D(uGround, uv); float pool = 1.0 - ground.a;' : isWet ? 'float pool = texture2D(uLayer0, uv).a;' : 'float pool = 0.0;'}
-        ${lamps && ground ? 'if (at.y < 0.0) light += lit(at, vec4(ground.rgb * ground.a, 1.0));' : ''}
+        ${lamps && ground ? 'if (at.y < 0.0) light += lit(at, vec4(ground.rgb * ground.rgb * ground.a, 1.0));' : ''}
         gl_FragColor = vec4(mirrored(light, pool, at), near);
       }`, this.uniforms, 'over');
   }
