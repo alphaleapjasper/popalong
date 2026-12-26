@@ -1,4 +1,4 @@
-import { Matrix4, Vector2, Vector3, type IUniform, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
+import { Matrix4, Vector2, Vector3, Vector4, type IUniform, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
 import { sheetOf, type Sheet } from './Darkroom';
 import { LOGS, UNLOG } from './look';
 
@@ -31,6 +31,8 @@ export interface Pictures {
   readonly lamps?: number;
   /** The foot that every lamp stands on: how wide, and how high. Its shadow lies all round it. */
   readonly foot?: readonly [number, number];
+  /** How many lamps go round and sweep the ground with their light. Only for a picture that is drawn once. */
+  readonly beams?: number;
   readonly time?: keyof typeof LOGS;
   /** How high above the ground the camera was. */
   readonly eye: number;
@@ -56,23 +58,28 @@ export class Plate {
   /** How strongly each layer shines. */
   readonly shares: number[];
   readonly lamps: readonly { readonly at: Vector3; readonly light: Vector3 }[];
+  /** Where each beam comes from and which way it points just now, in radians, and its light. */
+  readonly beams: readonly { readonly from: Vector4; readonly light: Vector3 }[];
   private readonly uniforms: Record<string, IUniform>;
 
-  constructor({ plate, frame, sky, layers = [], ground, water, ripples = 0, isWet = false, lamps = 0, foot = [0, 0], time = 'day', eye }: Pictures, mirror: Texture) {
+  constructor({ plate, frame, sky, layers = [], ground, water, ripples = 0, isWet = false, lamps = 0, foot = [0, 0], beams = 0, time = 'day', eye }: Pictures, mirror: Texture) {
     this.frame = frame;
     const four = ({ left, right, bottom, top }: Frame): number[] => [left * RAD, bottom * RAD, right * RAD, top * RAD];
     this.shares = layers.map(() => 0);
     this.lamps = Array.from({ length: lamps }, () => ({ at: new Vector3(0, 1, 0), light: new Vector3() }));
+    this.beams = Array.from({ length: beams }, () => ({ from: new Vector4(0, 1, 0, 0), light: new Vector3() }));
     this.uniforms = {
       uPlate: { value: plate }, uSkyPlate: { value: sky?.picture ?? null }, uGround: { value: ground ?? null }, uWater: { value: water ?? null }, uUnproject: { value: new Matrix4() }, uTurn: { value: new Matrix4() },
       uFrame: { value: four(frame) }, uSkyFrame: { value: sky ? four(sky.frame) : [0, 0, 1, 1] }, uMirror: { value: mirror }, uWet: { value: 0 }, uTime: { value: 0 }, uEye: { value: eye }, uBend: { value: new Vector2(0.00016, 0.0006) }, uFoot: { value: new Vector2(...foot) }, uLog: { value: new Vector2(...LOGS[time]) },
       ...(layers.length ? { uShares: { value: this.shares } } : {}), ...Object.fromEntries(layers.map((value, i) => [`uLayer${i}`, { value }])),
+      ...(beams ? { uBeams: { value: 0 }, uBeamFrom: { value: this.beams.map(({ from }) => from) }, uBeamLight: { value: this.beams.map(({ light }) => light) } } : {}),
       ...(lamps ? { uLampAt: { value: this.lamps.map(({ at }) => at) }, uLampLight: { value: this.lamps.map(({ light }) => light) } } : {}),
     };
     const view = /* glsl */ `
       ${UNLOG}
       uniform sampler2D uPlate, uSkyPlate, uGround, uWater, uMirror${layers.map((_, i) => `, uLayer${i}`).join('')};
       ${layers.length ? `uniform float uShares[${layers.length}];` : ''} ${lamps ? `uniform vec3 uLampAt[${lamps}], uLampLight[${lamps}];` : ''}
+      ${beams ? `uniform float uBeams; uniform vec4 uBeamFrom[${beams}]; uniform vec3 uBeamLight[${beams}];` : ''}
       uniform float uWet, uTime, uEye; uniform vec2 uBend, uFoot; uniform mat4 uUnproject, uTurn; uniform vec4 uFrame, uSkyFrame; varying vec2 vUv;
       vec2 lonlat() {
         vec4 far = uUnproject * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
@@ -94,6 +101,19 @@ export class Plate {
           sum += uLampLight[i] * free * max(to.y, 0.0) / (0.02 + r * r) * (ground.rgb + shine * smoothstep(0.02, 0.25, ground.g));
         }
         return sum;
+      }` : ''}
+      ${beams ? /* glsl */ `
+      /** Lamps that go round. The ground is as light as it was photographed, so all that can be told of it is its colour. */
+      vec3 swept(vec3 light, vec2 at) {
+        if (uBeams < 0.5 || at.y > -0.004) return light;
+        vec3 p = spot(at), eye = normalize(vec3(0.0, uEye, 0.0) - p), sum = vec3(0.0);
+        for (int i = 0; i < ${beams}; i++) {
+          vec3 to = uBeamFrom[i].xyz - p; float r = length(to); to /= r;
+          float beam = pow(max(dot(normalize(-to.xz), vec2(sin(uBeamFrom[i].w), cos(uBeamFrom[i].w))), 0.0), 22.0);
+          float shine = pow(max(normalize(to + eye).y, 0.0), 36.0);
+          sum += uBeamLight[i] * beam * (to.y * 3.0 + shine * 1.6) / (4.0 + r * r);
+        }
+        return light + sum * light / (0.12 + dot(light, vec3(0.33)));
       }` : ''}
       /** Water that stands on the ground shows whatever is alive as well: that was drawn from below, by a camera on the other side of the mirror. */
       vec3 mirrored(vec3 light, float pool, vec2 at) {
@@ -118,6 +138,7 @@ export class Plate {
         }` : ''}
         vec3 light = place(uv);
         ${sky ? 'light = mix(light, unlogged(texture2D(uSkyPlate, inside(at, uSkyFrame)).rgb), smoothstep(0.985, 0.999, uv.y));' : ''}
+        ${beams ? 'light = swept(light, at);' : ''}
         ${water ? 'light = mirrored(light, texture2D(uWater, uv).r, at);' : ''}
         gl_FragColor = vec4(light, 1.0);
       }`, this.uniforms);
@@ -139,6 +160,11 @@ export class Plate {
     (this.uniforms.uUnproject as IUniform<Matrix4>).value.copy(camera.projectionMatrixInverse);
     (this.uniforms.uTurn as IUniform<Matrix4>).value.extractRotation(camera.matrixWorld);
     (this.uniforms.uTime as IUniform<number>).value = time % 97;
+  }
+
+  /** Whether any of the beams is on. */
+  set isSwept(yes: boolean) {
+    if (this.uniforms.uBeams) this.uniforms.uBeams.value = yes ? 1 : 0;
   }
 
   /** Whether the water has anything to show. */

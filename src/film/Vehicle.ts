@@ -44,10 +44,10 @@ export class Vehicle {
   readonly root = new Group();
   /** Everything that hangs on the springs. */
   readonly body = new Group();
-  private readonly wheels: { readonly name: string; readonly turn: Group; readonly wheel: Group; readonly x: number; readonly z: number; rolled: number }[] = [];
-  private yaw = 0;
-  private steer = 0;
-  private went = 0;
+  protected readonly wheels: { readonly name: string; readonly turn: Group; readonly wheel: Group; readonly x: number; readonly z: number; rolled: number }[] = [];
+  protected yaw = 0;
+  protected steer = 0;
+  protected went = 0;
   speed = 0;
   /** How it speeds up, and how hard it is pushed sideways. */
   readonly pushes = { ahead: 0, aside: 0 };

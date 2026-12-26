@@ -26,11 +26,12 @@ SUN, HIGH = math.radians(131), math.radians(41)
 POOLS = ((3.2, 4.6, 2.6, .9), (7.4, 3.5, 1.7, .42), (9.6, 7.0, 2.6, .8), (15.5, 5.0, 2.4, .9), (5.0, 9.4, 1.9, .5), (1.6, 1.5, .75, .40), (24, 7.5, 4, 1.0))
 
 
-def wet_stones(name, first, size, second, size2, pools=(), much=1.0, seed=0.0):
+def wet_stones(name, first, size, second, size2, pools=(), much=1.0, deep=.20, wetter=0.0):
     """Paving after rain. It shines, it is darker than it was, and in every dip there is still some water."""
     n = Nodes(name); p, q = pictures(n, first, size), pictures(n, second, size2); at = n.place(); worn = n.noise(at, .35, 7, .6, (.45, .68)); c = n.mix(worn, p['Diffuse'], q['Diffuse']); low = n.maths('ADD', n.noise(at, .42, 5, .5), n.maths('MULTIPLY', p['Displacement'], .16 * much))
     for x, y, w, d in pools:
-        m = n.new('Mapping'); m.vector_type = 'TEXTURE'; m.inputs['Location'].default_value = (x, y, 0); m.inputs['Scale'].default_value = (w, d, 1); t = n.new('TexCoord'); n.link(t.outputs['Object'], m.inputs[0]); r = n.new('VectorMath'); r.operation = 'LENGTH'; n.link(m.outputs[0], r.inputs[0]); low = n.maths('SUBTRACT', low, n.ramp(r.outputs['Value'], 1.3, .1, 0, .20))
+        m = n.new('Mapping'); m.vector_type = 'TEXTURE'; m.inputs['Location'].default_value = (x, y, 0); m.inputs['Scale'].default_value = (w, d, 1); t = n.new('TexCoord'); n.link(t.outputs['Object'], m.inputs[0]); r = n.new('VectorMath'); r.operation = 'LENGTH'; n.link(m.outputs[0], r.inputs[0]); low = n.maths('SUBTRACT', low, n.ramp(r.outputs['Value'], 1.3, .1, 0, deep))
+    if wetter: low = n.maths('SUBTRACT', low, wetter)
     pool, damp = n.ramp(low, .455, .425), n.ramp(low, .66, .47); pool.node.name = 'pool'; dark = n.mix(damp, c, n.mix(.52, c, (.012, .012, .014))); n.link(n.ramp(pool, 0, 1, 1.0, .0), p['strength'])
     return n.set(colour=n.mix(pool, dark, (.012, .012, .013)), rough=n.ramp(n.maths('ADD', pool, n.maths('MULTIPLY', damp, .5)), 0, 1.4, .62, .02), normal=p['normal'], spec=.5)
 

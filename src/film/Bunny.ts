@@ -11,6 +11,7 @@ import { wet } from './skin';
 const { PI, atan2, cos, exp, hypot, max, min, random, sin, sqrt } = Math;
 const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 const [q, p, o] = [new Quaternion(), new Quaternion(), new Quaternion()];
+const o1 = new Vector3();
 const G = 9.81;
 /** Where the joints of its left leg are while it stands, in metres (see studio/shots/bunny.py). */
 const REST = { hips: new Vector3(0, 0.190, -0.026), hip: new Vector3(0.050, 0.184, -0.030), knee: new Vector3(0.071, 0.124, 0.044), ankle: new Vector3(0.075, 0.034, -0.050), ball: new Vector3(0.079, 0.016, 0.056) } as const;
@@ -89,6 +90,8 @@ export class Bunny {
   private was = new Vector3();
   private speed = new Vector3();
   private readonly push = new Vector3();
+  /** Wind that comes from somewhere else: which way it blows, and how hard. 1 lays its ears flat. */
+  readonly gust = new Vector3();
 
   constructor({ scene }: GLTF, load?: Object3D) {
     this.root.add(scene);
@@ -143,11 +146,10 @@ export class Bunny {
     for (const material of this.dress) material.emissiveIntensity = much;
   }
 
-  /** Between its ears there is room for a small hard hat. */
-  wearHat(): void {
+  /** Between its ears there is room for a small hat. */
+  wearHat(hat = hardHat()): void {
     const head = this.joints.get('head')?.bone;
     if (!head) return;
-    const hat = hardHat();
     hat.position.copy(HAT);
     hat.rotation.x = -0.30;
     this.root.updateMatrixWorld(true);
@@ -423,6 +425,9 @@ export class Bunny {
     this.was.copy(now);
     this.push.copy(speed).sub(this.speed).multiplyScalar(0.016 / max(dt, 1 / 120)).clampLength(0, 1).applyAxisAngle(Y, -this.facing);
     this.speed.copy(speed);
+    // Wind comes in puffs, and everything loose flaps in it. It pulls where a push would leave things behind.
+    const puff = this.gust.length();
+    if (puff > 0.01) this.push.addScaledVector(o1.copy(this.gust).applyAxisAngle(Y, -this.facing), -(0.75 + 0.35 * sin(time * 17) + 0.25 * sin(time * 29.3 + 1)));
     this.trunk(dt, time);
     this.legs();
     this.head(dt, time);

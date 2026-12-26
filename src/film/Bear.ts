@@ -4,7 +4,7 @@ import { curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, still, type Spring } from '../core/spring';
 import { Coat } from './Coat';
 import { faceAs, reach } from './limbs';
-import { brim } from './hats';
+import { brim, fireRed, shield } from './hats';
 import { tame } from './look';
 import { CLOSE } from './Pip';
 import { wet } from './skin';
@@ -56,7 +56,7 @@ export class Bear {
   private hop: Spring = still(0);
   private flick = { side: 'L' as Side, left: 0 };
 
-  constructor({ scene }: GLTF, private readonly ride: Seat, isBuilder = false) {
+  constructor({ scene }: GLTF, private readonly ride: Seat, wears: 'goggles' | 'hard hat' | 'fire helmet' = 'goggles') {
     this.root.add(scene);
     if (ride.seat) this.root.position.copy(ride.seat).sub(SITS);
     const skins: SkinnedMesh[] = [];
@@ -79,22 +79,34 @@ export class Bear {
     const [skin] = skins;
     if (skin) { this.coat = new Coat(skin, { apart: 0.0034, layers: 16, stands: 0.62, lies: 1.05, soft: 0.6 }); skin.parent?.add(this.coat.mesh); }
     ride.sprung.add(this.root);
-    if (isBuilder) this.buildWith(scene);
+    if (wears !== 'goggles') this.dressUp(scene, wears === 'fire helmet');
   }
 
-  /** Its helmet becomes a hard hat: yellow, with a brim, and without goggles. */
-  private buildWith(scene: Object3D): void {
-    const yellow = Object.assign(new MeshStandardMaterial(), { name: 'hard-hat', color: new Color(0.80, 0.42, 0.012), roughness: 0.32, metalness: 0 });
-    tame(yellow, 6);
+  /** Its helmet becomes a hard hat, with a brim and without goggles, or the red helmet of a fire crew, whose brim is long at the back. */
+  private dressUp(scene: Object3D, isFire: boolean): void {
+    const shell = isFire ? fireRed() : Object.assign(new MeshStandardMaterial(), { name: 'hard-hat', color: new Color(0.80, 0.42, 0.012), roughness: 0.32, metalness: 0 });
+    if (!isFire) tame(shell, 6);
     scene.traverse((part) => {
       if (!(part instanceof Mesh)) return;
       if (GOGGLES.test(part.name)) part.visible = false;
-      if (/^(helmet|edge|stripes)/.test(part.name)) part.material = yellow;
+      if (/^(helmet|edge|stripes)/.test(part.name)) part.material = shell;
     });
     scene.updateMatrixWorld(true);
-    const [edge, head] = [brim(yellow, { wide: 0.170, long: 0.172, out: 0.062 }), this.joints.get('head')?.bone];
+    const [edge, head] = [brim(shell, { wide: 0.170, long: 0.172, out: isFire ? 0.085 : 0.062 }), this.joints.get('head')?.bone];
     edge.position.set(0, 1.486, -0.150);
     edge.rotation.x = -0.34;
+    if (isFire) {
+      const badge = shield(0.075);
+      badge.position.set(0, 0.095, 0.172);
+      badge.rotation.x = -0.42;
+      const front = brim(shell, { wide: 0.170, long: 0.172, out: 0.030 });
+      edge.rotation.set(0.34, PI, 0);
+      front.position.copy(edge.position);
+      front.rotation.x = -0.34;
+      front.add(badge);
+      scene.add(front);
+      head?.attach(front);
+    }
     scene.add(edge);
     head?.attach(edge);
   }

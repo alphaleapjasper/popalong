@@ -32,6 +32,8 @@ export interface Rest {
   readonly bottom: number;
   /** At least so many degrees from left to right: on a wide screen, and on an upright one. */
   readonly across: readonly [number, number];
+  /** An upright screen shows more above and below than anybody needs. So many degrees it looks further up. */
+  readonly lift?: number;
 }
 
 interface Contact {
@@ -175,7 +177,7 @@ export abstract class Film implements Shot {
     const upright = 2 * atan(tan((quiet.across[portrait ? 1 : 0] / 2) * RAD) / shape) / RAD;
     const least = quiet.top - quiet.bottom;
     const fov = max(portrait ? least * 0.933 : least, upright);
-    this.rest = { yaw: typeof quiet.yaw === 'number' ? quiet.yaw : quiet.yaw[portrait ? 1 : 0], pitch: (quiet.top + quiet.bottom) / 2 + (portrait ? -3.5 - (fov - 38) * 0.06 : (fov - least - 0.2) * 0.1), fov };
+    this.rest = { yaw: typeof quiet.yaw === 'number' ? quiet.yaw : quiet.yaw[portrait ? 1 : 0], pitch: (quiet.top + quiet.bottom) / 2 + (portrait ? (quiet.lift ?? 0) - 3.5 - (fov - 38) * 0.06 : (fov - least - 0.2) * 0.1), fov };
     this.view = { yaw: still(this.rest.yaw), pitch: still(this.rest.pitch), fov: still(fov), soft: still(0) };
     this.dark.resize();
     this.mirror.setSize(Math.ceil(this.dark.film.width / 2), Math.ceil(this.dark.film.height / 2));

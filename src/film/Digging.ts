@@ -106,7 +106,7 @@ export class Digging extends Film {
     this.dumper = new Dumper(files.dumper, earth);
     this.mixer = new Mixer(files.mixer, concrete(files.soilNormal));
     this.crate = files.mixer.scene.getObjectByName('crate-joint') as Object3D;
-    this.bear = new Bear(files.bear, this.dumper, true);
+    this.bear = new Bear(files.bear, this.dumper, 'hard hat');
     [this.bunny, this.driver] = [new Bunny(files.bunny), new Bunny(second)];
     this.heap = new Soil({ wide: 8.4, deep: 7.0, step: 0.075, low: () => -0.05, high: (x, z) => cone(2.45, 3.45, 3.1)(x, z), rough: 0.060, tile: 2.1 }, earth);
     this.filled = new Soil({ wide: 2.36, deep: 1.62, step: 0.08, low: () => -1.6, high: () => -0.95, rough: 0.05 }, earth);

@@ -1,11 +1,12 @@
 """Turns the scan of a real machine into one that can move. A scan is a single skin with its picture in a thousand pieces. Here it is cut
 where the real machine has its joints, what the camera never saw is added, and everything gets one new picture without anybody's name on it.
-Used by digger.py, dumper.py and mixer.py."""
+Used by digger.py, dumper.py, mixer.py, engine.py, copter.py and police.py."""
 import math
 
 import bpy
 import bmesh  # isort: skip  (it comes with Blender, which has to be there first)
 import numpy as np
+from mathutils.bvhtree import BVHTree  # isort: skip
 from mathutils import Matrix, Vector
 from PIL import Image, ImageDraw, ImageFont
 from scipy.spatial import cKDTree
@@ -49,6 +50,16 @@ def take(source, keep, name, most, smooth=.7):
     bmesh.ops.delete(b, geom=[b.faces[i] for i in np.flatnonzero(~keep)], context='FACES'); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-4); b.to_mesh(o.data); b.free(); n = len(o.data.polygons)
     if n > most: bpy.context.view_layer.objects.active = o; m = o.modifiers.new('fewer', 'DECIMATE'); m.ratio = most / n; m.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier=m.name)
     print(f'{name}: {n} -> {len(o.data.polygons)}'); return o
+
+
+def hidden(o, others=(), rays=26, away=.02):
+    """Which faces nobody can ever see, because in every direction something else is in the way."""
+    b = bmesh.new(); b.from_mesh(o.data)
+    for q in others: b.from_mesh(q.data)
+    tree = BVHTree.FromBMesh(b); b.free(); c, n = faces(o); far = [Vector((math.cos(k * 2.39996) * math.sqrt(1 - z * z), math.sin(k * 2.39996) * math.sqrt(1 - z * z), z)) for k in range(rays) for z in (1 - (k + .5) * 2 / rays,)]; out = np.zeros(len(c), bool)
+    for i, (p, m) in enumerate(zip(c, n)):
+        p, m = Vector(p), Vector(m); out[i] = all(tree.ray_cast(p + m * away * (1 if d.dot(m) > 0 else -1), d)[0] is not None for d in far if d.dot(m) > .1)
+    return out
 
 
 def crumbs(o, least):
@@ -104,10 +115,37 @@ class Own:
     def arm(self, p, q, r0, r1, x0, x1, n=9):
         """A plate that is round at both ends, from one pin to another."""
         p, q = np.array(p, float), np.array(q, float); a = math.atan2(*(q - p)[::-1]); line = [p + r0 * np.array([math.cos(a + math.pi / 2 + t), math.sin(a + math.pi / 2 + t)]) for t in np.linspace(0, math.pi, n)] + [q + r1 * np.array([math.cos(a - math.pi / 2 + t), math.sin(a - math.pi / 2 + t)]) for t in np.linspace(0, math.pi, n)]; return self.plate(line, x0, x1)
+    def words(self, text, at, high, deep=.01, turn=None):
+        """Raised letters, `at` in their middle. They look towards -y, unless `turn` turns them."""
+        c = bpy.data.curves.new('words', 'FONT'); c.body = text; c.font = bpy.data.fonts.load('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', check_existing=True); c.size = high / .73; c.extrude = deep / 2; c.resolution_u = 2; c.align_x = 'CENTER'; o = link(bpy.data.objects.new('words', c)); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o)
+        me.transform(Matrix.Translation(Vector(at)) @ (turn or Matrix.Identity(4)) @ Matrix.Rotation(math.pi / 2, 4, 'X') @ Matrix.Translation((0, -high / 2, 0))); self.b.from_mesh(me); bmesh.ops.remove_doubles(self.b, verts=self.b.verts, dist=1e-5); bpy.data.meshes.remove(me); return self
+    def stick(self, tree, way, off=.003):
+        """Presses what is in here against a body: every corner goes along `way` until it touches it."""
+        way = Vector(way)
+        for v in self.b.verts:
+            hit = tree.ray_cast(v.co - way * 2, way, 6)[0]
+            if hit: deep = v.co.dot(way); v.co += way * (hit.dot(way) - off * (1 if v.normal.dot(way) < .3 else -2) - deep)
+        return self
     def done(self, sharp=.6, round_=0.0):
         me = bpy.data.meshes.new(self.name); bmesh.ops.triangulate(self.b, faces=[f for f in self.b.faces if len(f.verts) > 4]); self.b.to_mesh(me); self.b.free(); o = link(bpy.data.objects.new(self.name, me)); o['look'] = self.look
         if round_: bpy.context.view_layer.objects.active = o; m = o.modifiers.new('round', 'BEVEL'); m.width = round_; m.segments = 2; m.limit_method = 'ANGLE'; bpy.ops.object.modifier_apply(modifier=m.name)
         return o
+
+
+def coloured(name, colour, build, alpha=1.0, rough=.12):
+    """A part with a material of its own, because the app lights it."""
+    b = bmesh.new(); build(b); me = bpy.data.meshes.new(name); bmesh.ops.triangulate(b, faces=b.faces); b.to_mesh(me); b.free(); me.shade_smooth(); me.set_sharp_from_angle(angle=.7); m = bpy.data.materials.get(name.split('.')[0]) or bpy.data.materials.new(name.split('.')[0]); m.use_nodes = True; q = m.node_tree.nodes['Principled BSDF'].inputs; q['Base Color'].default_value = (*colour, 1); q['Roughness'].default_value = rough; q['Alpha'].default_value = alpha
+    me.materials.append(m); return link(bpy.data.objects.new(name, me))
+
+
+def light(tree, off, *lamps, way=1):
+    """Where a lamp shines: a flat shape right in front of its glass. (middle, half as wide, half as high, how round). `way` is -1 for those at the back."""
+    def build(b):
+        for x, z, w, h, n in lamps:
+            hit = tree.ray_cast(Vector((x, -14 * way, z)), Vector((0, way, 0)), 13.6)[0]; y = hit.y - off * way; p = 2 / n
+            b.faces.new([b.verts.new((x + w * math.copysign(abs(math.cos(a)) ** p, math.cos(a)), y, z + h * math.copysign(abs(math.sin(a)) ** p, math.sin(a)))) for a in np.linspace(0, 2 * math.pi, 28, endpoint=False)])
+        bmesh.ops.recalc_face_normals(b, faces=b.faces); [f.normal_flip() for f in b.faces if f.normal.y * way > 0]
+    return build
 
 
 # --- its picture ----------------------------------------------------------------------------------
@@ -169,9 +207,9 @@ def spread(a, known, rounds=24):
     return a
 
 
-def dress(source, parts, size, out, looks, names=(), words=(), wear=None, reach=.05):
+def dress(source, parts, size, out, looks, names=(), words=(), wear=None, reach=.05, labels=(), repaint=None):
     """One new picture for all the parts. `looks` are (colour, roughness, metal) for the parts that are our own, by their name.
-    `names` are places where somebody has written something: (lowest corner, highest corner, the side it is on), and `words` are what we write ourselves. `wear` may change what comes out."""
+    `names` are places where somebody has written something: (lowest corner, highest corner, the side it is on), and `words` are what we write ourselves, and `labels` the same on parts that are ours. `repaint` gives the scan other colours before anything is written on it, and `wear` may change what comes out."""
     mark = [];
     for k, o in enumerate(parts):
         while o.data.uv_layers: o.data.uv_layers.remove(o.data.uv_layers[0])
@@ -190,11 +228,13 @@ def dress(source, parts, size, out, looks, names=(), words=(), wear=None, reach=
     good = known & ~missed & ~ours
     if missed.any(): near = cKDTree(place[good]).query(place[missed], k=48, workers=-1)[1]; colour[missed], rough[missed] = np.percentile(colour[good][near], 65, axis=1), np.median(rough[good][near], axis=1)
     for lo, hi, side in names: forget(colour, rough, bump, place, slope, known & ~ours, np.array(lo), np.array(hi), side)
+    if repaint: theirs = known & ~ours; colour[theirs] = repaint(colour[theirs], place[theirs], slope[theirs])
     for one in words: write_on(colour, place, slope, known & ~ours, *one)
     p, n = place[known], slope[known]
     for k, (name, look) in enumerate(mark):
         if not look: continue
         own = who == k; c, r, z = looks[look]; colour[own] = c; rough[own] = r; metal[own] = z
+    for one in labels: write_on(colour, place, slope, known & ours, *one)
     c, r, z, a = colour[known], rough[known], metal[known], shade[known]; mine = ours[known]
     c[mine] *= (.25 + .75 * a[mine])[:, None]; tone = 1 + .16 * (grain(p, 60 / reach * .05, 2, 3) - .5) + .20 * (grain(p, 9 / reach * .05, 4, 5) - .5); c *= tone[:, None]; r = np.clip(r + .18 * (grain(p, 22 / reach * .05, 3, 8) - .5), .08, 1)
     if wear: c, r, z = wear(c, r, z, p, n, a, mine)
