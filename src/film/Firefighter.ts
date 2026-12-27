@@ -52,6 +52,11 @@ interface Trip {
   share: number;
 }
 
+/** Where somebody sits: her hips, which way she faces, and what her hands hold on to, if anything. */
+export type Seated = () => { readonly hips: Vector3; readonly yaw: number; readonly hold?: ((s: Side) => Vector3) | undefined };
+
+export type Held = () => { readonly at: Vector3; readonly way: Vector3 };
+
 /** A firefighter in full gear. Underneath is Pip, with the way she stands and looks. This one also runs, slides down poles, and steps into boots. */
 export class Firefighter extends Pip {
   /** What the visor does: 0 is down, and 1 is up. */
@@ -225,6 +230,24 @@ export class Firefighter extends Pip {
     this.pole.share = 0;
   }
 
+  /** Sits on something that may move. Null when she gets up. */
+  sit(seat: Seated | null): void {
+    this.seat = seat;
+    if (!seat) this.air = 0;
+  }
+  private seat: Seated | null = null;
+  get isSitting(): boolean {
+    return this.seat !== null;
+  }
+
+  /** Holds something with both hands: where it is, and which way it points. One hand is at its back, and the other further along. Null when she lets go. */
+  aims(what: Held | null): void {
+    this.thing = what;
+  }
+  private thing: Held | null = null;
+  private holding = 0;
+  private lastHeld: { readonly at: Vector3; readonly way: Vector3 } | null = null;
+
   /** Keeps one hand on the pole while she waits. */
   holds(at: Vector3 | null): void {
     this.waits = at;
@@ -285,6 +308,24 @@ export class Firefighter extends Pip {
   protected override settle(): void {
     const { legs, trip } = this;
     const hips = this.part('Pelvis');
+    if (this.seat) {
+      const { hips: at, yaw } = this.seat();
+      this.yaw = yaw;
+      this.root.position.set(at.x, 0, at.z);
+      this.root.updateWorldMatrix(true, true);
+      turnBy(hips, q.setFromAxisAngle(Y, yaw));
+      hips.position.copy((hips.parent as Object3D).worldToLocal(w.copy(at)));
+      hips.updateWorldMatrix(true, true);
+      for (const s of SIDES) {
+        const leg = legs[s];
+        leg.yaw = yaw;
+        goal.set(at.x + sin(yaw) * 0.46 + cos(yaw) * leg.sign * 0.12, at.y - 0.42, at.z + cos(yaw) * 0.46 - sin(yaw) * leg.sign * 0.12);
+        pole.set(sin(yaw) * 0.7, 1, cos(yaw) * 0.7).normalize();
+        reach(leg.thigh, leg.calf, leg.foot, goal, pole);
+        this.flat(leg, 0);
+      }
+      return;
+    }
     const wanted: Record<Side, { tilt: number }> = { L: { tilt: 0 }, R: { tilt: 0 } };
     let [lean, drop, twist, roll] = [0, this.dip.at, 0, 0];
     const cross = new Vector3();
@@ -391,6 +432,8 @@ export class Firefighter extends Pip {
     this.visorNow = ease(this.visorNow, this.visor, 9, 1 / 60);
     this.shade.rotation.x = -1.28 * this.visorNow;
     this.waiting = ease(this.waiting, this.waits ? 1 : 0, 5, 1 / 60);
+    this.holding = ease(this.holding, this.thing ? 1 : 0, 7, 1 / 60);
+    if (this.thing) this.lastHeld = this.thing();
     for (const s of SIDES) {
       const h = hands[s];
       const to = this.grips[s];
@@ -416,6 +459,18 @@ export class Firefighter extends Pip {
         to.elbow.copy(out).multiplyScalar(h.sign * 0.8).addScaledVector(Y, -0.75);
         to.share = min(1, on.share * 2);
         to.curl = 1.15;
+      } else if (this.holding > 0.01 && this.lastHeld && !this.isActing) {
+        const { at, way } = this.lastHeld;
+        const across = new Vector3().crossVectors(Y, way).normalize();
+        const over = new Vector3().crossVectors(way, across);
+        const front = s === 'L';
+        // From below on the left, and round the handle on the right.
+        to.palm.copy(over).multiplyScalar(front ? 0.9 : 0.25).addScaledVector(across, front ? -0.35 : 0.9).normalize();
+        to.fingers.copy(across).multiplyScalar(front ? -0.75 : 0.25).addScaledVector(way, 0.6).addScaledVector(over, front ? 0.1 : -0.35).normalize();
+        to.wrist.copy(at).addScaledVector(way, front ? 0.13 : -0.12).addScaledVector(to.palm, -0.062).addScaledVector(to.fingers, -0.075);
+        to.elbow.copy(out).multiplyScalar(h.sign * 0.7).addScaledVector(Y, -1).addScaledVector(ahead, -0.35);
+        to.share = this.holding;
+        to.curl = 1.0;
       } else if (this.waiting > 0.01 && s === 'L' && this.waits) {
         to.palm.copy(this.waits).sub(shoulder).setY(0).normalize();
         to.fingers.copy(Y).multiplyScalar(0.75).addScaledVector(ahead, 0.5).normalize();
@@ -423,6 +478,15 @@ export class Firefighter extends Pip {
         to.elbow.copy(Y).multiplyScalar(-1).addScaledVector(out, 0.4);
         to.share = this.waiting;
         to.curl = 1.05;
+      } else if (this.seat && !this.isActing) {
+        const hold = this.seat().hold;
+        to.palm.copy(ahead).multiplyScalar(0.55).addScaledVector(Y, -0.6).addScaledVector(out, -0.35 * h.sign).normalize();
+        to.fingers.copy(ahead).multiplyScalar(0.55).addScaledVector(Y, 0.55).addScaledVector(out, -0.5 * h.sign).normalize();
+        if (hold) to.wrist.copy(hold(s)).addScaledVector(to.fingers, -0.07).addScaledVector(to.palm, -0.05);
+        else { to.wrist.copy(this.root.position).setY(this.seat().hips.y + 0.17).addScaledVector(ahead, 0.34).addScaledVector(out, h.sign * 0.13); to.palm.set(0, -1, 0); to.fingers.copy(ahead).addScaledVector(out, -0.3 * h.sign).normalize(); }
+        to.elbow.copy(out).multiplyScalar(h.sign * 0.6).addScaledVector(Y, -1);
+        to.share = 1;
+        to.curl = hold ? 1.05 : 0.3;
       } else if (go.share > 0.001) {
         // Her arms swing the other way than her legs, with bent elbows when she runs.
         const { gait, beat } = go;
@@ -465,10 +529,20 @@ export class Firefighter extends Pip {
     helmet.quaternion.copy(rack.turn).slerp(turn, a);
   }
 
+  /** Stands with one foot ahead of the other, so that nothing pushes her over. */
+  *braces(far: number, seconds = 0.4): Script {
+    const { root, yaw } = this;
+    const to = (s: Side, along: number): readonly [number, number] => { const side = s === 'L' ? 0.115 : -0.115; return [root.position.x + sin(yaw) * along + cos(yaw) * side, root.position.z + cos(yaw) * along - sin(yaw) * side]; };
+    yield* this.stepTo('L', ...to('L', far), 0.05, seconds);
+    yield* this.stepTo('R', ...to('R', far ? -far * 0.8 : 0), 0.05, seconds);
+    this.sink(far * 0.28);
+  }
+
   /** Everything at once, when the page starts again. */
   rest(): void {
+    this.thing = null;
     this.trip = null;
-    [this.pole.share, this.air, this.both, this.waits] = [0, 0, 0, null];
+    [this.pole.share, this.air, this.both, this.waits, this.seat] = [0, 0, 0, null, null];
     this.sink(0);
     for (const s of SIDES) { this.legs[s].lift = 0; this.tilts[s] = 0; }
   }
