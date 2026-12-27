@@ -25,7 +25,7 @@ GATE = (4.3, 4.3, .75)  # How wide, how high at its sides, and how much higher i
 YARD = (-12.6, 16.6)  # The forecourt, from side to side.
 ROAD = (4.2, 11.2)
 #: Where one stands on each page: right, ahead, which way one looks (to the right of north), how high one's eyes are; and where the sun is: to the right of what one looks at, and how high.
-PAGES = {2: dict(at=(0, 0), way=0, eye=1.35, sun=(-128, 30), power=11.5, tint=(1, .90, .76)), 3: dict(at=(1.5, 19.4), way=168, eye=1.35, sun=(-52, 34), power=11.5, tint=(1, .92, .80))}
+PAGES = {2: dict(at=(0, 0), way=0, dry=.10, pools=(), eye=1.35, sun=(-128, 30), power=11.5, tint=(1, .90, .76)), 3: dict(at=(1.5, 19.4), way=168, dry=.10, pools=(), eye=1.35, sun=(-52, 34), power=11.5, tint=(1, .92, .80))}
 PAGE = PAGES[int(ARG('page', '2'))]
 R = np.random.default_rng(5)
 
@@ -86,7 +86,7 @@ def forecourt(pools):
     mark = n.maths('MAXIMUM', mark, n.maths('MULTIPLY', between(n, y, ROAD[1] + .42, ROAD[1] + .58), between(n, x, YARD[0] + .8, YARD[1] - .8))); c = n.mix(n.maths('MULTIPLY', mark, n.maths('MULTIPLY', worn, .85)), c, (.60, .39, .035))
     # Tyres, oil, and water.
     for g in GATES: tracks = n.maths('MAXIMUM', between(n, x, g - 1.22, g - .84, .12), between(n, x, g + .84, g + 1.22, .12)); c = n.mix(n.maths('MULTIPLY', n.maths('MULTIPLY', tracks, n.noise(n.place((3, .22, 1)), 1.0, 8, .7, (.35, .75))), .42), c, (.045, .043, .042))
-    c = n.mix(n.maths('MULTIPLY', n.noise(at, .75, 6, .55, (.66, .78)), .6), c, (.045, .042, .038)); low = spots(n, n.maths('ADD', n.noise(at, .42, 6, .55), n.maths('MULTIPLY', mid, .07)), pools); pool, damp = n.ramp(low, .375, .345), n.ramp(low, .49, .37); pool.node.name = 'pool'; c = n.mix(n.maths('MULTIPLY', damp, .62), c, n.mix(.75, c, (.010, .011, .012))); rough = n.ramp(n.maths('ADD', pool, n.maths('MULTIPLY', damp, .22)), 0, 1.15, .80, .02)
+    c = n.mix(n.maths('MULTIPLY', n.noise(at, .75, 6, .55, (.66, .78)), .6), c, (.045, .042, .038)); low = spots(n, n.maths('ADD', n.noise(at, .42, 6, .55), n.maths('ADD', n.maths('MULTIPLY', mid, .07), PAGE.get('dry', 0))), pools); pool, damp = n.ramp(low, .375, .345), n.ramp(low, .49, .37); pool.node.name = 'pool'; c = n.mix(n.maths('MULTIPLY', damp, .62), c, n.mix(.75, c, (.010, .011, .012))); rough = n.ramp(n.maths('ADD', pool, n.maths('MULTIPLY', damp, .22)), 0, 1.15, .80, .02)
     return n.set(colour=n.mix(pool, c, (.014, .015, .016)), rough=rough, normal=n.bump(n.maths('MULTIPLY', n.maths('SUBTRACT', 1.0, pool), n.maths('ADD', n.maths('MULTIPLY', fine, .5), n.maths('ADD', n.maths('MULTIPLY', gap, -1.6), n.maths('MULTIPLY', mid, .5)))), .55, .008), spec=.5)
 
 
@@ -154,7 +154,7 @@ def station():
     # The gates themselves: four leaves each, with windows. One stands open, folded against its sides.
     for k, g in enumerate(GATES):
         def leaf(at, turn):  # noqa: E306
-            lw = w / 4 - .012; parts = [soft(box('leaf', (0, 0, 2.28), (lw, .055, 4.52), gate), .004)]; [parts.append(soft(box('leafstile', (s * (lw / 2 - .06), -.035, 2.28), (.12, .03, 4.52), gate), .004)) for s in (-1, 1)]; [parts.append(soft(box('leafrail', (0, -.035, z), (lw, .03, t), gate), .004)) for z, t in ((.14, .26), (1.55, .16), (2.70, .14), (4.42, .24))]
+            lw = w / 4 - .012; parts = [soft(box('leaf', (0, 0, 2.28), (lw, .055, 4.52), gate), .004)]; [parts.append(soft(box('leafstile', (s * (lw / 2 - .06), -.035, 2.28), (.12, .03, 4.52), gate), .004)) for s in (-1, 1)]; [parts.append(soft(box('leafrail', (0, -.033, z), (lw - .02, .030, t), gate), .004)) for z, t in ((.14, .26), (1.55, .16), (2.70, .14), (4.42, .24))]
             parts += [box('leafpane', (0, -.030, 3.55), (lw - .24, .012, 1.52), glass('gatepane', (.35, .40, .40))), box('leafdark', (0, -.026, 3.55), (lw - .24, .004, 1.52), painted('gatedark', (.018, .018, .018), .4))]; [parts.append(box('leafbar', (0, -.036, z), (lw - .2, .022, .03), gate)) for z in (3.17, 3.55, 3.93)]; parts.append(box('leafbar', (0, -.036, 3.55), (.03, .022, 1.5), gate)); [parts.append(soft(box('hinge', (lw / 2 - .13, -.055, z), (.26, .016, .06), iron), .004)) for z in (.5, 2.1, 3.9)]; m = Matrix.Translation(at) @ Matrix.Rotation(turn, 4, 'Z')
             for o in parts: o.matrix_world = m @ Matrix.Translation(o.location)
         if k != OPEN:
@@ -181,7 +181,7 @@ def tower(red, trim, iron):
     c = box('cut', (x, y, 15), (w - .7, w - .7, 3.6), red); c.hide_render = True; q = o.modifiers.new('hollow', 'BOOLEAN'); q.object, q.solver = c, 'EXACT'; o = solid('surround', arch(1.5, 2.1, .5, .22), -.06, .08, trim, inner=arch(1.5, 2.1, .5)); o.location = (x, y - w / 2, 13.9)
     for z, out, t in ((5.93, .04, .78), (10.6, .10, .16), (13.4, .08, .22), (17.3, .20, .18), (17.5, .34, .16)): soft(box('towerband', (x, y, z), (w + 2 * out, w + 2 * out, t), trim), .02)
     for z in (3.2, 8.3): soft(box('slit', (x, y - w / 2 - .03, z), (.75, .12, 1.7), trim), .015); box('slitpane', (x, y - w / 2 - .095, z), (.50, .01, 1.42), glass('gatepane', (.35, .40, .40))); box('slitdark', (x, y - w / 2 - .092, z), (.50, .004, 1.42), painted('gatedark', (.018, .018, .018), .4))
-    [soft(box('quoin', (x + s * (w / 2 - .20 + .03), y - w / 2 + .20 - .03, z), (.46 if i % 2 else .34, .46 if i % 2 else .34, .30), trim), .015) for s in (-1, 1) for i, z in enumerate(np.arange(.3, 13.2, .42)) if not 5.4 < z < 6.5 and not 10.3 < z < 10.8]
+    [soft(box('quoin', (x + s * (w / 2 + .03 - q / 2), y - w / 2 - .03 + q / 2, z), (q, q, .30), trim), .015) for s in (-1, 1) for i, z in enumerate(np.arange(.3, 13.2, .42)) if not 5.4 < z < 6.5 and not 10.3 < z < 10.8 for q in ((.46 if i % 2 else .34),)]
     # A clock. It is a quarter to nine.
     up = Matrix.Rotation(math.pi / 2, 3, 'X'); f = y - w / 2; drum('dialrim', (x, f - .05, 12.0), .98, .14, trim, up, 72); drum('dial', (x, f - .12, 12.0), .84, .03, painted('dial', (.80, .77, .68), .35), up, 72); a = [t * math.pi / 6 for t in range(12)]
     for i, t in enumerate(a): o = box('mark', (x + math.sin(t) * .70, f - .145, 12.0 + math.cos(t) * .70), (.05 if i % 3 else .08, .012, .16), iron); o.rotation_euler.y = t

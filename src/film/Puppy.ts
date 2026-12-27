@@ -2,7 +2,7 @@ import { Bone, CatmullRomCurve3, Group, Mesh, MeshPhysicalMaterial, Quaternion, 
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, still, type Spring } from '../core/spring';
-import { Coat } from './Coat';
+import { Coat, type Pelt } from './Coat';
 import { tame } from './look';
 import { wet } from './skin';
 
@@ -37,6 +37,24 @@ export interface Trip {
   readonly step?: (at: Vector3) => void;
 }
 
+/** What makes one small animal on four legs different from another. */
+export interface Kind {
+  /** What its skin is called in the model, and the coat on it. */
+  readonly skin: string;
+  readonly pelt: Pelt;
+  /** How large it is beside the puppy, how large its head is beside the one in the model, and how close together it puts its paws. */
+  readonly size: number;
+  readonly head: number;
+  /** How long its neck is beside the one in the model. */
+  readonly neck: number;
+  /** Ears that stand up do not swing. */
+  readonly pricked: boolean;
+  /** How fast its tail goes, how far it swings, and how high it is held. */
+  readonly tail: { readonly quick: number; readonly wide: number; readonly high: number };
+}
+// Short and smooth: its hairs lie down.
+const DOG: Kind = { skin: 'puppy', pelt: { apart: 0.0015, layers: 9, stands: 0.34, lies: 1.35, soft: 0.35, deep: 0.68 }, size: 1, head: 1, neck: 1, pricked: false, tail: { quick: 1, wide: 1, high: 0 } };
+
 /**
  * A young Dalmatian. Its paws stay where they are put, whatever its body does over them. It trots, races, turns, sits, bows when it wants to play,
  * and shakes itself when it is wet. Its ears and its tail follow a moment later, and the tail says how it feels.
@@ -65,7 +83,10 @@ export class Puppy {
   private speed = new Vector3();
   private readonly push = new Vector3();
 
-  constructor({ scene }: GLTF) {
+  /** How close together its paws are: 1 is as it stands, and less than that on something narrow. */
+  narrow = 1;
+
+  constructor({ scene }: GLTF, private readonly kind: Kind = DOG) {
     this.root.add(scene);
     this.root.updateMatrixWorld(true);
     let skin: SkinnedMesh | null = null;
@@ -81,15 +102,17 @@ export class Puppy {
       if (name === 'eye') { part.material = Object.assign(new MeshPhysicalMaterial(), { name, map: from.map, roughness: 0.5, metalness: 0, specularIntensity: 0.3 }); part.castShadow = false; tame(part.material as MeshPhysicalMaterial, 1.6); return; }
       if (from.roughnessMap) from.aoMap = from.roughnessMap;
       if (name === 'whisker') part.castShadow = false;
-      if (name === 'puppy' && part instanceof SkinnedMesh) skin = part;
+      if (name === kind.skin && part instanceof SkinnedMesh) skin = part;
       tame(from, 2.4);
     });
     if (skin) {
-      // Short and smooth: its hairs lie down.
-      this.coat = new Coat(skin, { apart: 0.0015, layers: 9, stands: 0.34, lies: 1.35, soft: 0.35, deep: 0.68 });
+      this.coat = new Coat(skin, kind.pelt);
       (skin as SkinnedMesh).parent?.add(this.coat.mesh);
     }
     this.paws = Object.fromEntries(LEGS.map((k) => [k, { at: new Vector3(), up: 0, roll: 0 }])) as Record<Leg, Paw>;
+    const head = this.joints.get('head')?.bone;
+    head?.scale.setScalar(kind.head);
+    head?.position.multiplyScalar(kind.neck);
     this.stand(0, 0, 0, 0);
   }
 
@@ -102,6 +125,7 @@ export class Puppy {
     const side = leg.slice(-1) as Side;
     const home = this.rest(leg.startsWith('fore') ? `wrist${side}` : `hock${side}`).clone().setY(0);
     if (leg.startsWith('hind')) home.z = this.rest(`paw${side}`).z;
+    home.x *= this.narrow;
     return home.applyAxisAngle(Y, yaw).add(at);
   }
 
@@ -135,7 +159,7 @@ export class Puppy {
     const gait = speed > 1.9 ? 'race' : 'trot';
     const [duty, beats] = [DUTY[gait], BEATS[gait]];
     // Longer steps when it is faster. The whole way is a round number of them.
-    const stride = total / max(1, Math.round(total / (gait === 'race' ? 0.46 + speed * 0.13 : 0.24 + speed * 0.17)));
+    const stride = total / max(1, Math.round(total / ((gait === 'race' ? 0.46 + speed * 0.13 : 0.24 + speed * 0.17) * this.kind.size)));
     const on = (s: number): { at: Vector3; yaw: number } => { const u = clamp(s / total); const way = line.getTangentAt(u); return { at: line.getPointAt(u), yaw: atan2(way.x, way.z) }; };
     const first = on(0).yaw;
     if (Math.abs(near(this.facing, first) - this.facing) > 0.5) yield* this.turn(first);
@@ -261,13 +285,14 @@ export class Puppy {
     }, curve);
   }
 
-  *sit(): Script { yield* this.into(0.42, { high: -0.084, ahead: -0.020, tip: -0.74, curl: 0.10 }, { hind: 0.075, fore: -0.035 }); }
+  *sit(): Script { const { size } = this.kind; yield* this.into(0.42, { high: -0.084 * size, ahead: -0.020 * size, tip: -0.74, curl: 0.10 }, { hind: 0.075 * size, fore: -0.035 * size }); }
   *rise(): Script { yield* this.into(0.36, { high: 0, ahead: 0, tip: 0, curl: 0 }, { hind: 0, fore: 0 }); }
 
   /** Its elbows on the ground and its tail in the air: who wants to play? */
   *bow(seconds = 0.9): Script {
+    const { size } = this.kind;
     this.wag(1, 0.5);
-    yield* this.into(0.24, { high: -0.012, ahead: -0.045, tip: 0.46, curl: -0.16 }, { fore: 0.060 }, curves.out);
+    yield* this.into(0.24, { high: -0.012 * size, ahead: -0.045 * size, tip: 0.46, curl: -0.16 }, { fore: 0.060 * size }, curves.out);
     yield* wait(seconds);
     yield* this.into(0.24, { high: 0, ahead: 0, tip: 0, curl: 0 }, { fore: 0 });
   }
@@ -295,6 +320,42 @@ export class Puppy {
     this.down();
     const [low, tip, curl] = [pose.high, pose.tip, pose.curl];
     yield* over(0.24, (t) => { pose.high = low * (1 - t) - 0.035 * sin(PI * t); pose.tip = tip * (1 - t); pose.curl = curl * (1 - t); });
+  }
+
+  /** From where it is to somewhere else, through the air. Its front paws land first. */
+  *leap(to: Vector3, high = 0.2, yaw = this.facing): Script {
+    const { root, pose, paws, kind: { size } } = this;
+    const [from, start, end] = [root.position.clone(), this.facing, near(this.facing, yaw)];
+    // It crouches, and looks where it wants to go.
+    yield* over(0.22, (t) => { pose.high = -0.060 * size * t; pose.tip = -0.10 * t; pose.curl = 0.24 * t; pose.ahead = -0.03 * size * t; });
+    const top = max(from.y, to.y) + high;
+    const [rises, falls] = [sqrt((2 * (top - from.y)) / 9.81), sqrt((2 * (top - to.y)) / 9.81)];
+    const long = rises + falls;
+    const up = rises * 9.81;
+    const place = (t: number): Vector3 => new Vector3().lerpVectors(from, to, t).setY(from.y + up * t * long - (9.81 * (t * long) ** 2) / 2);
+    const slope = (t: number): number => atan2(up - 9.81 * t * long, hypot(to.x - from.x, to.z - from.z) / long + 1.2);
+    yield* over(long, (t) => {
+      root.position.copy(place(t));
+      this.facing = mix(start, end, smooth(t * 1.2));
+      pose.high = mix(-0.060 * size, -0.02 * size, smooth(t * 5));
+      pose.ahead = mix(-0.03 * size, 0, smooth(t * 4));
+      pose.tip = mix(-0.10, -slope(t) * 0.75, smooth(t * 6) * smooth((1 - t) * 4 + 0.35));
+      pose.curl = 0.24 * (1 - smooth(t * 4)) - 0.22 * sin(PI * clamp(t * 1.2)) + 0.20 * smooth(t * 3 - 2);
+      for (const k of LEGS) {
+        const isFore = k.startsWith('fore');
+        const paw = paws[k];
+        paw.at.copy(this.spot(root.position, this.facing, k));
+        // Stretched while it flies, and front paws first when it comes down.
+        paw.at.addScaledVector(new Vector3(sin(this.facing), 0, cos(this.facing)), (isFore ? 0.07 : -0.09) * size * sin(PI * t));
+        paw.up = size * (isFore ? 0.09 * sin(PI * clamp(t * 1.25)) : 0.05 * sin(PI * t) + 0.05 * smooth(t * 2 - 1) * smooth((1 - t) * 8));
+        paw.roll = isFore ? 0.7 * sin(PI * t) : 1.1 * sin(PI * clamp(t * 1.1)) ** 0.7;
+      }
+    }, curves.even);
+    root.position.copy(to);
+    this.facing = end;
+    for (const k of LEGS) Object.assign(paws[k], { up: 0, roll: 0 }).at.copy(this.spot(to, end, k));
+    const last = { ...pose };
+    yield* over(0.26, (t) => { pose.high = last.high * (1 - t) - 0.050 * size * sin(PI * t); pose.tip = last.tip * (1 - t) + 0.10 * sin(PI * t); pose.curl = last.curl * (1 - t); pose.ahead = last.ahead * (1 - t); });
   }
 
   /** Woof! Its whole chest says it. */
@@ -347,12 +408,12 @@ export class Puppy {
     const hips = this.joints.get('hips');
     if (!hips) return;
     tail.wag = ease(tail.wag, tail.goal, 6, dt);
-    this.phase += dt * PI * 2 * (1.6 + 2.2 * tail.wag);
+    this.phase += dt * PI * 2 * (1.6 + 2.2 * tail.wag) * this.kind.tail.quick;
     const breath = sin(time * (this.panting > 0.3 ? 15 : 3.4));
     // A happy tail takes the back of the dog along.
-    const sway = 0.10 * tail.wag ** 2 * sin(this.phase);
+    const sway = this.kind.pricked ? 0 : 0.10 * tail.wag ** 2 * sin(this.phase);
     // What it tips, it tips over the middle between its legs.
-    const middle = new Vector3(0, 0.235, -0.02);
+    const middle = new Vector3(0, 0.235, -0.02).multiplyScalar(this.kind.size);
     const Qh = turnOf(sway - pose.bend * 0.25, pose.tip + pose.curl * 0.5, pose.lean + this.twist * 0.8);
     const at = hips.at.clone().sub(middle).applyQuaternion(new Quaternion().setFromAxisAngle(X, pose.tip)).add(middle).add(new Vector3(pose.aside, pose.high + breath * 0.0008, pose.ahead));
     hips.bone.position.copy(hips.home).add(at).sub(hips.at);
@@ -387,11 +448,12 @@ export class Puppy {
   private leg(leg: Leg, from: { at: Vector3; turn: Quaternion; name: string }): void {
     const [end, side] = [leg.slice(0, 4) as End, leg.slice(-1) as Side];
     const [one, two, three] = NAMES[end];
+    const { size } = this.kind;
     const [top0, mid0, low0] = [this.rest(one + side), this.rest(two + side), this.rest(three + side)];
     const paw = this.paws[leg];
     const top = top0.clone().sub(this.rest(from.name)).applyQuaternion(from.turn).add(from.at);
     // Where the ball of its paw is, and the joint above it.
-    const ball0 = end === 'fore' ? low0.clone().setY(0.012).add(new Vector3(0, 0, 0.022)) : this.rest(`paw${side}`).clone().setY(0.012).add(new Vector3(0, 0, 0.010));
+    const ball0 = end === 'fore' ? low0.clone().setY(0.012 * size).add(new Vector3(0, 0, 0.022 * size)) : this.rest(`paw${side}`).clone().setY(0.012 * size).add(new Vector3(0, 0, 0.010 * size));
     const home = end === 'fore' ? low0 : this.rest(`paw${side}`);
     const ball = paw.at.clone().sub(this.root.position).applyAxisAngle(Y, -this.facing);
     ball.set(ball.x + ball0.x - home.x, ball.y + paw.up + ball0.y, ball.z + ball0.z - home.z);
@@ -424,6 +486,13 @@ export class Puppy {
     for (const s of SIDES) {
       const out = s === 'L' ? 1 : -1;
       const ear = this.ears[s];
+      if (this.kind.pricked) {
+        // They turn to what it hears, and go flat when it is not sure.
+        ear.x = pull(ear.x, -0.5 * max(0, -this.feel.wide) + clamp(sin(time * 0.7 + out * 1.3) * 5 - 4.3) * 0.22, 14, 0.5, dt);
+        ear.z = pull(ear.z, clamp(sin(time * 0.53 + out * 2.1) * 4 - 3.2) * 0.45 * out, 14, 0.5, dt);
+        this.set(`ear${s}0`, q.setFromAxisAngle(Y, ear.z.at).multiply(p.setFromAxisAngle(X, ear.x.at)));
+        continue;
+      }
       ear.x = pull(ear.x, push.z * 1.0 + this.pose.tip * 0.6 + 0.02 * sin(time * 0.9 + out), 12, 0.22, dt);
       ear.z = pull(ear.z, out * (-push.y * 0.9 + this.feel.wide * 0.18 + this.flap * (0.5 + 0.5 * sin(time * 33 + out))) - this.look.roll.at * 0.9 + push.x * 0.6, 12, 0.22, dt);
       // They cannot go through its cheeks.
@@ -431,8 +500,9 @@ export class Puppy {
       this.set(`ear${s}0`, q.setFromAxisAngle(Z, z * 0.6).multiply(p.setFromAxisAngle(X, clamp(ear.x.at, -0.9, 0.9) * 0.5)));
       this.set(`ear${s}1`, q.setFromAxisAngle(Z, z * 0.6 + ear.z.speed * 0.012).multiply(p.setFromAxisAngle(X, clamp(ear.x.at, -0.9, 0.9) * 0.6 + ear.x.speed * 0.014)));
     }
-    tail.lift = ease(tail.lift, tail.up, 7, dt);
-    const swing = (late: number): number => (0.16 + 0.62 * tail.wag) * min(1, tail.wag * 4) * sin(this.phase - late);
+    const { high, wide } = this.kind.tail;
+    tail.lift = ease(tail.lift, tail.up + high, 7, dt);
+    const swing = (late: number): number => wide * (0.16 + 0.62 * tail.wag) * min(1, tail.wag * 4) * sin(this.phase - late);
     for (let i = 0; i < 3; i += 1) this.set(`tail${i}`, q.setFromAxisAngle(Y, swing(0.35 + i * 0.55) * [0.62, 0.55, 0.5][i]!).multiply(p.setFromAxisAngle(X, [0.45, 0.25, 0.15][i]! * tail.lift + (i ? 0 : -this.pose.tip * 0.6) - push.y * 0.25)));
     this.coat?.push.set(-push.x * 0.006, -push.y * 0.005 - 0.0008, -push.z * 0.006);
   }

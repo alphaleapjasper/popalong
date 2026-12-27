@@ -8,6 +8,7 @@ import { Film, RAD } from './Film';
 import { FireEngine } from './FireEngine';
 import { lightOf, models, picture } from './files';
 import { Firefighter } from './Firefighter';
+import { Hydrant } from './Hydrant';
 import { Hose, pointing } from './Hose';
 import { cutWindow, INLET, Insides, OUTLET, WINDOW } from './Insides';
 import { Nozzle } from './Nozzle';
@@ -60,6 +61,7 @@ export class StationYard extends Film {
   private readonly nozzle = new Nozzle();
   private readonly hose = new Pipeline(new Color(0.60, 0.53, 0.38));
   private readonly supply = new Pipeline(new Color(0.40, 0.028, 0.018), 0.042);
+  private readonly hydrant = new Hydrant();
   private readonly jet: Hose;
   private readonly spray = new Dust(9.81, 2600, new Color(0.80, 0.82, 0.84), 0.5);
   private readonly mist: Smoke;
@@ -107,7 +109,7 @@ export class StationYard extends Film {
     this.mist.wind = new Vector3(-0.5, 0.05, 0.2);
     this.mist.mesh.renderOrder = 6;
 
-    this.near.add(this.sun, this.sun.target, this.engine.root, this.her.root, this.dog.root, this.nozzle.root, this.hose.mesh, this.supply.mesh, this.jet.mesh, this.spray.points, this.mist.mesh);
+    this.near.add(this.sun, this.sun.target, this.engine.root, this.her.root, this.dog.root, this.nozzle.root, this.hose.mesh, this.supply.mesh, this.hydrant.root, this.jet.mesh, this.spray.points, this.mist.mesh);
     this.isPicky = true;
     for (const small of [this.her.root, this.dog.root, this.nozzle.root, this.mist.mesh]) small.traverse((part) => part.layers.set(CLOSE));
     this.floors();
@@ -125,6 +127,7 @@ export class StationYard extends Film {
     const under = (x: number, z: number, wide: number, long: number, dark: number): void => this.touch(() => ({ at: this.engine.root.localToWorld(new Vector3(x, 0, z)), yaw: this.engine.facing, up: 0 }), wide, long, dark);
     under(0, 0, 2.4, 8.6, 0.9);
     for (const x of [1, -1]) for (const [z, wide] of [[2.86, 0.42], [-2.86, 0.8]] as const) under(x * (z > 0 ? 1.03 : 0.86), z, wide, 0.62, 1.1);
+    this.touch(() => ({ at: this.hydrant.root.position, yaw: 0, up: 0 }), 0.42, 0.42, 1);
     for (const s of SIDES) this.touch(() => this.her.foot(s), 0.14, 0.24);
     for (const paw of PAWS) this.touch(() => ({ ...this.dog.sole(paw), yaw: this.dog.way }), 0.045, 0.055);
     this.touch(() => ({ at: this.dog.place, yaw: this.dog.way, up: 0.04 }), 0.16, 0.34, 0.8);
@@ -134,6 +137,10 @@ export class StationYard extends Film {
     this.home = this.isPortrait ? TALL : WIDE;
     const { engine, her, dog, home, insides, points, hose, supply, jet } = this;
     engine.stand(home.engine.at.x, 0, home.engine.at.z, home.engine.yaw);
+    engine.root.updateMatrixWorld(true);
+    this.hydrant.root.position.copy(engine.at(INLET.x, 0, INLET.z)).add(new Vector3(-6.0, 0, -0.9));
+    this.hydrant.root.rotation.y = 0.35;
+    this.hydrant.root.updateMatrixWorld(true);
     her.rest();
     her.visor = 1;
     her.stand(home.her.at.x, home.her.at.z, home.her.yaw);
@@ -439,7 +446,8 @@ export class StationYard extends Film {
     const side = ahead(engine.facing - PI / 2, 1);
     hose.lay([out, out.clone().addScaledVector(side, 0.13), out.clone().addScaledVector(side, 0.36).setY(0.48), out.clone().addScaledVector(side, 0.62).setY(0.02), ...home.line, behind.clone().setY(0.12).addScaledVector(ahead(her.facing, 1), -0.32), behind.clone().setY(0.62).addScaledVector(ahead(her.facing, 1), -0.16), end.clone().addScaledVector(nozzle.way, -0.16), end], time);
     const inlet = engine.at(INLET.x, INLET.y, INLET.z);
-    supply.lay([inlet, inlet.clone().addScaledVector(side, 0.14), inlet.clone().addScaledVector(side, 0.34).setY(0.2), inlet.clone().addScaledVector(side, 0.52).setY(0.02).add(new Vector3(-0.4, 0, 0)), inlet.clone().add(new Vector3(-2.2, 0, 0.7)).setY(0.02), inlet.clone().add(new Vector3(-4.2, 0, -0.3)).setY(0.02), inlet.clone().add(new Vector3(-7.5, 0, -1.6)).setY(0.02)], time);
+const from = this.hydrant.outlet;
+    supply.lay([inlet, inlet.clone().addScaledVector(side, 0.14), inlet.clone().addScaledVector(side, 0.34).setY(0.2), inlet.clone().addScaledVector(side, 0.52).setY(0.02).add(new Vector3(-0.4, 0, 0)), inlet.clone().add(new Vector3(-2.2, 0, 0.7)).setY(0.02), inlet.clone().lerp(from, 0.68).add(new Vector3(0, 0, 0.5)).setY(0.02), from.clone().add(new Vector3(0.62, 0, 0.12)).setY(0.03), from.clone().add(new Vector3(0.26, -0.20, 0.02)), from.clone().add(new Vector3(0.10, -0.01, 0)), from], time);
 
     const power = JET * this.weak ** 0.5;
     jet.update(dt, nozzle.along(0.21), nozzle.way, power, this.eye);

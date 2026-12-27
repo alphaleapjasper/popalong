@@ -297,10 +297,10 @@ export class StationStreet extends Film {
     const far = this.isPortrait ? 3.4 : 5.9;
     scooter.park(spot(-far - 8, 8.6), PI / 2);
     sounds('scooter', { volume: 0.6 });
-    this.aim = { yaw: this.isPortrait ? rest.yaw : -4, pitch: rest.pitch - 1, fov: rest.fov * 0.94, eager: 1.5 };
+    this.aim = { yaw: this.isPortrait ? rest.yaw : 0, pitch: rest.pitch - 1, fov: rest.fov * 0.94, eager: 1.5 };
     const there = (): Vector3 => scooter.root.localToWorld(new Vector3(0, 1.3, 0));
     rider.show({ smile: 0.2, open: 0.3, wide: 0.6 });
-    const stop = this.isPortrait ? spot(1.0, 4.75) : spot(2.9, 4.9);
+    const stop = this.isPortrait ? spot(1.0, 4.75) : spot(2.05, 5.0);
     yield* during(scooter.ride([spot(-far - 8, 8.6), spot(-far, 8.3), spot(-1.5, 6.5), spot(0, 5.4), stop], { pace: 6.5, speedsUp: 3, brakes: 3.2 }), this.stare(there, her, him, dog), after(1.2, () => { rider.watch(engine.at(0, 2.7, 3.2)); sounds('siren', { volume: 0.6 }); }));
     // Thank you!
     rider.show({ smile: 1, open: 0.5, wide: 0 });
