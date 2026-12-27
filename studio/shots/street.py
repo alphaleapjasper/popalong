@@ -28,7 +28,7 @@ ROAD = (4.2, 11.2)
 PAGES = {2: dict(at=(0, 0), way=0, dry=.10, pools=(), eye=1.35, sun=(-128, 30), power=11.5, tint=(1, .90, .76)), 3: dict(at=(1.5, 19.4), way=168, dry=.10, pools=(), eye=1.35, sun=(-52, 34), power=11.5, tint=(1, .92, .80)),
          4: dict(at=(-16.2, 13.6), way=90, dry=.10, pools=(), eye=7.4, sun=(120, 38), power=11.5, tint=(1, .92, .80), plate=dict(left=-58, right=58, bottom=-54, top=30), middle=(0, 2.6), tall=7.2),
          5: dict(at=(16.0, 2.9), way=-86, dry=.10, pools=(), eye=1.35, sun=(-42, 13), power=13.0, tint=(1, .64, .37), wet=((.2, 5.3, .9, .32), (-1.0, 4.35, .55, .22), (1.9, 6.6, .8, .30), (-.5, 7.6, .8, .3)), middle=(0, 5.5))}
-PAGE = PAGES[int(ARG('page', '2'))]
+PAGE = PAGES.get(int(ARG('page', '2')))
 R = np.random.default_rng(5)
 
 
@@ -305,14 +305,14 @@ def green(eye):
     hedge(-34, 13.75, -21.4, 13.75); hedge(-17.0, 13.75, -14.4, 13.75, seed=4); hedge(24.8, 14.2, 60, 14.2, seed=5)
 
 
-def limb(name, line, thick, mat, seed=1, around=96, along=.007, deep=.10):
+def limb(name, line, thick, mat, seed=1, around=96, along=.007, deep=.10, tall=5.0):
     """Wood that has grown: a thick line whose bark has split into long ridges."""
     r = np.random.default_rng(seed); p = np.array(line, float); t = np.linspace(0, 1, len(p)); from scipy.interpolate import make_interp_spline as spline; from scipy import ndimage as nd
     f = spline(t, p, k=min(3, len(p) - 1)); g = spline(t, np.array(thick, float), k=min(3, len(p) - 1)); u = np.linspace(0, 1, 400); long = np.linalg.norm(np.diff(f(u), axis=0), axis=1).sum(); n = max(24, int(long / along)); u = np.linspace(0, 1, n); c, w = f(u), g(u); d = np.gradient(c, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; e = np.cross(d, (0, 0, 1)); flat_ = np.linalg.norm(e, axis=1) < .35; e[flat_] = np.cross(d[flat_], (1, 0, 0)) if flat_.any() else e[flat_]
     if flat_.mean() > .5: e = np.cross(d, (1, 0, 0))
     e /= np.linalg.norm(e, axis=1)[:, None]; k = np.cross(d, e); a = np.arange(around) * 2 * math.pi / around
     def grain(cells, stretch, soft_): q = nd.gaussian_filter(r.standard_normal((n, around)), (stretch, cells), mode=('nearest', 'wrap')); return q / q.std() * soft_
-    ridge = 1 - np.abs(grain(around / 70, 5.0 * .007 / along, 1)) * .9; ridge = np.clip(ridge, -1.2, 1); lumps = grain(around / 9, 22, 1); fine = grain(.7, .9, 1); q = w[:, None] * (1 + deep * .55 * ridge + deep * .45 * lumps + deep * .10 * fine); v = c[:, None] + (np.cos(a)[None, :, None] * e[:, None] + np.sin(a)[None, :, None] * k[:, None]) * q[..., None]; up = (np.cos(a)[None] * e[:, 2:3] + np.sin(a)[None] * k[:, 2:3])
+    ridge = 1 - np.abs(grain(around / 70, tall * .007 / along, 1)) * .9; ridge = np.clip(ridge, -1.2, 1); lumps = grain(around / 9, 22, 1); fine = grain(.7, .9, 1); q = w[:, None] * (1 + deep * .55 * ridge + deep * .45 * lumps + deep * .10 * fine); v = c[:, None] + (np.cos(a)[None, :, None] * e[:, None] + np.sin(a)[None, :, None] * k[:, None]) * q[..., None]; up = (np.cos(a)[None] * e[:, 2:3] + np.sin(a)[None] * k[:, 2:3])
     tone = np.clip(.5 + .42 * ridge + .10 * fine, 0, 1)[..., None]; tint = np.array((.040, .030, .022)) * (1 - tone) + np.array((.235, .185, .135)) * tone; green_ = (np.clip((up - .15) * 1.3, 0, 1) * np.clip(grain(around / 14, 16, 1) * .8 + .35, 0, 1) * .55)[..., None]; tint = tint * (1 - green_) + np.array((.088, .100, .034)) * green_ * (.5 + tone * .8); i = np.arange(n - 1)[:, None] * around + np.arange(around)[None]; j = np.arange(n - 1)[:, None] * around + (np.arange(around)[None] + 1) % around
     o = link(A.many(name, v.reshape(-1, 3), np.stack([i, j, j + around, i + around], -1).reshape(-1, 4), mat, tint.reshape(-1, 3), smooth=True)); return o, f
 
@@ -334,7 +334,7 @@ THICK = (.135, .100, .082, .068, .046, .007)
 def bough():
     """A plane tree on the pavement. One is up in it, and looks along one of its boughs."""
     r = np.random.default_rng(12); h = PAGE['eye']; q = Nodes('bigbark'); a = q.new('Attribute'); a.attribute_name = 'tint'; at = q.place(); bark = q.set(colour=a.outputs[0], rough=.92, normal=q.bump(q.noise(at, 90, 9, .75), .5, .004), spec=.25); lift_ = lambda p: [(x, y, z + h) for x, y, z in p]
-    limb('trunk', lift_([(2.45, 3.45, -h - .1), (2.42, 3.40, -h + .8), (2.35, 3.30, -4), (2.20, 3.15, -1.6), (2.10, 3.10, -.2), (2.20, 3.20, 1.6), (2.5, 3.3, 3.6)]), (.46, .36, .31, .29, .26, .21, .15), bark, 2, 220, .012, .11); _, f = limb('bough', lift_(BOUGH), THICK, bark, 3, 130, .0045, .085); twigs = []
+    limb('trunk', lift_([(2.45, 3.45, -h - .1), (2.42, 3.40, -h + .8), (2.35, 3.30, -4), (2.20, 3.15, -1.6), (2.10, 3.10, -.2), (2.20, 3.20, 1.6), (2.5, 3.3, 3.6)]), (.46, .36, .31, .29, .26, .21, .15), bark, 2, 220, .012, .11, 26); _, f = limb('bough', lift_(BOUGH), THICK, bark, 3, 130, .0045, .085); twigs = []
     def twig(p, d, long, thick, deep, seed):
         rr = np.random.default_rng(seed); p, d = np.array(p, float), np.array(d, float) / np.linalg.norm(d); line = [p]
         for i in range(5): d = d + rr.normal(0, .13, 3) + np.array((0, 0, .03)); d /= np.linalg.norm(d); line.append(line[-1] + d * long / 5)
@@ -397,4 +397,6 @@ if __name__ == '__main__':
             t = m.node_tree; e = t.nodes.new('ShaderNodeEmission'); t.links.new(e.outputs[0], t.nodes['Material Output'].inputs[0]); e.inputs[0].default_value = (0, 0, 0, 1)
             if 'pool' in t.nodes: t.links.new(t.nodes['pool'].outputs[0], e.inputs[0])
         [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.type == 'LIGHT']; s.world.node_tree.nodes['Background'].inputs[1].default_value = 0; s.cycles.max_bounces = 0; s.cycles.use_denoising = False
+    if ARG('part'):  # Only a part of the picture, from 0 to 1: left, right, bottom, top. The rest stays black.
+        r = s.render; r.use_border, r.use_crop_to_border = True, False; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (float(q) for q in ARG('part').split(','))
     shoot(out, samples)
