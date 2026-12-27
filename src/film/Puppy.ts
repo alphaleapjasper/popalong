@@ -71,8 +71,8 @@ export class Puppy {
   private readonly look = { goal: new Vector3(0, 0.6, 6), yaw: still(0) as Spring, pitch: still(0) as Spring, roll: still(0) as Spring, tilt: 0, eyes: [0, 0] as [number, number], share: 1 };
   private readonly ears: Record<Side, { x: Spring; z: Spring }> = { L: { x: still(0), z: still(0) }, R: { x: still(0), z: still(0) } };
   private readonly tail = { wag: 0.5, goal: 0.5, up: 0, lift: 0 };
-  private readonly mood = { smile: 0.3, open: 0, wide: 0 };
-  private readonly feel = { smile: 0.3, open: 0, wide: 0 };
+  private readonly mood = { smile: 0.3, open: 0, wide: 0, cross: 0 };
+  private readonly feel = { smile: 0.3, open: 0, wide: 0, cross: 0 };
   private panting = 0;
   private barks = 0;
   private blink = 1.2;
@@ -151,7 +151,7 @@ export class Puppy {
   pant(much: number): void { this.panting = much; }
   /** It holds its head to one side when it wonders about something. */
   tilt(much: number): void { this.look.tilt = much; }
-  show(mood: Partial<{ smile: number; open: number; wide: number }>): void { Object.assign(this.mood, mood); }
+  show(mood: Partial<{ smile: number; open: number; wide: number; cross: number }>): void { Object.assign(this.mood, mood); }
   /** Where a paw is, for the shadow under it. */
   sole(leg: Leg): { at: Vector3; up: number } { return { at: this.paws[leg].at, up: this.paws[leg].up }; }
 
@@ -494,7 +494,7 @@ export class Puppy {
       const ear = this.ears[s];
       if (this.kind.pricked) {
         // They turn to what it hears, and go flat when it is not sure.
-        ear.x = pull(ear.x, -0.5 * max(0, -this.feel.wide) + clamp(sin(time * 0.7 + out * 1.3) * 5 - 4.3) * 0.22, 14, 0.5, dt);
+        ear.x = pull(ear.x, -0.7 * this.feel.cross + clamp(sin(time * 0.7 + out * 1.3) * 5 - 4.3) * 0.22, 14, 0.5, dt);
         ear.z = pull(ear.z, clamp(sin(time * 0.53 + out * 2.1) * 4 - 3.2) * 0.45 * out, 14, 0.5, dt);
         this.set(`ear${s}0`, q.setFromAxisAngle(Y, ear.z.at).multiply(p.setFromAxisAngle(X, ear.x.at)));
         continue;
@@ -518,17 +518,17 @@ export class Puppy {
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = random() < 0.15 ? 0.12 : 1.8 + random() * 3.4;
     const shut = max(this.blink < 0 ? sin((-this.blink / 0.13) * PI) ** 0.7 : 0, this.flap);
-    for (const k of ['smile', 'open', 'wide'] as const) feel[k] = ease(feel[k], mood[k], 11, dt);
+    for (const k of ['smile', 'open', 'wide', 'cross'] as const) feel[k] = ease(feel[k], mood[k], 11, dt);
     this.barks = max(0, this.barks - dt / 0.22);
     const jaw = clamp(max(feel.open, this.panting * (0.62 + 0.16 * sin(time * 15)), sin(PI * min(1, (1 - this.barks) * 1.1)) * (this.barks > 0 ? 1 : 0)));
-    const lid = clamp(0.20 + feel.smile * 0.08 - feel.wide * 0.25 + this.look.eyes[1] * 0.4, -0.2, 0.4);
+    const lid = clamp(0.20 + feel.smile * 0.08 - feel.wide * 0.25 + feel.cross * 0.22 + this.look.eyes[1] * 0.4, -0.2, 0.4);
     for (const s of SIDES) {
       this.set(`upper${s}`, q.setFromAxisAngle(X, lid + shut * (1 - lid)));
       this.set(`lower${s}`, q.setFromAxisAngle(X, -(feel.smile * 0.08 + shut * 0.34)));
     }
     this.set('jaw', q.setFromAxisAngle(X, jaw * 0.20 - this.panting * 0.05 * sin(time * 15)));
     const nose = clamp(sin(time * 0.8) * 3 - 1.2) * (0.5 + 0.5 * sin(time * 24));
-    const ways: Record<string, number> = { shut: clamp(1 - jaw * 1.2), open: jaw, smile: max(feel.smile, this.panting * 0.7), sniff: nose, brows: feel.wide };
+    const ways: Record<string, number> = { shut: clamp(1 - jaw * 1.2), open: jaw, smile: max(feel.smile, this.panting * 0.7), sniff: nose, brows: feel.wide, cross: feel.cross };
     for (const { morphTargetDictionary: names, morphTargetInfluences: much } of this.faces) {
       if (names && much) for (const [k, value] of Object.entries(ways)) { const i = names[k]; if (i !== undefined) much[i] = value; }
     }
