@@ -34,6 +34,8 @@ export interface Rest {
   readonly across: readonly [number, number];
   /** An upright screen shows more above and below than anybody needs. So many degrees it looks further up. */
   readonly lift?: number;
+  /** It never looks past the upper or lower end of its picture, however tall the screen is. */
+  readonly whole?: boolean;
 }
 
 interface Contact {
@@ -178,8 +180,10 @@ export abstract class Film implements Shot {
     const { quiet } = this;
     const upright = 2 * atan(tan((quiet.across[portrait ? 1 : 0] / 2) * RAD) / shape) / RAD;
     const least = quiet.top - quiet.bottom;
-    const fov = max(portrait ? least * 0.933 : least, upright);
+    const { top, bottom } = quiet.whole && this.plate ? this.plate.frame : { top: 180, bottom: -180 };
+    const fov = Math.min(max(portrait ? least * 0.933 : least, upright), top - bottom - 1);
     this.rest = { yaw: typeof quiet.yaw === 'number' ? quiet.yaw : quiet.yaw[portrait ? 1 : 0], pitch: (quiet.top + quiet.bottom) / 2 + (portrait ? (quiet.lift ?? 0) - 3.5 - (fov - 38) * 0.06 : (fov - least - 0.2) * 0.1), fov };
+    this.rest.pitch = this.inside(this.rest.pitch, fov);
     this.view = { yaw: still(this.rest.yaw), pitch: still(this.rest.pitch), fov: still(fov), soft: still(0) };
     this.dark.resize();
     this.mirror.setSize(Math.ceil(this.dark.film.width / 2), Math.ceil(this.dark.film.height / 2));
@@ -264,6 +268,14 @@ export abstract class Film implements Shot {
     return false;
   }
 
+  /** As far up or down as the picture goes. */
+  private inside(pitch: number, fov: number): number {
+    if (!this.plate || !this.quiet.whole) return pitch;
+    const { top, bottom } = this.plate.frame;
+    const [low, high] = [bottom + fov / 2 + 0.5, top - fov / 2 - 0.5];
+    return low > high ? (low + high) / 2 : max(low, min(high, pitch));
+  }
+
   protected aimCamera(dt: number, time: number): void {
     // Readers who asked for less movement watch from where they are.
     const aim = this.calm && !this.mustFollow ? null : this.aim;
@@ -272,7 +284,7 @@ export abstract class Film implements Shot {
     // It never turns so far that the picture of the place ends. On a very wide screen, that is sooner than on others.
     const [left, right] = this.plate ? room(this.plate.frame, view.pitch.at, max(view.fov.at, goal.fov), this.shape.wide / this.shape.high) : [-1e3, 1e3];
     view.yaw = pull(view.yaw, max(left, min(right, goal.yaw)), goal.eager * 1.7, 0.95, dt);
-    view.pitch = pull(view.pitch, goal.pitch, goal.eager * 1.7, 0.95, dt);
+    view.pitch = pull(view.pitch, this.inside(goal.pitch, view.fov.at), goal.eager * 1.7, 0.95, dt);
     view.fov = pull(view.fov, goal.fov, goal.eager * 1.5, 1, dt);
     view.soft = pull(view.soft, goal.soft ?? 0, goal.eager * 1.5, 1, dt);
     // Held by hand, and shaken by thunder.

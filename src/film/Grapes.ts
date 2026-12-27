@@ -43,10 +43,15 @@ function juicy(): MeshPhysicalMaterial {
       .replace('#include <color_fragment>', '#include <color_fragment>\nfloat dusty = smoothstep(0.10, 0.95, texture2D(uDust, vOwn).r) * 0.55 + 0.04; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.105, 0.085, 0.20), dusty * 0.42);')
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness + 0.30 * dusty;')
       .replace('#include <lights_fragment_end>', /* glsl */ `#include <lights_fragment_end>
+        // Each has others beside it: of the sky it sees less than half.
+        reflectedLight.indirectSpecular *= 0.42; reflectedLight.indirectDiffuse *= 0.62;
+        #ifdef USE_CLEARCOAT
+          clearcoatSpecularIndirect *= 0.42;
+        #endif
         #if NUM_DIR_LIGHTS > 0
           // Light that has gone through the grape, and has become red on its way.
           float through = pow(clamp(0.5 - 0.5 * dot(normal, directionalLights[0].direction), 0.0, 1.0), 1.5) * pow(clamp(dot(-directionalLights[0].direction, geometryViewDir) * 0.5 + 0.5, 0.0, 1.0), 3.0);
-          reflectedLight.directDiffuse += directionalLights[0].color * vec3(0.0085, 0.0007, 0.0024) * through * (1.0 - 0.6 * dusty);
+          reflectedLight.directDiffuse += directionalLights[0].color * vec3(0.0056, 0.0006, 0.0020) * through * (1.0 - 0.6 * dusty);
         #endif`);
   };
   tame(material, 2.4);

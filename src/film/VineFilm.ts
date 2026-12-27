@@ -48,7 +48,7 @@ export abstract class VineFilm extends Film {
   private readonly sun = new DirectionalLight('#ffffff', 11);
 
   protected constructor(renderer: WebGLRenderer, files: VineFiles, sounds: Sounds, protected readonly view_: View, quiet: Partial<Rest> = {}) {
-    super(renderer, sounds, VINE.eye, { yaw: [1.0, 0], top: 21.5, bottom: -22.5, across: [62, 37], ...quiet }, { exposure: 1.0, contrast: 1.12 });
+    super(renderer, sounds, VINE.eye, { yaw: [1.0, 0], top: 21.5, bottom: -22.5, across: [62, 37], whole: true, ...quiet }, { exposure: 1.0, contrast: 1.12 });
     forget();
     this.near.environment = this.keep(lightOf(renderer, files.around)).texture;
     this.near.environmentIntensity = view_.fill ?? 1;
