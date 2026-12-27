@@ -78,10 +78,10 @@ export class SweetGrapes extends VineFilm {
     this.grapes.nudge(-0.35, 0.1, 0.5);
     sounds('grapes', { volume: 0.4 });
     loose.visible = true;
-    const holds = every(0.001, () => { loose.position.copy(squirrel.grip); });
+    const holds = (): Script => every(0.001, () => { loose.position.copy(squirrel.grip); });
     squirrel.holds(null);
     squirrel.watch(to());
-    yield* during(squirrel.turn(face), holds);
+    yield* during(squirrel.turn(face), holds());
     yield* during(wait(0.22), every(0.001, () => { loose.position.copy(squirrel.grip); }));
     opens?.();
     // Here you are!
