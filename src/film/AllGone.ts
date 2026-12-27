@@ -47,7 +47,7 @@ const WIDE: Home = {
   line: [spot(2.75, 11.6, DUSK.road), spot(2.0, 10.4), spot(1.5, 9.2), spot(1.9, 7.6), spot(1.75, 6.4)],
 };
 const TALL: Home = {
-  engine: { at: spot(3.75, 16.2, DUSK.road), yaw: -0.04 }, her: { at: spot(0.62, 5.95), yaw: -1.22 }, him: { at: spot(1.45, 9.4), yaw: -0.25 }, dog: { at: spot(-0.12, 4.45), yaw: 0.0 },
+  engine: { at: spot(3.25, 16.4, DUSK.road), yaw: -0.04 }, her: { at: spot(0.62, 5.95), yaw: -1.22 }, him: { at: spot(1.45, 9.4), yaw: -0.25 }, dog: { at: spot(-0.12, 4.45), yaw: 0.0 },
   line: [spot(2.4, 14.0, DUSK.road), spot(1.8, 12.4), spot(1.0, 10.8), spot(1.2, 8.6), spot(1.2, 7.0)],
 };
 const ahead = (yaw: number, far: number): Vector3 => new Vector3(sin(yaw) * far, 0, cos(yaw) * far);
@@ -84,7 +84,7 @@ export class AllGone extends Film {
   }
 
   private constructor(renderer: WebGLRenderer, files: Files, sounds: Sounds) {
-    super(renderer, sounds, DUSK.eye, { yaw: [1.5, -3.0], top: 19.5, bottom: -16.5, across: [58, 34], lift: 2 }, { exposure: 1.0, contrast: 1.12 });
+    super(renderer, sounds, DUSK.eye, { yaw: [1.5, -1.0], top: 19.5, bottom: -16.5, across: [58, 34], lift: 2 }, { exposure: 1.0, contrast: 1.12 });
     this.camera.far = 90;
     this.near.environment = this.keep(lightOf(renderer, files.around)).texture;
     this.plate = new Plate({ plate: files.plate, frame: STREET.plate, water: files.water, eye: DUSK.eye.y }, this.mirror.texture);
