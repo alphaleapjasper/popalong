@@ -24,7 +24,7 @@ EYE = .50
 #: Where one stands on each page, which way one looks (to the right of north); where the sun is, to the right of what one looks at, and how high.
 PAGES = {1: dict(at=(.35, -2.12), way=6, sun=(-52, 24), power=11.0, tint=(1, .84, .62), strength=1.15),
          2: dict(at=(8.0, -.55), way=64, sun=(128, 38), power=11.5, tint=(1, .93, .82), strength=1.1),
-         3: dict(at=(30.0, -.98), way=0, sun=(38, 58), power=12.0, tint=(1, .95, .86), strength=1.15),
+         3: dict(at=(30.0, -.98), way=0, sun=(38, 58), power=12.0, tint=(1, .95, .86), strength=1.75),
          4: dict(at=(30.35, -.92), way=-7, sun=(-66, 30), power=11.5, tint=(1, .84, .62), strength=1.15),
          5: dict(at=(55.0, -4.30), way=4, sun=(-34, 11), power=12.5, tint=(1, .66, .40), strength=1.2)}
 N_ = int(ARG('page', '1')); PAGE = PAGES[N_]; WAY = math.radians(PAGE['way']); PX, PY = PAGE['at']

@@ -121,14 +121,14 @@ export class Winner extends RaceFilm {
   private *bangs(): Script {
     const { sounds, balloons, hare } = this;
     const [slow, small] = [this.tortoise!, this.hedgehog!];
-    const looks = every(0.06, () => { for (const one of [hare, slow, small]) one.watch(balloons.middle); });
+    const looks = (): Script => every(0.06, () => { for (const one of [hare, slow, small]) one.watch(balloons.middle); });
     balloons.nudge(0.5);
-    yield* during(wait(0.7), looks);
+    yield* during(wait(0.7), looks());
     yield* during(all(
       balloons.pops(() => sounds('pop-balloon', { volume: 0.7 })),
       after(0.28, slow.hides(0.4)),
       after(0.26, hare.hop(0.14)),
-    ), looks);
+    ), looks());
     this.settle();
   }
 

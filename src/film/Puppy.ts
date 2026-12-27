@@ -1,4 +1,4 @@
-import { Bone, CatmullRomCurve3, Group, Mesh, MeshPhysicalMaterial, Quaternion, SkinnedMesh, Vector3, type MeshStandardMaterial, type Object3D } from 'three';
+import { Bone, CatmullRomCurve3, Color, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, SkinnedMesh, TubeGeometry, Vector3, type Object3D } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, still, type Spring } from '../core/spring';
@@ -57,6 +57,8 @@ export interface Kind {
   readonly sweep?: number;
   /** How far to the side its eyes look: its lids turn round the same way. */
   readonly gaze?: number;
+  /** How far its lower jaw turns when its mouth is open. */
+  readonly jaw?: number;
 }
 // Short and smooth: its hairs lie down.
 const DOG: Kind = { skin: 'puppy', pelt: { apart: 0.0015, layers: 9, stands: 0.34, lies: 1.35, soft: 0.35, deep: 0.68 }, size: 1, head: 1, neck: 1, pricked: false, tail: { quick: 1, wide: 1, high: 0 } };
@@ -74,10 +76,10 @@ export class Puppy {
   protected facing = 0;
   /** Its body, away from how it stands: how high, how far ahead, tipped forwards, leaning to its left, and how round its back is. */
   protected readonly pose = { high: 0, ahead: 0, tip: 0, lean: 0, curl: 0, bend: 0, aside: 0 };
-  private readonly look = { goal: new Vector3(0, 0.6, 6), yaw: still(0) as Spring, pitch: still(0) as Spring, roll: still(0) as Spring, tilt: 0, eyes: [0, 0] as [number, number], share: 1 };
+  protected readonly look = { goal: new Vector3(0, 0.6, 6), yaw: still(0) as Spring, pitch: still(0) as Spring, roll: still(0) as Spring, tilt: 0, eyes: [0, 0] as [number, number], share: 1 };
   private readonly ears: Record<Side, { x: Spring; z: Spring }> = { L: { x: still(0), z: still(0) }, R: { x: still(0), z: still(0) } };
   private readonly tail = { wag: 0.5, goal: 0.5, up: 0, lift: 0 };
-  private readonly mood = { smile: 0.3, open: 0, wide: 0, cross: 0 };
+  protected readonly mood = { smile: 0.3, open: 0, wide: 0, cross: 0 };
   private readonly feel = { smile: 0.3, open: 0, wide: 0, cross: 0 };
   private panting = 0;
   private barks = 0;
@@ -93,6 +95,9 @@ export class Puppy {
   narrow = 1;
   /** 1 is fast asleep: its eyes are shut, it breathes slowly, and its ears hang. */
   protected sleep = 0;
+  private readonly lashes: Mesh[] = [];
+  /** How far it shuts its eyes because it laughs, or roars. */
+  protected squint = 0;
 
   constructor({ scene }: GLTF, protected readonly kind: Kind = DOG) {
     this.root.add(scene);
@@ -122,6 +127,21 @@ export class Puppy {
     head?.scale.setScalar(kind.head);
     head?.position.multiplyScalar(kind.neck);
     this.stand(0, 0, 0, 0);
+  }
+
+  /** Its lids get the colour of its face, and where they meet when they are shut there is a dark line. */
+  protected lidded(colour: readonly [number, number, number], eye: Vector3, ball: number, gaze: number): void {
+    this.root.traverse((part) => { const { material } = part as Mesh; if (material instanceof MeshStandardMaterial && material.name.startsWith('lid')) material.color.setRGB(...(colour as [number, number, number])); });
+    const head = this.joints.get('head');
+    if (!head) return;
+    const dark = new MeshStandardMaterial({ color: new Color(0.020, 0.010, 0.006), roughness: 0.8 });
+    for (const side of [1, -1]) {
+      const at = Array.from({ length: 13 }, (_, i) => { const u = (i - 6) / 6; const [a, e] = [gaze + u * 1.02, -0.30 - 0.34 * (1 - u * u)]; return new Vector3(side * (eye.x + ball * sin(a) * cos(e)), eye.y + ball * sin(e), eye.z + ball * cos(a) * cos(e)).sub(head.at).applyQuaternion(new Quaternion().copy(head.rest).invert()); });
+      const line = new Mesh(new TubeGeometry(new CatmullRomCurve3(at), 24, ball * 0.056, 6), dark);
+      line.visible = false;
+      this.lashes.push(line);
+      head.bone.add(line);
+    }
   }
 
   private rest(name: string): Vector3 {
@@ -528,18 +548,19 @@ export class Puppy {
     const { feel, mood } = this;
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = random() < 0.15 ? 0.12 : 1.8 + random() * 3.4;
-    const shut = max(this.blink < 0 ? sin((-this.blink / 0.13) * PI) ** 0.7 : 0, this.flap, this.sleep);
+    const shut = max(this.blink < 0 ? sin((-this.blink / 0.13) * PI) ** 0.7 : 0, this.flap, this.sleep, this.squint);
     for (const k of ['smile', 'open', 'wide', 'cross'] as const) feel[k] = ease(feel[k], mood[k], 11, dt);
     this.barks = max(0, this.barks - dt / 0.22);
     const jaw = clamp(max(feel.open, this.panting * (0.62 + 0.16 * sin(time * 15)), sin(PI * min(1, (1 - this.barks) * 1.1)) * (this.barks > 0 ? 1 : 0)));
     const lid = clamp(0.20 + feel.smile * 0.08 - feel.wide * 0.25 + feel.cross * 0.22 + this.look.eyes[1] * 0.4, -0.2, 0.4);
+    for (const line of this.lashes) line.visible = this.sleep > 0.8;
     const side = this.kind.gaze ?? 0;
     for (const s of SIDES) {
       const hinge = side ? new Vector3(cos(side), 0, (s === 'L' ? -1 : 1) * sin(side)) : X;
       this.set(`upper${s}`, q.setFromAxisAngle(hinge, lid + shut * ((side ? 1.12 : 1) - lid)));
       this.set(`lower${s}`, q.setFromAxisAngle(hinge, -(feel.smile * 0.08 + shut * 0.34)));
     }
-    this.set('jaw', q.setFromAxisAngle(X, jaw * 0.20 - this.panting * 0.05 * sin(time * 15)));
+    this.set('jaw', q.setFromAxisAngle(X, jaw * (this.kind.jaw ?? 0.20) - this.panting * 0.05 * sin(time * 15)));
     const nose = clamp(sin(time * 0.8) * 3 - 1.2) * (0.5 + 0.5 * sin(time * 24));
     const ways: Record<string, number> = { shut: clamp(1 - jaw * 1.2), open: jaw, smile: max(feel.smile, this.panting * 0.7), sniff: nose, brows: feel.wide, cross: feel.cross };
     for (const { morphTargetDictionary: names, morphTargetInfluences: much } of this.faces) {

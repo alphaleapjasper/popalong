@@ -29,7 +29,7 @@ export interface Hour {
 export const HOURS = {
   1: { page: 1, sun: sunAt(-38, 42), power: 10.5, tint: [1, 0.88, 0.66], fill: 1.3 },
   2: { page: 2, sun: sunAt(48, 46), power: 10.0, tint: [1, 0.93, 0.78] },
-  3: { page: 3, sun: sunAt(-62, 38), power: 10.0, tint: [1, 0.86, 0.62] },
+  3: { page: 3, sun: sunAt(-62, 38), power: 10.0, tint: [1, 0.86, 0.62], fill: 1.5 },
   4: { page: 4, sun: sunAt(64, 36), power: 10.5, tint: [1, 0.87, 0.66] },
   5: { page: 5, sun: sunAt(-152, 15), power: 10.0, tint: [1, 0.72, 0.46] },
 } as const satisfies Record<number, Hour>;

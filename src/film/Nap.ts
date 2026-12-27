@@ -13,7 +13,7 @@ interface Home { readonly hare: Vector3; readonly yaw: number }
 const WIDE: Home = { hare: spot(0.36, 2.20), yaw: -0.95 };
 const TALL: Home = { hare: spot(0.20, 2.45), yaw: -0.70 };
 /** How deep the mole is in its hill, when it looks out and when it does not. */
-export const DEEP = { out: 0.025, in: -0.34 } as const;
+export const DEEP = { out: -0.012, in: -0.34 } as const;
 
 /** The third page. Only a short nap. He is so far ahead! */
 export class Nap extends RaceFilm {
@@ -27,7 +27,7 @@ export class Nap extends RaceFilm {
     return film;
   }
   private constructor(renderer: WebGLRenderer, files: RaceFiles, sounds: Sounds) {
-    super(renderer, files, sounds, STAGES[3]);
+    super(renderer, files, sounds, STAGES[3], { yaw: [0.5, -8], across: [60, 42] });
     this.close(this.ladybird.root, this.bubble.mesh);
     this.touch(() => ({ at: this.ladybird.place, yaw: this.ladybird.way, up: Math.max(0.002, this.ladybird.place.y - STONES[3].y), ground: STONES[3].y }), 0.030, 0.036);
     this.place();
@@ -79,13 +79,13 @@ export class Nap extends RaceFilm {
     bubble.bursts();
     const n = nose();
     yield* during(ladybird.flies([n.clone().add(new Vector3(-0.30, 0.22, 0.30)), n.clone().add(new Vector3(0.12, 0.26, 0.12)), n], 1.9, 0.3), looks);
-    const holds = every(0.001, () => ladybird.stand(nose(), ladybird.way));
-    yield* during(wait(0.7), holds);
+    const holds = (): Script => every(0.001, () => ladybird.stand(nose(), ladybird.way));
+    yield* during(wait(0.7), holds());
     // One eye. Two eyes. They look at each other.
     hare.watch(n);
-    yield* during(over(0.3, (t) => { hare.show({ wide: 0.6 * t, cross: 0.25 * t }); }), holds);
+    yield* during(over(0.3, (t) => { hare.show({ wide: 0.6 * t, cross: 0.25 * t }); }), holds());
     hare.tilt(0.5);
-    yield* during(wait(0.6), holds);
+    yield* during(wait(0.6), holds());
     sounds('sneeze', { volume: 0.75 });
     yield* all(
       hare.starts(),

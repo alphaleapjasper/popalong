@@ -91,14 +91,14 @@ export class HelloCoco extends JungleFilm {
     yield* during(it.fly([...this.loop(head, 0.30, 0.09, 6, 1.4), head.clone().add(new Vector3(0.22, 0.12, 0.10))], 0.95), follows);
     coco.watch(this.eye.clone().lerp(head, 0.35).add(new Vector3(0.3, 0, 0)));
     const nose = (): Vector3 => coco.nose.add(new Vector3(0, 0.016, 0));
-    const holds = every(0.001, () => { if (it.isResting) it.heads(nose(), Math.PI * 1.36); });
+    const holds = (): Script => every(0.001, () => { if (it.isResting) it.heads(nose(), Math.PI * 1.36); });
     yield* it.lands(nose, () => Math.PI * 1.36);
     coco.aims(true);
-    yield* during(all(this.becomes('orange'), wait(1.7)), holds, every(0.03, () => { coco.watch(it.place); }));
+    yield* during(all(this.becomes('orange'), wait(1.7)), holds(), every(0.03, () => { coco.watch(it.place); }));
     coco.show({ smile: 1 });
-    yield* during(wait(0.7), holds);
+    yield* during(wait(0.7), holds());
     // Atishoo! Nothing else tickles like that.
-    yield* during(all(coco.nods(1), after(0.12, () => { sounds('sneeze', { volume: 0.7 }); coco.show({ open: 0.5 }); }), after(0.3, () => { it.isResting = false; it.heads(nose().add(new Vector3(0.25, 0.3, 0.1))); coco.show({ open: 0 }); })), holds);
+    yield* during(all(coco.nods(1), after(0.12, () => { sounds('sneeze', { volume: 0.7 }); coco.show({ open: 0.5 }); }), after(0.3, () => { it.isResting = false; it.heads(nose().add(new Vector3(0.25, 0.3, 0.1))); coco.show({ open: 0 }); })), holds());
     coco.aims(false);
     this.aim = null;
     yield* during(it.fly([home.butterfly.clone().add(new Vector3(0, 0.12, 0)), home.butterfly], 0.7, -0.7), every(0.04, () => { coco.watch(it.place); }));

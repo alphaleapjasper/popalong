@@ -12,8 +12,8 @@ import { spot } from './street';
 const { cos, sin } = Math;
 const HERE = STAGES[4];
 interface Home { readonly hare: Vector3; readonly yaw: number; readonly slow: readonly [number, number] }
-const WIDE: Home = { hare: spot(0.56, 2.86), yaw: -0.85, slow: [-0.20, -0.18] };
-const TALL: Home = { hare: spot(0.30, 3.00), yaw: -0.70, slow: [0.06, -0.24] };
+const WIDE: Home = { hare: spot(0.70, 2.50), yaw: -0.85, slow: [-0.30, -0.18] };
+const TALL: Home = { hare: spot(0.36, 2.62), yaw: -0.70, slow: [-0.24, -0.10] };
 
 /** The fourth page. Shhh! Step, step, step, and there he goes, past the one who was so sure. */
 export class PastHare extends RaceFilm {
@@ -28,12 +28,14 @@ export class PastHare extends RaceFilm {
     return film;
   }
   private constructor(renderer: WebGLRenderer, files: RaceFiles, sounds: Sounds) {
-    super(renderer, files, sounds, HERE);
+    super(renderer, files, sounds, HERE, { yaw: [0.5, -6], across: [60, 44] });
     this.close(this.ladybird.root, this.bubble.mesh);
-    this.touch(() => ({ at: this.ladybird.place, yaw: this.ladybird.way, up: Math.max(0.002, this.ladybird.place.y - STONES[4].y), ground: STONES[4].y }), 0.030, 0.036);
+    this.touch(() => ({ at: this.ladybird.place, yaw: this.ladybird.way, up: Math.max(0.002, this.ladybird.place.y - this.seat.y), ground: this.seat.y }), 0.030, 0.036);
     this.place();
   }
   private get hill(): Vector3 { return MOUNDS[4].clone().setY(DEEP.out); }
+  /** Where the ladybird sits. */
+  private get seat(): Vector3 { return this.isPortrait ? spot(0.10, 1.50, 0.004) : STONES[4].clone(); }
   private to([far, left]: readonly [number, number]): Vector3 { return along(HERE, far, left); }
   private get dream(): Vector3 { const { place, way } = this.hare; return place.clone().add(new Vector3(sin(way), 0.10, cos(way))); }
 
@@ -43,7 +45,7 @@ export class PastHare extends RaceFilm {
     this.hare.dozes();
     this.tortoise!.stand(this.to(slow), onward(HERE, slow[0]) - 0.12);
     this.mole!.stand(this.hill, this.towards(this.hill, this.eye) - 0.10);
-    this.ladybird.stand(STONES[4].clone(), -0.7);
+    this.ladybird.stand(this.seat, -0.7);
   }
   protected override settle(): void { super.settle(); this.hare.watch(this.dream); }
   protected does(id: string): Script | null { return id === 'tortoise' ? this.passes() : id === 'hare' ? this.snores() : id === 'mole' ? this.hushes() : id === 'ladybird' ? this.rides() : null; }
@@ -55,7 +57,7 @@ export class PastHare extends RaceFilm {
     const { hare, home: { slow: [far, left] } } = this;
     const [slow, mole] = [this.tortoise!, this.mole!];
     const out = this.isPortrait ? 1.35 : 1.95;
-    const looks = every(0.06, () => { mole.watch(slow.head); });
+    const looks = (): Script => every(0.06, () => { mole.watch(slow.head); });
     slow.watch(hare.brow);
     slow.show({ smile: 1.1 });
     yield* during(all(
@@ -64,11 +66,11 @@ export class PastHare extends RaceFilm {
       // Did somebody say something?
       after(1.2, hare.dreams(1.4)),
       after(0.9, mole.hushes(1.6)),
-    ), looks);
+    ), looks());
     const from = this.isPortrait ? -1.45 : -2.05;
     slow.stand(this.to([from, left]), onward(HERE, from));
     slow.watch(this.eye);
-    yield* during(slow.walks([this.to([(from + far) / 2, left]), this.to([far, left])], 0.38, this.step), looks);
+    yield* during(slow.walks([this.to([(from + far) / 2, left]), this.to([far, left])], 0.38, this.step), looks());
     yield* slow.turn(onward(HERE, far) - 0.12, 0.4);
     this.settle();
   }
@@ -116,21 +118,21 @@ export class PastHare extends RaceFilm {
     const slow = this.tortoise!;
     sounds('butterfly', { volume: 0.7 });
     const roof = (): Vector3 => slow.on(0, 0.245, 0);
-    const looks = every(0.05, () => { slow.watch(ladybird.place); this.mole!.watch(ladybird.place); });
+    const looks = (): Script => every(0.05, () => { slow.watch(ladybird.place); this.mole!.watch(ladybird.place); });
     yield* ladybird.thinks();
     this.sees(slow.place.clone().add(new Vector3(0.12, 0.26, 0)), 32);
     const top = roof();
-    yield* during(ladybird.flies([top.clone().add(new Vector3(0.40, 0.18, 0.25)), top.clone().add(new Vector3(0.05, 0.16, 0.05)), top], 1.8, slow.way), looks);
-    const rides = every(0.001, () => ladybird.stand(roof(), slow.way));
+    yield* during(ladybird.flies([top.clone().add(new Vector3(0.40, 0.18, 0.25)), top.clone().add(new Vector3(0.05, 0.16, 0.05)), top], 1.8, slow.way), looks());
+    const rides = (): Script => every(0.001, () => ladybird.stand(roof(), slow.way));
     slow.watch(this.eye);
     slow.show({ glad: 1, smile: 1.2 });
-    yield* during(slow.walks([this.to([far + 0.42, left])], 0.30, this.step), rides);
-    yield* during(wait(0.3), rides);
-    yield* during(slow.walks([this.to([far, left])], 0.30, this.step, true), rides);
+    yield* during(slow.walks([this.to([far + 0.42, left])], 0.30, this.step), rides());
+    yield* during(wait(0.3), rides());
+    yield* during(slow.walks([this.to([far, left])], 0.30, this.step, true), rides());
     slow.show({ glad: 0 });
     this.aim = null;
-    const seat = STONES[4].clone();
-    yield* during(ladybird.flies([seat.clone().lerp(roof(), 0.4).setY(0.62), seat.clone().add(new Vector3(0, 0.16, 0)), seat], 1.8, -0.7), looks);
+    const { seat } = this;
+    yield* during(ladybird.flies([seat.clone().lerp(roof(), 0.4).setY(0.62), seat.clone().add(new Vector3(0, 0.16, 0)), seat], 1.8, -0.7), looks());
     this.settle();
   }
 

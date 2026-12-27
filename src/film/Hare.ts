@@ -1,4 +1,4 @@
-import { CatmullRomCurve3, Color, Mesh, MeshStandardMaterial, Quaternion, TubeGeometry, Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { curves, during, over, wait, type Script } from '../core/script';
 import { Puppy, type Kind } from './Puppy';
@@ -15,25 +15,11 @@ const LEGS = ['foreL', 'foreR', 'hindL', 'hindR'] as const;
 
 /** The hare. It has the bones of the puppy and the fox, and hind legs that are twice as long as it needs. */
 export class Hare extends Puppy {
-  private readonly lashes: Mesh[] = [];
   constructor(file: GLTF) {
     super(file, HARE);
     this.wag(0.15);
-    // Where its lids meet when they are shut there is a dark line, and lashes.
-    const head = this.joints.get('head');
-    const dark = new MeshStandardMaterial({ color: new Color(0.020, 0.010, 0.006), roughness: 0.8 });
-    if (head) for (const side of [1, -1]) {
-      const at = Array.from({ length: 13 }, (_, i) => { const u = (i - 6) / 6; const [a, e] = [0.91 + u * 1.02, -0.30 - 0.34 * (1 - u * u)]; return new Vector3(side * (0.0335 + 0.0152 * sin(a) * Math.cos(e)), 0.4270 + 0.0152 * sin(e), 0.2360 + 0.0152 * Math.cos(a) * Math.cos(e)).sub(head.at).applyQuaternion(new Quaternion().copy(head.rest).invert()); });
-      const line = new Mesh(new TubeGeometry(new CatmullRomCurve3(at), 24, 0.00085, 6), dark);
-      line.visible = false;
-      this.lashes.push(line);
-      head.bone.add(line);
-    }
-    // Its lids have the colour of its face.
-    this.root.traverse((part) => { const { material } = part as Mesh; if (material instanceof MeshStandardMaterial && material.name.startsWith('lid')) material.color.setRGB(0.36, 0.215, 0.105); });
+    this.lidded([0.36, 0.215, 0.105], new Vector3(0.0335, 0.4270, 0.2360), 0.0152, 0.91);
   }
-
-  override update(dt: number, time: number): void { super.update(dt, time); for (const line of this.lashes) line.visible = this.sleep > 0.8; }
 
   /** On its haunches, with its front straight up: look at me! */
   override *sit(): Script { yield* this.into(0.34, { high: -0.118, ahead: -0.045, tip: -0.72, curl: 0.12 }, { hind: 0.095, fore: -0.050 }); }

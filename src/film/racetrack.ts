@@ -22,8 +22,8 @@ export interface Stage {
 }
 export const STAGES = {
   1: { page: 1, at: [0.35, -2.12], way: 6, sun: sunAt(-52, 24), power: 11, tint: [1, 0.84, 0.62], shade: 0.64, fill: 1.5 },
-  2: { page: 2, at: [8.0, -0.55], way: 64, sun: sunAt(128, 38), power: 11.5, tint: [1, 0.93, 0.82], shade: 0.74 },
-  3: { page: 3, at: [30.0, -0.98], way: 0, sun: sunAt(38, 58), power: 7, tint: [1, 0.95, 0.86], shade: 0.45, fill: 1.2 },
+  2: { page: 2, at: [8.0, -0.55], way: 64, sun: sunAt(128, 38), power: 11.5, tint: [1, 0.93, 0.82], shade: 0.60 },
+  3: { page: 3, at: [30.0, -0.98], way: 0, sun: sunAt(38, 58), power: 5.2, tint: [1, 0.95, 0.86], shade: 0.45, fill: 1.2 },
   4: { page: 4, at: [30.35, -0.92], way: -7, sun: sunAt(-66, 30), power: 10, tint: [1, 0.84, 0.62], shade: 0.66, fill: 1.2 },
   5: { page: 5, at: [55.0, -4.30], way: 4, sun: sunAt(-34, 11), power: 12.5, tint: [1, 0.66, 0.40], shade: 0.66, fill: 1.5 },
 } as const satisfies Record<number, Stage>;
@@ -66,7 +66,7 @@ export function solids(page: number, dark: number): Group {
   if (page === 2 || page === 3 || page === 4) {
     const { x, y, z } = STONES[page];
     const wide = { 2: 0.20, 3: 0.12, 4: 0.13 }[page];
-    add((k) => { const m = new Mesh(new CylinderGeometry(wide * 0.98 * k, wide * 1.08 * k, y, 36)); m.position.set(x, y / 2 - 0.001, z); m.scale.x = 1.12; return m; });
+    add((k) => { const m = new Mesh(new CylinderGeometry(wide * 0.86 * k, wide * 0.96 * k, y, 36)); m.position.set(x, y / 2 - 0.001, z); m.scale.x = 1.12; return m; });
   }
   if (page === 3 || page === 4) {
     const at = MOUNDS[page];

@@ -1,4 +1,4 @@
-import { Bone, Group, Mesh, Quaternion, SkinnedMesh, Vector3, type MeshStandardMaterial, type Object3D } from 'three';
+import { Bone, CatmullRomCurve3, Group, Mesh, Quaternion, SkinnedMesh, Vector3, type MeshStandardMaterial, type Object3D } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, still, type Spring } from '../core/spring';
@@ -20,6 +20,9 @@ export interface Sort { readonly skin: string; readonly pelt: Pelt; readonly siz
 export const HEDGEHOG: Sort = { skin: 'hedgehog', pelt: { apart: 0.0009, layers: 11, stands: 0.45, lies: 1.2, soft: 0.6, deep: 0.45 }, size: 2.0, head: 1.12 };
 export const MOLE: Sort = { skin: 'mole', pelt: { apart: 0.0008, layers: 11, stands: 0.75, lies: 0.8, soft: 0.6, deep: 0.35 }, size: 2.0, head: 1.0 };
 
+export const MOUSE: Sort = { skin: 'mouse', pelt: { apart: 0.0008, layers: 11, stands: 0.55, lies: 1.1, soft: 0.6, deep: 0.40 }, size: 1.4, head: 1.15 };
+export const MEERKAT: Sort = { skin: 'meerkat', pelt: { apart: 0.0008, layers: 11, stands: 0.55, lies: 1.1, soft: 0.6, deep: 0.40 }, size: 2.3, head: 1.15 };
+
 /** Somebody small who stands on two feet and has two hands: a hedgehog that cheers, or a mole that looks out of its hill. */
 export class Critter {
   readonly root = new Group();
@@ -37,6 +40,8 @@ export class Critter {
   private was = new Vector3();
   private speed = 0;
   private sag = still(0) as Spring;
+  /** 1 while it runs on four feet, and where in its step it is. */
+  private readonly run = { much: 0, beat: 0 };
 
   constructor({ scene }: GLTF, readonly sort: Sort) {
     this.root.add(scene);
@@ -70,7 +75,10 @@ export class Critter {
     this.facing = yaw;
     Object.assign(this.pose, { high: 0, tip: 0, lean: 0, squat: 0 });
     this.hands(0, 0);
+    this.run.much = 0;
   }
+  /** It is turned by whatever it stands on. */
+  turned(yaw: number): void { this.facing = yaw; }
   get place(): Vector3 { return this.root.position; }
   get way(): number { return this.facing; }
   get head(): Vector3 { return this.joints.get('head')?.bone.getWorldPosition(new Vector3()) ?? this.place.clone(); }
@@ -104,6 +112,38 @@ export class Critter {
   }
   /** One finger before its mouth. */
   *hushes(seconds = 1.2): Script { this.hands(0.62, -0.75, 'R'); this.pose.tip = 0; yield* over(0.25, (t) => { this.pose.tip = 0.10 * t; }); yield* wait(seconds); yield* over(0.25, (t) => { this.pose.tip = 0.10 * (1 - t); }); this.hands(0, 0); }
+  /** Down on four feet, and off, faster than one can see its legs. `step` is called now and then, for the noise. */
+  *runs(points: readonly Vector3[], speed = 1.6, { starts = true, stops = true, step }: { readonly starts?: boolean; readonly stops?: boolean; readonly step?: (at: Vector3) => void } = {}): Script {
+    const { root, run, sort: { size } } = this;
+    const line = new CatmullRomCurve3([root.position.clone(), ...points.map((at) => at.clone())], false, 'centripetal');
+    const total = line.getLength();
+    const from = this.facing;
+    let [s, t, last] = [0, 0, 0];
+    if (!starts) run.much = 1;
+    while (s < total - 0.001) {
+      const dt = yield;
+      t += dt;
+      if (starts) run.much = clamp(t / 0.14);
+      const left = total - s;
+      s = Math.min(total, s + speed * (starts ? clamp(0.15 + t / 0.25) : 1) * (stops ? clamp(0.18 + left / (0.16 * speed)) : 1) * dt);
+      if (stops && left < 0.10 * speed) run.much = clamp(0.25 + left / (0.10 * speed));
+      const u = clamp(s / total);
+      const way = line.getTangentAt(u);
+      root.position.copy(line.getPointAt(u));
+      const goal = near(from, atan2(way.x, way.z));
+      this.facing = starts ? from + (goal - from) * clamp(t / 0.16) : goal;
+      run.beat = (s / (0.105 * size)) * PI * 2;
+      if (run.beat - last > PI * 4) { last = run.beat; step?.(root.position); }
+    }
+    yield* over(0.14, (k) => { run.much = Math.min(run.much, 1 - k); });
+    run.much = 0;
+  }
+  /** Between its teeth. */
+  get mouth(): Vector3 { const jaw = this.joints.get('jaw')?.bone; return jaw ? jaw.localToWorld(v_.set(0, 0, 0)).clone().add(new Vector3(sin(this.facing), -0.1, cos(this.facing)).multiplyScalar(0.036 * this.sort.size)) : this.head; }
+  /** Nibble, nibble. */
+  *chews(seconds: number): Script { yield* over(seconds, (t) => { this.mood.open = 0.5 + 0.5 * sin(t * seconds * 40); this.pose.tip = 0.12 + 0.05 * sin(t * seconds * 20); }, curves.even); this.mood.open = 0; this.pose.tip = 0; }
+  /** Yes. Or: thank you. */
+  *nods(times = 2): Script { for (let i = 0; i < times; i += 1) yield* over(0.32, (t) => { this.pose.tip = 0.42 * sin(PI * t); }, curves.even); this.pose.tip = 0; }
   *moves(to: Vector3, seconds: number, curve = curves.smooth): Script { const from = this.place.clone(); yield* over(seconds, (t) => { this.root.position.lerpVectors(from, to, t); }, curve); }
   *turn(yaw: number, seconds = 0.4): Script { const from = this.facing; const to = near(from, yaw); yield* over(seconds, (t) => { this.facing = from + (to - from) * t; this.pose.high = 0.012 * Math.abs(sin(PI * 2 * t)); }); this.pose.high = 0; }
 
@@ -111,7 +151,9 @@ export class Critter {
     const { root, pose, look, feel, mood, joints } = this;
     for (const k of ['smile', 'open'] as const) feel[k] = ease(feel[k], mood[k], 12, dt);
     root.rotation.set(0, this.facing, 0);
-    const now = root.position.y + pose.high;
+    const { much: four, beat } = this.run;
+    const tip = pose.tip + 1.70 * four;
+    const now = root.position.y + pose.high + four * 0.010 * Math.abs(sin(beat));
     const speed = (now - this.was.y) / max(dt, 1e-3);
     this.was.y = now;
     this.sag = pull(this.sag, clamp((this.speed - speed) * 0.03, -0.12, 0.12), 26, 0.35, dt);
@@ -120,26 +162,27 @@ export class Critter {
     if (!body) return;
     const breath = sin(time * 3.1);
     const { size } = this.sort;
-    body.bone.position.copy(body.home).add(v_.set(0, (pose.high - pose.squat * 0.012 * size) / size, 0));
+    body.bone.position.copy(body.home).add(v_.set(0, (pose.high + four * 0.010 * Math.abs(sin(beat)) - pose.squat * 0.012 * size) / size - 0.010 * four, 0));
     const fat = 1 + this.sag.at * 0.5 + breath * 0.008 + pose.squat * 0.05;
     body.bone.scale.set(fat, 1 / fat, fat);
-    this.set('body', turnOf(0, pose.tip * 0.5 + pose.squat * 0.12, pose.lean + 0.012 * sin(time * 0.9)));
-    this.set('chest', turnOf(look.yaw.at * 0.25, pose.tip * 0.5 - 0.02 * breath, 0));
+    this.set('body', turnOf(0, tip * 0.5 + pose.squat * 0.12 + 0.10 * four * sin(beat), pose.lean + 0.012 * sin(time * 0.9)));
+    this.set('chest', turnOf(look.yaw.at * 0.25, tip * 0.5 - 0.02 * breath - 0.16 * four * sin(beat), 0));
     for (const s of SIDES) {
       const out = s === 'L' ? 1 : -1;
       const arm = this.arms[s];
       arm.up = pull(arm.up, arm.goal.up, 17, 0.55, dt);
       arm.out = pull(arm.out, arm.goal.out, 19, 0.5, dt);
-      this.set(`arm${s}`, turnOf(-out * arm.out.at * 0.5, 0.42 - arm.up.at * 2.3 + 0.06 * sin(time * 1.3 + out), out * (0.10 + arm.out.at * 0.45)));
+      this.set(`arm${s}`, turnOf(-out * arm.out.at * 0.5, 0.42 - arm.up.at * 2.3 - four * (0.30 + 0.75 * sin(beat + (s === 'L' ? 0 : 0.7))) + 0.06 * sin(time * 1.3 + out), out * (0.10 + arm.out.at * 0.45)));
       this.set(`hand${s}`, turnOf(0, -0.35 * arm.up.at, out * 0.25 * sin(time * 1.1)));
-      this.set(`leg${s}`, turnOf(0, -pose.squat * 0.25, 0));
+      this.set(`leg${s}`, turnOf(0, -pose.squat * 0.25 - four * (0.85 + 0.65 * sin(beat + 2.6 + (s === 'L' ? 0 : 0.7))), 0));
     }
     const eye = this.head;
     const to = look.goal.clone().sub(eye);
     look.yaw = pull(look.yaw, clamp(near(0, atan2(to.x, to.z) - this.facing), -1.2, 1.2), 10, 0.75, dt);
     look.pitch = pull(look.pitch, clamp(-atan2(to.y, hypot(to.x, to.z)), -0.7, 0.6), 10, 0.75, dt);
     look.roll = pull(look.roll, look.tilt * 0.35, 9, 0.7, dt);
-    this.set('head', turnOf(look.yaw.at * 0.72, look.pitch.at * 0.85 - pose.tip * 0.6 + 0.02 * sin(time * 0.8), look.roll.at - pose.lean * 0.6));
+    this.set('head', turnOf(look.yaw.at * 0.72, look.pitch.at * 0.85 * (1 - 0.5 * four) - pose.tip * 0.6 - 1.55 * four + 0.02 * sin(time * 0.8), look.roll.at - pose.lean * 0.6));
+    this.set('tail', turnOf(0.22 * sin(time * 1.7) + 0.08 * sin(time * 4.1), 0));
     for (const s of SIDES) this.set(`ear${s}`, turnOf(0.18 * clamp(sin(time * 0.6 + (s === 'L' ? 0 : 2)) * 5 - 4), 0, 0));
     this.blink -= dt;
     if (this.blink < -0.12) this.blink = 1.4 + 3 * random();

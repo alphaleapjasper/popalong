@@ -5,6 +5,7 @@ import { Dandelion } from './Dandelion';
 import { RaceFilm, raceFiles, type RaceFiles } from './RaceFilm';
 import { along, onward, STAGES, STONES } from './racetrack';
 import type { Sounds } from './Shot';
+import { spot } from './street';
 
 const HERE = STAGES[2];
 /** How far along the path they are, and how far to its left. */
@@ -41,7 +42,8 @@ export class FarAhead extends RaceFilm {
     const at = this.to(...hare);
     this.hare.stand(at.x, 0, at.z, onward(HERE, hare[0]) + ASIDE);
     this.tortoise!.stand(this.to(...slow), onward(HERE, slow[0]) + ASIDE);
-    this.hedgehog!.stand(STONES[2].clone(), this.towards(STONES[2], this.eye) - 0.55);
+    const seat = this.isPortrait ? spot(0.34, 1.62, 0.006) : STONES[2].clone();
+    this.hedgehog!.stand(seat, this.towards(seat, this.eye) - 0.55);
     this.flower.root.position.copy(this.ate);
   }
   protected does(id: string): Script | null { return id === 'hare' ? this.zooms() : id === 'tortoise' ? this.steps() : id === 'hedgehog' ? this.cheers() : null; }

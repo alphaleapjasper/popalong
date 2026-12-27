@@ -22,7 +22,7 @@ abstract class CocoTastes extends JungleFilm {
   private readonly things = new Map<Id, Tasty>();
 
   protected constructor(renderer: WebGLRenderer, files: JungleFiles, sounds: Sounds, private readonly page_: 2 | 3) {
-    super(renderer, files, sounds, HOURS[page_]);
+    super(renderer, files, sounds, HOURS[page_], {}, { top: 26, bottom: -17.5 });
     for (const [name, one] of this.fruit) this.things.set(name as Id, one);
     if (page_ === 2) {
       const { strawberry, blueberries } = HOOKS[2];

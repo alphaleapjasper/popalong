@@ -122,13 +122,13 @@ export class CocoMatches extends JungleFilm {
     const follows = every(0.02, () => coco.watch(bird.place.clone().add(new Vector3(0, 0.08, 0))));
     yield* during(bird.hop(seat(), 0.10, -1.1), follows);
     sounds('tap-light', { volume: 0.4 });
-    const rides = every(0.001, () => { bird.place.copy(seat()); });
-    yield* during(all(this.becomes('blue', 1.6), after(0.2, () => { bird.watch(coco.nose); })), rides);
+    const rides = (): Script => every(0.001, () => { bird.place.copy(seat()); });
+    yield* during(all(this.becomes('blue', 1.6), after(0.2, () => { bird.watch(coco.nose); })), rides());
     coco.watch(this.eye);
     coco.show({ smile: 1 });
     bird.watch(this.eye);
     sounds('bluebird', { volume: 0.7 });
-    yield* during(all(coco.dances(1.6), bird.caw(2)), rides);
+    yield* during(all(coco.dances(1.6), bird.caw(2)), rides());
     yield* bird.hop(perch, 0.14, -0.65);
     this.aim = null;
     this.settle();
