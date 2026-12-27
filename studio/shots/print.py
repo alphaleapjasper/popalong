@@ -54,6 +54,8 @@ for name in ('fire', 'high'):
     if f.exists():
         pool = HERE / 'pool.exr'  # Where water stands goes along with the fire.
         light = np.minimum(negative(str(f))[0] * FIRE, 40); write(name, light, cv2.resize(np.clip(negative(str(pool))[0][:, :, 0], 0, 1), light.shape[1::-1], interpolation=cv2.INTER_AREA) if pool.exists() and name == 'fire' else None, quality=88)
+for name in ('alarm-a', 'alarm-b'):  # The light of a red lamp, which comes and goes.
+    if (HERE / f'{name}.exr').exists(): write(name, np.minimum(cv2.GaussianBlur(negative(str(HERE / f'{name}.exr'))[0], (0, 0), .8), 40), quality=86, share=.5)
 f = HERE / 'plate.exr'
 if f.exists():
     light, z, _ = negative(str(f)); near = negative(str(HERE / 'near.exr'))[2] if (HERE / 'near.exr').exists() else (z < 40).astype(np.float32)

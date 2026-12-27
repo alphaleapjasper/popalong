@@ -41,6 +41,8 @@ interface Contact {
   readonly yaw: number;
   /** How high above the ground it is. */
   readonly up: number;
+  /** Where the ground itself is, if that is not at zero. */
+  readonly ground?: number;
 }
 
 /** What every page made at the new standard has in common: a camera held by hand, people who mind their own business, and the way a picture is put together. */
@@ -247,8 +249,8 @@ export abstract class Film implements Shot {
     this.scripts = [...left, ...this.scripts];
     this.live(dt, time);
     for (const { mesh, where } of this.contacts) {
-      const { at, yaw, up } = where();
-      mesh.position.set(at.x, 0.004, at.z);
+      const { at, yaw, up, ground = 0 } = where();
+      mesh.position.set(at.x, ground + 0.004, at.z);
       mesh.rotation.y = yaw;
       (mesh.material.uniforms.uSolid as { value: number }).value = exp(-up * 14);
     }

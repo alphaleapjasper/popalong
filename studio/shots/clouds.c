@@ -1,6 +1,6 @@
 /* The clouds of an evening: marches through them, ray by ray, and works out how much sun and sky gets to every place inside.
  * cc -O3 -ffast-math -march=native -fopenmp clouds.c -lm -o clouds
- * clouds <clear.raw> <out.raw> <wide> <high> <sun to the right> <sun up> <seed>
+ * clouds <clear.raw> <out.raw> <wide> <high> <sun to the right> <sun up> <seed> [day]
  * Both files are the whole sky as floats, three for every place: straight ahead is in the middle, and the top row is right above us. Everything in metres. */
 #include <math.h>
 #include <stdio.h>
@@ -70,7 +70,7 @@ int main(int n, char **v) {
   FILE *f = fopen(v[1], "rb"); if (!f || fread(sky, 4, many, f) != many) return 1; fclose(f); grow(seed);
   V sun = { sinf(right) * cosf(up), cosf(right) * cosf(up), sinf(up) }; const float R = 6371000, K = .055f;
   /* The sun after its long way through the air: by the heaps, and high above them. It is as bright as this makes it. */
-  const float gold[3] = { 9.6f, 4.75f, 1.85f }, rose[3] = { 8.2f, 3.3f, 2.1f };
+  int day = n > 8; const float gold[3] = { day ? 10.5f : 9.6f, day ? 9.7f : 4.75f, day ? 8.4f : 1.85f }, rose[3] = { day ? 9.0f : 8.2f, day ? 8.6f : 3.3f, day ? 7.9f : 2.1f };
   /* What comes from everywhere else. */
   float all[3] = { 0, 0, 0 }, sum = 0; for (int j = 0; j < H / 2; j += 8) { float c = sinf((j + .5f) / H * 3.14159f); for (int i = 0; i < W; i += 16) { sum += c; for (int k = 0; k < 3; k++) all[k] += c * sky[((size_t)j * W + i) * 3 + k]; } } for (int k = 0; k < 3; k++) all[k] /= sum;
   fprintf(stderr, "sky %f %f %f\n", all[0], all[1], all[2]);

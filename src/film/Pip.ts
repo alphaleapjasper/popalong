@@ -11,7 +11,7 @@ const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0,
 const [v, w, goal, pole] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 const [q, p, r] = [new Quaternion(), new Quaternion(), new Quaternion()];
 const m = new Matrix4();
-type Side = 'L' | 'R';
+export type Side = 'L' | 'R';
 const SIDES = ['L', 'R'] as const;
 
 /** How bright each of her materials may get. The visor and metal may flash, and so may a wet eye. Cloth, skin and hair may not. */
@@ -36,7 +36,7 @@ const RAISED: Held = { at: new Vector3(0.0, 1.74, 0.31), turn: turned(-0.3, 0, 0
 const OVER: Held = { at: new Vector3(0, 1.88, 0.085), turn: turned(0.1, 0, 0) };
 
 /** One bone of a finger, how much of the bending it does, and the hinge it turns about, as the bone itself sees it. */
-interface Finger {
+export interface Finger {
   readonly bone: Object3D;
   readonly hinge: Vector3;
   /** How it lies in the glove when nobody does anything with it. */
@@ -44,7 +44,7 @@ interface Finger {
   readonly share: number;
   readonly isThumb: boolean;
 }
-interface Hand {
+export interface Hand {
   readonly clavicle: Object3D;
   readonly upper: Object3D;
   readonly fore: Object3D;
@@ -54,7 +54,7 @@ interface Hand {
   readonly own: Quaternion;
   readonly sign: 1 | -1;
 }
-interface Leg {
+export interface Leg {
   readonly thigh: Object3D;
   readonly calf: Object3D;
   readonly foot: Object3D;
@@ -68,33 +68,33 @@ interface Leg {
 /** An astronaut. A person whose movements were recorded moves underneath; on top of that she looks, blinks, breathes, keeps her feet where they are, and holds things. */
 export class Pip {
   readonly root = new Group();
-  private readonly mixer: AnimationMixer;
-  private readonly clips = new Map<string, AnimationAction>();
-  private readonly parts = new Map<string, Object3D>();
-  private readonly faces: Mesh[] = [];
-  private readonly helmet: Object3D;
+  protected readonly mixer: AnimationMixer;
+  protected readonly clips = new Map<string, AnimationAction>();
+  protected readonly parts = new Map<string, Object3D>();
+  protected readonly faces: Mesh[] = [];
+  protected readonly helmet: Object3D;
   /** The middle of the helmet, as it sees itself. */
-  private readonly core = new Vector3(0, 0.05, 0.755);
-  private readonly fits = new Matrix4();
-  private readonly hands: Readonly<Record<Side, Hand>>;
-  private readonly legs: Readonly<Record<Side, Leg>>;
-  private yaw = 0;
+  protected readonly core = new Vector3(0, 0.05, 0.755);
+  protected readonly fits = new Matrix4();
+  protected readonly hands: Readonly<Record<Side, Hand>>;
+  protected readonly legs: Readonly<Record<Side, Leg>>;
+  protected yaw = 0;
   /** What she does with the helmet: 0 it hangs under her arm, 1 to 4 on its way, 5 locked. */
   private stage = 0;
   private twist = 0;
-  private both = 0;
+  protected both = 0;
   private isOn = false;
-  private readonly look = { goal: new Vector3(0, 1.2, 6), yaw: still(0) as Spring, pitch: still(0) as Spring, eyes: [0, 0] as [number, number] };
-  private readonly mood = { smile: 0.5, brows: 0, wide: 0, jaw: 0 };
-  private readonly feel = { smile: 0.5, brows: 0, wide: 0, jaw: 0 };
+  protected readonly look = { goal: new Vector3(0, 1.2, 6), yaw: still(0) as Spring, pitch: still(0) as Spring, eyes: [0, 0] as [number, number] };
+  protected readonly mood = { smile: 0.5, brows: 0, wide: 0, jaw: 0 };
+  protected readonly feel = { smile: 0.5, brows: 0, wide: 0, jaw: 0 };
   private blink = 1.6;
   /** Which way her eyes look when they look straight ahead. */
   private readonly ahead = new Map<Side, Quaternion>();
-  private dip: Spring = still(0);
-  private dipGoal = 0;
-  private lean = 0;
+  protected dip: Spring = still(0);
+  protected dipGoal = 0;
+  protected lean = 0;
   private stiff = 0;
-  private thumb = 0;
+  protected thumb = 0;
   /** How high she is above the ground, how far she has drawn up her legs, and how much her arms float. */
   air = 0;
   tuck = 0;
@@ -155,7 +155,7 @@ export class Pip {
     return from;
   }
 
-  private part(name: string): Object3D {
+  protected part(name: string): Object3D {
     const found = this.parts.get(name);
     if (!found) throw new Error(`Pip has no ${name}.`);
     return found;
@@ -191,7 +191,7 @@ export class Pip {
     for (const s of SIDES) this.plant(this.legs[s], yaw);
   }
 
-  private plant(leg: Leg, yaw: number): void {
+  protected plant(leg: Leg, yaw: number): void {
     const { x, z } = this.root.position;
     const out = 0.135 * leg.sign;
     leg.at.set(x + cos(yaw) * out + sin(yaw) * (leg.sign > 0 ? 0.03 : -0.01), 0, z - sin(yaw) * out + cos(yaw) * (leg.sign > 0 ? 0.03 : -0.01));
@@ -375,7 +375,7 @@ export class Pip {
   }
 
   /** The body stands between its feet, and the feet stay where they are. */
-  private settle(): void {
+  protected settle(): void {
     const { legs } = this;
     const hips = this.part('Pelvis');
     turnBy(hips, q.setFromAxisAngle(Y, this.yaw));
@@ -409,10 +409,10 @@ export class Pip {
     }
   }
 
-  private readonly soles = new Map<Side, Quaternion>();
+  protected readonly soles = new Map<Side, Quaternion>();
 
   /** Its sole on the ground, whatever the leg above it does. */
-  private flat(leg: Leg, tip: number): void {
+  protected flat(leg: Leg, tip: number): void {
     const s = leg.sign > 0 ? 'L' : 'R';
     let sole = this.soles.get(s);
     if (!sole) {
@@ -434,7 +434,7 @@ export class Pip {
   }
 
   /** Eyes first, then the head, then a little of the chest. */
-  private glance(dt: number): void {
+  protected glance(dt: number): void {
     const { look } = this;
     const head = this.part('Head');
     head.getWorldPosition(v);
@@ -490,7 +490,7 @@ export class Pip {
     return { at: place, turn };
   }
 
-  private handle(time: number): void {
+  protected handle(time: number): void {
     const { hands, helmet } = this;
     const held = this.held();
     helmet.visible = true;
@@ -539,7 +539,7 @@ export class Pip {
     for (const face of this.faces) face.visible = this.stage < 3.62;
   }
 
-  private thumbs(h: Hand, out: Vector3, ahead: Vector3): void {
+  protected thumbs(h: Hand, out: Vector3, ahead: Vector3): void {
     const at = this.part('Spine2').getWorldPosition(new Vector3()).addScaledVector(out, -0.25).addScaledVector(ahead, 0.40).addScaledVector(Y, 0.05);
     pole.copy(out).multiplyScalar(-0.55).addScaledVector(Y, -1).addScaledVector(ahead, -0.35);
     const share = clamp(this.thumb, 0, 1.06);
@@ -562,12 +562,12 @@ export class Pip {
   }
 
   /** Closes a hand, as far as it says in radians. The thumb goes its own way. */
-  private curl(h: Hand, much: number, thumb: number, holds = 0): void {
+  protected curl(h: Hand, much: number, thumb: number, holds = 0): void {
     // Whoever holds something does not play with their fingers, as the one who was recorded did.
     for (const { bone, hinge, rest, share, isThumb } of h.fingers) bone.quaternion.slerp(rest, holds).multiply(q.setFromAxisAngle(hinge, isThumb ? thumb * share : much * share));
   }
 
-  private express(dt: number): void {
+  protected express(dt: number): void {
     this.blink -= dt;
     if (this.blink < -0.16) this.blink = Math.random() < 0.16 ? 0.12 : 1.8 + Math.random() * 3.4;
     const shut = this.blink < 0 ? sin((-this.blink / 0.16) * PI) ** 0.7 : 0;
