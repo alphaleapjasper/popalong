@@ -61,13 +61,13 @@ const DOG: Kind = { skin: 'puppy', pelt: { apart: 0.0015, layers: 9, stands: 0.3
  */
 export class Puppy {
   readonly root = new Group();
-  private readonly joints = new Map<string, Joint>();
+  protected readonly joints = new Map<string, Joint>();
   private readonly faces: Mesh[] = [];
   private readonly coat: Coat | null = null;
-  private readonly paws: Record<Leg, Paw>;
-  private facing = 0;
+  protected readonly paws: Record<Leg, Paw>;
+  protected facing = 0;
   /** Its body, away from how it stands: how high, how far ahead, tipped forwards, leaning to its left, and how round its back is. */
-  private readonly pose = { high: 0, ahead: 0, tip: 0, lean: 0, curl: 0, bend: 0, aside: 0 };
+  protected readonly pose = { high: 0, ahead: 0, tip: 0, lean: 0, curl: 0, bend: 0, aside: 0 };
   private readonly look = { goal: new Vector3(0, 0.6, 6), yaw: still(0) as Spring, pitch: still(0) as Spring, roll: still(0) as Spring, tilt: 0, eyes: [0, 0] as [number, number], share: 1 };
   private readonly ears: Record<Side, { x: Spring; z: Spring }> = { L: { x: still(0), z: still(0) }, R: { x: still(0), z: still(0) } };
   private readonly tail = { wag: 0.5, goal: 0.5, up: 0, lift: 0 };
@@ -86,7 +86,7 @@ export class Puppy {
   /** How close together its paws are: 1 is as it stands, and less than that on something narrow. */
   narrow = 1;
 
-  constructor({ scene }: GLTF, private readonly kind: Kind = DOG) {
+  constructor({ scene }: GLTF, protected readonly kind: Kind = DOG) {
     this.root.add(scene);
     this.root.updateMatrixWorld(true);
     let skin: SkinnedMesh | null = null;
@@ -121,7 +121,7 @@ export class Puppy {
   }
 
   /** Where one of its paws belongs when it stands somewhere. */
-  private spot(at: Vector3, yaw: number, leg: Leg): Vector3 {
+  protected spot(at: Vector3, yaw: number, leg: Leg): Vector3 {
     const side = leg.slice(-1) as Side;
     const home = this.rest(leg.startsWith('fore') ? `wrist${side}` : `hock${side}`).clone().setY(0);
     if (leg.startsWith('hind')) home.z = this.rest(`paw${side}`).z;
@@ -275,7 +275,7 @@ export class Puppy {
     this.down();
   }
 
-  private *into(seconds: number, goal: Partial<Record<keyof Puppy['pose'], number>>, feet: Partial<Record<End, number>> = {}, curve = curves.smooth): Script {
+  protected *into(seconds: number, goal: Partial<Record<keyof Puppy['pose'], number>>, feet: Partial<Record<End, number>> = {}, curve = curves.smooth): Script {
     const { pose, paws } = this;
     const from = { ...pose };
     const begin = LEGS.map((k) => paws[k].at.clone());
@@ -329,7 +329,7 @@ export class Puppy {
   }
 
   /** From where it is to somewhere else, through the air. Its front paws land first. */
-  *leap(to: Vector3, high = 0.2, yaw = this.facing): Script {
+  *leap(to: Vector3, high = 0.2, yaw = this.facing, steep = 0): Script {
     const { root, pose, paws, kind: { size } } = this;
     const [from, start, end] = [root.position.clone(), this.facing, near(this.facing, yaw)];
     // It crouches, and looks where it wants to go.
@@ -345,7 +345,7 @@ export class Puppy {
       this.facing = mix(start, end, smooth(t * 1.2));
       pose.high = mix(-0.060 * size, -0.02 * size, smooth(t * 5));
       pose.ahead = mix(-0.03 * size, 0, smooth(t * 4));
-      pose.tip = mix(-0.10, -slope(t) * 0.75, smooth(t * 6) * smooth((1 - t) * 4 + 0.35));
+      pose.tip = mix(-0.10, -slope(t) * 0.75, smooth(t * 6) * smooth((1 - t) * 4 + 0.35)) - steep * sin(PI * clamp(t * 1.1)) ** 1.3;
       pose.curl = 0.24 * (1 - smooth(t * 4)) - 0.22 * sin(PI * clamp(t * 1.2)) + 0.20 * smooth(t * 3 - 2);
       for (const k of LEGS) {
         const isFore = k.startsWith('fore');

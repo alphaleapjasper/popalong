@@ -104,9 +104,9 @@ def in_strip(x, y):
 GREEN, OLIVE, STRAW = np.array((.052, .092, .016)), np.array((.10, .115, .028)), np.array((.30, .225, .095))
 
 
-def grass():
+def grass(from_=1.6):
     mat = living('grass', .5)
-    for i, (near, far, n, fall, thick, parts) in enumerate(((1.6, 9, 620000, 1.35, .0019, 3), (9, 26, 620000, 1.35, .0040, 3), (26, 85, 520000, 1.35, .011, 2), (85, 260, 300000, 1.3, .034, 1))):
+    for i, (near, far, n, fall, thick, parts) in enumerate(((from_, 9, 620000, 1.35, .0019, 3), (9, 26, 620000, 1.35, .0040, 3), (26, 85, 520000, 1.35, .011, 2), (85, 260, 300000, 1.3, .034, 1))):
         x, y, d, r = places(near, far, n, 11 + i, fall); tuft = rough(x, y, .55, 8) * .5 + rough(x, y, .21, 9) * .5; b = bare(x, y); keep = ((b < r.uniform(.05, 1, n) * .9) & (r.uniform(-1, .55, n) < tuft + .5)) | (rough(x, y, .42, 14) + .35 * rough(x, y, 1.9, 15) > 1.02 + .1 * r.uniform(-1, 1, n)); x, y, d, tuft, b = x[keep], y[keep], d[keep], tuft[keep], b[keep]; n = len(x); mown = in_strip(x, y); verge = np.exp(-((off_lane(x, y) - WIDE / 2 - .7) / .9) ** 2) if near < 80 else 0
         tall = np.where(mown, .035, .085 + .11 * np.clip(rough(x, y, 7, 10) + .15, 0, 1) + .20 * verge * np.clip((d - 7) / 5, 0, 1)) * r.uniform(.5, 1.25, n) * (1 + .5 * tuft) * (1 - .5 * b); tall *= 1 + (d > 26) * .25
         dry = np.clip(.18 + .30 * rough(x, y, 5, 12) + .22 * rough(x, y, 31, 13) + r.normal(0, .17, n) + .22 * mown * 0, 0, 1)[:, None]; k = r.uniform(0, 1, n)[:, None] ** 1.5; stripe = np.where(mown, np.sign(np.sin((-(x - STRIP[0]) * ALONG[1] + (y - STRIP[1]) * ALONG[0]) * 6.283 / 5.2)) * .16, 0)[:, None]; colour = (GREEN * (1 - k) + OLIVE * k) * (1 - dry) + STRAW * dry; colour = colour * (1 + stripe) * r.uniform(.75, 1.25, n)[:, None]
@@ -120,12 +120,12 @@ def stalks():
     m = 26; t = r.uniform(0, 1, (n, m)); a = r.uniform(0, 6.283, (n, m)); out = np.stack([np.cos(a), np.sin(a), np.zeros_like(a)], -1); at = tip[:, None] - way[:, None] * (t * .105)[..., None] + out * ((1 - t) * .4 + .6)[..., None] * (.0045 + wide)[:, None, None] * 1.2; size = (.0042 + wide)[:, None, None]; up = way[:, None] * size * 2.6; side = np.stack([-np.sin(a), np.cos(a), np.zeros_like(a)], -1) * size * .55; q = np.stack([at - up, at + side, at + up, at - side], 2).reshape(-1, 3); g = np.repeat(colour * 1.25, m * 4, 0) * r.uniform(.8, 1.2, (n * m, 1)).repeat(4, 0); link(many('ears', q, np.arange(len(q)).reshape(-1, 4), mat, g))
 
 
-def flowers():
+def flowers(from_=4.4):
     """Poppies that the sun shines through, daisies, and buttercups."""
     mat = living('petal', .55, .45); stem = living('stem', .3)
     kinds = (('poppy', 1000, (.62, .030, .012), .030, 4, .34, .85), ('daisy', 2600, (.82, .80, .74), .0135, 13, .16, .15), ('butter', 2200, (.80, .50, .02), .0105, 5, .22, .5))
     for i, (name, n, colour, size, petals, tall, cup) in enumerate(kinds):
-        x, y, d, r = places(4.4, 46, n * 7, 50 + i, 1.15); p = rough(x, y, 3.4 + i, 51 + i); keep = np.flatnonzero((p > r.uniform(.12, 1.1, len(x))) & (bare(x, y) < .02) & ~in_strip(x, y) & (np.hypot((x - YARD[0]) / (YARD[2] + .3), (y - YARD[1]) / (YARD[3] + .2)) > 1))[:n]; x, y, d = x[keep], y[keep], d[keep]; n = len(x); h = tall * r.uniform(.7, 1.3, n); k = 1 + d * .022
+        x, y, d, r = places(from_, 46, n * 7, 50 + i, 1.15); p = rough(x, y, 3.4 + i, 51 + i); keep = np.flatnonzero((p > r.uniform(.12, 1.1, len(x))) & (bare(x, y) < .02) & ~in_strip(x, y) & (np.hypot((x - YARD[0]) / (YARD[2] + .3), (y - YARD[1]) / (YARD[3] + .2)) > 1))[:n]; x, y, d = x[keep], y[keep], d[keep]; n = len(x); h = tall * r.uniform(.7, 1.3, n); k = 1 + d * .022
         v, f, c = blades(x, y, h, (.0011 + d * .00006), np.tile(np.array((.07, .12, .02)), (n, 1)), 60 + i, .2, 3); link(many(f'{name}-stem', v, f, stem, c)); top = v.reshape(n, -1, 3)[:, -2:].mean(1); lean = r.normal(0, .32, (n, 2)) + np.array((.45, .15)); up = np.concatenate([lean, np.ones((n, 1))], 1); up /= np.linalg.norm(up, axis=1)[:, None]; e = np.cross(up, np.array((0, 1.0, 0))); e /= np.linalg.norm(e, axis=1)[:, None]; g = np.cross(up, e); s = size * k * r.uniform(.8, 1.2, n); vs, cs = [], []; spin = r.uniform(0, 6.28, n)
         for j in range(petals):
             a = spin + j * 6.2832 / petals; half = 3.1416 / petals * (1.25 if petals < 8 else .8)
@@ -135,12 +135,12 @@ def flowers():
         a = np.linspace(0, 6.2832, 8, endpoint=False); disc = np.stack([top + up * (.05 * s)[:, None] + (e * (np.cos(b) * .27 * s)[:, None] + g * (np.sin(b) * .27 * s)[:, None]) for b in a], 1).reshape(-1, 3); link(many(f'{name}-eye', disc, np.arange(n * 8).reshape(-1, 8)[:, [0, 1, 2, 3, 4, 5, 6, 7]], mat, np.tile(np.array((.03, .02, .02) if name == 'poppy' else (.72, .40, .02)), (n * 8, 1))))
 
 
-def pebbles():
+def pebbles(share=1.0):
     """Gravel, stone by stone."""
     r = np.random.default_rng(70); shapes = []
     for i in range(24): m = bmesh.new(); bmesh.ops.create_icosphere(m, subdivisions=2 if i < 8 else 1, radius=1); v = np.array([q.co[:] for q in m.verts]); f = np.array([[q.index for q in p.verts] for p in m.faces]); m.free(); k = np.random.default_rng(i); shapes.append((v * k.uniform((.75, .6, .38), (1.25, 1.0, .72)) * (1 + .16 * np.sin(v @ k.uniform(-3, 3, 3) + 1)[:, None]) * (1 + .10 * k.normal(size=(len(v), 1))), f))
     q = Nodes('pebble'); a = q.new('Attribute'); a.attribute_name = 'tint'; at = q.place(); mat = q.set(colour=q.mix(q.noise(at, 90, 5, .6, (.35, .7)), (.10, .085, .07), a.outputs[0]), rough=.82, normal=q.bump(q.noise(at, 260, 4, .6), .35, .001), spec=.3); q.link(a.outputs[0], q.m.node_tree.nodes[-1].inputs[0]) if False else None
-    x, y, d, _ = places(2.0, 13, 520000, 71, 1.25); b = bare(x, y); size = np.clip(.0021 * r.pareto(2.2, len(x)) + .0026, 0, .024) * (1 + d * .05); drift = np.clip(.16 + .75 * rough(x, y, .9, 72) + .4 * rough(x, y, .3, 73), .03, .9); keep = (b > .55) & (r.uniform(0, 1, len(x)) < drift); x, y, size = x[keep], y[keep], size[keep]; kind = np.where(size > .0085, r.integers(0, 8, len(x)), r.integers(8, 24, len(x)))
+    x, y, d, _ = places(2.0, 13, 520000, 71, 1.25); b = bare(x, y); size = np.clip(.0021 * r.pareto(2.2, len(x)) + .0026, 0, .024) * (1 + d * .05); drift = share * np.clip(.16 + .75 * rough(x, y, .9, 72) + .4 * rough(x, y, .3, 73), .03, .9); keep = (b > .55) & (r.uniform(0, 1, len(x)) < drift); x, y, size = x[keep], y[keep], size[keep]; kind = np.where(size > .0085, r.integers(0, 8, len(x)), r.integers(8, 24, len(x)))
     tones = np.array(((.36, .30, .235), (.25, .215, .18), (.44, .385, .31), (.30, .225, .16), (.17, .155, .145), (.50, .46, .40)))
     for i, (v, f) in enumerate(shapes):
         k = np.flatnonzero(kind == i); n = len(k)

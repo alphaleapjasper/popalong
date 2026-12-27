@@ -51,6 +51,18 @@ export class Leaves {
     }
   }
 
+  /** Some of them let go of whatever they hung on, and come down in their own time. */
+  shed(from: Vector3, many: number): void {
+    const free = this.leaves.filter(({ down }) => down).slice(0, many);
+    for (const leaf of free) {
+      leaf.down = false;
+      leaf.at.copy(from).add(new Vector3((random() - 0.5) * 0.5, random() * 0.15, (random() - 0.5) * 0.3));
+      leaf.speed.set((random() - 0.5) * 0.6, 0, (random() - 0.5) * 0.4);
+      leaf.spin.set((random() - 0.5) * 9, (random() - 0.5) * 9, (random() - 0.5) * 9);
+    }
+    this.awake = 1;
+  }
+
   private push(leaf: Leaf, wind: Vector3, dt: number): void {
     // What is wet sticks to the stones. A breath does not move it.
     if (leaf.down && (wind.length() < 2.2 || random() > dt * 7)) return;

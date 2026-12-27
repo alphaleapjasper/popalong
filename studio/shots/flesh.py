@@ -45,7 +45,7 @@ def paint(work, name, dye=(1, 1, 1), rough=.5, metal=0.0, alpha=1.0, **pictures)
 
 class Body:
     """`shape(P)` gives how far places are from the skin and from each part, `skin(v, n, parts)` a colour, a roughness and a coat: which way hair is combed, and how long it is."""
-    def __init__(self, name, work, joints, up, shape, skin, low, high, step=.0024, tris=16000, size=1024, spread=.016, stiff=(), bumps=None):
+    def __init__(self, name, work, joints, up, shape, skin, low, high, step=.0024, tris=16000, size=1024, spread=.016, stiff=(), bumps=None, cage=(.004, .011)):
         self.name, self.work, self.shape = name, work, shape; work.mkdir(parents=True, exist_ok=True); bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; low, high = np.array(low), np.array(high)
         n = np.ceil((high - low) / step).astype(int); G = np.meshgrid(*((low[i] + np.arange(n[i]) * step).astype(np.float32) for i in range(3)), indexing='ij'); d, _ = shape(G); v, f, _, _ = marching_cubes(nd.gaussian_filter(d, .55), 0, spacing=(step,) * 3); v += low; print('fine', len(v)); del G, d
         me = bpy.data.meshes.new('fine'); me.from_pydata(v.tolist(), [], f[:, ::-1].tolist()); fine = link(bpy.data.objects.new('fine', me)); me.shade_smooth()
@@ -54,7 +54,7 @@ class Body:
         m = bpy.data.materials.new('fine'); m.use_nodes = True; t = m.node_tree; p = t.nodes['Principled BSDF']; a, b = t.nodes.new('ShaderNodeVertexColor'), t.nodes.new('ShaderNodeVertexColor'); a.layer_name, b.layer_name = 'dye', 'shine'; t.links.new(a.outputs[0], p.inputs['Base Color']); t.links.new(b.outputs[0], p.inputs['Emission Color']); p.inputs['Emission Strength'].default_value = 1; me.materials.append(m)
         if bumps: bumps(t, p)
         o = link(fine.copy()); o.data = me.copy(); o.name = 'skin'; self.pick(o); z = o.modifiers.new('fewer', 'DECIMATE'); z.ratio = tris / len(f); bpy.ops.object.modifier_apply(modifier=z.name); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=.005); bpy.ops.object.mode_set(mode='OBJECT'); o.data.shade_smooth(); o.data.uv_layers[0].name = 'UVMap'
-        k = bpy.data.materials.new('b'); k.use_nodes = True; t = k.node_tree; o.data.materials.clear(); o.data.materials.append(k); s.render.engine = 'CYCLES'; s.cycles.use_denoising = False; e = s.render.bake; e.use_selected_to_active = True; e.cage_extrusion, e.max_ray_distance, e.margin = .004, .011, 10; got = {}
+        k = bpy.data.materials.new('b'); k.use_nodes = True; t = k.node_tree; o.data.materials.clear(); o.data.materials.append(k); s.render.engine = 'CYCLES'; s.cycles.use_denoising = False; e = s.render.bake; e.use_selected_to_active = True; e.cage_extrusion, e.max_ray_distance, e.margin = *cage, 10; got = {}
         for what, kind, samples in (('colour', 'DIFFUSE', 4), ('shine', 'EMIT', 4), ('normal', 'NORMAL', 8), ('ao', 'AO', 24)):
             img = bpy.data.images.new(what, size, size, float_buffer=True); img.colorspace_settings.name = 'Non-Color'; i = t.nodes.new('ShaderNodeTexImage'); i.image = img; t.nodes.active = i; s.cycles.samples = samples
             if what == 'ao': [m.node_tree.links.remove(k_) for k_ in list(p.inputs['Normal'].links)]; s.world = s.world or bpy.data.worlds.new('w'); s.world.light_settings.distance = .10

@@ -28,6 +28,7 @@ static float worley(float x, float y, float z, int per, int s) {
   for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) for (int d = -1; d < 2; d++) { int p = wrap(i + a, per), q = wrap(j + b, per), r = wrap(k + d, per); float dx = i + a + rnd(p, q, r, s) - x, dy = j + b + rnd(p, q, r, s + 1) - y, dz = k + d + rnd(p, q, r, s + 2) - z, e = dx * dx + dy * dy + dz * dz; if (e < best) best = e; }
   return 1 - clampf(sqrtf(best), 0, 1);
 }
+static int thick;  /* On a grey day there are clouds nearly everywhere. */
 static void grow(int seed) {
 #pragma omp parallel for
   for (int i = 0; i < N; i++) for (int j = 0; j < N; j++) for (int k = 0; k < N; k++) {
@@ -50,7 +51,7 @@ static float heap(V p, float up, int fine) {
   float h = (up - LOW) / (TOP - LOW); if (h <= 0 || h >= 1) return 0;
   /* Where there are any, and how high each of them has grown. */
   float where = read3(lumps, p.x / 23000 + .13f, p.y / 23000 + .41f, .37f) * .62f + read3(lumps, p.x / 7800 + .71f, p.y / 7800 + .23f, .62f) * .48f;
-  float cover = stepf(.485f, .74f, where); if (cover <= .01f) return 0;
+  float cover = thick ? stepf(.37f, .62f, where) : stepf(.485f, .74f, where); if (cover <= .01f) return 0;
   float shape = stepf(0, .055f, h) * (1 - stepf(.12f + .75f * cover, .30f + .80f * cover, h));
   float d = read3(lumps, p.x / 3400, p.y / 3400, up / 3400 + .2f) * .72f + read3(lumps, p.x / 1050 + .3f, p.y / 1050, up / 1050) * .34f;
   d = d * shape - (1 - cover * .82f) * .60f; if (d <= 0) return 0;
@@ -66,7 +67,7 @@ static float threads(float x, float y) {
 static float lobe(float c, float g) { return (1 - g * g) / (4 * 3.14159f * powf(1 + g * g - 2 * g * c, 1.5f)); }
 
 int main(int n, char **v) {
-  int W = atoi(v[3]), H = atoi(v[4]), seed = atoi(v[7]); float right = atof(v[5]) * .0174533f, up = atof(v[6]) * .0174533f; size_t many = (size_t)W * H * 3; float *sky = malloc(many * 4), *out = malloc(many * 4);
+  int W = atoi(v[3]), H = atoi(v[4]), seed = atoi(v[7]); thick = n > 9 && !strcmp(v[9], "grey"); float right = atof(v[5]) * .0174533f, up = atof(v[6]) * .0174533f; size_t many = (size_t)W * H * 3; float *sky = malloc(many * 4), *out = malloc(many * 4);
   FILE *f = fopen(v[1], "rb"); if (!f || fread(sky, 4, many, f) != many) return 1; fclose(f); grow(seed);
   V sun = { sinf(right) * cosf(up), cosf(right) * cosf(up), sinf(up) }; const float R = 6371000, K = .055f;
   /* The sun after its long way through the air: by the heaps, and high above them. It is as bright as this makes it. */
