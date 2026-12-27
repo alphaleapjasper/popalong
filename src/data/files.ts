@@ -60,6 +60,7 @@ const FILMS = {
   'fire-1': ['plate.webp', 'water.webp', 'alarm-a.webp', 'alarm-b.webp', 'around.webp', 'bell.glb', 'cast/firefighter.glb', 'cast/crew.glb', 'cast/turnout-tan.webp'],
   'fire-2': ['plate.webp', 'water.webp', 'around.webp', 'cast/engine.glb', 'cast/firefighter.glb', 'cast/crew.glb', 'cast/turnout-tan.webp', 'cast/puppy.glb', 'cast/scooter.glb', 'cast/bear.glb'],
   'fire-3': ['plate.webp', 'water.webp', 'around.webp', 'cast/engine.glb', 'cast/firefighter.glb', 'cast/turnout-tan.webp', 'cast/puppy.glb', 'cast/smoke-a.webp', 'cast/smoke-b.webp'],
+  'fire-4': ['plate.webp', 'water.webp', 'around.webp', 'cast/engine.glb', 'cast/firefighter.glb', 'cast/turnout-tan.webp', 'cast/kitten.glb'],
   'space-1': ['plate.webp', 'fire.webp', 'high.webp', 'sky.webp', 'around.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/pip.glb', 'cast/bot.glb', 'cast/rocket.glb'],
   'space-2': ['plate.webp', 'fire.webp', 'high.webp', 'sky.webp', 'ground.webp', 'around.webp', 'tube.glb', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/rocket.glb'],
   'space-3': ['telescope.glb', 'cast/ship.glb', 'cast/earth-day.webp', 'cast/earth-more.webp', 'cast/milkyway.webp'],

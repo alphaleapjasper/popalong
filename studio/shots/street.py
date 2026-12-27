@@ -25,7 +25,8 @@ GATE = (4.3, 4.3, .75)  # How wide, how high at its sides, and how much higher i
 YARD = (-12.6, 16.6)  # The forecourt, from side to side.
 ROAD = (4.2, 11.2)
 #: Where one stands on each page: right, ahead, which way one looks (to the right of north), how high one's eyes are; and where the sun is: to the right of what one looks at, and how high.
-PAGES = {2: dict(at=(0, 0), way=0, dry=.10, pools=(), eye=1.35, sun=(-128, 30), power=11.5, tint=(1, .90, .76)), 3: dict(at=(1.5, 19.4), way=168, dry=.10, pools=(), eye=1.35, sun=(-52, 34), power=11.5, tint=(1, .92, .80))}
+PAGES = {2: dict(at=(0, 0), way=0, dry=.10, pools=(), eye=1.35, sun=(-128, 30), power=11.5, tint=(1, .90, .76)), 3: dict(at=(1.5, 19.4), way=168, dry=.10, pools=(), eye=1.35, sun=(-52, 34), power=11.5, tint=(1, .92, .80)),
+         4: dict(at=(-16.2, 13.6), way=90, dry=.10, pools=(), eye=7.4, sun=(120, 38), power=11.5, tint=(1, .92, .80), plate=dict(left=-58, right=58, bottom=-54, top=30), middle=(0, 2.6), tall=7.2)}
 PAGE = PAGES[int(ARG('page', '2'))]
 R = np.random.default_rng(5)
 
@@ -288,12 +289,57 @@ def furniture():
 
 def green(eye):
     t = trees(); spot = lambda kind, i, x, y, k=1.0: A.plant(t[kind][i % 3], x, y, k, R.uniform(0, 6.28))
-    for i, (x, y, k) in enumerate(((-20.5, 17.5, 1.0), (-27.5, 25, 1.1), (-41, 15.8, .75), (30, 15.5, .72), (47, 15.8, .7), (66, 15.8, .75), (-62, 15.8, .7), *(((-14, -9, 1.0),) if PAGE is not PAGES[2] else ((-27, -3, 1.0),)), (13, -13, 1.05), (-30, -17, 1.1), (30, -10, 1.0), (4, -31, 1.1), (-19, -34, 1.0), (24, -33, 1.05), (46, -24, 1.0), (-48, -22, 1.05), (-20.5, .6, .62), (12.8, .8, .60))): spot('big', i, x, y, k)
+    for i, (x, y, k) in enumerate((((-20.5, 17.5, 1.0) if PAGE is not PAGES[4] else (-26.5, 20.5, 1.0)), (-27.5, 25, 1.1), (-41, 15.8, .75), (30, 15.5, .72), (47, 15.8, .7), (66, 15.8, .75), (-62, 15.8, .7), *(((-14, -9, 1.0),) if PAGE is not PAGES[2] else ((-27, -3, 1.0),)), (13, -13, 1.05), (-30, -17, 1.1), (30, -10, 1.0), (4, -31, 1.1), (-19, -34, 1.0), (24, -33, 1.05), (46, -24, 1.0), (-48, -22, 1.05), (-20.5, .6, .62), (12.8, .8, .60))): spot('big', i, x, y, k)
     for i in range(170):  # What one sees over the roofs.
         a, d = R.uniform(0, 6.283), R.uniform(85, 420); x, y = math.sin(a) * d, math.cos(a) * d
         if abs(y - 8) > 24 and not -52 < y < 0: spot('big', i, x, y, R.uniform(.9, 1.5))
+    if PAGE is PAGES[4]:  # And at the end of the road.
+        for i in range(90): d = R.uniform(108, 420); y = R.uniform(-60, 70); spot('big', i, d, y if abs(y - 8) > 8 else y + 18, R.uniform(.8, 1.3))
     for i, (x, y, k) in enumerate(((-13.8, 20.2, 1.0), (-15.4, 21.0, 1.2), (17.6, 19.8, 1.1), (18.6, 18.4, .9), (19.8, 20.6, 1.3), (-24, 20.6, 1.2), (-6, -1.6, .8), (-8, -2.4, 1.0), (9, -3.4, 1.0))): spot('bush', i, x, y, k)
     hedge(-34, 13.75, -21.4, 13.75); hedge(-17.0, 13.75, -14.4, 13.75, seed=4); hedge(24.8, 14.2, 60, 14.2, seed=5)
+
+
+def limb(name, line, thick, mat, seed=1, around=96, along=.007, deep=.10):
+    """Wood that has grown: a thick line whose bark has split into long ridges."""
+    r = np.random.default_rng(seed); p = np.array(line, float); t = np.linspace(0, 1, len(p)); from scipy.interpolate import make_interp_spline as spline; from scipy import ndimage as nd
+    f = spline(t, p, k=min(3, len(p) - 1)); g = spline(t, np.array(thick, float), k=min(3, len(p) - 1)); u = np.linspace(0, 1, 400); long = np.linalg.norm(np.diff(f(u), axis=0), axis=1).sum(); n = max(24, int(long / along)); u = np.linspace(0, 1, n); c, w = f(u), g(u); d = np.gradient(c, axis=0); d /= np.linalg.norm(d, axis=1)[:, None]; e = np.cross(d, (0, 0, 1)); flat_ = np.linalg.norm(e, axis=1) < .35; e[flat_] = np.cross(d[flat_], (1, 0, 0)) if flat_.any() else e[flat_]
+    if flat_.mean() > .5: e = np.cross(d, (1, 0, 0))
+    e /= np.linalg.norm(e, axis=1)[:, None]; k = np.cross(d, e); a = np.arange(around) * 2 * math.pi / around
+    def grain(cells, stretch, soft_): q = nd.gaussian_filter(r.standard_normal((n, around)), (stretch, cells), mode=('nearest', 'wrap')); return q / q.std() * soft_
+    ridge = 1 - np.abs(grain(around / 70, 5.0 * .007 / along, 1)) * .9; ridge = np.clip(ridge, -1.2, 1); lumps = grain(around / 9, 22, 1); fine = grain(.7, .9, 1); q = w[:, None] * (1 + deep * .55 * ridge + deep * .45 * lumps + deep * .10 * fine); v = c[:, None] + (np.cos(a)[None, :, None] * e[:, None] + np.sin(a)[None, :, None] * k[:, None]) * q[..., None]; up = (np.cos(a)[None] * e[:, 2:3] + np.sin(a)[None] * k[:, 2:3])
+    tone = np.clip(.5 + .42 * ridge + .10 * fine, 0, 1)[..., None]; tint = np.array((.040, .030, .022)) * (1 - tone) + np.array((.235, .185, .135)) * tone; green_ = (np.clip((up - .15) * 1.3, 0, 1) * np.clip(grain(around / 14, 16, 1) * .8 + .35, 0, 1) * .55)[..., None]; tint = tint * (1 - green_) + np.array((.088, .100, .034)) * green_ * (.5 + tone * .8); i = np.arange(n - 1)[:, None] * around + np.arange(around)[None]; j = np.arange(n - 1)[:, None] * around + (np.arange(around)[None] + 1) % around
+    o = link(A.many(name, v.reshape(-1, 3), np.stack([i, j, j + around, i + around], -1).reshape(-1, 4), mat, tint.reshape(-1, 3), smooth=True)); return o, f
+
+
+def foliage(name, at, way, size, seed=1):
+    """Leaves one can count: each with a stalk, a rib, waves at its edge, and a bend of its own. `way` is where each of them points."""
+    r = np.random.default_rng(seed); n = len(at); rows, cols = 9, 5; t = np.linspace(0, 1, rows); half = np.array([0, .15, .23, .245, .29, .25, .27, .17, .012]) * 1.05; u = np.linspace(-1, 1, cols); way = way / np.linalg.norm(way, axis=1)[:, None]; side = np.cross(way, r.normal(0, .55, (n, 3)) + (0, 0, 1)); side /= np.linalg.norm(side, axis=1)[:, None]; nrm = np.cross(side, way); bend, cup, twist = r.uniform(-.05, .55, n), r.uniform(-.1, .5, n), r.normal(0, .35, n); v, c = [], []; base = np.array((.060, .108, .020)) * r.uniform(.70, 1.35, (n, 1)); base = np.where(r.uniform(0, 1, (n, 1)) < .06, np.array((.20, .17, .025)), base)
+    for i in range(rows):
+        for j in range(cols):
+            x = u[j] * half[i]; z = -bend * t[i] ** 2 * .5 + cup * abs(u[j]) * half[i] * .8 + .012 * np.sin(t[i] * 24 + u[j] * 3) * abs(u[j]); tw = twist * t[i]; sx = side * np.cos(tw)[:, None] + nrm * np.sin(tw)[:, None]; nz = nrm * np.cos(tw)[:, None] - side * np.sin(tw)[:, None]; v.append(at + (way * t[i] + sx * x + nz * z[:, None]) * size[:, None]); rib = math.exp(-(u[j] / .16) ** 2); vein = .10 * math.cos(t[i] * 40 - abs(u[j]) * 6); c.append(base * (1 + vein + .10 * (1 - abs(u[j]))) + np.array((.05, .06, .015)) * rib)
+    v = np.stack(v, 1).reshape(-1, 3); c = np.stack(c, 1).reshape(-1, 3); b = np.arange(n)[:, None] * rows * cols; f = np.concatenate([b + np.array([[i * cols + j, i * cols + j + 1, (i + 1) * cols + j + 1, (i + 1) * cols + j]]) for i in range(rows - 1) for j in range(cols - 1)]); link(A.many(name, v, f, A.living('bigleaf', .42, .36), c, smooth=True))
+
+
+#: The bough that the kitten has climbed to, as one sees it from where the camera is: right, ahead, and above one's eyes. src/film/street.ts has the same line.
+BOUGH = ((1.98, 2.98, -.50), (1.55, 2.80, -.40), (1.05, 2.60, -.36), (.55, 2.42, -.355), (.15, 2.32, -.33), (-.16, 2.27, -.27))
+THICK = (.135, .100, .082, .068, .046, .007)
+
+
+def bough():
+    """A plane tree on the pavement. One is up in it, and looks along one of its boughs."""
+    r = np.random.default_rng(12); h = PAGE['eye']; q = Nodes('bigbark'); a = q.new('Attribute'); a.attribute_name = 'tint'; at = q.place(); bark = q.set(colour=a.outputs[0], rough=.92, normal=q.bump(q.noise(at, 90, 9, .75), .5, .004), spec=.25); lift_ = lambda p: [(x, y, z + h) for x, y, z in p]
+    limb('trunk', lift_([(2.45, 3.45, -h - .1), (2.42, 3.40, -h + .8), (2.35, 3.30, -4), (2.20, 3.15, -1.6), (2.10, 3.10, -.2), (2.20, 3.20, 1.6), (2.5, 3.3, 3.6)]), (.46, .36, .31, .29, .26, .21, .15), bark, 2, 220, .012, .11); _, f = limb('bough', lift_(BOUGH), THICK, bark, 3, 130, .0045, .085); twigs = []
+    def twig(p, d, long, thick, deep, seed):
+        rr = np.random.default_rng(seed); p, d = np.array(p, float), np.array(d, float) / np.linalg.norm(d); line = [p]
+        for i in range(5): d = d + rr.normal(0, .13, 3) + np.array((0, 0, .03)); d /= np.linalg.norm(d); line.append(line[-1] + d * long / 5)
+        line = np.array(line); limb('twig', line, np.linspace(thick, thick * .35, 6), bark, seed, 14 if thick < .012 else 26, .02 if thick < .012 else .012, .06)
+        for i in range(1, 6): twigs.append((line[i], line[i] - line[i - 1], long))
+        if deep:
+            for i in range(1, 6): e = np.cross(d, rr.normal(size=3)); e /= np.linalg.norm(e); twig(line[i], d * .7 + e * rr.uniform(.5, .95), long * rr.uniform(.45, .65), thick * .5, deep - 1, seed * 7 + i)
+    # Where the leaves are: all round the trunk, above on the right, and below. Never where the ladder comes past, which is to the left of the bough and over it.
+    for i, (p, d, long, thick) in enumerate((((2.0, 3.0, .10), (-.35, .30, .75), .95, .022), ((2.05, 3.05, .65), (-.25, .55, .55), 1.15, .024), ((1.62, 2.84, -.42), (.05, -.35, -.75), .70, .016), ((1.15, 2.64, -.40), (.10, .55, -.62), .72, .014), ((1.40, 2.74, -.36), (.10, .75, .48), .80, .015), ((2.05, 3.0, -.9), (-.45, .25, -.35), 1.0, .020), ((2.0, 3.0, -1.3), (-.25, -.5, -.5), .9, .018), ((.62, 2.44, -.40), (-.05, .30, -.85), .42, .009), ((.12, 2.31, -.34), (-.45, .10, -.45), .30, .007), ((-.08, 2.28, -.29), (-.8, .15, -.10), .20, .006), ((2.1, 3.1, 1.2), (-.4, .6, .5), 1.2, .02))): twig(np.array(p) + (0, 0, h), d, long, thick, 1 if long < .5 else 2, 30 + i)
+    p, d, w = [np.array(x) for x in zip(*twigs)]; pick = np.repeat(np.arange(len(p)), 3); e = r.normal(size=(len(pick), 3)); way = d[pick] / np.linalg.norm(d[pick], axis=1)[:, None] * .7 + e * .55 + np.array((0, 0, -.22)); s = r.uniform(.055, .105, len(pick)); at = p[pick] + way / np.linalg.norm(way, axis=1)[:, None] * .02; x, y, z = at.T; z = z - h
+    line = np.array(BOUGH); clear = np.min([np.linalg.norm(at - np.array(q_) - (0, 0, h + .20), axis=1) for q_ in ((.95, 2.55, -.36), (.70, 2.46, -.355), (.40, 2.38, -.35), (1.2, 2.66, -.37))], axis=0); keep = (clear > .30) & ~((x < 1.05 + .30 * np.clip(z, 0, 2)) & (z > -.30)); foliage('leaves', at[keep], way[keep], s[keep], 5); print('leaves', keep.sum())
 
 
 def stand_ins():
@@ -313,7 +359,7 @@ def site():
     # Everything is turned round the camera, so that it stands at the origin and looks along +y.
     bpy.context.view_layer.update(); root = link(bpy.data.objects.new('world', None))
     for o in [o for o in bpy.data.objects if o.parent is None and o is not root]: o.parent = root
-    a = math.radians(PAGE['way']); root.rotation_euler.z = a; root.location = Matrix.Rotation(a, 3, 'Z') @ -Vector((*eye, 0)); heaven(ARG('sky'), 0); s, h = PAGE['sun']; sunlight(math.radians(s), math.radians(h), PAGE['power'], PAGE['tint'], wide=.6)
+    a = math.radians(PAGE['way']); root.rotation_euler.z = a; root.location = Matrix.Rotation(a, 3, 'Z') @ -Vector((*eye, 0)); heaven(ARG('sky'), 0); bough() if PAGE is PAGES[4] else None; s, h = PAGE['sun']; sunlight(math.radians(s), math.radians(h), PAGE['power'], PAGE['tint'], wide=.6)
 
 
 if __name__ == '__main__':
@@ -321,8 +367,8 @@ if __name__ == '__main__':
     if what == 'look':
         if ARG('crop'): l, r, b, t = (float(q) for q in ARG('crop').split(',')); view(at, top=t, bottom=b, width=width, height=high, across=(l, r))
         else: view(at, top=22, bottom=-16.5, width=width, height=high)
-    if what in ('plate', 'shine'): L.all_round(at, width, high, **PLATE)
-    if what == 'around': L.all_round((*PAGE.get('middle', (0, 9)), 1.5), width, high)
+    if what in ('plate', 'shine'): L.all_round(at, width, high, **PAGE.get('plate', PLATE))
+    if what == 'around': L.all_round((*PAGE.get('middle', (0, 9)), PAGE.get('tall', 1.5)), width, high)
     if what == 'shine':  # How much of whoever stands on it the ground shows.
         for m in bpy.data.materials:
             if not m.node_tree or 'Material Output' not in m.node_tree.nodes: continue

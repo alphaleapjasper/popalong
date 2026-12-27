@@ -138,6 +138,12 @@ export class Puppy {
   }
 
   get place(): Vector3 { return this.root.position; }
+  /** Whatever it stands on moves, and it goes along. */
+  carry(to: Vector3): void {
+    const by = to.clone().sub(this.root.position);
+    this.root.position.copy(to);
+    for (const k of LEGS) this.paws[k].at.add(by);
+  }
   get way(): number { return this.facing; }
   watch(at: Vector3): void { this.look.goal.copy(at); }
   /** 0 lies still, and 1 shakes the whole dog. */

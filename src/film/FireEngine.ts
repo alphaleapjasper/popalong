@@ -1,4 +1,4 @@
-import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Quaternion, Vector3, type Mesh } from 'three';
+import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Quaternion, Vector3, Mesh } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, still, type Spring } from '../core/spring';
@@ -17,6 +17,8 @@ const TABLE = [2.015, -3.527] as const;
 const HEEL = [2.568, -4.12] as const;
 const RAM = [[2.173, -3.626], [2.331, -2.145]] as const;
 const TIP = [2.362, 5.538] as const;
+/** The rungs of its uppermost part, counted from the lower end: how far the first one is from the foot of the ladder, from one to the next, how far they lie below a line through that foot, and half of what is between the rails. */
+export const RUNGS = { first: 0.76, apart: 0.3002, below: 0.111, half: 0.25, many: 30 } as const;
 /** Along the ladder from its foot to its tip, and how far the tip is below a line through its foot. */
 const [LONG, DROP] = [TIP[1] - HEEL[1], HEEL[0] - TIP[0]];
 /** Where its driver sits, and the middle of the steering wheel. */
@@ -27,6 +29,7 @@ const INSIDE = new Set(['bulb', 'amber', 'stop', 'front-lamp', 'glass']);
 
 /** How far round the turntable has turned, how far up the ladder is, and how far it is run out: radians, radians and metres. */
 export interface Reach { readonly round: number; readonly up: number; readonly out: number }
+export interface Rungs { readonly at: (n: number, across?: number) => Vector3; readonly up: Vector3; readonly out: Vector3 }
 export const FOLDED: Reach = { round: 0, up: 0, out: 0 };
 /** What the ladder can do. */
 export const LIMITS = { up: 1.25, out: 7.2, ram: [1.45, 2.75] } as const;
@@ -134,6 +137,43 @@ export class FireEngine extends Vehicle {
     const at = this.root.worldToLocal(place.clone());
     const [x, z] = [at.x, at.z - TABLE[1]];
     return { round: atan2(x, z), ...lift(hypot(x, z) - back, at.y - HEEL[0]) };
+  }
+
+  /** Everything of the ladder that whoever climbs it has to know: where a rung is (from side to side, in metres), which way is up along it, and which side of it one climbs on. */
+  get rungs(): Rungs {
+    const { fly } = this.parts;
+    fly.updateWorldMatrix(true, false);
+    const turn = fly.getWorldQuaternion(new Quaternion());
+    return {
+      at: (n, across = 0) => fly.localToWorld(new Vector3(across, -RUNGS.below, RUNGS.first + n * RUNGS.apart)),
+      up: new Vector3(0, 0, 1).applyQuaternion(turn),
+      out: new Vector3(0, 1, 0).applyQuaternion(turn),
+    };
+  }
+
+  /** For climbing: no cage at its tip, and only its uppermost part has a rail for hands. So one sees who is on it. */
+  bare(): void {
+    this.parts.cage.visible = false;
+    for (const [name, high] of [['ladder', -0.14], ['mid', -0.09]] as const) {
+      const joint = this.parts[name];
+      joint.updateWorldMatrix(true, true);
+      const inner = joint.matrixWorld.clone().invert();
+      const next = name === 'ladder' ? this.parts.mid : this.parts.fly;
+      joint.traverse((part) => {
+        if (!(part instanceof Mesh)) return;
+        for (let up: Object3D | null = part; up && up !== joint; up = up.parent) if (up === next) return;
+        const shape = part.geometry.clone();
+        const [at, index] = [shape.getAttribute('position'), shape.getIndex()];
+        if (!index) return;
+        const to = inner.clone().multiply(part.matrixWorld);
+        const v = new Vector3();
+        const isRail = (i: number): boolean => { v.fromBufferAttribute(at, i).applyMatrix4(to); return v.y > high && v.z > 3.2; };
+        const keep: number[] = [];
+        for (let i = 0; i < index.count; i += 3) { const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]; if (!isRail(a) && !isRail(b) && !isRail(c)) keep.push(a, b, c); }
+        shape.setIndex(keep);
+        part.geometry = shape;
+      });
+    }
   }
 
   /** A place in the cage: from side to side, above its joint, and ahead of that. */
