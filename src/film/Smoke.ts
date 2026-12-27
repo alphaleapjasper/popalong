@@ -42,6 +42,8 @@ export class Smoke {
   private readonly more: InstancedBufferAttribute;
   wind = new Vector3(-3.2, 0.25, 0);
   floor = 0;
+  /** How much slow eddies push it about. */
+  eddies = 1;
 
   constructor(one: Texture, two: Texture, light: SmokeLight, haze: { readonly value: Color }, far: { readonly value: number }, private readonly most = 560) {
     const geometry = new InstancedBufferGeometry();
@@ -122,8 +124,8 @@ export class Smoke {
       p.speed.y += p.rises * dt * Math.exp(-p.age * 0.35);
       // Slow, wide eddies push neighbours the same way.
       const [x, y, s] = [p.at.x * 0.02, p.at.y * 0.02, p.age * 0.35 + p.seed * 0.02];
-      p.speed.x += Math.sin(y * 3.1 + s) * 1.5 * dt;
-      p.speed.y += Math.cos(x * 2.7 + s * 1.3) * 1.2 * dt;
+      p.speed.x += Math.sin(y * 3.1 + s) * 1.5 * this.eddies * dt;
+      p.speed.y += Math.cos(x * 2.7 + s * 1.3) * 1.2 * this.eddies * dt;
       p.at.addScaledVector(p.speed, dt);
       const low = this.floor + p.size * 0.16;
       if (p.at.y < low) { p.at.y = low; p.speed.y = Math.abs(p.speed.y) * 0.1; }

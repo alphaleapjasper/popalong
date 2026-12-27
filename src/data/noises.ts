@@ -31,6 +31,7 @@ export const FILM_NOISES: Readonly<Record<FilmName, readonly string[]>> = {
   'fire-2': ['bump', 'dog', 'fire-engine', 'scooter', 'siren', 'steps'],
   'fire-3': ['dog', 'pour', 'pump', 'spray'],
   'fire-4': ['boing', 'boots', 'cat', 'ladder', 'purr'],
+  'fire-5': ['cheer', 'dog', 'fire-engine', 'sizzle', 'spray', 'whoosh'],
   'space-1': ['alarm', 'helmet', 'liftoff', 'robot', 'whirr'],
   'space-2': ['alarm', 'click', 'liftoff', 'tap-light'],
   'space-3': ['launch', 'planet', 'robot', 'rocket-fly', 'sparkle'],

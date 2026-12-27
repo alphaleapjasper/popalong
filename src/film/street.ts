@@ -47,3 +47,6 @@ export const PERCH = { eye: new Vector3(0, 7.4, 0), sun: sunAt(120, 38), plate: 
 /** The bough the kitten has climbed to: its middle, and how thick it is there. */
 const LINE = [[1.98, 2.98, -0.50, 0.135], [1.55, 2.80, -0.40, 0.100], [1.05, 2.60, -0.36, 0.082], [0.55, 2.42, -0.355, 0.068], [0.15, 2.32, -0.33, 0.046], [-0.16, 2.27, -0.27, 0.007]] as const;
 export const BOUGH = LINE.map(([right, ahead, high, thick]) => ({ at: spot(right, ahead, PERCH.eye.y + high), thick }));
+
+/** The fifth page: on the pavement by the park, when the sun is low. The pavement is the ground here, and the road lies a little below it. */
+export const DUSK = { eye: new Vector3(0, 1.24, 0), sun: sunAt(-42, 13), fire: spot(-1.35, 5.4), road: -0.11 } as const;

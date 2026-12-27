@@ -4,7 +4,7 @@ import { everybodyIsHere, expect, pageIsOpen, snapshot, test } from './helpers';
 /** Longer than this, and a toddler has turned the page. */
 const LONGEST = 18.5;
 /** Unless it is a whole story: getting on the bus, waving from the window, once round the town, and home again. Or round the houses, up the ladder, and putting out a fire. Or down the strip, round the balloon, and back on the ground. */
-const STORIES: Readonly<Record<string, number>> = { 'bus-1 bunny': 26, 'bus-4 fire': 26, 'bus-5 plane': 26, 'fire-1 boots': 26 };
+const STORIES: Readonly<Record<string, number>> = { 'bus-1 bunny': 26, 'bus-4 fire': 26, 'bus-5 plane': 26, 'fire-1 boots': 26, 'fire-2 engine': 26 };
 
 /** Enough of the app to play a film without waiting for it. */
 interface Backstage {
@@ -58,6 +58,10 @@ const OTHERS: Readonly<Record<string, readonly string[]>> = {
   'bus-4': ['fire', 'helicopter', 'police'],
   'bus-5': ['balloon', 'bunny', 'bus', 'plane'],
   'fire-1': ['pole', 'bell', 'boots'],
+  'fire-2': ['engine', 'siren', 'dog'],
+  'fire-3': ['tank', 'hose', 'dog'],
+  'fire-4': ['ladder', 'climber', 'kitten'],
+  'fire-5': ['firefighter', 'flame', 'dog', 'engine'],
   'space-2': ['light-1', 'light-2', 'light-3', 'light-4', 'light-5', 'rocket'],
   'space-3': ['rocket', 'earth', 'satellite'],
   'space-4': ['pip', 'buggy', 'alien'],

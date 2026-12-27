@@ -26,7 +26,8 @@ YARD = (-12.6, 16.6)  # The forecourt, from side to side.
 ROAD = (4.2, 11.2)
 #: Where one stands on each page: right, ahead, which way one looks (to the right of north), how high one's eyes are; and where the sun is: to the right of what one looks at, and how high.
 PAGES = {2: dict(at=(0, 0), way=0, dry=.10, pools=(), eye=1.35, sun=(-128, 30), power=11.5, tint=(1, .90, .76)), 3: dict(at=(1.5, 19.4), way=168, dry=.10, pools=(), eye=1.35, sun=(-52, 34), power=11.5, tint=(1, .92, .80)),
-         4: dict(at=(-16.2, 13.6), way=90, dry=.10, pools=(), eye=7.4, sun=(120, 38), power=11.5, tint=(1, .92, .80), plate=dict(left=-58, right=58, bottom=-54, top=30), middle=(0, 2.6), tall=7.2)}
+         4: dict(at=(-16.2, 13.6), way=90, dry=.10, pools=(), eye=7.4, sun=(120, 38), power=11.5, tint=(1, .92, .80), plate=dict(left=-58, right=58, bottom=-54, top=30), middle=(0, 2.6), tall=7.2),
+         5: dict(at=(16.0, 2.9), way=-86, dry=.10, pools=(), eye=1.35, sun=(-42, 13), power=13.0, tint=(1, .64, .37), wet=((.2, 5.3, .9, .32), (-1.0, 4.35, .55, .22), (1.9, 6.6, .8, .30), (-.5, 7.6, .8, .3)), middle=(0, 5.5))}
 PAGE = PAGES[int(ARG('page', '2'))]
 R = np.random.default_rng(5)
 
@@ -101,7 +102,12 @@ def asphalt():
 
 def slabs(name='slabs', size=.60):
     n = Nodes(name); at = n.place(); t = n.new('TexBrick'); n.link(at, t.inputs['Vector']); [setattr(t.inputs[k], 'default_value', v) for k, v in (('Scale', 1), ('Mortar Size', .005), ('Mortar Smooth', .2), ('Bias', 0), ('Brick Width', size), ('Row Height', size * .75))]; t.inputs['Color1'].default_value = (.30, .285, .25, 1); t.inputs['Color2'].default_value = (.225, .215, .195, 1); t.inputs['Mortar'].default_value = (.055, .055, .035, 1)
-    c = n.mix(n.maths('MULTIPLY', n.noise(at, .9, 9, .68, (.4, .72)), .5), t.outputs[0], (.125, .118, .10)); c = n.mix(n.noise(at, 13, 5, .5, (.70, .73)), c, (.055, .052, .048)); return n.set(colour=c, rough=.84, normal=n.bump(n.maths('ADD', n.maths('MULTIPLY', t.outputs['Fac'], -1.4), n.maths('MULTIPLY', n.noise(at, 28, 8, .72), .6)), .6, .006))
+    c = n.mix(n.maths('MULTIPLY', n.noise(at, .9, 9, .68, (.4, .72)), .5), t.outputs[0], (.125, .118, .10)); c = n.mix(n.noise(at, 13, 5, .5, (.70, .73)), c, (.055, .052, .048))
+    if 'wet' in PAGE:  # Water from the hoses: puddles where the stones have sunk, and damp all round them. Where they are is seen from the camera.
+        a = math.radians(PAGE['way']); low = n.maths('ADD', n.maths('MULTIPLY', n.noise(at, 1.6, 8, .62), 1.35), -.02)
+        for x, y, w, d in PAGE['wet']: m = n.new('Mapping'); m.vector_type = 'TEXTURE'; m.inputs['Location'].default_value = (PAGE['at'][0] + x * math.cos(a) + y * math.sin(a), PAGE['at'][1] - x * math.sin(a) + y * math.cos(a), 0); m.inputs['Rotation'].default_value[2] = -a; m.inputs['Scale'].default_value = (w, d, 1); q = n.new('TexCoord'); n.link(q.outputs['Object'], m.inputs[0]); r = n.new('VectorMath'); r.operation = 'LENGTH'; n.link(m.outputs[0], r.inputs[0]); low = n.maths('SUBTRACT', low, n.ramp(r.outputs['Value'], 1.5, .1, 0, .34))
+        low = n.maths('ADD', low, n.maths('MULTIPLY', t.outputs['Fac'], -.03)); pool, damp = n.ramp(low, .385, .355), n.ramp(low, .62, .40); pool.node.name = 'pool'; c = n.mix(n.maths('MULTIPLY', damp, .60), c, n.mix(.78, c, (.012, .012, .012))); c = n.mix(pool, c, (.014, .014, .015)); return n.set(colour=c, rough=n.ramp(n.maths('ADD', pool, n.maths('MULTIPLY', damp, .30)), 0, 1.15, .80, .02), normal=n.bump(n.maths('MULTIPLY', n.maths('SUBTRACT', 1.0, pool), n.maths('ADD', n.maths('MULTIPLY', t.outputs['Fac'], -1.4), n.maths('MULTIPLY', n.noise(at, 28, 8, .72), .6))), .6, .006), spec=.5)
+    return n.set(colour=c, rough=.84, normal=n.bump(n.maths('ADD', n.maths('MULTIPLY', t.outputs['Fac'], -1.4), n.maths('MULTIPLY', n.noise(at, 28, 8, .72), .6)), .6, .006))
 
 
 def gravel(name='gravel'):
@@ -289,10 +295,10 @@ def furniture():
 
 def green(eye):
     t = trees(); spot = lambda kind, i, x, y, k=1.0: A.plant(t[kind][i % 3], x, y, k, R.uniform(0, 6.28))
-    for i, (x, y, k) in enumerate((((-20.5, 17.5, 1.0) if PAGE is not PAGES[4] else (-26.5, 20.5, 1.0)), (-27.5, 25, 1.1), (-41, 15.8, .75), (30, 15.5, .72), (47, 15.8, .7), (66, 15.8, .75), (-62, 15.8, .7), *(((-14, -9, 1.0),) if PAGE is not PAGES[2] else ((-27, -3, 1.0),)), (13, -13, 1.05), (-30, -17, 1.1), (30, -10, 1.0), (4, -31, 1.1), (-19, -34, 1.0), (24, -33, 1.05), (46, -24, 1.0), (-48, -22, 1.05), (-20.5, .6, .62), (12.8, .8, .60))): spot('big', i, x, y, k)
+    for i, (x, y, k) in enumerate((((-20.5, 17.5, 1.0) if PAGE is not PAGES[4] else (-26.5, 20.5, 1.0)), (-27.5, 25, 1.1), (-41, 15.8, .75), (30, 15.5, .72), (47, 15.8, .7), (66, 15.8, .75), (-62, 15.8, .7), *(((-14, -9, 1.0),) if PAGE not in (PAGES[2], PAGES[5]) else ((-27, -3, 1.0),)), (13, -13, 1.05), (-30, -17, 1.1), (30, -10, 1.0), (4, -31, 1.1), *(((-19, -34, 1.0),) if PAGE is not PAGES[5] else ()), (24, -33, 1.05), (46, -24, 1.0), (-48, -22, 1.05), (-20.5, .6, .62), *(((12.8, .8, .60),) if PAGE is not PAGES[5] else ()))): spot('big', i, x, y, k)
     for i in range(170):  # What one sees over the roofs.
         a, d = R.uniform(0, 6.283), R.uniform(85, 420); x, y = math.sin(a) * d, math.cos(a) * d
-        if abs(y - 8) > 24 and not -52 < y < 0: spot('big', i, x, y, R.uniform(.9, 1.5))
+        if abs(y - 8) > 24 and not -52 < y < 0 and not (PAGE is PAGES[5] and -260 < math.degrees(math.atan2(x - 16, y - 2.9)) % 360 - 360 < -110 and y < 0 and -145 < math.degrees(math.atan2(x - 16, y - 2.9)) < -115): spot('big', i, x, y, R.uniform(.9, 1.5))
     if PAGE is PAGES[4]:  # And at the end of the road.
         for i in range(90): d = R.uniform(108, 420); y = R.uniform(-60, 70); spot('big', i, d, y if abs(y - 8) > 8 else y + 18, R.uniform(.8, 1.3))
     for i, (x, y, k) in enumerate(((-13.8, 20.2, 1.0), (-15.4, 21.0, 1.2), (17.6, 19.8, 1.1), (18.6, 18.4, .9), (19.8, 20.6, 1.3), (-24, 20.6, 1.2), (-6, -1.6, .8), (-8, -2.4, 1.0), (9, -3.4, 1.0))): spot('bush', i, x, y, k)
@@ -342,6 +348,22 @@ def bough():
     line = np.array(BOUGH); clear = np.min([np.linalg.norm(at - np.array(q_) - (0, 0, h + .20), axis=1) for q_ in ((.95, 2.55, -.36), (.70, 2.46, -.355), (.40, 2.38, -.35), (1.2, 2.66, -.37))], axis=0); keep = (clear > .30) & ~((x < 1.05 + .30 * np.clip(z, 0, 2)) & (z > -.30)); foliage('leaves', at[keep], way[keep], s[keep], 5); print('leaves', keep.sum())
 
 
+#: Where the little fire is on the fifth page: right and ahead. src/film/street.ts has it as well.
+FIRE = (-1.35, 5.4)
+
+
+def hearth():
+    """What burns: old branches that somebody has piled up, black and white with ash where they have burnt already."""
+    r = np.random.default_rng(8); q = Nodes('charred'); a = q.new('Attribute'); a.attribute_name = 'tint'; at = q.place(); burnt = q.noise(at, 7, 8, .7, (.35, .62)); ash = q.noise(at, 11, 8, .75, (.60, .74)); c = q.mix(q.maths('MULTIPLY', burnt, .93), a.outputs[0], (.010, .009, .008)); c = q.mix(q.maths('MULTIPLY', ash, .75), c, (.42, .40, .38)); wood_ = q.set(colour=c, rough=.9, normal=q.bump(q.noise(at, 60, 9, .75), .7, .006)); x0, y0 = FIRE
+    for i in range(17):  # They lean on each other, like a tent that has fallen in.
+        t = i * 2.4 + r.normal(0, .2); far = r.uniform(.24, .44); up = r.uniform(.10, .34) if i < 11 else r.uniform(.02, .05); a_ = np.array((x0 + math.cos(t) * far, y0 + math.sin(t) * far, .11 + .025)); b_ = np.array((x0 - math.cos(t + .3) * far * r.uniform(.1, .5), y0 - math.sin(t + .3) * far * r.uniform(.1, .5), .11 + up)); m = (a_ + b_) / 2 + r.normal(0, .02, 3); w = r.uniform(.016, .036); limb('stick', [a_, m, b_], (w, w * .95, w * .8), wood_, 60 + i, 26, .010, .13)
+    n = 900; t, d = r.uniform(0, 6.283, n), np.abs(r.normal(0, .26, n)); p = np.stack([x0 + np.cos(t) * d, y0 + np.sin(t) * d, .112 + .03 * np.exp(-(d / .2) ** 2)], 1); coal = painted('coal', (.020, .018, .017), .95); pale = painted('ash', (.36, .345, .33), .95); m, k = bmesh.new(), bmesh.new()
+    for i in range(n): bmesh.ops.create_icosphere(m if i % 3 else k, subdivisions=1, radius=1, matrix=Matrix.Translation(p[i]) @ Matrix.Rotation(r.uniform(0, 6), 4, 'Z') @ Matrix.Diagonal((*(r.uniform(.004, .017, 3) * (1, .8, .6)), 1)))
+    mesh_of('coals', m, coal); mesh_of('ashes', k, pale)
+    # Soot on the stones.
+    q = Nodes('soot'); g = q.new('TexCoord'); mp = q.new('Mapping'); mp.vector_type = 'TEXTURE'; mp.inputs['Location'].default_value = (x0, y0, 0); mp.inputs['Scale'].default_value = (.80, .80, 5); q.link(g.outputs['Object'], mp.inputs[0]); r_ = q.new('VectorMath'); r_.operation = 'LENGTH'; q.link(mp.outputs[0], r_.inputs[0]); much = q.maths('MULTIPLY', q.ramp(q.maths('ADD', r_.outputs['Value'], q.maths('MULTIPLY', q.noise(at := q.place(), 5, 8, .7), .5)), 1.15, .55), .9); mat = q.set(colour=(.014, .012, .011), rough=.95); tr, mx = q.new('BsdfTransparent'), q.new('MixShader'); q.link(much, mx.inputs[0]).link(tr.outputs[0], mx.inputs[1]).link(q.p.outputs[0], mx.inputs[2]).link(mx.outputs[0], q.out.inputs[0]); plane('sootplane', x0 - 1.2, x0 + 1.2, y0 - 1.2, y0 + 1.2, mat, .1115)
+
+
 def stand_ins():
     """How much room everybody takes, as plain shapes."""
     red, grey = painted('s-red', (.5, .02, .02), .3), painted('s-grey', (.4, .4, .4), .5)
@@ -359,7 +381,7 @@ def site():
     # Everything is turned round the camera, so that it stands at the origin and looks along +y.
     bpy.context.view_layer.update(); root = link(bpy.data.objects.new('world', None))
     for o in [o for o in bpy.data.objects if o.parent is None and o is not root]: o.parent = root
-    a = math.radians(PAGE['way']); root.rotation_euler.z = a; root.location = Matrix.Rotation(a, 3, 'Z') @ -Vector((*eye, 0)); heaven(ARG('sky'), 0); bough() if PAGE is PAGES[4] else None; s, h = PAGE['sun']; sunlight(math.radians(s), math.radians(h), PAGE['power'], PAGE['tint'], wide=.6)
+    a = math.radians(PAGE['way']); root.rotation_euler.z = a; root.location = Matrix.Rotation(a, 3, 'Z') @ -Vector((*eye, 0)); heaven(ARG('sky'), 0); bough() if PAGE is PAGES[4] else hearth() if PAGE is PAGES[5] else None; s, h = PAGE['sun']; sunlight(math.radians(s), math.radians(h), PAGE['power'], PAGE['tint'], wide=.6)
 
 
 if __name__ == '__main__':

@@ -18,6 +18,7 @@ export const MAKERS: Makers = {
   'fire-2': async () => (await import('./StationStreet')).StationStreet.load,
   'fire-3': async () => (await import('./StationYard')).StationYard.load,
   'fire-4': async () => (await import('./HighUp')).HighUp.load,
+  'fire-5': async () => (await import('./AllGone')).AllGone.load,
   'space-1': async () => (await import('./Launch')).Launch.load,
   'space-3': async () => (await import('./Orbit')).Orbit.load,
   'space-4': async () => (await import('./MoonWalk')).MoonWalk.load,
