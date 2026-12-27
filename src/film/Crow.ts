@@ -76,6 +76,14 @@ const TAIL = 11;
 
 interface Joint { readonly bone: Object3D; readonly rest: Quaternion; readonly home: Vector3; readonly at: Vector3 }
 
+/** What its feathers are like: their colour, how they shine from the side, and what is below. */
+export interface Plumage { readonly name: string; readonly base: readonly [number, number, number]; readonly sheen: readonly [number, number, number]; readonly belly?: readonly [number, number, number]; readonly bib?: readonly [number, number, number] }
+const CROW: Plumage = { name: 'black', base: [0.0125, 0.0130, 0.0180], sheen: [0.020, 0.026, 0.070] };
+/** A small blue bird is made like a crow. Only everything about it is friendlier. */
+export const BLUEBIRD: Plumage = { name: 'blue', base: [0.018, 0.135, 0.60], sheen: [0.05, 0.16, 0.40], belly: [0.80, 0.72, 0.60] };
+/** Round and brown, with a breast like a sunset. */
+export const ROBIN: Plumage = { name: 'robin', base: [0.135, 0.088, 0.046], sheen: [0.05, 0.05, 0.05], belly: [0.72, 0.66, 0.56], bib: [0.72, 0.150, 0.020] };
+
 /** The crow. It hops, it flaps, it bows when it caws, and it laughs at foxes. Its wings fold as wings do, bone by bone, and every feather goes along. */
 export class Crow {
   readonly root = new Group();
@@ -95,7 +103,7 @@ export class Crow {
   private blink = 1;
   private puff = 0;
 
-  constructor({ scene }: GLTF) {
+  constructor({ scene }: GLTF, plumage: Plumage = CROW) {
     this.root.add(scene);
     this.root.updateMatrixWorld(true);
     let skin: SkinnedMesh | null = null;
@@ -118,11 +126,11 @@ export class Crow {
     }
     const shape = vane();
     const { normal, shade } = barbs();
-    const black = Object.assign(new MeshPhysicalMaterial(), { name: 'plume', map: shade, normalMap: normal, roughness: 0.40, metalness: 0, side: DoubleSide, specularIntensity: 1, sheen: 0.5, sheenRoughness: 0.35 });
-    black.color.setRGB(0.0125, 0.0130, 0.0180);
+    const black = Object.assign(new MeshPhysicalMaterial(), { name: `plume-${plumage.name}`, map: shade, normalMap: normal, roughness: 0.40, metalness: 0, side: DoubleSide, specularIntensity: 1, sheen: 0.5, sheenRoughness: 0.35 });
+    black.color.setRGB(...(plumage.base as [number, number, number]));
     // Black, until the light falls on it from the side: then it is blue, and a little violet.
     black.specularColor.setRGB(0.72, 0.80, 1.0);
-    black.sheenColor.setRGB(0.020, 0.026, 0.070);
+    black.sheenColor.setRGB(...(plumage.sheen as [number, number, number]));
     tame(black, 1.6);
     const many = (count: number): InstancedMesh => { const mesh = new InstancedMesh(shape, black, count); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; const c = new Color(); for (let i = 0; i < count; i += 1) mesh.setColorAt(i, c.setScalar(0.85 + 0.4 * ((i * 0.618) % 1))); return mesh; };
     const body = this.joints.get('body')?.bone;
@@ -135,7 +143,17 @@ export class Crow {
     this.fan.quaternion.copy(this.worldTurn(this.joints.get('tail')!.bone).invert());
     // The small ones, all over its body.
     const cover = many(this.small.length);
-    this.small.forEach((m, i) => cover.setMatrixAt(i, m));
+    this.small.forEach((m, i) => {
+      cover.setMatrixAt(i, m);
+      if (!plumage.belly) return;
+      // Pale below, and at its breast.
+      const at = new Vector3().setFromMatrixPosition(m).add(this.rest('body'));
+      const pale = clamp((0.205 - at.y) / 0.03) * clamp((at.z + 0.06) / 0.05) + clamp((at.z - 0.045) / 0.03) * clamp((0.262 - at.y) / 0.02);
+      const c = new Color(1, 1, 1).multiplyScalar(0.85 + 0.4 * ((i * 0.618) % 1));
+      if (pale > 0.05) c.lerp(new Color(plumage.belly[0] / plumage.base[0], plumage.belly[1] / plumage.base[1], plumage.belly[2] / plumage.base[2]), clamp(pale));
+      if (plumage.bib) { const red = clamp((at.z - 0.050) / 0.016) * clamp((at.y - 0.168) / 0.016); if (red > 0.05) c.lerp(new Color(plumage.bib[0] / plumage.base[0], plumage.bib[1] / plumage.base[1], plumage.bib[2] / plumage.base[2]), red); }
+      cover.setColorAt(i, c);
+    });
     this.wings.L.root.add(cover);
     this.stand(new Vector3(), 0);
     this.plumes(0);

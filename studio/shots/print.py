@@ -1,5 +1,5 @@
 """Turns what was drawn for a shot into files for the app: python3 studio/shots/print.py <folder with .exr> <out folder> [share of the size]
-[--haze=r,g,b] the colour of the air, [--far=metres] how far one sees through it, [--stars] adds the stars, [--night] keeps more of what is dark, [--smoke] also prints the smoke, [--black] leaves out the sky,
+[--haze=r,g,b] the colour of the air, [--far=metres] how far one sees through it, [--rays=right,high,strength --frame=left,right,bottom,top] lets the sun shine through that air, [--stars] adds the stars, [--night] keeps more of what is dark, [--smoke] also prints the smoke, [--black] leaves out the sky,
 [--flat] is for places where nobody is ever behind anything: the picture hides nobody, and where water stands is a picture of its own;
 [--dry=left,right,bottom,top] is a part of that, as shares of the picture, that shows nobody.
 Without a picture of the sky above, that comes from the photograph of the evening of the first page."""
@@ -14,7 +14,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kit import FOUND  # noqa: E402
-from lab import haze, negative  # noqa: E402
+from lab import air, haze, negative  # noqa: E402
 
 HERE, OUT = Path(sys.argv[1]), Path(sys.argv[2]); ARGS = [a for a in sys.argv[3:] if not a.startswith('--')]; FLAGS = dict((a[2:] + '=').split('=')[:2] for a in sys.argv[3:] if a.startswith('--')); SHARE = float(ARGS[0]) if ARGS else 1.0
 OUT.mkdir(parents=True, exist_ok=True); rng = np.random.default_rng(1)
@@ -61,7 +61,7 @@ if f.exists():
     light, z, _ = negative(str(f)); near = negative(str(HERE / 'near.exr'))[2] if (HERE / 'near.exr').exists() else (z < 40).astype(np.float32)
     if (HERE / 'patch.exr').exists():  # A part of it that was drawn again. Its edges melt into the rest.
         new, deep, _ = negative(str(HERE / 'patch.exr')); own = cv2.distanceTransform((new.sum(2) > 0).astype(np.uint8), cv2.DIST_L2, 5); k = np.clip((own - 2) / 14, 0, 1)[..., None]; light = light * (1 - k) + new * k; hides = ((k[..., 0] > .5) & (deep < z - .2)).astype(np.float32); z = np.where(k[..., 0] > .5, deep, z)
-    write('plate', haze(with_stars(light, (-54, 54, -35, 40), (z > 9000).astype(np.float32)), z, AIR, FAR), None if 'flat' in FLAGS else near, quality=float(FLAGS.get('quality') or 93))
+    write('plate', haze(with_stars(light, (-54, 54, -35, 40), (z > 9000).astype(np.float32)), z, air(light.shape, tuple(float(q) for q in FLAGS['frame'].split(',')), AIR, tuple(float(q) for q in FLAGS['rays'].split(','))[:2], float(FLAGS['rays'].split(',')[2])) if 'rays' in FLAGS else AIR, FAR), None if 'flat' in FLAGS else near, quality=float(FLAGS.get('quality') or 93))
 if 'flat' in FLAGS and (HERE / 'pool.exr').exists():  # Where water stands on the ground.
     a = np.clip(negative(str(HERE / 'pool.exr'))[0][:, :, 0], 0, 1)
     if (HERE / 'patch.exr').exists(): a = a * (1 - cv2.dilate(cv2.resize(hides, a.shape[::-1], interpolation=cv2.INTER_AREA), np.ones((3, 3))))  # What stands there now is not wet.

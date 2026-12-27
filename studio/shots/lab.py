@@ -30,6 +30,16 @@ def haze(rgb, z, colour, far=2600.0, most=.93):
     return rgb * (1 - k) + np.asarray(colour, np.float32) * k
 
 
+def air(shape, frame, colour, sun, strength=1.6, seed=3, flat=False):
+    """Air that the sun shines through: brighter towards the sun, and in shafts where the leaves let it pass. `frame` is left, right, bottom and top, and `sun` how far to the right and how high, in degrees."""
+    h, w = shape[:2]; l, r, b, t = frame; x, y = np.meshgrid((np.arange(w) + .5) / w, 1 - (np.arange(h) + .5) / h)
+    if flat: q = np.tan(np.radians((t - b) / 2)); u, v = (x * 2 - 1) * q * w / h, (y * 2 - 1) * q; d = np.stack([u, np.ones_like(u), v], -1)
+    else: a, e = np.radians(l + (r - l) * x), np.radians(b + (t - b) * y); d = np.stack([np.sin(a) * np.cos(e), np.cos(a) * np.cos(e), np.sin(e)], -1)
+    d = d / np.linalg.norm(d, axis=-1, keepdims=True); a, e = np.radians(sun[0]), np.radians(sun[1]); s = np.array([np.sin(a) * np.cos(e), np.cos(a) * np.cos(e), np.sin(e)]); k = np.cross(s, (0, 0, 1)); k /= np.linalg.norm(k); m = np.cross(k, s); c = d @ s; far = np.degrees(np.arccos(np.clip(c, -1, 1))); turn = np.arctan2(d @ m, d @ k)
+    g = np.random.default_rng(seed); n = sum(np.sin(turn * f + g.uniform(0, 6.28)) * g.uniform(.5, 1) / (i + 1) ** .6 for i, f in enumerate((5, 9, 14, 23, 31, 47, 71))); shafts = np.clip(.5 + .42 * n, 0, 1.25) ** 1.7
+    return (np.asarray(colour, np.float32) * (.42 + strength * np.exp(-(far / 34) ** 1.1) * (.40 + 1.0 * shafts) + .30 * np.exp(-far / 70))[..., None]).astype(np.float32)
+
+
 def glow(rgb, amount=.055, wide=(.006, .02, .07)):
     h = rgb.shape[1]; bright = np.minimum(rgb, 60); out = np.zeros_like(rgb)
     for w, a in zip(wide, (.5, .3, .2)): out += cv2.GaussianBlur(bright, (0, 0), h * w) * a

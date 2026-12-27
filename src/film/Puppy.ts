@@ -51,6 +51,12 @@ export interface Kind {
   readonly pricked: boolean;
   /** How fast its tail goes, how far it swings, and how high it is held. */
   readonly tail: { readonly quick: number; readonly wide: number; readonly high: number };
+  /** If it races in a way of its own: how long a paw is on the ground, when each begins, and how high it goes, how far it tips, and how round its back gets. */
+  readonly race?: { readonly duty: number; readonly beats: Record<Leg, number>; readonly high: number; readonly tip: number; readonly curl: number };
+  /** How far its ears lie back when it is fast. */
+  readonly sweep?: number;
+  /** How far to the side its eyes look: its lids turn round the same way. */
+  readonly gaze?: number;
 }
 // Short and smooth: its hairs lie down.
 const DOG: Kind = { skin: 'puppy', pelt: { apart: 0.0015, layers: 9, stands: 0.34, lies: 1.35, soft: 0.35, deep: 0.68 }, size: 1, head: 1, neck: 1, pricked: false, tail: { quick: 1, wide: 1, high: 0 } };
@@ -85,6 +91,8 @@ export class Puppy {
 
   /** How close together its paws are: 1 is as it stands, and less than that on something narrow. */
   narrow = 1;
+  /** 1 is fast asleep: its eyes are shut, it breathes slowly, and its ears hang. */
+  protected sleep = 0;
 
   constructor({ scene }: GLTF, protected readonly kind: Kind = DOG) {
     this.root.add(scene);
@@ -163,7 +171,8 @@ export class Puppy {
     const line = new CatmullRomCurve3([root.position.clone(), ...points.map((at) => at.clone())], false, 'centripetal');
     const total = line.getLength();
     const gait = speed > 1.9 ? 'race' : 'trot';
-    const [duty, beats] = [DUTY[gait], BEATS[gait]];
+    const own = gait === 'race' ? this.kind.race : undefined;
+    const [duty, beats] = [own?.duty ?? DUTY[gait], own?.beats ?? BEATS[gait]];
     // Longer steps when it is faster. The whole way is a round number of them.
     const stride = total / max(1, Math.round(total / ((gait === 'race' ? 0.46 + speed * 0.13 : 0.24 + speed * 0.17) * this.kind.size)));
     const on = (s: number): { at: Vector3; yaw: number } => { const u = clamp(s / total); const way = line.getTangentAt(u); return { at: line.getPointAt(u), yaw: atan2(way.x, way.z) }; };
@@ -209,9 +218,9 @@ export class Puppy {
       const c = beat * PI * 2;
       if (gait === 'race') {
         // Its hind paws throw it forwards and stretch it, its front paws catch it, and its back rounds to bring the hind ones along.
-        pose.high = mix(base.high, 0.014 + 0.030 * sin(c - 1.4), lively);
-        pose.tip = mix(base.tip, 0.13 * sin(c + 0.5), lively);
-        pose.curl = mix(base.curl, -0.04 + 0.30 * cos(c - 0.2), lively);
+        pose.high = mix(base.high, 0.014 + 0.030 * (own?.high ?? 1) * sin(c - 1.4), lively);
+        pose.tip = mix(base.tip, 0.13 * (own?.tip ?? 1) * sin(c + 0.5), lively);
+        pose.curl = mix(base.curl, -0.04 + 0.30 * (own?.curl ?? 1) * cos(c - 0.2), lively);
       } else {
         pose.high = mix(base.high, -0.004 + 0.010 * sin(c * 2 - 0.4), lively);
         pose.tip = mix(base.tip, 0.016 * sin(c * 2), lively);
@@ -415,7 +424,7 @@ export class Puppy {
     if (!hips) return;
     tail.wag = ease(tail.wag, tail.goal, 6, dt);
     this.phase += dt * PI * 2 * (1.6 + 2.2 * tail.wag) * this.kind.tail.quick;
-    const breath = sin(time * (this.panting > 0.3 ? 15 : 3.4));
+    const breath = this.sleep > 0.5 ? 3.2 * sin(time * 1.9) : sin(time * (this.panting > 0.3 ? 15 : 3.4));
     // A happy tail takes the back of the dog along.
     const sway = this.kind.pricked ? 0 : 0.10 * tail.wag ** 2 * sin(this.phase);
     // What it tips, it tips over the middle between its legs.
@@ -445,8 +454,8 @@ export class Puppy {
     look.eyes[0] = ease(look.eyes[0], clamp(yaw - look.yaw.at, -0.35, 0.35), 26, dt);
     look.eyes[1] = ease(look.eyes[1], clamp(pitch - look.pitch.at, -0.3, 0.3), 26, dt);
     const lying = pose.tip;
-    this.set('neck', turnOf(look.yaw.at * 0.45, look.pitch.at * 0.35 - lying * 0.45, this.twist * 0.5));
-    this.set('head', turnOf(look.yaw.at * 0.55, look.pitch.at * 0.65 - lying * 0.55 + 0.012 * sin(time * 0.9), look.roll.at - this.twist * 1.2 + 0.02 * sin(time * 0.6)));
+    this.set('neck', turnOf(look.yaw.at * 0.45, look.pitch.at * 0.35 - lying * 0.45 + 0.80 * this.sleep, this.twist * 0.5));
+    this.set('head', turnOf(look.yaw.at * 0.55, look.pitch.at * 0.65 - lying * 0.55 - 0.45 * this.sleep + 0.012 * sin(time * 0.9), look.roll.at - this.twist * 1.2 + 0.02 * sin(time * 0.6)));
     for (const s of SIDES) this.set(`eye${s}`, q.setFromAxisAngle(Y, look.eyes[0]).multiply(p.setFromAxisAngle(X, look.eyes[1])));
   }
 
@@ -494,8 +503,10 @@ export class Puppy {
       const ear = this.ears[s];
       if (this.kind.pricked) {
         // They turn to what it hears, and go flat when it is not sure.
-        ear.x = pull(ear.x, -0.7 * this.feel.cross + clamp(sin(time * 0.7 + out * 1.3) * 5 - 4.3) * 0.22, 14, 0.5, dt);
-        ear.z = pull(ear.z, clamp(sin(time * 0.53 + out * 2.1) * 4 - 3.2) * 0.45 * out, 14, 0.5, dt);
+        const back = (this.kind.sweep ?? 0) * clamp(hypot(this.speed.x, this.speed.z) / 3) + 1.45 * this.sleep;
+        ear.x = pull(ear.x, -0.7 * this.feel.cross - back + (this.kind.sweep ? push.y * -0.35 + push.z * 0.35 : 0) + clamp(sin(time * 0.7 + out * 1.3) * 5 - 4.3) * 0.22, 14, 0.5, dt);
+        ear.z = pull(ear.z, clamp(sin(time * 0.53 + out * 2.1) * 4 - 3.2) * 0.45 * out * (1 - this.sleep * 0.6), 14, 0.5, dt);
+        if (this.kind.sweep) this.set(`ear${s}1`, q.setFromAxisAngle(X, clamp(ear.x.speed * 0.045 + ear.x.at * 0.35, -0.8, 0.8)));
         this.set(`ear${s}0`, q.setFromAxisAngle(Y, ear.z.at).multiply(p.setFromAxisAngle(X, ear.x.at)));
         continue;
       }
@@ -517,14 +528,16 @@ export class Puppy {
     const { feel, mood } = this;
     this.blink -= dt;
     if (this.blink < -0.13) this.blink = random() < 0.15 ? 0.12 : 1.8 + random() * 3.4;
-    const shut = max(this.blink < 0 ? sin((-this.blink / 0.13) * PI) ** 0.7 : 0, this.flap);
+    const shut = max(this.blink < 0 ? sin((-this.blink / 0.13) * PI) ** 0.7 : 0, this.flap, this.sleep);
     for (const k of ['smile', 'open', 'wide', 'cross'] as const) feel[k] = ease(feel[k], mood[k], 11, dt);
     this.barks = max(0, this.barks - dt / 0.22);
     const jaw = clamp(max(feel.open, this.panting * (0.62 + 0.16 * sin(time * 15)), sin(PI * min(1, (1 - this.barks) * 1.1)) * (this.barks > 0 ? 1 : 0)));
     const lid = clamp(0.20 + feel.smile * 0.08 - feel.wide * 0.25 + feel.cross * 0.22 + this.look.eyes[1] * 0.4, -0.2, 0.4);
+    const side = this.kind.gaze ?? 0;
     for (const s of SIDES) {
-      this.set(`upper${s}`, q.setFromAxisAngle(X, lid + shut * (1 - lid)));
-      this.set(`lower${s}`, q.setFromAxisAngle(X, -(feel.smile * 0.08 + shut * 0.34)));
+      const hinge = side ? new Vector3(cos(side), 0, (s === 'L' ? -1 : 1) * sin(side)) : X;
+      this.set(`upper${s}`, q.setFromAxisAngle(hinge, lid + shut * ((side ? 1.12 : 1) - lid)));
+      this.set(`lower${s}`, q.setFromAxisAngle(hinge, -(feel.smile * 0.08 + shut * 0.34)));
     }
     this.set('jaw', q.setFromAxisAngle(X, jaw * 0.20 - this.panting * 0.05 * sin(time * 15)));
     const nose = clamp(sin(time * 0.8) * 3 - 1.2) * (0.5 + 0.5 * sin(time * 24));

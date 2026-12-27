@@ -18,7 +18,7 @@ const FRAME = 1 / 60;
 
 describe('the files of a film', () => {
   it('belong to a page of a book', () => {
-    expect(LIBRARY.flatMap((book) => book.spreads).filter(filmOf).map(filmOf)).toEqual(['bus-1', 'bus-2', 'bus-3', 'bus-4', 'bus-5', 'grapes-1', 'grapes-2', 'grapes-3', 'grapes-4', 'grapes-5', 'fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5', 'space-1', 'space-2', 'space-3', 'space-4', 'space-5']);
+    expect(LIBRARY.flatMap((book) => book.spreads).filter(filmOf).map(filmOf)).toEqual(['coco-1', 'coco-2', 'coco-3', 'coco-4', 'coco-5', 'bus-1', 'bus-2', 'bus-3', 'bus-4', 'bus-5', 'hare-1', 'hare-2', 'hare-3', 'hare-4', 'hare-5', 'grapes-1', 'grapes-2', 'grapes-3', 'grapes-4', 'grapes-5', 'fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5', 'space-1', 'space-2', 'space-3', 'space-4', 'space-5']);
   });
 
   it('come in a lighter version for phones', () => {
@@ -28,7 +28,7 @@ describe('the files of a film', () => {
 
   it('include every sound that is made in it', () => {
     // Every page has a director of its own, and only directors make sounds, or whoever they share their page with.
-    const directors = { 'bus-1': ['BusStop'], 'bus-2': ['RiverSide'], 'bus-3': ['Digging'], 'bus-4': ['OnItsWay'], 'bus-5': ['Goodbye'], 'fire-1': ['StationHall'], 'fire-2': ['StationStreet'], 'fire-3': ['StationYard'], 'fire-4': ['HighUp'], 'fire-5': ['AllGone'], 'grapes-1': ['HungryFox'], 'grapes-2': ['TooHigh'], 'grapes-3': ['DownHeGoes'], 'grapes-4': ['SourGrapes'], 'grapes-5': ['SweetGrapes'], 'space-1': ['Launch', 'PadFilm'], 'space-2': ['Countdown', 'PadFilm'], 'space-3': ['Orbit'], 'space-4': ['MoonWalk'], 'space-5': ['Homeward'] } as const;
+    const directors = { 'hare-1': ['StartingLine'], 'hare-2': ['FarAhead'], 'hare-3': ['Nap'], 'hare-4': ['PastHare'], 'hare-5': ['Winner'], 'bus-1': ['BusStop'], 'bus-2': ['RiverSide'], 'bus-3': ['Digging'], 'bus-4': ['OnItsWay'], 'bus-5': ['Goodbye'], 'fire-1': ['StationHall'], 'fire-2': ['StationStreet'], 'fire-3': ['StationYard'], 'fire-4': ['HighUp'], 'fire-5': ['AllGone'], 'grapes-1': ['HungryFox'], 'grapes-2': ['TooHigh'], 'grapes-3': ['DownHeGoes'], 'grapes-4': ['SourGrapes'], 'grapes-5': ['SweetGrapes'], 'coco-1': ['HelloCoco', 'JungleFilm'], 'coco-2': ['CocoTastes', 'JungleFilm'], 'coco-3': ['CocoTastes', 'JungleFilm'], 'coco-4': ['CocoMatches', 'JungleFilm'], 'coco-5': ['RainbowCoco', 'JungleFilm'], 'space-1': ['Launch', 'PadFilm'], 'space-2': ['Countdown', 'PadFilm'], 'space-3': ['Orbit'], 'space-4': ['MoonWalk'], 'space-5': ['Homeward'] } as const;
     const madeIn = (file: string): string[] => [...readFileSync(`src/film/${file}`, 'utf8').matchAll(/sounds\('([\w-]+)'/g)].map(([, name]) => name as string);
     for (const [film, files] of Object.entries(directors)) expect([...FILM_NOISES[film as keyof typeof directors]].sort(), film).toEqual([...new Set(files.flatMap((file) => madeIn(`${file}.ts`)))].sort());
     const all = new Set(Object.values(directors).flat().map((file) => `${file}.ts`));

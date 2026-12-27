@@ -44,6 +44,24 @@ export function reach(upper: Object3D, lower: Object3D, end: Object3D, goal: Vec
   lower.updateWorldMatrix(false, true);
 }
 
+/** A chain of many joints, such as a tail or a long neck, feels its way to a place: every joint turns a little, over and over, until its end is there. Then so much of that is kept. */
+export function chase(chain: readonly Object3D[], end: Object3D, goal: Vector3, share: (i: number) => number, rounds = 5, lazy = 0.45): void {
+  const before = chain.map((bone) => bone.quaternion.clone());
+  const [from, way, wish, by, now2] = [new Vector3(), new Vector3(), new Vector3(), new Quaternion(), new Quaternion()];
+  for (let round = 0; round < rounds; round += 1) for (const bone of chain) {
+    if (bone === end) continue;
+    bone.updateWorldMatrix(true, true);
+    from.setFromMatrixPosition(bone.matrixWorld);
+    way.setFromMatrixPosition(end.matrixWorld).sub(from).normalize();
+    wish.copy(goal).sub(from).normalize();
+    by.setFromUnitVectors(way, wish).slerp(IDLE, lazy);
+    bone.getWorldQuaternion(now2).premultiply(by);
+    bone.quaternion.copy((bone.parent as Object3D).getWorldQuaternion(by).invert().multiply(now2));
+  }
+  chain.forEach((bone, i) => bone.quaternion.copy(before[i]!.slerp(bone.quaternion, share(i))));
+}
+const IDLE = new Quaternion();
+
 /** The turn that takes one pair of directions to another: which way something points, and which way its flat side is. */
 export function aligned(way: Vector3, flat: Vector3, into: Quaternion): Quaternion {
   const x = new Vector3().copy(way).normalize();
