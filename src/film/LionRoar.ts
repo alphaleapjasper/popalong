@@ -40,7 +40,7 @@ export class LionRoar extends PlainsFilm {
     const { lion, mouse, meerkat, sounds, home } = this;
     lion.watch(mouse.head);
     for (const one of [mouse, meerkat]) one.watch(lion.brow);
-    this.sees(lion.brow.lerp(mouse.head, 0.3), 36);
+    this.sees(lion.brow.lerp(mouse.head, 0.58), 38);
     yield* wait(0.35);
     lion.watch(this.eye.clone().add(new Vector3(-0.8, -0.2, 0)));
     sounds('lion', { volume: 1 });
@@ -71,7 +71,7 @@ export class LionRoar extends PlainsFilm {
   /** Please, please, please. One day I will help you! The lion has never heard anything so funny. */
   private *begs(): Script {
     const { lion, mouse, sounds, meerkat, home } = this;
-    this.sees(mouse.head.lerp(lion.brow, 0.35), 32);
+    this.sees(mouse.head.lerp(lion.brow, 0.42), 35);
     sounds('mouse', { volume: 1 });
     lion.watch(mouse.head);
     meerkat.watch(mouse.head);

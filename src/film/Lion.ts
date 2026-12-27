@@ -30,7 +30,7 @@ export class Lion extends Puppy {
   /** On top of its nose, on its brow, and on its crown, where a small friend can sit. */
   get nose(): Vector3 { return this.onHead(0, 0.545, 0.375); }
   get brow(): Vector3 { return this.onHead(0, 0.60, 0.29); }
-  get crown(): Vector3 { return this.onHead(0, 0.655, 0.245); }
+  get crown(): Vector3 { return this.onHead(0, 0.640, 0.245); }
   /** Before its face. */
   get front(): Vector3 { return this.onHead(0, 0.50, 0.55); }
   /** Which way its head looks. */
