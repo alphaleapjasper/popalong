@@ -1,4 +1,4 @@
-import { Color, DoubleSide, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Quaternion, Vector3, Mesh } from 'three';
+import { Color, DoubleSide, Matrix4, MeshPhysicalMaterial, MeshStandardMaterial, Object3D, Quaternion, Vector3, Mesh } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, still, type Spring } from '../core/spring';
@@ -82,9 +82,12 @@ export class FireEngine extends Vehicle {
 
   /** `rain` is for an evening after rain: water stands on its paint, and the road has splashed it. It says where in the street the sun shines, as a piece of a shader: from 0 to 1, for a place `p`. */
   constructor(file: GLTF, rain: string | null = null) {
+    const stands = { value: new Matrix4() };
+    let wet: MeshPhysicalMaterial | undefined;
     const found: Lit = { bulbs: [], stops: [], amber: [], domes: new Map() };
-    super(file, FRAME, (mesh, material, name) => { if (rain && name === 'machine') mesh.material = (material.userData.wet ??= rained(material, rain)) as MeshPhysicalMaterial; else dress(mesh, material, name, found); });
+    super(file, FRAME, (mesh, material, name) => { if (rain && name === 'machine') mesh.material = (wet ??= rained(material, rain, stands)); else dress(mesh, material, name, found); });
     this.found = found;
+    stands.value = this.root.matrixWorld;
     const find = (name: string): Object3D => { const o = this.body.getObjectByName(name); if (!o) throw new Error(`The fire engine has no ${name}`); return o; };
     this.parts = { table: find('table-joint'), ladder: find('ladder-joint'), mid: find('mid-joint'), fly: find('fly-joint'), cage: find('cage-joint'), gun: find('gun-joint'), ram: find('lift-ram'), rod: find('lift-rod-joint'), bell: find('bell-joint') };
     this.parts.table.add(this.parts.ram, this.parts.rod);
@@ -259,20 +262,21 @@ export interface Lit {
 }
 
 /** Paint after rain: a skin of water over everything, and mud that the wheels have thrown up, most of it far down. */
-function rained({ map, normalMap, roughnessMap, metalnessMap, side }: MeshStandardMaterial, sunny: string): MeshPhysicalMaterial {
+function rained({ map, normalMap, roughnessMap, metalnessMap, side }: MeshStandardMaterial, sunny: string, stands: { readonly value: Matrix4 }): MeshPhysicalMaterial {
   const wet = Object.assign(new MeshPhysicalMaterial(), { name: 'machine-wet', map, normalMap, roughnessMap, metalnessMap, aoMap: roughnessMap, roughness: 0.92, metalness: 1, side, clearcoat: 0.8, clearcoatRoughness: 0.10, envMapIntensity: 1.15 });
   wet.color.setRGB(0.70, 0.68, 0.68);
   wet.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 vPlace;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n  vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying vec3 vPlace;
+    shader.uniforms.uStands = stands;
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'uniform mat4 uStands; varying vec3 vPlace, vOwn;\nvoid main() {').replace('#include <project_vertex>', '#include <project_vertex>\n  vPlace = (modelMatrix * vec4(transformed, 1.0)).xyz; vOwn = (inverse(uStands) * vec4(vPlace, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying vec3 vPlace, vOwn;
       float sunny(vec3 p) { ${sunny} }
       float speck(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
       float mud() { float n = speck(vMapUv * 260.0) * 0.5 + speck(vMapUv * 700.0) * 0.3 + speck(vMapUv * 1900.0) * 0.2; float low = smoothstep(1.55, 0.25, vPlace.y); return clamp(low * 1.15 - 0.62 + n * 0.75, 0.0, 1.0) * smoothstep(0.0, 0.25, low) + 0.10 * n; }
       void main() {`)
-      .replace('#include <map_fragment>', '#include <map_fragment>\n  float soil = mud();\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.043, 0.031), soil * 0.82);')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n  float soil = mud();\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.043, 0.031), soil * 0.82);\n  // Its frame is black with old grease.\n  float grease = smoothstep(0.72, 0.58, vOwn.y) * smoothstep(1.06, 0.98, abs(vOwn.x));\n  diffuseColor.rgb *= 1.0 - 0.80 * grease;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.85, soil * 0.8);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n  metalnessFactor *= 1.0 - soil * 0.85;')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  float lit = sunny(vPlace);\n  reflectedLight.directDiffuse *= lit; reflectedLight.directSpecular *= lit; clearcoatSpecularDirect *= lit;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  float lit = sunny(vPlace);\n  reflectedLight.directDiffuse *= lit; reflectedLight.directSpecular *= lit; clearcoatSpecularDirect *= lit;\n  float under = 1.0 - 0.88 * smoothstep(0.15, 0.75, -inverseTransformDirection(normal, viewMatrix).y) * smoothstep(1.7, 0.9, vPlace.y);\n  reflectedLight.indirectDiffuse *= under; reflectedLight.indirectSpecular *= under; clearcoatSpecularIndirect *= under;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n  material.clearcoat *= 1.0 - soil * 0.7;');
   };
   tame(wet, 9);

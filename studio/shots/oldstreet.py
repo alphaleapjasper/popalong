@@ -357,7 +357,6 @@ def furniture():
     for x, y in ((-10.0, 9.5), (-10.0, 26), (-10.0, 42), (8.2, 34), (8.2, 46)): lamp_post(x, y, 120)
     iron = steel('bollard', (.020, .022, .022), .45)
     for y in (3.4, 9.7, 16.7, 23.3, 30.2): x = 7.75; [drum('bollard', (x, y, z), r, h, iron, None, 28) for z, r, h in ((.45, .070, .80), (.12, .095, .16), (.82, .085, .05), (.70, .082, .03))]; ball('bollardtop', (x, y, .89), .075, iron)
-    lid = Nodes('lid'); at = lid.place(); v = lid.new('TexVoronoi'); v.inputs['Scale'].default_value = 16; v.distance = 'CHEBYCHEV'; lid.link(at, v.inputs[0]); lid = lid.set(colour=lid.mix(lid.noise(at, 3, 7, .6, (.3, .7)), (.055, .045, .038), (.09, .055, .035)), rough=.42, metal=.7, normal=lid.bump(lid.ramp(v.outputs[0], .3, .5), .8, .01)); drum('lid', (2.7, 7.0, float(lie(np.array(2.7), np.array(7.0))) - .004), .33, .04, lid)
     # Leaves that the storm has brought down.
     r = np.random.default_rng(6); leaves = []
     for i, c in enumerate(((.26, .12, .02), (.20, .06, .015), (.13, .12, .025), (.32, .18, .035), (.10, .05, .02))):

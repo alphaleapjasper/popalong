@@ -104,7 +104,7 @@ export class StationStreet extends Film {
   }
 
   private floors(): void {
-    const dark = new ShadowMaterial({ color: new Color(0.002, 0.010, 0.024), opacity: 0.72, depthWrite: false });
+    const dark = new ShadowMaterial({ color: new Color(0.003, 0.009, 0.016), opacity: 0.72, depthWrite: false });
     // Where houses keep the sun out, that is in the picture already. Nobody throws a second shadow there.
     dark.onBeforeCompile = (shader) => {
       const { left, right, bottom, top } = OLD.plate;
