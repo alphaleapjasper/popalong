@@ -64,6 +64,9 @@ export class Firefighter extends Pip {
   visor = 0;
   private visorNow = 0;
   private readonly shade: Object3D;
+  /** While nothing happens she stands at ease: her weight on one leg, one hand on her hip. 1 is on her left leg, -1 on the right one, and 0 is upright. */
+  ease: -1 | 0 | 1 = 0;
+  private eased = 0;
   /** What everything on her is made of, for whoever wears the same. */
   readonly suits = new Map<string, MeshStandardMaterial>();
   /** The cloth that came with the clothes. */
@@ -454,6 +457,8 @@ export class Firefighter extends Pip {
       this.stridesNow = { ...this.stridesNow, share: 0 };
     }
     const { pole: on } = this;
+    this.eased = ease(this.eased, trip || this.seat || this.isActing || on.share > 0 ? 0 : this.ease, 3.2, 1 / 60);
+    roll += 0.055 * this.eased;
     turnBy(hips, q.setFromAxisAngle(Y, this.yaw + twist).multiply(p.setFromAxisAngle(new Vector3(0, 0, 1), roll)));
     const calm = trip ? 1 - trip.share : 1 - on.share;
     const { x, z } = this.root.position;
@@ -462,6 +467,7 @@ export class Firefighter extends Pip {
     const lift = trip ? 0 : legs.L.lift - legs.R.lift;
     cross.set(cos(this.yaw), 0, -sin(this.yaw)).multiplyScalar(-lift * 0.24);
     w.set(x + dx * cos(this.yaw) + dz * sin(this.yaw) + cross.x, w.y + this.air - drop - 0.10 * on.share, z - dx * sin(this.yaw) + dz * cos(this.yaw) + cross.z);
+    if (this.eased) w.add(v.set(cos(this.yaw), 0, -sin(this.yaw)).multiplyScalar(this.eased * 0.045)).setY(w.y - 0.006 * abs(this.eased));
     if (lean) w.add(v.set(sin(this.yaw), 0, cos(this.yaw)).multiplyScalar(-lean * 0.12));
     hips.position.copy((hips.parent as Object3D).worldToLocal(w));
     hips.updateWorldMatrix(true, true);
@@ -565,6 +571,23 @@ export class Firefighter extends Pip {
         to.elbow.copy(out).multiplyScalar(h.sign * 0.6).addScaledVector(Y, -1);
         to.share = 1;
         to.curl = hold ? 1.05 : 0.3;
+      } else if (abs(this.eased) > 0.01 && go.share <= 0.001) {
+        const onHip = h.sign * this.eased < 0;
+        const hip = this.part('Pelvis').getWorldPosition(new Vector3());
+        if (onHip) {
+          to.wrist.copy(hip).addScaledVector(out, h.sign * 0.235).addScaledVector(ahead, 0.045).addScaledVector(Y, 0.105 + 0.004 * sin(time * 1.1));
+          to.palm.copy(out).multiplyScalar(-h.sign).addScaledVector(Y, -0.25).normalize();
+          to.fingers.copy(ahead).multiplyScalar(0.75).addScaledVector(Y, -0.6).addScaledVector(out, -h.sign * 0.25).normalize();
+          to.elbow.copy(out).multiplyScalar(h.sign * 1.0).addScaledVector(ahead, -0.42).addScaledVector(Y, 0.02);
+          to.curl = 0.42;
+        } else {
+          to.wrist.copy(shoulder).addScaledVector(out, h.sign * 0.105).addScaledVector(ahead, 0.075 + 0.008 * sin(time * 0.7)).addScaledVector(Y, -0.505);
+          to.palm.copy(out).multiplyScalar(-h.sign).addScaledVector(ahead, -0.35).normalize();
+          to.fingers.copy(Y).multiplyScalar(-1).addScaledVector(ahead, 0.22).normalize();
+          to.elbow.copy(ahead).multiplyScalar(-1).addScaledVector(out, h.sign * 0.35);
+          to.curl = 0.32;
+        }
+        to.share = abs(this.eased);
       } else if (go.share > 0.001) {
         // Her arms swing the other way than her legs, with bent elbows when she runs.
         const { gait, beat } = go;

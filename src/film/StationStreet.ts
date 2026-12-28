@@ -14,7 +14,7 @@ import { Plate } from './Plate';
 import { Puppy } from './Puppy';
 import { Scooter } from './Scooter';
 import type { Sounds } from './Shot';
-import { ACROSS, spot, station, STREET } from './street';
+import { down, facing, OLD, SUNNY, walls } from './oldstreet';
 
 const { atan2, cos, hypot, min, PI, sin } = Math;
 const SIDES = ['L', 'R'] as const;
@@ -33,15 +33,15 @@ interface Files {
   readonly bear: GLTF;
 }
 interface Place { readonly at: Vector3; readonly yaw: number }
-/** Where everybody waits, and which way they run to the doors on the other side of the engine. */
-interface Home { readonly engine: Place; readonly her: Place; readonly him: Place; readonly dog: Place; readonly front: readonly Vector3[]; readonly behind: readonly Vector3[] }
+/** Where everybody waits, and which way they run to the doors on both sides of the engine. */
+interface Home { readonly engine: Place; readonly her: Place; readonly him: Place; readonly dog: Place; readonly left: readonly Vector3[]; readonly right: readonly Vector3[] }
 const WIDE: Home = {
-  engine: { at: spot(0.9, 13.0), yaw: 47 * RAD }, her: { at: spot(-2.45, 5.75), yaw: 0.32 }, him: { at: spot(-3.9, 11.0), yaw: 0.25 }, dog: { at: spot(-1.05, 4.75), yaw: 0.25 },
-  front: [spot(0.2, 7.4), spot(3.4, 8.0), spot(5.3, 9.3), spot(5.4, 11.2), spot(4.4, 12.6)], behind: [spot(-4.4, 13.0), spot(-4.2, 16.2), spot(-1.8, 17.6), spot(1.0, 16.2)],
+  engine: { at: down(0.4, 13.4), yaw: facing(0.47, -0.88) }, her: { at: down(2.72, 4.10), yaw: -0.42 }, him: { at: down(6.55, 7.35), yaw: -0.46 }, dog: { at: down(1.62, 4.25), yaw: 0.12 },
+  left: [down(3.7, 6.2), down(4.5, 8.6), down(4.3, 10.4), down(3.4, 11.3)], right: [down(4.9, 6.9), down(2.4, 7.3), down(0.5, 8.2), down(0.0, 9.2), down(0.45, 9.85)],
 };
 const TALL: Home = {
-  engine: { at: spot(0.5, 17.2), yaw: 24 * RAD }, her: { at: spot(-1.0, 5.9), yaw: 0.18 }, him: { at: spot(1.95, 9.8), yaw: -0.12 }, dog: { at: spot(0.35, 5.0), yaw: -0.05 },
-  front: [spot(0.4, 9.2), spot(2.6, 11.6), spot(3.7, 13.0), spot(3.6, 15.0)], behind: [spot(3.0, 11.6), spot(3.8, 13.4), spot(3.4, 16.5)],
+  engine: { at: down(3.0, 17.0), yaw: facing(0.17, -0.98) }, her: { at: down(2.85, 5.0), yaw: -0.30 }, him: { at: down(3.95, 9.9), yaw: -0.10 }, dog: { at: down(1.50, 4.30), yaw: 0 },
+  left: [down(4.2, 7.0), down(5.9, 10.4), down(6.1, 13.0), down(5.2, 14.1)], right: [down(2.7, 10.4), down(1.5, 11.6), down(1.95, 13.6)],
 };
 /** How high above the seat hips are, and a little further back. */
 const HIPS = new Vector3(0, 0.07, -0.16);
@@ -55,13 +55,14 @@ export class StationStreet extends Film {
   private readonly dog: Puppy;
   private readonly scooter: Scooter;
   private readonly rider: Bear;
-  private readonly sun = new DirectionalLight('#ffffff', 11);
+  private readonly water: Texture;
+  private readonly sun = new DirectionalLight('#ffffff', 15.5);
   private home: Home = WIDE;
 
   static async load(this: void, renderer: WebGLRenderer, at: (part: string) => string, sounds: Sounds): Promise<StationStreet> {
     const [plate, water, around, tan, engine, firefighter, crew, puppy, scooter, bear] = await Promise.all([
-      picture(at('plate.webp')), picture(at('water.webp')), picture(at('around.webp'), false), picture(at('cast/turnout-tan.webp')),
-      ...['engine', 'firefighter', 'crew', 'puppy', 'scooter', 'bear'].map((name) => models.loadAsync(at(`cast/${name}.glb`))) as [Promise<GLTF>, Promise<GLTF>, Promise<GLTF>, Promise<GLTF>, Promise<GLTF>, Promise<GLTF>],
+      picture(at('street.webp')), picture(at('pools.webp')), picture(at('light.webp'), false), picture(at('cast/turnout-tan.webp')),
+      ...['engine', 'firefighter', 'crew', 'dalmatian', 'scooter', 'bear'].map((name) => models.loadAsync(at(`cast/${name}.glb`))) as [Promise<GLTF>, Promise<GLTF>, Promise<GLTF>, Promise<GLTF>, Promise<GLTF>, Promise<GLTF>],
     ]);
     const film = new StationStreet(renderer, { plate, water, around, tan, engine, firefighter, crew, puppy, scooter, bear }, sounds);
     await film.warmUp([plate, water]);
@@ -69,18 +70,19 @@ export class StationStreet extends Film {
   }
 
   private constructor(renderer: WebGLRenderer, files: Files, sounds: Sounds) {
-    super(renderer, sounds, ACROSS.eye, { yaw: [0, 0.8], top: 20.5, bottom: -16, across: [58, 34], lift: 3 }, { exposure: 1.0, contrast: 1.12 });
-    this.camera.far = 90;
+    super(renderer, sounds, OLD.eye, { yaw: [0, -2.5], top: 20, bottom: -17, across: [58, 34], lift: 3 }, { exposure: 1.05, contrast: 1.12 });
+    this.water = files.water;
+    this.camera.far = 110;
     this.near.environment = this.keep(lightOf(renderer, files.around)).texture;
-    this.plate = new Plate({ plate: files.plate, frame: STREET.plate, water: files.water, eye: ACROSS.eye.y }, this.mirror.texture);
-    this.sun.color.setRGB(1, 0.90, 0.76);
-    this.shadowed(this.sun, spot(0.5, 11, 1.5), { left: -11, right: 11, bottom: -7, top: 8.5 }, 3072);
+    this.plate = new Plate({ plate: files.plate, frame: OLD.plate, water: files.water, beams: 4, eye: OLD.eye.y }, this.mirror.texture);
+    this.sun.color.setRGB(1, 0.66, 0.38);
+    this.shadowed(this.sun, down(2, 10.5, 1.5), { left: -13, right: 13, bottom: -5, top: 8 }, 3072);
     this.sun.shadow.camera.far = 90;
     this.sun.shadow.normalBias = 0.018;
     this.sun.shadow.radius = 2;
-    this.sun.position.copy(ACROSS.sun).multiplyScalar(40).add(this.sun.target.position);
+    this.sun.position.copy(OLD.sun).multiplyScalar(40).add(this.sun.target.position);
 
-    this.engine = new FireEngine(files.engine);
+    this.engine = new FireEngine(files.engine, SUNNY);
     this.her = new Firefighter(files.firefighter, { cloth: files.tan });
     const dark = new Map<string, MeshStandardMaterial>(this.her.suits);
     const other = (this.her.suits.get('turnout') as MeshStandardMaterial).clone();
@@ -89,10 +91,10 @@ export class StationStreet extends Film {
     this.him = new Firefighter({ ...files.crew, scene: clone(files.crew.scene) as Group }, { like: { suits: dark } as unknown as Firefighter });
     this.dog = new Puppy(files.puppy);
     this.scooter = new Scooter(files.scooter);
-    this.rider = new Bear(files.bear, this.scooter);
+    this.rider = new Bear(files.bear, this.scooter, 'goggles', { apart: 0.0052, layers: 24, stands: 0.95, lies: 1.7, deep: 0.24, wild: 0.85 });
     for (const who of [this.her, this.him]) who.measure();
 
-    const hidden = station();
+    const hidden = walls();
     this.shades.push(...(hidden.children as Mesh[]));
     this.near.add(this.sun, this.sun.target, hidden, this.engine.root, this.her.root, this.him.root, this.dog.root, this.scooter.root);
     this.isPicky = true;
@@ -102,9 +104,22 @@ export class StationStreet extends Film {
   }
 
   private floors(): void {
-    const ground = new Mesh(new PlaneGeometry(60, 40), new ShadowMaterial({ color: new Color(0.020, 0.020, 0.030), opacity: 0.72, depthWrite: false }));
+    const dark = new ShadowMaterial({ color: new Color(0.002, 0.010, 0.024), opacity: 0.72, depthWrite: false });
+    // Where houses keep the sun out, that is in the picture already. Nobody throws a second shadow there.
+    dark.onBeforeCompile = (shader) => {
+      const { left, right, bottom, top } = OLD.plate;
+      Object.assign(shader.uniforms, { uPools: { value: this.water }, uSees: { value: [left, bottom, right, top].map((d) => d * RAD) }, uEye: { value: OLD.eye.y } });
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec3 vPlace;\nvoid main() {\n  vPlace = (modelMatrix * vec4(position, 1.0)).xyz;');
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', `varying vec3 vPlace; uniform vec4 uSees; uniform sampler2D uPools; uniform float uEye;\nfloat sunny(vec3 p) { ${SUNNY} }\nvoid main() {`).replace(/}\s*$/, `
+        gl_FragColor.a *= sunny(vPlace) * step(vPlace.x * ${cos(OLD.way).toFixed(5)} - vPlace.z * ${sin(OLD.way).toFixed(5)}, 10.9);
+        // Water does not get darker in the shade: one sees what it mirrors.
+        vec2 seen = vec2(atan(vPlace.x, -vPlace.z), -atan(uEye, length(vPlace.xz)));
+        gl_FragColor.a *= 1.0 - 0.9 * texture2D(uPools, (seen - uSees.xy) / (uSees.zw - uSees.xy)).r;
+      }`);
+    };
+    const ground = new Mesh(new PlaneGeometry(70, 60), dark);
     ground.rotation.x = -PI / 2;
-    ground.position.copy(spot(0, 21, 0.004));
+    ground.position.copy(down(0, 21, 0.004));
     ground.receiveShadow = true;
     ground.renderOrder = -2;
     this.near.add(ground);
@@ -124,9 +139,9 @@ export class StationStreet extends Film {
     const { engine, her, him, dog, scooter, home } = this;
     engine.stand(home.engine.at.x, 0, home.engine.at.z, home.engine.yaw);
     engine.siren = false;
-    for (const [who, { at, yaw }] of [[her, home.her], [him, home.him]] as const) { who.rest(); who.visor = 1; who.stand(at.x, at.z, yaw); }
+    for (const [who, { at, yaw }] of [[her, home.her], [him, home.him]] as const) { who.rest(); who.visor = 1; who.ease = who === her ? 1 : -1; who.stand(at.x, at.z, yaw); }
     dog.stand(home.dog.at.x, 0, home.dog.at.z, home.dog.yaw);
-    scooter.park(spot(-40, 6), PI / 2);
+    scooter.park(down(-30, 6), PI / 2);
     scooter.root.visible = false;
     this.settle();
   }
@@ -203,7 +218,7 @@ export class StationStreet extends Film {
 
   // --- the engine -----------------------------------------------------------------------------------------
 
-  /** In they jump. Nee-naw, off to the right, and a moment later back through the house: it was only practice. */
+  /** In they jump. Nee-naw, past us and once round the houses, and back they come at the far end of the street: it was only practice. */
   private *leaves(): Script {
     const { engine, her, him, dog, home, sounds, rest } = this;
     const steps = { starts: 0.4, step: () => sounds('steps', { volume: 0.4, length: 0.2 }) };
@@ -213,13 +228,13 @@ export class StationStreet extends Film {
     dog.watch(her.root.position.clone().setY(1));
     for (const who of [her, him]) { who.show({ smile: 0.9, brows: 0.5, wide: 0.3 }); who.watch(engine.at(1, 1.7, 3.6)); }
     this.start('him', (function* (self: StationStreet): Script {
-      yield* him.go(home.behind, 4.1, steps);
+      yield* him.go(home.right, 4.1, steps);
       yield* wait(0.25);
       self.boards(him, -1);
       him.watch(self.eye);
       sounds('bump', { volume: 0.35 });
     })(this));
-    yield* during(her.go(home.front, 4.0, steps), this.stare(() => her.root.position.clone().setY(1), dog));
+    yield* during(her.go(home.left, 4.0, steps), this.stare(() => her.root.position.clone().setY(1), dog));
     yield* wait(0.2);
     this.boards(her, 1);
     sounds('bump', { volume: 0.4 });
@@ -234,28 +249,29 @@ export class StationStreet extends Film {
     yield* wait(0.75);
 
     const { at, yaw } = home.engine;
-    const out = [at.clone(), at.clone().add(ahead(yaw, 3.4)), spot(7.2, 8.0), spot(12.5, 6.5), spot(20, 6.1), spot(27, 6.1)];
+    const out = [at.clone(), at.clone().add(ahead(yaw, 3.0)), ...(this.isPortrait ? [down(4.2, 9.5)] : [down(3.1, 8.0)]), down(3.7, 4.0), down(3.7, -2), down(3.7, -14)];
     const siren = (loud: number): Script => every(2.2, (i) => { if (i) sounds('fire-engine', { volume: loud }); });
     // The puppy runs along as far as it may, and barks.
     this.start('along', (function* (): Script {
       yield* wait(0.5);
       sounds('dog', { volume: 0.8 });
-      yield* dog.go([dog.place.clone().add(new Vector3(1.0, 0, -0.5)), spot(2.5, 5.3)], 2.6, { step: () => {} });
+      yield* dog.go([down(0.5, 4.3), down(-0.5, 5.0), down(-0.75, 5.5)], 2.6, { step: () => {} });
+      yield* dog.turn(facing(1, -0.2));
       yield* dog.bark(2);
     })());
-    yield* during(engine.drive(out, { pace: 10, speedsUp: 3.4, brakes: 4, stops: false }), siren(0.7), this.stare(cab, dog), after(0.3, during(wait(2.2), this.follow(() => engine.at(0, 1.5, 2), 34, 1.2))));
+    yield* during(engine.drive(out, { pace: 10, speedsUp: 3.4, brakes: 4, stops: false }), siren(0.7), this.stare(cab, dog), after(0.3, during(wait(3.0), this.follow(() => engine.at(0, 1.5, 2), 40, 1.3))));
 
-    // One only hears it. Then it comes in at the back of the station, and out at the front.
-    engine.stand(-7, 0, -41, 0);
+    // One only hears it. Then it comes round the corner at the far end.
+    { const { x, z } = down(-34, 52); engine.stand(x, 0, z, facing(1, 0)); }
     sounds('fire-engine', { volume: 0.35 });
-    dog.watch(spot(-7, 21, 1.5));
+    dog.watch(down(-8, 40, 1.5));
     dog.tilt(1);
-    this.aim = { yaw: this.isPortrait ? -13 : -9, pitch: rest.pitch, fov: rest.fov * 0.84, eager: 1.3 };
-    const back = [spot(-7, 41), spot(-7, 30), spot(-7, 24.5), spot(-6.7, 21), ...(this.isPortrait ? [spot(-4.4, 20.2)] : [spot(-4.6, 17.6)]), at.clone().sub(ahead(yaw, 2.4)), at.clone()];
+    this.aim = { yaw: this.isPortrait ? -17 : -15, pitch: rest.pitch - 1, fov: rest.fov * 0.70, eager: 1.3 };
+    const back = [down(-34, 52), down(-20, 51.5), down(-8, 48), down(-3.2, 40), ...(this.isPortrait ? [down(0.8, 28)] : [down(-2.8, 28), down(-2.2, 20.5)]), at.clone().sub(ahead(yaw, 3.0)), at.clone()];
     yield* during(
-      engine.drive(back, { pace: 11, speedsUp: 3, brakes: 3.6, from: 10 }), siren(0.8), this.stare(cab, dog),
-      after(0.5, (function* (): Script { dog.tilt(0); yield* dog.go([spot(1.6, 5.4), home.dog.at.clone()], 1.7); yield* dog.turn(home.dog.yaw); })()),
-      after(2.0, () => { this.aim = null; }),
+      engine.drive(back, { pace: 12.5, speedsUp: 3, brakes: 3.6, from: 12 }), siren(0.8), this.stare(cab, dog),
+      after(1.4, (function* (): Script { dog.tilt(0); yield* dog.go([down(0.2, 4.7), home.dog.at.clone()], 1.7); yield* dog.turn(home.dog.yaw); })()),
+      after(3.0, () => { this.aim = null; }),
     );
     engine.engine = 1;
     sounds('dog', { volume: 0.6 });
@@ -272,7 +288,7 @@ export class StationStreet extends Film {
       who.watch(self.eye);
       yield* who.turnTo(who.facing + atan2(sin(way - who.facing), cos(way - who.facing)), 3, 0.26);
     })(this);
-    yield* all(off(her, home.front, home.her, 0.1), off(him, home.behind, home.him, 0.35), after(0.9, () => { engine.siren = false; }));
+    yield* all(off(her, home.left, home.her, 0.1), off(him, home.right, home.him, 0.35), after(0.9, () => { engine.siren = false; }));
     this.settle();
     yield* all(her.thumbsUp(), dog.hop());
   }
@@ -295,21 +311,21 @@ export class StationStreet extends Film {
     // Here comes somebody.
     scooter.root.visible = true;
     const far = this.isPortrait ? 3.4 : 5.9;
-    scooter.park(spot(-far - 8, 8.6), PI / 2);
+    scooter.park(down(-far - 6, 3.4), facing(1, 0.3));
     sounds('scooter', { volume: 0.6 });
-    this.aim = { yaw: this.isPortrait ? rest.yaw : 0, pitch: rest.pitch - 1, fov: rest.fov * 0.94, eager: 1.5 };
+    this.aim = { yaw: this.isPortrait ? rest.yaw - 4 : -7, pitch: rest.pitch - 1, fov: rest.fov * 0.94, eager: 1.5 };
     const there = (): Vector3 => scooter.root.localToWorld(new Vector3(0, 1.3, 0));
     rider.show({ smile: 0.2, open: 0.3, wide: 0.6 });
-    const stop = this.isPortrait ? spot(1.0, 4.75) : spot(2.05, 5.0);
-    yield* during(scooter.ride([spot(-far - 8, 8.6), spot(-far, 8.3), spot(-1.5, 6.5), spot(0, 5.4), stop], { pace: 6.5, speedsUp: 3, brakes: 3.2 }), this.stare(there, her, him, dog), after(1.2, () => { rider.watch(engine.at(0, 2.7, 3.2)); sounds('siren', { volume: 0.6 }); }));
+    const stop = this.isPortrait ? down(0.75, 5.9) : down(0.15, 5.5);
+    yield* during(scooter.ride([down(-far - 6, 3.4), down(-far, 5.6), down(-2.6, 6.9), down(-0.9, 6.5), stop], { pace: 6.5, speedsUp: 3, brakes: 3.2 }), this.stare(there, her, him, dog), after(1.2, () => { rider.watch(engine.at(0, 2.7, 3.2)); sounds('siren', { volume: 0.6 }); }));
     // Thank you!
     rider.show({ smile: 1, open: 0.5, wide: 0 });
     rider.watch(this.eye);
     yield* all(rider.wave('L', 1.2), her.act('wave', 1.1));
     engine.siren = false;
-    rider.watch(spot(14, 5.6, 1.3));
+    rider.watch(down(4.6, 5.4, 1.3));
     sounds('scooter', { volume: 0.6 });
-    yield* during(scooter.ride([stop, stop.clone().add(new Vector3(2, 0, -0.3)), spot(9, 6.1), spot(16, 6.2)], { pace: 7, speedsUp: 3, brakes: 9 }), this.stare(there, her, him, dog), after(0.8, () => { this.aim = null; }));
+    yield* during(scooter.ride([stop, down(1.5, 5.6), down(4.0, 5.9), down(5.5, 3.4), down(5.6, -5)], { pace: 7, speedsUp: 3, brakes: 9 }), this.stare(there, her, him, dog), after(0.8, () => { this.aim = null; }));
     scooter.root.visible = false;
     this.settle();
   }
@@ -345,10 +361,26 @@ export class StationStreet extends Film {
     for (;;) { dog.watch(dog.place.clone().add(ahead(dog.way, 2)).setY(0.35)); yield; }
   }
 
+  /** Its lamps sweep over the wet stones, and its headlights lie on them. */
+  private sweeps(): void {
+    const { plate, engine } = this;
+    if (!plate) return;
+    const much = engine.beacons[0]?.strength ?? 0;
+    plate.isSwept = much > 0.02;
+    plate.beams.forEach((beam, i) => {
+      const lamp = engine.beacons[i < 2 ? i : 0];
+      if (!lamp) return;
+      const at = i < 2 ? engine.at(i ? 0.55 : 1.07, 2.35, 4) : engine.at(i === 2 ? 0.68 : -0.68, 0.95, 4.3);
+      beam.from.set(at.x, at.y, at.z, i < 2 ? lamp.way + engine.facing : engine.facing);
+      if (i >= 2) beam.light.set(1, 0.84, 0.58).multiplyScalar(much * 7); else { if (i) beam.light.set(1, 0.05, 0.03); else beam.light.set(0.05, 0.20, 1); beam.light.multiplyScalar(this.calm ? 0 : much * 19); }
+    });
+  }
+
   protected live(dt: number, time: number): void {
     const { engine, her, him, dog, scooter, rider } = this;
     engine.update(dt, time);
     engine.flash(dt, this.eye, this.calm);
+    this.sweeps();
     engine.root.updateMatrixWorld(true);
     for (const who of [her, him]) who.update(dt, time);
     dog.update(dt, time);

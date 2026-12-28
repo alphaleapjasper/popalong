@@ -2,7 +2,7 @@ import { Bone, Color, Group, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Q
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, still, type Spring } from '../core/spring';
-import { Coat } from './Coat';
+import { Coat, type Pelt } from './Coat';
 import { faceAs, reach } from './limbs';
 import { brim, fireRed, shield } from './hats';
 import { tame } from './look';
@@ -56,7 +56,7 @@ export class Bear {
   private hop: Spring = still(0);
   private flick = { side: 'L' as Side, left: 0 };
 
-  constructor({ scene }: GLTF, private readonly ride: Seat, wears: 'goggles' | 'hard hat' | 'fire helmet' = 'goggles') {
+  constructor({ scene }: GLTF, private readonly ride: Seat, wears: 'goggles' | 'hard hat' | 'fire helmet' = 'goggles', pelt: Pelt = {}) {
     this.root.add(scene);
     if (ride.seat) this.root.position.copy(ride.seat).sub(SITS);
     const skins: SkinnedMesh[] = [];
@@ -77,7 +77,7 @@ export class Bear {
       tame(from, name === 'steel' || name === 'helmet' || name === 'stripe' ? 8 : 2.4);
     });
     const [skin] = skins;
-    if (skin) { this.coat = new Coat(skin, { apart: 0.0034, layers: 16, stands: 0.62, lies: 1.05, soft: 0.6 }); skin.parent?.add(this.coat.mesh); }
+    if (skin) { this.coat = new Coat(skin, { apart: 0.0034, layers: 16, stands: 0.62, lies: 1.05, soft: 0.6, ...pelt }); skin.parent?.add(this.coat.mesh); }
     ride.sprung.add(this.root);
     if (wears !== 'goggles') this.dressUp(scene, wears === 'fire helmet');
   }

@@ -186,6 +186,9 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
 - `Goodbye.ts` is an airfield in the evening (`airfield.ts` has its measures). `Biplane.ts` stands on its wheels until it is fast enough, and leans into a bend as far as
   its speed asks for. The cloth of `Balloon.ts` lets the sun through, and glows when the burner is on. `Windsock.ts` says where the wind comes from. No scan and no
   photograph went into this page: its sky, its meadow and its machines are all made by the scripts below.
+- `StationStreet.ts` is an old brick fire station on an evening after rain (`oldstreet.ts` has its measures, and says where the sun gets between the houses).
+  Its stones, its houses and its sky are real ones: `harvest.py` unrolls them from the pictures of the bus and space books. `Firefighter.ts` stands with
+  her weight on one leg, and `Puppy.ts` is a Dalmatian there.
 - `src/data/files.ts` says which pages have one. Without a graphics chip, a page is a pop-up as before.
 
 ```bash
@@ -219,6 +222,9 @@ python3 studio/shots/works.py made/works/plate.exr 4104 2972 72 --plate    # and
 python3 studio/shots/digger.py made/digger.glb && python3 studio/shots/dumper.py made/dumper.glb && python3 studio/shots/mixer.py made/mixer.glb && python3 studio/shots/soil.py made
 python3 studio/shots/square.py made/square/plate.exr 4104 2972 30 --plate  # and --pool, --around; print it like the river
 python3 studio/shots/engine.py made/engine.glb 3072 && python3 studio/shots/copter.py made/copter.glb && python3 studio/shots/police.py made/police.glb
+python3 studio/shots/harvest.py made/harvest                               # real stones, houses, bricks and a sky, out of our own pictures
+python3 studio/shots/oldstreet.py made/station/plate.exr 4104 2968 64 --plate   # and --shine, --around; print it with --flat --black --haze=.30,.25,.24 --far=420
+python3 studio/shots/puppy.py made/dalmatian.glb
 python3 studio/shots/bunny.py made/bunny.glb                               # grown with flesh.py, which is there for every animal
 python3 studio/shots/prop.py wooden_crate_02 made/crate.glb --tall=.46     # any scan from Poly Haven
 ```

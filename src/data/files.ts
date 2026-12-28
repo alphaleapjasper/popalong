@@ -58,7 +58,7 @@ const FILMS = {
   'bus-4': ['plate.webp', 'water.webp', 'around.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/engine.glb', 'cast/police.glb', 'cast/copter.glb', 'cast/bear.glb', 'cast/bunny.glb'],
   'bus-5': ['plate.webp', 'water.webp', 'around.webp', 'biplane.glb', 'basket.glb', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/bus.glb', 'cast/bear.glb', 'cast/bunny.glb', 'cast/suitcase.glb'],
   'fire-1': ['plate.webp', 'water.webp', 'alarm-a.webp', 'alarm-b.webp', 'around.webp', 'bell.glb', 'cast/firefighter.glb', 'cast/crew.glb', 'cast/turnout-tan.webp'],
-  'fire-2': ['plate.webp', 'water.webp', 'around.webp', 'cast/engine.glb', 'cast/firefighter.glb', 'cast/crew.glb', 'cast/turnout-tan.webp', 'cast/puppy.glb', 'cast/scooter.glb', 'cast/bear.glb'],
+  'fire-2': ['street.webp', 'pools.webp', 'light.webp', 'cast/engine.glb', 'cast/firefighter.glb', 'cast/crew.glb', 'cast/turnout-tan.webp', 'cast/dalmatian.glb', 'cast/scooter.glb', 'cast/bear.glb'],
   'fire-3': ['plate.webp', 'water.webp', 'around.webp', 'cast/engine.glb', 'cast/firefighter.glb', 'cast/turnout-tan.webp', 'cast/puppy.glb', 'cast/smoke-a.webp', 'cast/smoke-b.webp'],
   'fire-4': ['plate.webp', 'water.webp', 'around.webp', 'cast/engine.glb', 'cast/firefighter.glb', 'cast/turnout-tan.webp', 'cast/kitten.glb'],
   'fire-5': ['plate.webp', 'water.webp', 'around.webp', 'cast/engine.glb', 'cast/firefighter.glb', 'cast/turnout-tan.webp', 'cast/crew.glb', 'cast/puppy.glb', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/campfire.webp'],

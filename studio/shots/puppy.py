@@ -15,8 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from flesh import Body, Space, noise, paint, smax, smin, smooth, srgb  # noqa: E402
 
 OUT = Path(sys.argv[1]); WORK = OUT.parent / 'puppy'; STEP = float(next((a[7:] for a in sys.argv if a.startswith('--step=')), .0021))
-EYE, BALL = np.array([.0325, -.2835, .4715]), .0162
-EAR = ((.044, -.218, .508), (.0850, -.236, .392)); LOOK = (1, -.45, .30)
+EYE, BALL = np.array([.0322, -.2868, .4712]), .0121
+EAR = ((.043, -.212, .506), (.0840, -.226, .378)); LOOK = (1, -.45, .30)
 JOINTS = {
     'hips': (0, .150, .285), 'spine': (0, .040, .290), 'chest': (0, -.085, .290), 'neck': (0, -.150, .325), 'head': (0, -.222, .432), 'jaw': (0, -.262, .424), 'earL0': EAR[0], 'earL1': (.066, -.228, .448),
     'tail0': (0, .208, .312), 'tail1': (0, .268, .342), 'tail2': (0, .318, .392),
@@ -31,16 +31,16 @@ def line_of(ax, y): return .4175 + 6.0 * ax ** 2 - .10 * (y + .345) + .012 * smo
 
 def puppyish(v):
     """A grown dog, made young: shorter legs, hardly any neck, and a shorter nose. Everything below is written down as if it were grown."""
-    v = np.array(v, float); x, y, z = v[..., 0], v[..., 1], v[..., 2]; nose = np.where((y < -.298) & (z > .37), -.298 + (y + .298) * .74, y); low = np.where(z < .20, z * .80, z - .04); neck = np.clip(z - .335, 0, .080) * .45; return np.stack([x, nose - .000 * neck, low - neck], -1)
+    v = np.array(v, float); x, y, z = v[..., 0], v[..., 1], v[..., 2]; nose = np.where((y < -.298) & (z > .37), -.298 + (y + .298) * 1.02, y); low = np.where(z < .20, z * .96, z - .008); neck = np.clip(z - .335, 0, .080) * .30; return np.stack([x, nose - .000 * neck, low - neck], -1)
 
 
 def grown(v):
-    v = np.array(v, float); x, y, z = v[..., 0], v[..., 1], v[..., 2]; z = np.where(z < .16, z / .80, z + .04); up = np.clip(z - .335, 0, None); z = np.where(z > .335, .335 + np.where(up < .080 * .55, up / .55, up + .080 * .45), z); y = np.where((y < -.298) & (z > .37), -.298 + (y + .298) / .74, y); return np.stack([x, y, z], -1)
+    v = np.array(v, float); x, y, z = v[..., 0], v[..., 1], v[..., 2]; z = np.where(z < .192, z / .96, z + .008); up = np.clip(z - .335, 0, None); z = np.where(z > .335, .335 + np.where(up < .080 * .70, up / .70, up + .080 * .30), z); y = np.where((y < -.298) & (z > .37), -.298 + (y + .298) / 1.02, y); return np.stack([x, y, z], -1)
 
 
 def ear(s):
     """Thin, soft, and hanging: broad in the middle and round at its end, folded over where it begins."""
-    u, f, t, long = s.frame(*EAR, LOOK); wide = .0335 * np.clip(np.sin(math.pi * np.clip(t * .74 + .22, 0, 1)), 0, 1) ** .55; mid = f + .010 * np.sin(math.pi * np.clip(t, 0, 1)) - .006 * (u / .03) ** 2; thick = .0040 * (1.35 - .6 * np.clip(t, 0, 1)); return smax(smax(np.abs(mid) - thick, np.abs(u) - wide, .005), np.maximum(-t - .02, t - .985) * long, .006), u, f, t, wide, mid
+    u, f, t, long = s.frame(*EAR, LOOK); wide = .0385 * np.clip(np.sin(math.pi * np.clip(t * .74 + .22, 0, 1)), 0, 1) ** .55; mid = f + .010 * np.sin(math.pi * np.clip(t, 0, 1)) - .006 * (u / .03) ** 2; thick = .0040 * (1.35 - .6 * np.clip(t, 0, 1)); return smax(smax(np.abs(mid) - thick, np.abs(u) - wide, .005), np.maximum(-t - .02, t - .985) * long, .006), u, f, t, wide, mid
 
 
 def paw(s, x, y, k):
@@ -51,8 +51,8 @@ def paw(s, x, y, k):
 
 def shape(P):
     P = np.moveaxis(grown(np.moveaxis(np.stack(P), 0, -1)), -1, 0); s = Space(P); ax, y, z = s.ax, s.y, s.z; J = {k: np.array(v) for k, v in JOINTS.items()}; parts = {}; E = EYE
-    parts['hips'] = smin(s.ball((0, .158, .278), (.066, .068, .072)), s.ball((.030, .165, .250), (.042, .056, .062)), .03); parts['spine'] = s.ball((0, .045, .266), (.0740, .108, .0800)); parts['chest'] = smin(s.ball((0, -.078, .270), (.0710, .080, .0860)), s.ball((0, -.128, .262), (.050, .045, .062)), .03); parts['neck'] = s.bone((0, -.135, .325), (0, -.205, .425), .0560, .0455)
-    head = smin(s.ball((0, -.226, .466), (.0595, .066, .0560)), s.ball((.024, -.262, .447), (.034, .036, .032)), .025); head = smin(head, s.bone((0, -.280, .4385), (0, -.336, .4325), .0305, .0255), .022); head = smin(head, s.ball((.0135, -.334, .4235), (.0150, .0245, .0140)), .010); head = smin(head, s.ball(E + (-.001, .005, .001), BALL * 1.24), .016); head = smin(head, s.ball((.022, -.272, .492), (.022, .018, .010)), .014)
+    parts['hips'] = smin(s.ball((0, .158, .280), (.058, .066, .066)), s.ball((.030, .165, .250), (.042, .056, .062)), .03); parts['spine'] = s.ball((0, .045, .276), (.0620, .112, .0680)); parts['chest'] = smin(s.ball((0, -.078, .264), (.0660, .084, .0900)), s.ball((0, -.128, .262), (.050, .045, .062)), .03); parts['neck'] = s.bone((0, -.135, .325), (0, -.205, .425), .0560, .0455)
+    head = smin(s.ball((0, -.226, .464), (.0545, .066, .0520)), s.ball((.024, -.262, .447), (.034, .036, .032)), .025); head = smin(head, s.bone((0, -.280, .4395), (0, -.340, .4335), .0285, .0240), .022); head = smin(head, s.ball((.0135, -.334, .4235), (.0150, .0245, .0140)), .010); head = smin(head, s.ball(E + (-.001, .005, .001), BALL * 1.42), .016); head = smin(head, s.ball((.022, -.272, .492), (.022, .018, .010)), .014)
     head = smin(head, s.bone((0, -.270, .4075), (0, -.332, .4075), .0155, .0125), .010); head = smin(head, s.ball((0, -.3605, .4435), (.0125, .0085, .0098)), .005); parts['head'] = head; e, u, f, t, wide, mid = ear(s); parts['earL0'] = np.maximum(e, (t - .52) * .06); parts['earL1'] = np.maximum(e, (.52 - t) * .06)
     line = [np.array(JOINTS[k]) for k in ('tail0', 'tail1', 'tail2')] + [np.array((0, .340, .452))]; [parts.__setitem__(f'tail{i}', s.bone(line[i], line[i + 1], (.0165, .0120, .0088)[i], (.0120, .0088, .0045)[i])) for i in range(3)]
     parts['armL'] = smin(s.bone(J['armL'], J['foreL'], .0370, .0245), s.ball((.040, -.110, .235), (.032, .044, .050)), .015); parts['foreL'] = s.bone(J['foreL'], J['wristL'], .0235, .0178); parts['wristL'] = smin(s.bone(J['wristL'], (.053, -.116, .028), .0182, .0165), paw(s, .0535, -.122, 1.08), .008)
@@ -66,21 +66,31 @@ def shape(P):
 
 #: Its spots: where they are, and how large. They are never the same on both sides.
 R = np.random.default_rng(21)
-SPOTS = np.concatenate([np.stack([R.uniform(-.09, .09, 120), R.uniform(-.20, .23, 120), R.uniform(.10, .37, 120)], 1), np.stack([R.uniform(-.075, .075, 46), R.uniform(-.345, -.16, 46), R.uniform(.40, .53, 46)], 1), np.stack([R.choice([-1, 1], 40) * R.uniform(.03, .08, 40), R.choice([-.11, .13], 40) + R.uniform(-.05, .05, 40), R.uniform(.03, .19, 40)], 1), np.stack([R.uniform(-.01, .01, 12), R.uniform(.22, .345, 12), R.uniform(.32, .455, 12)], 1)])
-LARGE = np.concatenate([R.uniform(.007, .0165, 120), R.uniform(.0035, .0085, 46), R.uniform(.004, .009, 40), R.uniform(.006, .010, 12)])
+SPREAD = []
+
+
+def spots_on(v):
+    """Round spots all over it, smaller on its face and its legs, and none of them quite touching the next."""
+    if not SPREAD:
+        few = v[R.choice(len(v), min(len(v), 26000), replace=False)]; p, q = np.empty((0, 3)), np.empty(0)
+        for c in few:
+            x, y, z = c; rad = R.uniform(.0030, .0066) if z > .40 and y < -.15 else R.uniform(.0038, .0078) if z < .17 or y > .21 else R.uniform(.0072, .0138)
+            if len(p) == 0 or (np.linalg.norm(p - c, axis=1) > q + rad + R.uniform(.0045, .0110)).all(): p = np.vstack([p, c]); q = np.append(q, rad)
+        SPREAD.append((p, q)); print('spots', len(p))
+    return SPREAD[0]
 
 
 def skin(v, n, parts):
     v = grown(v)
     x, y, z = v.T; ax = np.abs(x); s = Space(v.T); E = EYE; e, u, f, t, wide, mid = ear(s); on = smooth(.004, .0, np.minimum(parts['earL0'], parts['earL1']) - parts['head']) * smooth(.010, .003, np.minimum(parts['earL0'], parts['earL1'])) * (t > .0); eye = np.sqrt((ax - E[0]) ** 2 + (y - E[1]) ** 2 + (z - E[2]) ** 2); white, black, pink = np.array([.74, .70, .63]), np.array([.022, .019, .018]), np.array([.62, .36, .31])
     c = white * (1 + .05 * noise(v, .03, 1) + .05 * noise(v, .008, 2))[:, None]; under = smooth(.35, .8, -n[:, 2]) * smooth(-.06, 0, y) * smooth(.20, .12, y) * (z > .16) * (z < .26); c = c * (1 - under[:, None] * .55) + pink * under[:, None] * .55; warp = v + .004 * np.stack([noise(v, .02, 31), noise(v, .02, 32), noise(v, .02, 33)], 1); spot = np.zeros(len(v))
-    for p, r in zip(SPOTS, LARGE): q = np.linalg.norm(warp - p, axis=1); near = np.clip(q.min(), 0, .03); spot = np.maximum(spot, smooth(r * .22 + .0009, -.0009, np.maximum(q - near, 0) - r))
+    for p, r in zip(*spots_on(v)): q = np.linalg.norm(warp - p, axis=1); spot = np.maximum(spot, smooth(r * .22 + .0010, -.0012, q - r))
     spot *= smooth(BALL * 1.35, BALL * 1.75, eye) * (y > -.335); dark = np.maximum(spot, on * smooth(-.9, .1, noise(v, .035, 9) + 1.1 - 1.2 * (np.abs(u) < .012) * (t < .25))); c = c * (1 - dark[:, None]) + black * (1 + .15 * noise(v, .01, 3))[:, None] * dark[:, None]
     nose = np.exp(-((ax / .0138) ** 4 + ((z - .4435) / .0106) ** 4)) * smooth(-.3485, -.3530, y); c = c * (1 - nose[:, None]) + np.array([.012, .011, .011]) * nose[:, None]; lid = np.exp(-(np.maximum(eye - BALL * 1.06, 0) / .0034) ** 2); c = c * (1 - lid[:, None] * .93) + black * .7 * lid[:, None] * .93; split = np.exp(-(ax / .0015) ** 2) * smooth(.418, .424, z) * smooth(.440, .436, z) * (y < -.34); c = c * (1 - split[:, None] * .8) + black * split[:, None] * .8
     lip = z - line_of(ax, y); q = np.maximum(np.abs(lip) - GAP * np.sqrt(np.clip(1 - (ax / WIDE) ** 2, 0, 1)), ax - WIDE); deep = smooth(.0006, -.0010, q) * (y < -.268); c = c * (1 - deep[:, None]) + np.array([.20, .045, .045]) * deep[:, None]; edge = np.exp(-((q - .0010) / .0019) ** 2) * (y < -.272); c = c * (1 - edge[:, None] * .85) + black * edge[:, None] * .85; pads = smooth(-.55, -.85, n[:, 2]) * smooth(.012, .006, z); c = c * (1 - pads[:, None]) + np.array([.030, .024, .023]) * pads[:, None]
     foot = smooth(.034, .020, z); dusty = foot * .22; c = c * (1 - dusty[:, None]) + np.array([.42, .36, .29]) * dusty[:, None]
     # Its coat is short and smooth, and a little fluffier on its cheeks and its chest, because it is young.
-    hair = .0062 + .0022 * np.exp(-(((y + .13) / .05) ** 2 + ((z - .29) / .06) ** 2)) + .0012 * smooth(-.25, -.23, y) * (z > .4); hair *= 1 - .45 * smooth(-.27, -.33, y) * (z > .38); hair *= 1 - .35 * smooth(.16, .08, z); hair = hair * (1 - on) + .0036 * on; hair *= (1 - nose) * (1 - deep) * (1 - edge) * (1 - lid) * (1 - pads) * (1 - under * .6)
+    hair = .0070 + .0030 * np.exp(-(((y + .13) / .05) ** 2 + ((z - .29) / .06) ** 2)) + .0012 * smooth(-.25, -.23, y) * (z > .4); hair *= 1 - .45 * smooth(-.27, -.33, y) * (z > .38); hair *= 1 - .35 * smooth(.16, .08, z); hair = hair * (1 - on) + .0036 * on; hair *= (1 - nose) * (1 - deep) * (1 - edge) * (1 - lid) * (1 - pads) * (1 - under * .6)
     back = np.stack([x * 2.2, 1.0 + 0 * z, -.55 + 0 * z], 1); face = smooth(-.20, -.24, y)[:, None] * (z > .40)[:, None] * (1 - on[:, None]); back = back * (1 - face) + np.stack([x * 5, 1.0 + 0 * z, (z - .45) * 8], 1) * face; leg = smooth(.21, .16, z)[:, None]; back = back * (1 - leg) + np.array([0, .25, -1]) * leg; down = np.array(EAR[1]) - np.array(EAR[0]); down /= np.linalg.norm(down); back = back * (1 - on[:, None]) + np.stack([np.sign(x) * down[0], down[1] + 0 * z, down[2] + 0 * z], 1) * on[:, None]; back = back + np.stack([noise(v, .06, 21), noise(v, .06, 22), noise(v, .06, 23)], 1) * .14
     return np.clip(c, 0, 1), np.where(nose > .4, .30, np.where(deep > .4, .22, .62)), np.concatenate([back, np.maximum(hair, 0)[:, None]], 1)
 
@@ -88,14 +98,14 @@ def skin(v, n, parts):
 def eyes():
     """Warm brown, with a large pupil."""
     n = 512; y, x = np.mgrid[0:n, 0:n] / (n - 1) * 2 - 1; r, a = np.hypot(x, y), np.arctan2(y, x); g = np.random.default_rng(3); ring = lambda m, k: np.interp((a / (2 * math.pi) % 1) * m, np.arange(m + 1), np.append(q := nd.gaussian_filter1d(g.standard_normal(m), k, mode='wrap'), q[0])) / (k ** -.5 * .6); I, U = .92, .46; t = np.clip((r - U) / (I - U), 0, 1); fibre = ring(120, 1) * .5 + ring(300, 1) * .5
-    c = (np.array([.21, .085, .024]) * (1 - t[..., None]) + np.array([.075, .028, .010]) * t[..., None]) * np.clip(1 + fibre * .4 * np.sin(math.pi * t), .3, 2)[..., None]; c = c * np.clip((r - U + .02) / .05, 0, 1)[..., None] + .0025; e = np.clip((r - I + .03) / .07, 0, 1)[..., None]; c = c * (1 - e) + np.array([.34, .27, .23]) * e; Image.fromarray((srgb(c) * 255 + .5).astype(np.uint8)).save(WORK / 'eye.png')
+    c = (np.array([.105, .042, .013]) * (1 - t[..., None]) + np.array([.040, .016, .007]) * t[..., None]) * np.clip(1 + fibre * .4 * np.sin(math.pi * t), .3, 2)[..., None]; c = c * np.clip((r - U + .02) / .05, 0, 1)[..., None] + .0025; e = np.clip((r - I + .03) / .07, 0, 1)[..., None]; c = c * (1 - e) + np.array([.34, .27, .23]) * e; Image.fromarray((srgb(c) * 255 + .5).astype(np.uint8)).save(WORK / 'eye.png')
 
 
 def collar(b):
     """Red leather with stitches, a buckle, and a tag."""
     red, brass = paint(WORK, 'collar', (.46, .018, .014), .42), paint(WORK, 'brass', (.80, .56, .22), .20, 1.0); a, c = np.array((0, -.135, .325)), np.array((0, -.205, .425)); way = (c - a) / np.linalg.norm(c - a); mid = a + way * .046; side = np.array((1., 0, 0)); up = np.cross(side, way); m = bmesh.new(); rows = []; n = 60
-    for i in range(n): q = 2 * math.pi * i / n; o = side * math.cos(q) + up * math.sin(q); r = .0590; rows.append([m.verts.new(mid + o * (r + d) + way * w) for d, w in ((0, -.0085), (.0030, -.0085), (.0040, -.0065), (.0040, .0065), (.0030, .0085), (0, .0085))])
-    [m.faces.new((rows[i][j], rows[(i + 1) % n][j], rows[(i + 1) % n][(j + 1) % 6], rows[i][(j + 1) % 6])) for i in range(n) for j in range(6)]; bmesh.ops.recalc_face_normals(m, faces=m.faces); b.add('collar', m, red, 'neck'); front = mid - up * .0640 * np.sign(up[1] * -1 or 1) if False else mid + np.array((0, -1, 0)) * .0 + (up if up[1] < 0 else -up) * .0645
+    for i in range(n): q = 2 * math.pi * i / n; o = side * math.cos(q) + up * math.sin(q); r = .0535; rows.append([m.verts.new(mid + o * (r + d) + way * w) for d, w in ((0, -.0085), (.0030, -.0085), (.0040, -.0065), (.0040, .0065), (.0030, .0085), (0, .0085))])
+    [m.faces.new((rows[i][j], rows[(i + 1) % n][j], rows[(i + 1) % n][(j + 1) % 6], rows[i][(j + 1) % 6])) for i in range(n) for j in range(6)]; bmesh.ops.recalc_face_normals(m, faces=m.faces); b.add('collar', m, red, 'neck'); front = mid - up * .0585 * np.sign(up[1] * -1 or 1) if False else mid + np.array((0, -1, 0)) * .0 + (up if up[1] < 0 else -up) * .0590
     m = bmesh.new(); bmesh.ops.create_cone(m, cap_ends=True, segments=40, radius1=.0135, radius2=.0135, depth=.0022, matrix=Matrix.Translation(Vector(front) + Vector((0, -.004, -.0205))) @ Matrix.Rotation(math.radians(84), 4, 'X')); bmesh.ops.bevel(m, geom=[e for e in m.edges if len(e.link_faces) == 2 and e.calc_face_angle() > 1], offset=.0006, segments=2, affect='EDGES'); t = [(.0050 * math.cos(q), .0050 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 20, endpoint=False)]; ring = [[m.verts.new(Vector(front) + Vector((x + .0009 * math.cos(p) * x / .005, -.002 + .0009 * math.sin(p), z - .0045 + .0009 * math.cos(p) * z / .005))) for p in np.linspace(0, 2 * math.pi, 6, endpoint=False)] for x, z in t]; [m.faces.new((ring[i][j], ring[(i + 1) % 20][j], ring[(i + 1) % 20][(j + 1) % 6], ring[i][(j + 1) % 6])) for i in range(20) for j in range(6)]; bmesh.ops.recalc_face_normals(m, faces=m.faces); b.add('tag', m, brass, 'neck')
 
 
