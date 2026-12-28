@@ -46,3 +46,4 @@ He said it of the astronaut first, and of the firefighters again: the face, the 
 13. **A helmet sits on pads.** A gap between shell and head looks like a bucket on a stick. The strap is pulled tight round the jaw.
 14. **Thick coats have few wide folds.** Small lumps on the shoulders look like clay; they are smoothed before anything is sewn on.
 15. **Skin from close by** (`porous`): pores 0.9 mm apart, uneven blood, less even shine. Lids follow the eyes.
+17. The street behind everybody is one picture, taken from one place. So the camera may turn, but it never moves: if it goes up with somebody who climbs, nothing sinks behind them and they climb on the spot. For a new shot, move the people and the engine, and turn the camera.

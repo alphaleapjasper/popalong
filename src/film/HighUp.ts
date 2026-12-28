@@ -123,6 +123,7 @@ export class HighUp extends Film {
     engine.siren = false;
     void this.instant(engine.move(engine.towards(home.tip), 0.001));
     void this.instant(engine.brace(true, 0.001));
+    engine.settled();
     her.rest();
     her.visor = 1;
     her.climbs(() => engine.rungs, home.rung);

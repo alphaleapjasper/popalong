@@ -201,6 +201,13 @@ export class FireEngine extends Vehicle {
     yield* wait(seconds);
   }
 
+  /** It has always stood like this: nothing of the ladder swings any more. */
+  settled(): void {
+    this.was = this.reach;
+    this.flex = [still(0), still(0)];
+    this.pose(0);
+  }
+
   private pose(dt: number): void {
     const { parts, reach, was, legs } = this;
     if (dt > 0) {

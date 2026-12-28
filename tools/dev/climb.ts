@@ -1,126 +1,99 @@
-import { DirectionalLight, Matrix4, Mesh, Quaternion, Vector3, type MeshStandardMaterial, type Texture, type WebGLRenderer } from 'three';
-import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { Film, RAD } from '../../src/film/Film';
-import type { Rungs } from '../../src/film/FireEngine';
-import { Firefighter } from '../../src/film/Firefighter';
-import { lightOf, models, picture } from '../../src/film/files';
+import { Matrix4, Mesh, Quaternion, Vector3, type DirectionalLight, type MeshStandardMaterial, type PerspectiveCamera, type WebGLRenderer } from 'three';
+import { RAD } from '../../src/film/Film';
+import type { FireEngine, Rungs } from '../../src/film/FireEngine';
+import type { Firefighter } from '../../src/film/Firefighter';
+import { models } from '../../src/film/files';
 import { tame } from '../../src/film/look';
-import { OLD, SUNNY } from '../../src/film/oldstreet';
+import { OLD } from '../../src/film/oldstreet';
 import { CLOSE } from '../../src/film/Pip';
-import { Plate } from '../../src/film/Plate';
 import type { Sounds } from '../../src/film/Shot';
+import { StationStreet } from '../../src/film/StationStreet';
 
 const APART = 0.3002;
-/** One view of somebody on a ladder: which way they face, where the camera is as seen from them, what it looks at, how much it sees, and what it follows. */
-interface View { readonly yaw: number; readonly from: readonly [number, number, number]; readonly to: readonly [number, number, number]; readonly fov: number; readonly rung: number; readonly climbs: number; readonly follows: number; readonly bone?: string; readonly greets?: boolean }
+const STEEP = 74 * RAD;
+/** How high the edge of the roof is that the ladder leans on, and how far it is from the middle of the engine. */
+const EDGE = { high: 2.24, side: 1.225 } as const;
+/**
+ * One view of somebody on a ladder that stands in the street and leans on the fire engine: where the ladder is, which way the engine looks, which rung she starts from, and how many she climbs.
+ * The camera is where the picture of the street was taken from, and there it stays, or else what is behind her would not move as it should. It turns: `pitch` is where it looks at the start,
+ * and `follows` how much of her way up it turns with her, from 0 to 1.
+ */
+interface View { readonly at: readonly [number, number]; readonly engine: number; readonly z: number; readonly side: 1 | -1; readonly yaw: number; readonly pitch: number; readonly fov: number; readonly follows: number; readonly rung: number; readonly climbs: number }
+interface Inside {
+  engine: FireEngine; her: Firefighter; him: Firefighter; dog: { root: { visible: boolean } }; near: { add(...what: unknown[]): void }; sun: DirectionalLight; camera: PerspectiveCamera; farther: PerspectiveCamera; eye: Vector3;
+  shape: { wide: number; high: number }; scripts: { id: string; script: Generator<void, void, number> }[]; touch(of: () => { at: Vector3; yaw: number; up: number }, wide: number, long: number, dark?: number): void;
+  aimCamera(dt: number, time: number): void; settle(): void; watch(at: Vector3): void; live(dt: number, time: number): void;
+  ladder: Rungs; show(view: View): void; go(pace?: number): void; height: number;
+}
 
 /** For trying out how a firefighter climbs. It is not part of any book. */
-export class Climb extends Film {
-  readonly her: Firefighter;
-  readonly pieces: Mesh[] = [];
-  private readonly sun = new DirectionalLight('#ffffff', 15.5);
-  private view_: View = { yaw: -2.0, from: [0, 0, 2.4], to: [0, 0, 0], fov: 36, rung: 3, climbs: 5, follows: 1 };
-  ladder!: Rungs;
-  height = 0;
-
-  static async load(renderer: WebGLRenderer, at: (part: string) => string, sounds: Sounds): Promise<Climb> {
-    const street = (part: string): string => at(part).replace(/films\/[^/]+\//, 'films/fire-2/');
-    const [plate, water, around, tan, person, ladder] = await Promise.all([picture(street('street.webp')), picture(street('pools.webp')), picture(street('light.webp'), false), picture(at('cast/turnout-tan.webp')), models.loadAsync(at('cast/firefighter.glb')), models.loadAsync(at('cast/ladder.glb'))]);
-    const film = new Climb(renderer, plate, water, around, tan, person, ladder, sounds);
-    await film.warmUp([plate, water]);
-    return film;
-  }
-
-  private constructor(renderer: WebGLRenderer, plate: Texture, water: Texture, around: Texture, tan: Texture, person: GLTF, ladder: GLTF, sounds: Sounds) {
-    super(renderer, sounds, OLD.eye.clone(), { yaw: [0, 0], top: 16, bottom: -21, across: [58, 34], lift: 7 }, { exposure: 1.05, contrast: 1.12 });
-    void SUNNY;
-    this.hasWater = false;
-    this.near.environment = this.keep(lightOf(renderer, around)).texture;
-    this.plate = new Plate({ plate, frame: OLD.plate, water, eye: OLD.eye.y }, this.mirror.texture);
-    this.sun.color.setRGB(1, 0.66, 0.38);
-    this.shadowed(this.sun, new Vector3(), { left: -1.6, right: 1.6, bottom: -1.6, top: 1.6 }, 3072);
-    this.sun.shadow.camera.far = 20;
-    this.sun.shadow.normalBias = 0.006;
-    this.sun.shadow.radius = 2.5;
-    this.her = new Firefighter(person, { cloth: tan });
-    this.her.measure();
-    this.her.visor = 1;
+export const Climb = {
+  async load(renderer: WebGLRenderer, at: (part: string) => string, sounds: Sounds): Promise<StationStreet> {
+    const street = (part: string): string => at(part).replace(/films\/climb\//, 'films/fire-2/');
+    const [film, ladder] = await Promise.all([StationStreet.load(renderer, street, sounds), models.loadAsync(at('cast/ladder.glb'))]);
+    const f = film as unknown as Inside;
     const one = ladder.scene.getObjectByProperty('isMesh', true) as Mesh;
     tame(one.material as MeshStandardMaterial, 9);
-    for (let i = 0; i < 6; i += 1) { const piece = new Mesh(one.geometry, one.material); piece.castShadow = piece.receiveShadow = true; piece.matrixAutoUpdate = false; this.pieces.push(piece); this.near.add(piece); }
-    this.near.add(this.sun, this.sun.target, this.her.root);
-    this.her.root.traverse((part) => part.layers.set(CLOSE));
-    this.camera.near = 0.03;
-    this.show(this.view_);
-  }
+    const pieces = [0, 1, 2].map(() => { const piece = new Mesh(one.geometry, one.material); piece.castShadow = piece.receiveShadow = true; piece.matrixAutoUpdate = false; piece.layers.set(CLOSE); f.near.add(piece); return piece; });
+    const feet = [new Vector3(), new Vector3()];
+    for (const foot of feet) f.touch(() => ({ at: foot, yaw: 0, up: 0 }), 0.05, 0.05, 1.2);
+    let view: View;
+    let pitch = 0;
+    const live = f.live.bind(film);
 
-  /** Stands her on the ladder for another view of it. */
-  show(view: View): void {
-    this.view_ = view;
-    const ahead = new Vector3(Math.sin(view.yaw), 0, Math.cos(view.yaw));
-    const across = new Vector3(Math.cos(view.yaw), 0, -Math.sin(view.yaw));
-    const steep = 74 * RAD;
-    const up = ahead.clone().multiplyScalar(Math.cos(steep)).addScaledVector(new Vector3(0, 1, 0), Math.sin(steep));
-    const out = ahead.clone().multiplyScalar(-Math.sin(steep)).addScaledVector(new Vector3(0, 1, 0), Math.cos(steep));
-    const foot = new Vector3(0, 0, -3).addScaledVector(up, -0.5);
-    foot.y = -0.6;
-    this.ladder = { up, out, at: (n, x = 0) => foot.clone().addScaledVector(up, (n + 0.5) * APART).addScaledVector(across, x) };
-    const turn = new Matrix4().makeBasis(across, up, out.clone().multiplyScalar(-1));
-    this.pieces.forEach((piece, i) => { piece.matrix.copy(turn).setPosition(foot.clone().addScaledVector(up, i * 4 * APART)); piece.updateMatrixWorld(true); });
-    this.her.climbs(() => this.ladder, view.rung);
-    this.height = view.rung;
-    this.her.watch(this.ladder.at(view.rung + 8));
-    this.her.show({ smile: 0.25, brows: 0.1, wide: 0.1, jaw: 0 });
-  }
-
-  go(pace = 0.8): void {
-    const { view_: { climbs } } = this;
-    const her = this.her;
-    (this as unknown as { scripts: { id: string; script: Generator<void, void, number> }[] }).scripts.push({ id: 'climb', script: her.climb(climbs, pace) as never });
-  }
-
-  protected place(): void {}
-  protected does(): null { return null; }
-  protected greets(): null { return null; }
-  protected watch(): void {}
-  protected settle(): void {}
-  targets(): readonly [] { return []; }
-
-  private climbed = false;
-  protected live(dt: number, time: number): void {
-    const flow = (this.her as unknown as { flow: number }).flow;
-    this.climbed ||= flow > 0.5;
-    // When she is up there she may look at whoever watches.
-    const greets = this.view_.greets === true && this.climbed && flow < 0.35;
-    this.her.watch(greets ? this.camera.position : this.ladder.at(this.height + 9.5));
-    this.her.show({ smile: greets ? 1.05 : 0.2, brows: greets ? 0.35 : 0.1 });
-    this.her.update(dt, time);
-    const { view_: view } = this;
-    const { x, y, z } = this.her.root.position;
-    void [x, z];
-    const own = (this.her as unknown as { rung: number }).rung;
-    this.height += (own - this.height) * (1 - Math.exp(-3.2 * dt));
-    const middle = view.bone ? (this.her.root.getObjectByName(view.bone.replace(' ', '_')) ?? this.her.root).getWorldPosition(new Vector3()) : this.ladder.at(view.rung + (this.height - view.rung) * view.follows);
-    const [right, back] = [new Vector3(1, 0, 0), new Vector3(0, 0, 1)];
-    const put = ([a, b, c]: readonly [number, number, number]): Vector3 => middle.clone().addScaledVector(right, a).addScaledVector(back, c).add(new Vector3(0, b, 0));
-    void y;
-    const [eye, at] = [put(view.from), put(view.to)];
-    this.look_(eye, at, view.fov, time);
-    this.sun.target.position.copy(this.ladder.at(this.height + 3));
-    this.sun.position.copy(OLD.sun).multiplyScalar(9).add(this.sun.target.position);
-  }
-
-  private look_(eye: Vector3, at: Vector3, fov: number, time: number): void {
-    for (const camera of [this.camera, this.farther]) {
-      camera.position.copy(eye);
-      camera.up.set(0, 1, 0);
-      camera.lookAt(at);
-      camera.quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), (Math.sin(time * 0.9) * 0.12 + Math.sin(time * 1.7) * 0.05) * RAD)).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.sin(time * 0.7 + 1) * 0.14 * RAD));
-      camera.fov = fov;
-      camera.aspect = this.shape.wide / this.shape.high;
-      camera.updateProjectionMatrix();
-      camera.updateMatrixWorld();
-    }
-  }
-  protected override aimCamera(): void {}
-}
+    f.show = (next) => {
+      view = next;
+      const { engine, her } = f;
+      f.him.root.visible = f.dog.root.visible = false;
+      // The engine stands so that the place it is leant on is where it should be.
+      const base = new Vector3(next.at[0], 0, next.at[1]);
+      const turn = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), next.engine);
+      const away = new Vector3(next.side, 0, 0).applyQuaternion(turn);
+      const from = new Vector3(next.side * (EDGE.side + EDGE.high / Math.tan(STEEP) + 0.035), 0, next.z).applyQuaternion(turn);
+      engine.stand(base.x - from.x, 0, base.z - from.z, next.engine);
+      engine.siren = false;
+      const ahead = away.clone().negate();
+      const across = new Vector3(ahead.z, 0, -ahead.x);
+      const up = ahead.clone().multiplyScalar(Math.cos(STEEP)).setY(Math.sin(STEEP));
+      const out = ahead.clone().multiplyScalar(-Math.sin(STEEP)).setY(Math.cos(STEEP));
+      f.ladder = { up, out, at: (n, x = 0) => base.clone().addScaledVector(up, (n + 0.5) * APART).addScaledVector(across, x) };
+      const basis = new Matrix4().makeBasis(across, up, out.clone().negate());
+      pieces.forEach((piece, i) => { piece.matrix.copy(basis).setPosition(base.clone().addScaledVector(up, i * 4 * APART)); piece.updateMatrixWorld(true); });
+      feet.forEach((foot, i) => foot.copy(base).addScaledVector(across, i ? 0.22 : -0.22));
+      her.climbs(() => f.ladder, next.rung);
+      f.height = next.rung;
+      her.watch(f.ladder.at(next.rung + 8));
+      const { sun } = f;
+      sun.target.position.copy(f.ladder.at(5));
+      sun.position.copy(OLD.sun).multiplyScalar(40).add(sun.target.position);
+      Object.assign(sun.shadow.camera, { left: -4.5, right: 4.5, bottom: -3.2, top: 3.2 });
+      sun.shadow.camera.updateProjectionMatrix();
+      sun.shadow.normalBias = 0.007;
+      pitch = next.pitch;
+    };
+    f.go = (pace = 0.8) => { f.scripts.push({ id: 'climb', script: f.her.climb(view.climbs, pace) as never }); };
+    f.settle = f.watch = () => undefined;
+    f.live = (dt, time) => {
+      f.her.watch(f.ladder.at(f.height + 9.5));
+      f.her.show({ smile: 0.2, brows: 0.1, wide: 0.1, jaw: 0 });
+      live(dt, time);
+      const own = (f.her as unknown as { rung: number }).rung;
+      f.height += (own - f.height) * (1 - Math.exp(-2.6 * dt));
+      // As far as it has to turn for her chest to stay where it was.
+      const chest = (n: number): number => { const v = f.ladder.at(n + 3.4).sub(f.eye); return Math.atan2(v.y, Math.hypot(v.x, v.z)) / RAD; };
+      pitch = view.pitch + (chest(f.height) - chest(view.rung)) * view.follows;
+    };
+    f.aimCamera = (_, time) => {
+      for (const camera of [f.camera, f.farther]) {
+        camera.position.copy(f.eye);
+        camera.rotation.set((pitch + Math.sin(time * 0.47 + 2) * 0.05) * RAD, -(view.yaw + Math.sin(time * 0.61) * 0.06) * RAD, 0, 'YXZ');
+        camera.fov = view.fov;
+        camera.aspect = f.shape.wide / f.shape.high;
+        camera.updateProjectionMatrix();
+        camera.updateMatrixWorld();
+      }
+    };
+    f.show({ at: [-0.6, -4.6], engine: 0, z: 3.0, side: -1, yaw: 0, pitch: 7, fov: 47, follows: 0, rung: 0, climbs: 5 });
+    return film;
+  },
+};
