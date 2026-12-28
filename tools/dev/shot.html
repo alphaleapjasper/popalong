@@ -12,7 +12,7 @@
   renderer.setPixelRatio(Number(ask.get('dpr') ?? 1)); renderer.setSize(wide, high);
   let time = 0;
   const heard = [], when = [], film = ask.get('film') ?? 'space-1';
-  const shot = await (await MAKERS[film]())(renderer, (part) => part.startsWith('cast/') ? `/films/cast/full/${part.slice(5)}` : `/films/${film}/full/${part}`, (name, how) => { heard.push(name); when.push([time, name, how ?? {}]); });
+  const shot = await (film === 'climb' ? (await import('/tools/dev/climb.ts')).Climb.load : await MAKERS[film]())(renderer, (part) => part.startsWith('cast/') ? `/films/cast/full/${part.slice(5)}` : `/films/${film}/full/${part}`, (name, how) => { heard.push(name); when.push([time, name, how ?? {}]); });
   shot.resize(wide, high);
   window.studio = { shot, renderer, heard, when, step(dt) { time += dt; shot.update(dt, time); }, run(seconds, dt = 1 / 60) { for (let t = 0; t < seconds - 1e-6; t += dt) this.step(dt); }, draw() { shot.render(); }, get time() { return time; } };
   document.documentElement.classList.add('ready');

@@ -233,7 +233,7 @@ export class HighUp extends Film {
     kitten.show({ wide: 0.5 });
     this.sees(this.on(-0.35).setY(this.eye.y - 0.42), isPortrait ? 50 : 31, 1.2);
     yield* all(
-      during(her.climb(home.climbs, 0.52, step), every(0.05, () => kitten.watch(this.face))),
+      during(her.climb(home.climbs, 0.80, step), every(0.05, () => kitten.watch(this.face))),
       after(0.5, (function* (self: HighUp): Script { yield* kitten.rise(); yield* kitten.go([self.on(home.edge)], 0.45); })(this)),
     );
     // Hello, little one.
@@ -252,7 +252,7 @@ export class HighUp extends Film {
     her.offers(null);
     yield* wait(0.25);
     this.aim = null;
-    yield* all(her.climb(-home.climbs, 0.46, step), after(0.3, this.goesHome()));
+    yield* all(her.climb(-home.climbs, 0.74, step), after(0.3, this.goesHome()));
     this.settle();
     yield* wait(0.3);
   }

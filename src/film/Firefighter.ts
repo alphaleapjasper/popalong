@@ -3,9 +3,11 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { all, curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, smoothstep } from '../core/spring';
 import type { Rungs } from './FireEngine';
+import { bell, FOOT, HAND, hipsAt, limbAt, soft, weightAt } from './climbing';
 import { aligned, faceAs, reach, turnBy } from './limbs';
 import { tame } from './look';
 import { Pip, type Hand, type Side } from './Pip';
+import { woven } from './weave';
 
 const { abs, atan2, cos, floor, max, min, PI, sin } = Math;
 const [X, Y] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0)];
@@ -14,6 +16,15 @@ const [q, p, r] = [new Quaternion(), new Quaternion(), new Quaternion()];
 const SIDES = ['L', 'R'] as const;
 /** From the ground up to the ankle in a boot, and how far the ankle is behind the middle of the foot. */
 const [ANKLE, BEHIND] = [0.103, 0.045];
+
+/** From the middle of a rung to where a sole is, how far the ankle is behind the rung, and where a rung lies in a hand. */
+const [RUNG, ARCH] = [0.020, 0.085];
+const PALM = { long: 0.078, thick: 0.045 } as const;
+/** How far her fingers bend round a rung, and when they let go of it. */
+const [CLOSED, OPEN] = [1.0, 0.22];
+
+/** How many metres of cloth the picture of the clothes shows from edge to edge. */
+const CLOTHES = 3.86;
 
 /** How far beside her nose the pole is. One wants to see her face. */
 const ASIDE = 0.10;
@@ -106,11 +117,13 @@ export class Firefighter extends Pip {
         this.printed = from.map;
         const to = Object.assign(new MeshPhysicalMaterial(), { name: 'turnout', map: cloth ?? from.map, normalMap: from.normalMap, roughnessMap: from.roughnessMap, metalnessMap: from.metalnessMap, aoMap: from.aoMap, roughness: 1, metalness: 1, sheen: 0.35, sheenRoughness: 0.6 });
         to.sheenColor.setRGB(0.16, 0.17, 0.2);
+        woven(to, CLOTHES);
         tame(to, 3.2);
         o.material = to;
       }
       if (from.name === 'visor') { const to = Object.assign(new MeshPhysicalMaterial(), { name: 'visor', color: from.color, metalness: 1, roughness: 0.07, transparent: true, opacity: 0.90, side: 2, envMapIntensity: 1.25 }); tame(to, 12); o.material = to; }
       if (from.name === 'shell') tame(from, 9);
+      if (from.name === 'glove') tame(from, 2.6);
       this.suits.set(from.name, o.material as MeshStandardMaterial);
     });
     // The same boots once more, for when nobody is in them.
@@ -260,17 +273,22 @@ export class Firefighter extends Pip {
   /** What a hand does that does not hold on: where it goes, and how much of that. */
   private readonly free = { at: new Vector3(), side: 'R' as Side, share: 0, wants: 0 };
 
-  /** Up or down some rungs. One hand and the foot across from it go together, and the other two hold on. */
-  *climb(rungs: number, pace = 0.5, step?: () => void): Script {
+  /** Up or down some rungs. `step` is told whenever a foot comes down on one. */
+  *climb(rungs: number, pace = 0.8, step?: () => void): Script {
     const from = this.rung;
+    const [many, way] = [abs(rungs), Math.sign(rungs)];
     let heard = 0;
-    yield* over(Math.abs(rungs) * pace, (t) => {
-      const gone = Math.abs(rungs) * t;
-      this.rung = from + Math.sign(rungs) * gone;
-      if (floor(gone + 0.25) > heard) { heard += 1; step?.(); }
+    yield* over(many * pace, (t) => {
+      const gone = many * t;
+      this.rung = from + way * gone;
+      this.flow = smoothstep(0, 0.9, gone) * smoothstep(0, 0.9, many - gone);
+      if (floor(gone + (way > 0 ? 1 - FOOT.to : FOOT.from)) > heard) { heard += 1; step?.(); }
     }, (t) => t);
     this.rung = from + rungs;
+    this.flow = 0;
   }
+  /** How much she is in the swing of it. */
+  private flow = 0;
 
   /** One hand lets go, and reaches for something. Null when it goes back to its rung. */
   offers(at: Vector3 | null, side: Side = 'R'): void {
@@ -278,18 +296,8 @@ export class Firefighter extends Pip {
     this.free.wants = at ? 1 : 0;
   }
 
-  /** Which rung a pair is on: the left hand and the right foot are one, and the others are the other. Also how far it is on its way to the next one. */
-  private onRung(first: boolean): { readonly n: number; readonly air: number } {
-    const u = this.rung / 2 + (first ? 0 : 0.5);
-    const k = floor(u);
-    const f = u - k;
-    // It moves in the first half of its time, and stands still in the other.
-    const g = min(1, f * 2);
-    return { n: (first ? 2 * k : 2 * k - 1) + 2 * smoothstep(0.08, 0.92, g), air: sin(PI * g) };
-  }
-
   private ladders(ladder: Rungs): void {
-    const { legs } = this;
+    const { legs, rung, flow } = this;
     const { up, out } = ladder;
     const hips = this.part('Pelvis');
     this.yaw = atan2(up.x, up.z);
@@ -297,25 +305,39 @@ export class Firefighter extends Pip {
     // She does not lean as far as the ladder does.
     const stands = up.clone().multiplyScalar(0.62).addScaledVector(Y, 0.42).normalize();
     const tilt = Math.acos(clamp(stands.y, -1, 1));
-    const beat = PI * this.rung;
-    const middle = ladder.at(this.rung + 0.5);
+    const feet = { R: limbAt(rung, 0, FOOT, flow), L: limbAt(rung, 1, FOOT, flow) };
+    const hand = { L: limbAt(rung, 0, HAND, flow), R: limbAt(rung, 1, HAND, flow) };
+    const [swing, grab] = [{ L: bell(feet.L.t, 0.5), R: bell(feet.R.t, 0.5) }, { L: bell(hand.L.t, 0.6), R: bell(hand.R.t, 0.6) }];
+    const phase = rung - floor(rung);
+    // Her weight goes over the foot that stands. The hip of the other leg comes up with it, and she sinks a little before she pushes.
+    const [over_, hike] = [weightAt(rung) * -1 * (0.35 + 0.65 * flow), swing.L - swing.R];
+    const sinks = 0.020 * bell((phase - 0.36) / 0.44, 0.5);
+    const middle = ladder.at(hipsAt(rung, flow) + 0.5);
     this.root.position.set(middle.x, 0, middle.z);
     this.root.updateWorldMatrix(true, true);
-    turnBy(hips, q.setFromAxisAngle(across, tilt * 0.72).multiply(p.setFromAxisAngle(Y, this.yaw + 0.05 * sin(beat))));
-    w.copy(middle).addScaledVector(stands, 0.80).addScaledVector(out, 0.20).addScaledVector(across, 0.028 * sin(beat));
+    turnBy(hips, q.setFromAxisAngle(ahead, 0.075 * hike + 0.03 * over_).multiply(r.setFromAxisAngle(across, tilt * 0.72)).multiply(p.setFromAxisAngle(Y, this.yaw + 0.10 * hike)));
+    w.copy(middle).addScaledVector(stands, 0.80 - sinks).addScaledVector(out, 0.205 + 0.035 * max(swing.L, swing.R) - 0.020 * bell((phase - 0.5) / 0.5, 0.5)).addScaledVector(across, 0.052 * over_);
     hips.position.copy((hips.parent as Object3D).worldToLocal(w.clone()));
     hips.updateWorldMatrix(true, true);
-    for (const [name, much] of [['Spine1', 0.16], ['Spine2', 0.12]] as const) { turnBy(this.part(name), q.setFromAxisAngle(across, tilt * much)); this.part(name).updateWorldMatrix(false, true); }
+    // The shoulder of the hand that reaches goes up with it, and the other way round from her hips.
+    const reaches = grab.L - grab.R;
+    for (const [name, much, share] of [['Spine', 0, 0.35], ['Spine1', 0.16, 0.35], ['Spine2', 0.12, 0.30]] as const) {
+      turnBy(this.part(name), q.setFromAxisAngle(ahead, share * (0.15 * reaches - 0.10 * hike - 0.05 * over_)).multiply(r.setFromAxisAngle(across, tilt * much + 0.05 * share * sinks * 50)).multiply(p.setFromAxisAngle(Y, -share * 0.20 * reaches)));
+      this.part(name).updateWorldMatrix(false, true);
+    }
     for (const s of SIDES) {
       const leg = legs[s];
-      const { n, air } = this.onRung(s === 'R');
-      const rung = ladder.at(n, leg.sign * 0.115);
-      leg.yaw = this.yaw + 0.10 * leg.sign;
-      goal.copy(rung).addScaledVector(Y, ANKLE + 0.022 + 0.05 * air).addScaledVector(ahead, -0.095).addScaledVector(out, 0.10 * air);
+      const { from, t } = feet[s];
+      const [from_, to] = [ladder.at(from, leg.sign * 0.115), ladder.at(from + 2, leg.sign * 0.115)];
+      leg.yaw = this.yaw + 0.12 * leg.sign;
+      // Back from its rung, up past the next one, and down on the one after that from above.
+      goal.copy(from_).lerp(to, soft(0.08, 0.84, t)).addScaledVector(up, 0.045 * bell(t, 0.72)).addScaledVector(out, 0.17 * bell(t, 0.42));
+      goal.addScaledVector(Y, ANKLE + RUNG).addScaledVector(ahead, -ARCH).addScaledVector(across, leg.sign * 0.02 * bell(t, 0.5));
       leg.at.set(goal.x, 0, goal.z);
-      pole.copy(ahead).multiplyScalar(0.55).addScaledVector(across, leg.sign * 0.55).addScaledVector(Y, 0.25).normalize();
+      pole.copy(ahead).multiplyScalar(0.55).addScaledVector(across, leg.sign * (0.42 + 0.30 * swing[s])).addScaledVector(Y, 0.25).normalize();
       reach(leg.thigh, leg.calf, leg.foot, goal, pole);
-      this.flat(leg, 0.10 + 0.35 * air);
+      // Its toes hang while it goes up, and come up before it lands. When it carries her, its heel sinks a little.
+      this.flat(leg, -0.06 + 0.52 * bell(t, 0.30) - 0.10 * bell(t, 0.85));
     }
   }
 
@@ -505,7 +527,7 @@ export class Firefighter extends Pip {
     reach(h.upper, h.fore, h.hand, to.wrist, to.elbow, to.share);
     faceAs(h.hand, r, to.share);
     h.hand.updateWorldMatrix(false, true);
-    this.curl(h, to.curl * to.share, 0.25 * to.curl * to.share, to.share);
+    this.curl(h, to.curl * to.share, (this.ladder ? 0.24 : 0.25) * to.curl * to.share, to.share);
   }
 
   protected override handle(time: number): void {
@@ -606,17 +628,28 @@ export class Firefighter extends Pip {
     }
   }
 
-  /** A hand on its rung, or on its way to the next one. */
+  /** A hand on its rung, or on its way to the next but one. */
   private rungs(h: Hand, s: Side, { at, up, out }: Rungs, to: Reach): void {
     const { free } = this;
-    const { n, air } = this.onRung(s === 'L');
+    const { from, t } = limbAt(this.rung, s === 'L' ? 0 : 1, HAND, this.flow);
     const across = new Vector3(cos(this.yaw), 0, -sin(this.yaw));
-    to.palm.copy(out).multiplyScalar(-1);
-    to.fingers.copy(up).multiplyScalar(0.8).addScaledVector(out, -0.35).addScaledVector(across, -0.12 * h.sign).normalize();
-    to.wrist.copy(at(n + 4, h.sign * 0.17)).addScaledVector(to.fingers, -0.082).addScaledVector(to.palm, -0.050).addScaledVector(out, 0.09 * air);
-    to.elbow.copy(Y).multiplyScalar(-1).addScaledVector(across, 0.55 * h.sign).addScaledVector(out, 0.2);
+    const [here, there] = [at(from + 4, h.sign * 0.165), at(from + 6, h.sign * 0.165)];
+    // It opens before it goes anywhere, comes away from the ladder, and closes when it is there. It comes down on its rung from above.
+    const hold = here.lerp(there, soft(0.14, 0.82, t)).addScaledVector(up, 0.045 * bell(t, 0.74)).addScaledVector(out, 0.105 * bell(t, 0.42));
+    const grip = 1 - soft(0, 0.24, t) + soft(0.76, 1, t);
+    const shoulder = h.upper.getWorldPosition(new Vector3());
+    // Hanging from a rung her hand lies over it. When she has come up to it, her wrist is above it and bends.
+    const high = clamp((hold.y - shoulder.y + 0.05) / 0.45, 0, 1);
+    const bend = 0.62 - 0.42 * high;
+    to.fingers.copy(up).multiplyScalar(cos(bend)).addScaledVector(out, -sin(bend)).addScaledVector(across, -0.10 * h.sign).normalize();
+    to.palm.copy(up).multiplyScalar(-sin(bend)).addScaledVector(out, -cos(bend)).normalize();
+    to.wrist.copy(hold).addScaledVector(to.fingers, -PALM.long).addScaledVector(to.palm, -PALM.thick);
+    to.elbow.copy(Y).multiplyScalar(-1).addScaledVector(across, 0.50 * h.sign).addScaledVector(out, 0.35);
     to.share = 1;
-    to.curl = 1.15 - 0.75 * air;
+    to.curl = OPEN + (CLOSED - OPEN) * grip;
+    // Her collarbone lifts the arm that is above her.
+    turnBy(h.clavicle, q.setFromAxisAngle(new Vector3(sin(this.yaw), 0, cos(this.yaw)), h.sign * 0.26 * high));
+    h.clavicle.updateWorldMatrix(false, true);
     if (s === free.side) {
       free.share = ease(free.share, free.wants, 5, 1 / 60);
       if (free.share > 0.001) {

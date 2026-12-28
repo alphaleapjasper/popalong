@@ -13,11 +13,23 @@ const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWeb
 /** Things that the app picks up and moves itself. Squeezing a shape moves it as well, so the two have to be kept apart. */
 const HELD = ['helmet', 'visor'];
 /** Whoever is one of many wears the same as somebody else, and hides behind a visor: only the shape is written down again, with fewer triangles. */
-const LIKE = { crew: { of: 'firefighter', without: ['cap', 'wet', 'eye', 'lash', 'flesh', 'mouth'], moves: ['idle', 'wave'], share: { full: { skin: 0.12, turnout: 0.5, shell: 0.22, visor: 0.4 }, small: { skin: 0.08, turnout: 0.24, shell: 0.12, visor: 0.25 } } } };
+const LIKE = { crew: { of: 'firefighter', without: ['cap', 'wet', 'eye', 'lash', 'flesh', 'mouth'], moves: ['idle', 'wave'], share: { full: { skin: 0.12, turnout: 0.4, glove: 0.4, shell: 0.22, visor: 0.4 }, small: { skin: 0.08, turnout: 0.2, glove: 0.16, shell: 0.12, visor: 0.25 } } } };
 /** Machines are made of many parts. Those that never move against each other can be drawn at once. */
 const JOINED = ['engine', 'police', 'copter', 'biplane', 'basket'];
 /** What is left of the triangles of some of her parts. The sizes of the errors make sure that nobody sees it. */
-const SHARE = { full: { skin: 0.4, gear: 0.42, parts: 0.42, mouth: 0.4, suit: 0.36, cap: 0.6, shell: 0.5 }, small: { skin: 0.24, gear: 0.22, parts: 0.25, mouth: 0.15, suit: 0.4, cap: 0.4, lash: 0.99, shell: 0.22, turnout: 0.42, visor: 0.5 } };
+const SHARE = { full: { skin: 0.4, gear: 0.42, parts: 0.42, mouth: 0.4, suit: 0.36, cap: 0.6, shell: 0.8, turnout: 0.75, glove: 0.8 }, small: { skin: 0.24, gear: 0.22, parts: 0.25, mouth: 0.15, suit: 0.4, cap: 0.4, lash: 0.99, shell: 0.22, turnout: 0.34, glove: 0.3, visor: 0.5 } };
+
+/** What has folds, seams and a picture of its slopes: where fewer triangles would pull the picture out of place, they stay. */
+const FOLDED = ['turnout', 'glove'];
+function fewer(part, share) {
+  const [at, slope, uv] = ['POSITION', 'NORMAL', 'TEXCOORD_0'].map((k) => part.getAttribute(k));
+  const n = at.getCount();
+  const [places, more] = [new Float32Array(n * 3), new Float32Array(n * 5)];
+  for (let i = 0; i < n; i++) { places.set(at.getElement(i, []), i * 3); more.set(slope.getElement(i, []), i * 5); more.set(uv.getElement(i, []), i * 5 + 3); }
+  const index = new Uint32Array(part.getIndices().getArray());
+  const [kept] = MeshoptSimplifier.simplifyWithAttributes(index, places, 3, more, 5, [0.35, 0.35, 0.35, 6, 6], null, Math.floor((index.length * share) / 3) * 3, 0.02, []);
+  part.getIndices().setArray(n > 65535 ? new Uint32Array(kept) : new Uint16Array(kept));
+}
 
 for (const name of names) {
   for (const size of ['full', 'small']) {
@@ -57,6 +69,7 @@ for (const name of names) {
         const share = (like?.share ?? SHARE)[size][part.getMaterial()?.getName().replace(/\.\d+$/, '')] ?? (size === 'small' && part.getIndices().getCount() > 15000 ? 0.45 : 1);
         if (share === 1) continue;
         weldPrimitive(part);
+        if (FOLDED.includes(part.getMaterial()?.getName().replace(/\.\d+$/, ''))) { fewer(part, share); continue; }
         simplifyPrimitive(part, { simplifier: MeshoptSimplifier, ratio: share, error: size === 'small' ? 0.0015 : 0.0004 });
       }
     }

@@ -25,3 +25,18 @@ Jasper sent the fire book back because it looked fake: it had drawn bricks, draw
 5. The characters are large in the picture, and stand like somebody with weight.
 6. Nobody appears or vanishes in view, and nothing moves without a reason that one can see.
 7. It is put next to page 1 of the bus and space books at full size. Whatever looks most fake is mended, and then one looks again.
+
+## People: what made them stop looking fake
+
+He said it of the astronaut first, and of the firefighters again: the face, the fingers and the way they climbed. What helped, both times:
+
+1. **Look from half a metre away before anything else.** `tools/dev/shot.html` with a free camera: the face from the front and the side, each hand from four sides and while it holds something, elbow, knee, waist, boot. Name the worst three things, mend the first, look again. From where the reader stands one only sees that something is wrong, not what.
+2. **Hands are scans.** The firefighters had mittens from a figure for games. Now they wear the astronaut's scanned gloves, painted as worn leather (`gloves()` in firefighter.py). Every finger bends at its own three joints. The shape stays, only the colour is new.
+3. **Whatever goes round a limb is a piece of its own.** Bands, hems, cuffs and the hood at the neck are built round the cloth (`Limb`, `band`, `hem`), with a thickness, a fold and a dark inside. Painted on, their edges were as ragged as the triangles below.
+4. **Pads and pockets lie round the leg, not flat in front of it**, and follow the very weights of the cloth below. Otherwise they float when a knee bends.
+5. **Single threads are added close up** (`weave.ts`). One picture for a whole suit has two millimetres to a dot, and that is too coarse for cloth.
+6. **The picture of the slopes comes from the cloth alone.** Baked together with whatever lies on it, there are black slits beside every seam.
+7. **Fewer triangles must not pull the picture out of place**: `fewer()` in pack.mjs looks at the slopes and at the picture, too.
+8. **On a ladder** (`climbing.ts`): a hand lets go, opens, comes away from the ladder, goes up past its rung, comes down on it from above and closes. Then the foot across from it. Then her weight goes over that foot, she sinks two centimetres, and pushes. Nothing moves in step with anything else. The hip of the leg in the air comes up, and the shoulder of the arm that reaches.
+9. **Measure it.** In every picture: how far a closed hand is from its rung and how far it moved (under 3 mm), the same for a boot that carries her (2 mm), and whether an arm is ever too short.
+10. **The thing they hold is as real as they are.** A ladder of plain bars makes the best hand look fake: `ladder.py` has fluted rungs, welds, lips, scratches, and dirt where nobody wipes.
