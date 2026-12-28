@@ -3,7 +3,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { all, curves, over, wait, type Script } from '../core/script';
 import { clamp, ease, pull, smoothstep } from '../core/spring';
 import type { Rungs } from './FireEngine';
-import { bell, FOOT, HAND, hipsAt, limbAt, soft, weightAt } from './climbing';
+import { along, bell, CLIMB, FOOT, gone, HAND, hipsAt, limbAt, soft, waves, weightAt } from './climbing';
 import { aligned, faceAs, reach, turnBy } from './limbs';
 import { tame } from './look';
 import { Pip, type Hand, type Side } from './Pip';
@@ -20,6 +20,8 @@ const [ANKLE, BEHIND] = [0.103, 0.045];
 /** From the middle of a rung to where a sole is, how far the ankle is behind the rung, and where a rung lies in a hand. */
 const [RUNG, ARCH] = [0.020, 0.085];
 const PALM = { long: 0.078, thick: 0.045 } as const;
+/** From her hip joints up to where her spine begins. */
+const PELVIS = 0.028;
 /** How far her fingers bend round a rung, and when they let go of it. */
 const [CLOSED, OPEN] = [1.0, 0.22];
 
@@ -302,8 +304,8 @@ export class Firefighter extends Pip {
     }
     if (gaze.way === 'top') return look.goal;
     const hand = hands[i];
-    if (hand) gaze.at.copy(place.at(hand.from + 6.5, (i === 0 ? 1 : -1) * 0.06));
-    else if (gaze.way === 'rung') gaze.at.copy(place.at(floor(rung) + 7.6, 0));
+    if (hand) gaze.at.copy(place.at(hand.from + CLIMB.above + 1, (i === 0 ? 1 : -1) * 0.06));
+    else if (gaze.way === 'rung') gaze.at.copy(place.at(floor(rung) + 6.6, 0));
     return gaze.at;
   }
 
@@ -401,12 +403,13 @@ export class Firefighter extends Pip {
   *climb(rungs: number, pace = 0.8, step?: () => void): Script {
     const from = this.rung;
     const [many, way] = [abs(rungs), Math.sign(rungs)];
+    const gets = 0.9 * pace;
     let heard = 0;
-    yield* over(many * pace, (t) => {
-      const gone = many * t;
-      this.rung = from + way * gone;
-      this.flow = smoothstep(0, 0.9, gone) * smoothstep(0, 0.9, many - gone);
-      if (floor(gone + (way > 0 ? 1 - FOOT.to : FOOT.from)) > heard) { heard += 1; step?.(); }
+    yield* over(many * pace + gets, (t) => {
+      const up = gone(t * (many * pace + gets), many, pace, gets);
+      this.rung = from + way * up;
+      this.flow = smoothstep(0, 0.9, up) * smoothstep(0, 0.9, many - up);
+      if (floor(up + (way > 0 ? 1 - FOOT.to : FOOT.from)) > heard) { heard += 1; step?.(); }
     }, (t) => t);
     this.rung = from + rungs;
     this.flow = 0;
@@ -426,27 +429,24 @@ export class Firefighter extends Pip {
     const hips = this.part('Pelvis');
     this.yaw = atan2(up.x, up.z);
     const [ahead, across] = [new Vector3(sin(this.yaw), 0, cos(this.yaw)), new Vector3(cos(this.yaw), 0, -sin(this.yaw))];
-    // She does not lean as far as the ladder does.
-    const stands = up.clone().multiplyScalar(0.62).addScaledVector(Y, 0.42).normalize();
-    const tilt = Math.acos(clamp(stands.y, -1, 1));
     const feet = { R: limbAt(rung, 0, FOOT, flow), L: limbAt(rung, 1, FOOT, flow) };
     const hand = { L: limbAt(rung, 0, HAND, flow), R: limbAt(rung, 1, HAND, flow) };
-    const [swing, grab] = [{ L: bell(feet.L.t, 0.5), R: bell(feet.R.t, 0.5) }, { L: bell(hand.L.t, 0.6), R: bell(hand.R.t, 0.6) }];
-    const phase = rung - floor(rung);
-    // Her weight goes over the foot that stands. The hip of the other leg comes up with it, and she sinks a little before she pushes.
-    const [over_, hike] = [weightAt(rung) * -1 * (0.35 + 0.65 * flow), swing.L - swing.R];
-    const sinks = 0.020 * bell((phase - 0.36) / 0.44, 0.5);
-    const middle = ladder.at(hipsAt(rung, flow) + 0.5);
+    const [swing, grab] = [{ L: bell(feet.L.t, 0.45), R: bell(feet.R.t, 0.45) }, { L: bell(hand.L.t, 0.7), R: bell(hand.R.t, 0.7) }];
+    // Her weight is over the foot that stands. The hip of the other leg comes up with its knee, and forward.
+    const [over_, hike] = [weightAt(rung) * (0.4 + 0.6 * flow), swing.L - swing.R];
+    const lean = CLIMB.lean + waves(CLIMB.nod, rung);
+    const spine = new Vector3().addScaledVector(ahead, sin(lean)).addScaledVector(Y, cos(lean));
+    const middle = ladder.at(hipsAt(rung) + waves(CLIMB.rise, 0)).addScaledVector(up, CLIMB.high).addScaledVector(out, CLIMB.off + waves(CLIMB.sway, rung));
     this.root.position.set(middle.x, 0, middle.z);
     this.root.updateWorldMatrix(true, true);
-    turnBy(hips, q.setFromAxisAngle(ahead, 0.075 * hike + 0.03 * over_).multiply(r.setFromAxisAngle(across, tilt * 0.72)).multiply(p.setFromAxisAngle(Y, this.yaw + 0.10 * hike)));
-    w.copy(middle).addScaledVector(stands, 0.80 - sinks).addScaledVector(out, 0.205 + 0.035 * max(swing.L, swing.R) - 0.020 * bell((phase - 0.5) / 0.5, 0.5)).addScaledVector(across, 0.052 * over_);
+    turnBy(hips, q.setFromAxisAngle(ahead, 0.10 * hike + 0.02 * over_).multiply(r.setFromAxisAngle(across, lean * 0.80)).multiply(p.setFromAxisAngle(Y, this.yaw - 0.09 * hike)));
+    w.copy(middle).addScaledVector(spine, PELVIS).addScaledVector(across, 0.030 * over_);
     hips.position.copy((hips.parent as Object3D).worldToLocal(w.clone()));
     hips.updateWorldMatrix(true, true);
-    // The shoulder of the hand that reaches goes up with it, and the other way round from her hips.
+    // The shoulder of the hand that reaches goes up and forward. The other hip is up at that moment, so her side on that side grows long.
     const reaches = grab.L - grab.R;
-    for (const [name, much, share] of [['Spine', 0, 0.35], ['Spine1', 0.16, 0.35], ['Spine2', 0.12, 0.30]] as const) {
-      turnBy(this.part(name), q.setFromAxisAngle(ahead, share * (0.15 * reaches - 0.10 * hike - 0.05 * over_)).multiply(r.setFromAxisAngle(across, tilt * much + 0.05 * share * sinks * 50)).multiply(p.setFromAxisAngle(Y, -share * 0.20 * reaches)));
+    for (const [name, share] of [['Spine', 0.30], ['Spine1', 0.38], ['Spine2', 0.32]] as const) {
+      turnBy(this.part(name), q.setFromAxisAngle(ahead, share * (0.11 * reaches - 0.10 * hike)).multiply(r.setFromAxisAngle(across, lean * 0.20 * share)).multiply(p.setFromAxisAngle(Y, share * (0.09 * hike - 0.16 * reaches))));
       this.part(name).updateWorldMatrix(false, true);
     }
     for (const s of SIDES) {
@@ -454,14 +454,16 @@ export class Firefighter extends Pip {
       const { from, t } = feet[s];
       const [from_, to] = [ladder.at(from, leg.sign * 0.115), ladder.at(from + 2, leg.sign * 0.115)];
       leg.yaw = this.yaw + 0.12 * leg.sign;
-      // Back from its rung, up past the next one, and down on the one after that from above.
-      goal.copy(from_).lerp(to, soft(0.08, 0.84, t)).addScaledVector(up, 0.045 * bell(t, 0.72)).addScaledVector(out, 0.17 * bell(t, 0.42));
-      goal.addScaledVector(Y, ANKLE + RUNG).addScaledVector(ahead, -ARCH).addScaledVector(across, leg.sign * 0.02 * bell(t, 0.5));
+      // Back from its rung, up past the next one, and down on the one after that from above. It turns about the rung it stands on.
+      const { foot } = CLIMB;
+      const tip = -0.05 + foot.toe * bell(t, 0.32) - 0.16 * bell(t, 0.86) + foot.heel * this.stood(rung - from, t);
+      goal.copy(from_).lerp(to, along(t, foot.late)).addScaledVector(out, foot.out * bell(t, foot.top));
+      goal.addScaledVector(Y, (ANKLE + RUNG) * cos(tip) + ARCH * sin(tip)).addScaledVector(ahead, (ANKLE + RUNG) * sin(tip) - ARCH * cos(tip)).addScaledVector(across, leg.sign * 0.015 * bell(t, 0.5));
       leg.at.set(goal.x, 0, goal.z);
-      pole.copy(ahead).multiplyScalar(0.55).addScaledVector(across, leg.sign * (0.42 + 0.30 * swing[s])).addScaledVector(Y, 0.25).normalize();
+      pole.copy(ahead).multiplyScalar(0.55).addScaledVector(across, leg.sign * (0.16 + 0.14 * swing[s])).addScaledVector(Y, 0.25).normalize();
       reach(leg.thigh, leg.calf, leg.foot, goal, pole);
       // Its toes hang while it goes up, and come up before it lands. When it carries her, its heel sinks a little.
-      this.flat(leg, -0.06 + 0.52 * bell(t, 0.30) - 0.10 * bell(t, 0.85));
+      this.flat(leg, tip);
     }
   }
 
@@ -752,15 +754,21 @@ export class Firefighter extends Pip {
     }
   }
 
+  /** How far into the time that a foot stands she is: 0 when it has just come down and when it is about to leave, and 1 between them. */
+  private stood(since: number, t: number): number {
+    return t < 1 ? 0 : this.flow * bell((since - FOOT.to) / (2 - FOOT.to + FOOT.from), 0.5);
+  }
+
   /** A hand on its rung, or on its way to the next but one. */
   private rungs(h: Hand, s: Side, { at, up, out }: Rungs, to: Reach): void {
     const { free } = this;
     const { from, t } = limbAt(this.rung, s === 'L' ? 0 : 1, HAND, this.flow);
     const across = new Vector3(cos(this.yaw), 0, -sin(this.yaw));
-    const [here, there] = [at(from + 4, h.sign * 0.165), at(from + 6, h.sign * 0.165)];
+    const { above, hand } = CLIMB;
+    const [here, there] = [at(from + above, h.sign * 0.165), at(from + above + 2, h.sign * 0.165)];
     // It opens before it goes anywhere, comes away from the ladder, and closes when it is there. It comes down on its rung from above.
-    const hold = here.lerp(there, soft(0.14, 0.82, t)).addScaledVector(up, 0.045 * bell(t, 0.74)).addScaledVector(out, 0.105 * bell(t, 0.42));
-    const grip = 1 - soft(0, 0.24, t) + soft(0.76, 1, t);
+    const hold = here.lerp(there, soft(0.05, 0.93, t ** Math.exp(hand.late))).addScaledVector(up, 0.030 * bell(t, 0.80)).addScaledVector(out, hand.out * bell(t, hand.top));
+    const grip = 1 - soft(0, 0.18, t) + soft(0.80, 1, t);
     const shoulder = h.upper.getWorldPosition(new Vector3());
     // Hanging from a rung her hand lies over it. When she has come up to it, her wrist is above it and bends.
     const high = clamp((hold.y - shoulder.y + 0.05) / 0.45, 0, 1);
@@ -772,7 +780,8 @@ export class Firefighter extends Pip {
     to.share = 1;
     to.curl = OPEN + (CLOSED - OPEN) * grip;
     // Her collarbone lifts the arm that is above her.
-    turnBy(h.clavicle, q.setFromAxisAngle(new Vector3(sin(this.yaw), 0, cos(this.yaw)), h.sign * 0.26 * high));
+    // It goes up and forward, as it does when somebody reaches as far as they can, and does not drop at once when the hand has hold.
+    turnBy(h.clavicle, q.setFromAxisAngle(new Vector3(sin(this.yaw), 0, cos(this.yaw)), h.sign * (0.10 + 0.50 * high)).multiply(p.setFromAxisAngle(Y, -h.sign * (0.08 + 0.42 * high))));
     h.clavicle.updateWorldMatrix(false, true);
     if (s === free.side) {
       free.share = ease(free.share, free.wants, 5, 1 / 60);
