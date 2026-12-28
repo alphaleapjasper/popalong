@@ -8,12 +8,16 @@ const { cos, min, PI, sin } = Math;
 const FOX: Kind = { skin: 'fox', pelt: { apart: 0.0021, layers: 17, stands: 0.55, lies: 1.10, soft: 0.6, deep: 0.38 }, size: 1.32, head: 1.22, neck: 0.74, pricked: true, tail: { quick: 0.42, wide: 0.7, high: 0 } };
 const FORE = ['foreL', 'foreR'] as const;
 const HIND = ['hindL', 'hindR'] as const;
+/** How it lies: its body on the ground, its front paws before it, and all of its hind feet flat. */
+const DOWN = { high: -0.218, ahead: 0.01, tip: 0.02, curl: 0.14, bend: 0.55 };
+const REACH = { hind: 0.135, fore: 0.150 };
 
 /** The fox. It has the bones of the puppy, only longer, and moves by the same rules. */
 export class Fox extends Puppy {
   constructor(file: GLTF) {
     super(file, FOX);
     this.wag(0.35);
+    this.lidded([0.36, 0.115, 0.030], new Vector3(0.0288, 0.4755, 0.2775), 0.0150, 0.42);
   }
 
   /** Down on its haunches. Its long feet lie flat on the ground, from the toes to the heel. */
@@ -24,6 +28,15 @@ export class Fox extends Puppy {
   override *rise(): Script {
     yield* during(this.into(0.40, { high: 0, ahead: 0, tip: 0, curl: 0 }, { hind: 0, fore: 0 }), this.heels(0, 0.40));
     for (const k of HIND) this.paws[k].roll = 0;
+  }
+  *lies(seconds = 0.8): Script { this.wag(0.05); yield* during(this.into(seconds, DOWN, REACH), this.heels(-1.2, seconds * 0.98)); }
+  /** Already asleep, without anybody having seen how. */
+  rests(): void {
+    this.wag(0.05);
+    Object.assign(this.pose, DOWN);
+    const ahead = new Vector3(sin(this.facing), 0, cos(this.facing));
+    for (const k of [...FORE, ...HIND]) { const hind = k.startsWith('hind'); this.paws[k].at.copy(this.spot(this.place, this.facing, k)).addScaledVector(ahead, hind ? REACH.hind : REACH.fore); Object.assign(this.paws[k], { up: 0, roll: hind ? -1.2 : 0 }); }
+    this.sleep = 1;
   }
   private *heels(to: number, seconds: number): Script {
     const from = HIND.map((k) => this.paws[k].roll);

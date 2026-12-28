@@ -42,7 +42,7 @@ export class PastHare extends RaceFilm {
   protected sets(): void {
     const { hare, yaw, slow } = this.home = this.isPortrait ? TALL : WIDE;
     this.hare.stand(hare.x, 0, hare.z, yaw);
-    this.hare.dozes();
+    this.hare.rests();
     this.tortoise!.stand(this.to(slow), onward(HERE, slow[0]) - 0.12);
     this.mole!.stand(this.hill, this.towards(this.hill, this.eye) - 0.10);
     this.ladybird.stand(this.seat, -0.7);

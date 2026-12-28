@@ -37,7 +37,7 @@ export class Nap extends RaceFilm {
   protected sets(): void {
     const { hare, yaw } = this.isPortrait ? TALL : WIDE;
     this.hare.stand(hare.x, 0, hare.z, yaw);
-    this.hare.dozes();
+    this.hare.rests();
     this.mole!.root.visible = true;
     this.mole!.stand(this.hill, this.towards(this.hill, this.eye) - 0.15);
     this.ladybird.stand(STONES[3].clone(), 0.6);

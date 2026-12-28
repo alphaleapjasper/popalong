@@ -39,7 +39,7 @@ export class Hare extends Puppy {
   /** Only for a moment. It is so far ahead, after all. */
   *nods(seconds = 0.8): Script { yield* over(seconds, (t) => { this.sleep = t; }); }
   /** Fast asleep already, without anybody having seen how. */
-  dozes(): void {
+  rests(): void {
     Object.assign(this.pose, { high: -0.182, ahead: 0.010, tip: 0.05, curl: 0.18 });
     for (const k of LEGS) { this.paws[k].at.copy(this.spot(this.place, this.way, k)).add(new Vector3(sin(this.way), 0, Math.cos(this.way)).multiplyScalar(k.startsWith('hind') ? 0.150 : 0.115)); Object.assign(this.paws[k], { up: 0, roll: k.startsWith('hind') ? FLAT : 0 }); }
     this.sleep = 1;

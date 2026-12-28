@@ -148,6 +148,18 @@ export class Puppy {
     return this.joints.get(name)?.at ?? new Vector3();
   }
 
+  get isAsleep(): boolean { return this.sleep > 0.5; }
+  /** Its eyes shut, open again for a moment, and shut for good. */
+  *dozes(seconds = 1.6): Script { const from = this.sleep; yield* over(seconds, (t) => { this.sleep = max(from, smooth(t * 1.6) - 0.7 * sin(PI * clamp((t - 0.35) / 0.4)) ** 2); }, curves.even); this.sleep = 1; }
+  /** So tired! */
+  *yawns(seconds = 1.4): Script {
+    const { tip } = this.pose;
+    yield* over(seconds, (t) => { const k = sin(PI * t ** 0.8); this.mood.open = 1.1 * k; this.squint = 0.95 * k; this.pose.tip = tip - 0.10 * k; this.look.tilt = 0.4 * k * sin(t * 7); }, curves.even);
+    this.mood.open = this.squint = this.look.tilt = 0;
+    this.pose.tip = tip;
+  }
+  /** One eye opens, looks, and shuts again. */
+  *stirs(): Script { yield* over(1.3, (t) => { const k = sin(PI * t); this.sleep = 1 - 0.6 * k ** 3; this.look.tilt = 0.3 * k; }, curves.even); this.sleep = 1; this.look.tilt = 0; }
   /** Where one of its paws belongs when it stands somewhere. */
   protected spot(at: Vector3, yaw: number, leg: Leg): Vector3 {
     const side = leg.slice(-1) as Side;

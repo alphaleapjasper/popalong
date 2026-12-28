@@ -48,7 +48,6 @@ export class Lion extends Puppy {
     yield on('head', 0, 0.515, 0.355, 0.105);
     for (const s of ['L', 'R']) { const x = s === 'L' ? 1 : -1; yield on(`shin${s}`, x * 0.080, 0.215, -0.145, 0.085); yield on(`paw${s}`, x * 0.070, 0.03, -0.215, 0.080); yield on(`fore${s}`, x * 0.072, 0.20, 0.125, 0.080); yield on(`wrist${s}`, x * 0.070, 0.04, 0.15, 0.080); }
   }
-  get isAsleep(): boolean { return this.sleep > 0.5; }
 
   override *sit(): Script {
     this.wag(0.2, 1.5);
@@ -69,7 +68,7 @@ export class Lion extends Puppy {
     const ahead = new Vector3(sin(this.way), 0, cos(this.way));
     for (const k of LEGS) { this.paws[k].at.copy(this.spot(this.place, this.way, k)).addScaledVector(ahead, k.startsWith('hind') ? reach.hind : reach.fore); Object.assign(this.paws[k], { up: 0, roll: k.startsWith('hind') ? roll : 0 }); }
   }
-  *dozes(seconds = 1): Script { yield* over(seconds, (t) => { this.sleep = t; }); }
+  override *dozes(seconds = 1): Script { yield* over(seconds, (t) => { this.sleep = t; }); }
   /** One eye, and then the other. */
   *wakes(seconds = 0.5): Script { yield* over(seconds, (t) => { this.sleep = 1 - t; }); }
 
