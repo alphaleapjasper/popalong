@@ -11,6 +11,8 @@ const { cos, exp, floor, PI, sin } = Math;
  * When hands and feet move is what was measured on people: a foot stands for about 61% of the time. Metres, radians, and shares of a step.
  */
 export const CLIMB = {
+  /** How steep that ladder was. */
+  steep: 1.2915,
   /** From the rung she is on to her hip joints, along the ladder, and how far those are from it. */
   high: 0.7480, off: 0.4699,
   /** How she rises faster and slower, how she comes nearer and goes away again, how far she leans towards the ladder, and how that changes. */

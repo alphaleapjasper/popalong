@@ -434,7 +434,8 @@ export class Firefighter extends Pip {
     const [swing, grab] = [{ L: bell(feet.L.t, 0.45), R: bell(feet.R.t, 0.45) }, { L: bell(hand.L.t, 0.7), R: bell(hand.R.t, 0.7) }];
     // Her weight is over the foot that stands. The hip of the other leg comes up with its knee, and forward.
     const [over_, hike] = [weightAt(rung) * (0.4 + 0.6 * flow), swing.L - swing.R];
-    const lean = CLIMB.lean + waves(CLIMB.nod, rung);
+    // On a ladder that is less steep than the one it was worked out for, she leans further forward.
+    const lean = CLIMB.lean + waves(CLIMB.nod, rung) + 0.85 * (CLIMB.steep - Math.asin(clamp(up.y, -1, 1)));
     const spine = new Vector3().addScaledVector(ahead, sin(lean)).addScaledVector(Y, cos(lean));
     const middle = ladder.at(hipsAt(rung) + waves(CLIMB.rise, 0)).addScaledVector(up, CLIMB.high).addScaledVector(out, CLIMB.off + waves(CLIMB.sway, rung));
     this.root.position.set(middle.x, 0, middle.z);
