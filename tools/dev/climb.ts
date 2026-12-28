@@ -12,7 +12,7 @@ import type { Sounds } from '../../src/film/Shot';
 
 const APART = 0.3002;
 /** One view of somebody on a ladder: which way they face, where the camera is as seen from them, what it looks at, how much it sees, and what it follows. */
-interface View { readonly yaw: number; readonly from: readonly [number, number, number]; readonly to: readonly [number, number, number]; readonly fov: number; readonly rung: number; readonly climbs: number; readonly follows: number; readonly bone?: string }
+interface View { readonly yaw: number; readonly from: readonly [number, number, number]; readonly to: readonly [number, number, number]; readonly fov: number; readonly rung: number; readonly climbs: number; readonly follows: number; readonly bone?: string; readonly greets?: boolean }
 
 /** For trying out how a firefighter climbs. It is not part of any book. */
 export class Climb extends Film {
@@ -86,8 +86,14 @@ export class Climb extends Film {
   protected settle(): void {}
   targets(): readonly [] { return []; }
 
+  private climbed = false;
   protected live(dt: number, time: number): void {
-    this.her.watch(this.ladder.at(this.height + 9.5));
+    const flow = (this.her as unknown as { flow: number }).flow;
+    this.climbed ||= flow > 0.5;
+    // When she is up there she may look at whoever watches.
+    const greets = this.view_.greets === true && this.climbed && flow < 0.35;
+    this.her.watch(greets ? this.camera.position : this.ladder.at(this.height + 9.5));
+    this.her.show({ smile: greets ? 1.05 : 0.2, brows: greets ? 0.35 : 0.1 });
     this.her.update(dt, time);
     const { view_: view } = this;
     const { x, y, z } = this.her.root.position;

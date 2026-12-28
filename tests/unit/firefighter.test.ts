@@ -1,4 +1,4 @@
-import { AnimationClip, Bone, BufferGeometry, Group, MeshStandardMaterial, Object3D, Skeleton, SkinnedMesh, Vector3 } from 'three';
+import { AnimationClip, Bone, BufferGeometry, Group, MeshStandardMaterial, Object3D, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it } from 'vitest';
 import type { Script } from '../../src/core/script';
@@ -95,6 +95,38 @@ describe('the firefighter', () => {
     expect(high).toBe(0);
     expect(last).toBeLessThan(3.2);
     for (const s of ['L', 'R'] as const) expect(who.foot(s).up).toBe(0);
+  });
+
+  it('keeps her head level on a ladder, and turns it without a jerk, eyes first', () => {
+    const who = ready();
+    const [up, out] = [new Vector3(0, Math.sin(1.29), -Math.cos(1.29)), new Vector3(0, Math.cos(1.29), Math.sin(1.29))];
+    who.climbs(() => ({ up, out, at: (n: number, x = 0) => new Vector3(-x, 0, 0).addScaledVector(up, (n + 0.5) * 0.3) }), 2);
+    who.watch(new Vector3(0, 6, -2));
+    // In the app a recorded movement puts her bones back before every picture.
+    const bones = new Map<Object3D, Quaternion>();
+    who.root.traverse((o) => { if (o instanceof Bone) bones.set(o, o.quaternion.clone()); });
+    const next = (t: number): void => { for (const [bone, was] of bones) bone.quaternion.copy(was); who.update(FRAME, t); };
+    for (let t = 0; t < 1.5; t += FRAME) next(t);
+    const climb = who.climb(6, 0.8);
+    climb.next();
+    const head = who.root.getObjectByName('Head') as Object3D;
+    const [now, before, most] = [new Quaternion(), head.getWorldQuaternion(new Quaternion()), { speed: 0, tilt: 0, jerk: 0 }];
+    let last = 0;
+    for (let t = 1.5; t < 8 && !climb.next(FRAME).done; t += FRAME) {
+      next(t);
+      head.getWorldQuaternion(now);
+      const speed = now.angleTo(before) / FRAME;
+      const side = new Vector3(1, 0, 0).applyQuaternion(now);
+      most.speed = Math.max(most.speed, speed);
+      most.jerk = Math.max(most.jerk, Math.abs(speed - last));
+      most.tilt = Math.max(most.tilt, Math.abs(Math.asin(side.y)));
+      last = speed;
+      before.copy(now);
+    }
+    expect(most.speed).toBeGreaterThan(0.1);
+    expect(most.speed).toBeLessThan(3);
+    expect(most.jerk).toBeLessThan(0.6);
+    expect(most.tilt).toBeLessThan(0.14);
   });
 
   it('puts the helmet on, and it goes where her head goes', () => {

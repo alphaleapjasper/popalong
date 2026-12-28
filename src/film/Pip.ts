@@ -87,9 +87,9 @@ export class Pip {
   protected readonly look = { goal: new Vector3(0, 1.2, 6), yaw: still(0) as Spring, pitch: still(0) as Spring, eyes: [0, 0] as [number, number] };
   protected readonly mood = { smile: 0.5, brows: 0, wide: 0, jaw: 0 };
   protected readonly feel = { smile: 0.5, brows: 0, wide: 0, jaw: 0 };
-  private blink = 1.6;
+  protected blink = 1.6;
   /** Which way her eyes look when they look straight ahead. */
-  private readonly ahead = new Map<Side, Quaternion>();
+  protected readonly ahead = new Map<Side, Quaternion>();
   protected dip: Spring = still(0);
   protected dipGoal = 0;
   protected lean = 0;

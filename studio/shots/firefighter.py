@@ -49,6 +49,11 @@ class Body:
         self.v = k['v'] + d
         for sx in (1, -1):  # The legs are cut wide at the bottom, so that boots fit in.
             on = (self.v[:, 0] * sx > 0) & (self.was[:, 1] > .054) & (self.v[:, 2] < .30); mid = np.median(self.v[on, :2], 0); out = self.v[on, :2] - mid; self.v[on, :2] += out / np.linalg.norm(out, axis=1, keepdims=True) * (.012 * step((.30 - self.v[on, 2]) / .15))[:, None]
+        # Over her shoulders and her back the coat is stiff and lined. It has a few wide folds there, and no small ones.
+        v = self.v; _, one, to = np.unique(np.round(v * 1e5).astype(int), axis=0, return_index=True, return_inverse=True); to = to.ravel(); x = v[one]; e = np.unique(np.sort(np.concatenate([np.stack([to[self.f[:, k]], to[np.roll(self.f, -1, 1)[:, k]]], 1) for k in range(self.f.shape[1])]), 1), axis=0); e = e[e[:, 0] != e[:, 1]]; many = np.maximum(np.bincount(e.ravel(), minlength=len(x)), 1)[:, None]; before = x.copy()
+        calm = step((x[:, 2] - 1.12) / .10) * step((.215 - np.abs(x[:, 0])) / .05); calm = (calm * (.25 + .75 * np.maximum(step((x[:, 2] - 1.27) / .05), step(x[:, 1] / .05))))[:, None]
+        for k in range(120): s = np.zeros_like(x); np.add.at(s, e[:, 0], x[e[:, 1]]); np.add.at(s, e[:, 1], x[e[:, 0]]); x = x + (s / many - x) * calm * (.60 if k % 2 == 0 else -.57)
+        self.v = x[to]; print('calmed', np.abs(x - before).max().round(4))
         self.tree = BVHTree.FromPolygons([tuple(p) for p in self.v], [tuple(q) for q in self.f.tolist()])
 
     def near(self, v):
@@ -111,12 +116,12 @@ def surface(body, x, z, y0=-.4, aim=(0, 1, 0)): h = body.tree.ray_cast(Vector((x
 
 def collar(body, goal):
     """It stands up round her neck, two layers with a soft edge, open at the front where the flap closes it."""
-    rng = np.random.default_rng(4); A = np.linspace(math.radians(-90 + 13), math.radians(270 - 7), 74); mid = np.array([0, .034]); prof = [(0, -.004), (.3, 0), (.62, .004), (.88, .006), (1, .0045), (1.03, -.001), (1.0, -.0065), (.86, -.0085), (.5, -.010), (.12, -.012)]; v, e = [], []
-    wob = np.interp(np.linspace(0, 1, 74), np.linspace(0, 1, 9), rng.normal(0, .004, 9))
+    rng = np.random.default_rng(4); A = np.linspace(math.radians(-90 + 6), math.radians(270 - 3), 74); mid = np.array([0, .034]); prof = [(0, -.004), (.3, 0), (.62, .002), (.88, .0035), (1, .0030), (1.035, .0004), (1.0, -.0024), (.86, -.0036), (.5, -.0050), (.12, -.0075)]; v, e = [], []
+    wob = np.interp(np.linspace(0, 1, 74), np.linspace(0, 1, 9), rng.normal(0, .0055, 9))
     for a, w in zip(A, wob):
-        back = .5 + .5 * math.sin(a); high = .068 + .020 * back + w * .8; close = np.clip(min(a - A[0], A[-1] - a) / .35, 0, 1)
+        back = .5 + .5 * math.sin(a); high = .084 + .012 * back + w * .8; close = np.clip(min(a - A[0], A[-1] - a) / .35, 0, 1)
         for h, out in prof:
-            rx, ry = .112 - .016 * h + .006 * h * h, .098 - .010 * h + .010 * h * h * (1 - back); z = 1.352 + .024 * back + high * h * (.86 + .14 * close); v.append((mid[0] + (rx + out + w) * math.cos(a), mid[1] + (ry + out + w) * math.sin(a), z)); e.append((COLLAR / 10, np.clip(min(1.03 - h, 1) * high / .03, 0, 1), 0))
+            rx, ry = .112 - .034 * h + .017 * h * h, .098 - .026 * h + .018 * h * h * (1 - .5 * back); z = 1.352 + .024 * back + high * h * (.70 + .30 * close ** .6); v.append((mid[0] + (rx + out + w) * math.cos(a), mid[1] + (ry + out + w) * math.sin(a), z)); e.append((COLLAR / 10, np.clip(min(1.03 - h, 1) * high / .03, 0, 1), 0))
     f = sheet(len(A), len(prof), True); n = len(prof); f += [tuple(range(n)), tuple(len(A) * n - n + i for i in range(n))[::-1]]; o = made('collar', v, f); m = bmesh.new(); m.from_mesh(o.data); bmesh.ops.recalc_face_normals(m, faces=m.faces); m.to_mesh(o.data); m.free(); tell(o, 'what', e); tell(o, 'was', np.stack([np.repeat(A, n) * .11, np.tile([p[0] * .08 for p in prof], len(A)), np.full(len(v), 9.)], 1)); return o
 
 
@@ -202,16 +207,7 @@ def around_her(body, goal, skin, hands):
         if not isinstance(o, tuple): continue
         # The band on the lower arm lies on the new sleeve, not on the found one.
         _, limb, h, half, s = o; sleeve = [q for q in ready if q.name.startswith('sleeve')]['LR'.index(s)]; hold = body.tree; body.tree = BVHTree.FromPolygons([tuple(p) for p in points(sleeve)], [tuple(p.vertices) for p in sleeve.data.polygons]); a, b = goal[f'{s} Forearm'], goal[f'{s} Hand']; ready.append(band(Limb(body, a, b, h - .14, h + .14, 24, 80, .12), 'band', h, half)); body.tree = hold
-    # Round her neck: the hood goes on down into the collar, in soft rings.
-    v = points(skin); tree = BVHTree.FromPolygons([tuple(p) for p in v], [tuple(p.vertices) for p in skin.data.polygons]); A = np.linspace(0, 2 * math.pi, 72, endpoint=False); ways = np.stack([np.sin(A), -np.cos(A), 0 * A], 1); front = .5 + .5 * np.cos(A); rows, across = [], []; g = np.random.default_rng(8)
-    top = 1.500 - .006 * step((front - .35) / .5); wob = np.stack([around(g.normal(0, 1, 72), 5) for _ in range(3)])
-    seen = []
-    for t in np.linspace(1, 0, 40):  # From below upwards. Under her chin it does not go further out than cloth would.
-        zz = top * (1 - t) + 1.352 * t; r = np.array([(lambda q: .25 - q[3] if q[0] is not None else .06)(tree.ray_cast(Vector(np.array([0, .030, h]) + k * .25), Vector(-k))) for k, h in zip(ways, zz)]); seen.append(r if not seen else np.minimum(r, seen[-1] + .0055))
-    for t, r in zip(np.linspace(0, 1, 40), seen[::-1]):
-        zz = top * (1 - t) + 1.352 * t
-        r = around(np.array(r), 2.0); fold = .0030 * np.sin(t * 21 + wob[0] * 2.2) * np.clip(t * 5, 0, 1) * (1 + .5 * wob[1]); r = np.minimum(r, .066 + .012 * (1 - t)) + .0055 + fold; p = ways * r[:, None]; p[:, 1] += .030; p[:, 2] = zz; rows.append(p); across.append(.02 + t * .14)
-    rows.insert(0, rows[0] * [1, 1, 1] - ways * .004); across.insert(0, .02); ready.append(lofted('neck', rows, KNIT, across)); return ready
+    return ready
 
 
 def tucked(o, rings):
@@ -326,7 +322,7 @@ def joined(parts, name):
 
 class Shell:
     """The shape of the helmet: round on top, straight down over the ears and the neck, and open in front."""
-    mid, rx, front, back, rz = np.array([0, .030, 1.578]), .1215, .143, .148, .136
+    mid, rx, front, back, rz = np.array([0, .030, 1.578]), .1150, .127, .130, .130
 
     def edge(self, a):
         a = np.abs(np.angle(np.exp(1j * a))); k = np.degrees(a); table = np.arange(-30, 211.); line = lambda k: np.interp(180 - np.abs(180 - np.abs(k)), (0, 40, 52, 60, 66, 74, 92, 118, 140, 180), (.052, .049, .036, .005, -.040, -.072, -.082, -.079, -.092, -.100)); w = np.exp(-(np.arange(-14, 15) / 5.5) ** 2); w /= w.sum(); return np.interp(k, table[14:-14], np.convolve(line(table), w, 'valid'))
@@ -341,11 +337,11 @@ class Shell:
     def down(self, z): z = np.asarray(z, float); return np.where(z >= 0, np.arccos(np.clip(z / self.rz, -1, 1)) / (math.pi / 2), 1 - z)
 
 
-def helmet():
+def helmet(hood):
     """Yellow, with a golden visor that turns on two knobs, a plate in front, bright strips, a lamp, and a cloth for the neck."""
     S = Shell(); n, rows = 160, 46; A = np.linspace(-math.pi, math.pi, n, endpoint=False); e = S.down(S.edge(A)); T = np.linspace(0, 1, rows)[:, None]; parts = []; s = .004 + (e - .004) * T; outer = S.at(np.broadcast_to(A, s.shape), s); inner = S.at(np.broadcast_to(A, s.shape), s, -.0055)
     o = made('shell', outer.reshape(-1, 3), sheet(rows, n, True) + [tuple(range(n))[::-1]]); m = bmesh.new(); m.from_mesh(o.data); bmesh.ops.recalc_face_normals(m, faces=m.faces); m.to_mesh(o.data); m.free(); tell(o, 'what', (.0, 1, 0)); parts.append(o)
-    o = made('inside', inner[::2, ::2].reshape(-1, 3), sheet(len(range(0, rows, 2)), n // 2, True) + [tuple(range(n // 2))[::-1]]); m = bmesh.new(); m.from_mesh(o.data); bmesh.ops.recalc_face_normals(m, faces=m.faces); bmesh.ops.reverse_faces(m, faces=m.faces); m.to_mesh(o.data); m.free(); tell(o, 'what', (LINING / 10, 1, 0)); parts.append(o)
+    o = made('inside', inner[[*range(0, rows, 2), rows - 1]][:, ::2].reshape(-1, 3), sheet(len(range(0, rows, 2)) + 1, n // 2, True) + [tuple(range(n // 2))[::-1]]); m = bmesh.new(); m.from_mesh(o.data); bmesh.ops.recalc_face_normals(m, faces=m.faces); bmesh.ops.reverse_faces(m, faces=m.faces); m.to_mesh(o.data); m.free(); tell(o, 'what', (LINING / 10, 1, 0)); parts.append(o)
     rim = (outer[-1] + inner[-1]) / 2; k = np.concatenate([rim, rim[:1]]); parts.append(tube('trim', k, .0058, PLASTIC, 8))
     # The plate in front, with a flame on it, and the strips.
     def patch(name, a0, a1, z0, z1, out, kind, tag=0., shape=None): # noqa: E306
@@ -364,16 +360,32 @@ def helmet():
     p = S.at(1.02, S.down(.030), .012); w = np.array([0, -1, -.06]); parts += [tube('torch', [p + w * t for t in (-.050, .022, .026, .040)], .0125, PLASTIC, 18), tube('torchring', [p + w * t for t in (.0405, .046)], .0145, METAL, 18), block('bracket', p + (-.010, .012, 0), (.018, .024, .018), PLASTIC)]
     # The cloth that hangs over the neck, in soft waves.
     a = np.linspace(1.66, 2 * math.pi - 1.66, 72); rows_ = []
-    for k in np.linspace(0, 1, 10): c = S.at(a, S.down(S.edge(a) + .008), -.004); f = np.sin(a * 13 + .6 * np.sin(a * 5)) * .0045 * k; way = np.stack([np.sin(a), -np.cos(a), 0 * a], 1); rows_.append(c + way * (f + .004 - .012 * k)[:, None] - np.array([0, 0, 1]) * (.074 * k * np.clip(np.minimum(a - a[0], a[-1] - a) / .3 + .55, 0, 1))[:, None])
+    for k in np.linspace(0, 1, 10): c = S.at(a, S.down(S.edge(a) + .008), -.004); f = np.sin(a * 13 + .6 * np.sin(a * 5)) * .0045 * k; way = np.stack([np.sin(a), -np.cos(a), 0 * a], 1); rows_.append(c + way * (f + .004 + .016 * k ** 1.3)[:, None] - np.array([0, 0, 1]) * (.052 * k * np.clip(np.minimum(a - a[0], a[-1] - a) / .3 + .55, 0, 1))[:, None])
     v = np.concatenate(rows_); back = np.concatenate([r - np.stack([np.sin(a), -np.cos(a), 0 * a], 1) * .0022 for r in rows_[::-1]]); parts.append(made('curtain', np.concatenate([v, back]), sheet(20, 72))); tell(parts[-1], 'what', (COLLAR / 10, 1, 0)); m = bmesh.new(); m.from_mesh(parts[-1].data); bmesh.ops.recalc_face_normals(m, faces=m.faces); c = Vector(S.mid)
     if sum(f.normal.dot(f.calc_center_median() - c) for f in m.faces if f.index < 71 * 9) < 0: bmesh.ops.reverse_faces(m, faces=m.faces)
     m.to_mesh(parts[-1].data); m.free()
-    # The strap goes under her chin.
-    b = S.at(1.42, S.down(-.070), -.010); chin = np.array([0, -.052, 1.446]); t = np.linspace(-1, 1, 41); line = np.stack([b[0] * np.sin(t * math.pi / 2) ** 1 * (1 - .0 * t), chin[1] + (b[1] - chin[1]) * np.abs(t) ** 1.6, chin[2] + (b[2] - chin[2]) * np.abs(t) ** 2.1], 1); parts.append(tube('strap', line, .0085, STRAP, 8, .22))
+    # The strap goes under her chin, and lies on the hood there.
+    b = S.at(1.42, S.down(-.062), -.010) * [.86, 1, 1]; chin = np.array([0, -.040, 1.470]); t = np.linspace(-1, 1, 61); line = np.stack([b[0] * np.sin(t * math.pi / 2), chin[1] + (b[1] - chin[1]) * np.abs(t) ** 1.6, chin[2] + (b[2] - chin[2]) * np.abs(t) ** 2.1], 1)
+    for turn in range(160):  # It is pulled tight: straight wherever nothing is in its way.
+        line[1:-1] = line[1:-1] * .5 + (line[:-2] + line[2:]) * .25
+        for i in range(1, 60):
+            hit, n, _, far = hood.find_nearest(Vector(line[i])); d = (Vector(line[i]) - hit).dot(n)
+            if d < .0032 and far < .03: line[i] = np.array(hit) + np.array(n) * .0032
+    for _ in range(3): line[1:-1] = line[1:-1] * .5 + (line[:-2] + line[2:]) * .25
+    parts.append(tube('strap', line, .0085, STRAP, 8, .22))
+    # Pads fill what is left between the shell and her head. Without them it would sit on her like a bucket.
+    a = np.radians(np.linspace(-128, 128, 110)); rows_ = []
+    for k in np.linspace(0, 1, 15):
+        z = S.edge(a) + .010 + .040 * k; c = S.at(a, S.down(z), -.0052); mid = np.stack([0 * a, np.full(len(a), .030), c[:, 2]], 1); way = mid - c; long = np.linalg.norm(way, axis=1, keepdims=True); way /= long; deep = []
+        for p_, w_ in zip(c, way): h = hood.ray_cast(Vector(p_), Vector(w_), .12); deep.append((h[3] if h[0] is not None else .02) - .0035)
+        deep = np.clip(np.convolve(np.pad(deep, 6, 'edge'), np.ones(13) / 13, 'valid'), .004, .050); full = (1 - abs(2 * k - 1) ** 3.2) ** .5 * np.clip(np.minimum(a - a[0], a[-1] - a) / .16, 0, 1) ** .5; seam = 1 - .10 * np.exp(-((np.degrees(a) % 32 - 16) / 2.2) ** 2); rows_.append(c + way * (deep * full * seam)[:, None])
+    parts.append(made('pad', np.concatenate(rows_), sheet(15, len(a)))); tell(parts[-1], 'what', (LINING / 10, 1, 0)); m = bmesh.new(); m.from_mesh(parts[-1].data); bmesh.ops.recalc_face_normals(m, faces=m.faces)
+    if sum(f.normal.dot(Vector((0, .03, f.calc_center_median().z)) - f.calc_center_median()) for f in m.faces) < 0: bmesh.ops.reverse_faces(m, faces=m.faces)
+    m.to_mesh(parts[-1].data); m.free()
     for o in parts:
-        if 'was' not in o.data.attributes or o.name.startswith(('trim', 'knob', 'torch', 'bracket', 'strap.', 'shell', 'inside', 'curtain')) or not len(ask(o, 'was')) or abs(ask(o, 'was')).max() == 0: tell(o, 'was', points(o) - S.mid)
+        if 'was' not in o.data.attributes or o.name.startswith(('trim', 'knob', 'torch', 'bracket', 'strap.', 'shell', 'inside', 'curtain', 'pad')) or not len(ask(o, 'was')) or abs(ask(o, 'was')).max() == 0: tell(o, 'was', points(o) - S.mid)
     # The visor turns about the knobs. It covers her eyes and her nose, and not her smile.
-    U, W = np.meshgrid(np.linspace(-1, 1, 60), np.linspace(0, 1, 22)); up, low = np.interp(np.abs(U), (0, .7, 1), (19, 17, 9)), np.interp(np.abs(U), (0, .16, .42, .8, 1), (-23, -24.5, -30, -24, -9)); el = np.radians(up + (low - up) * W); az = U * (1.36 + .0 * W); R = np.array([.1365, .1545, .150]); p = np.stack([R[0] * np.sin(az) * (1 - .10 * np.abs(np.sin(el)) * 0), -R[1] * np.cos(az) ** .86 * np.cos(el) , R[2] * np.sin(el) * (np.cos(az) ** .5 * .9 + .1)], -1) + hinge
+    U, W = np.meshgrid(np.linspace(-1, 1, 60), np.linspace(0, 1, 22)); up, low = np.interp(np.abs(U), (0, .7, 1), (19, 17, 9)), np.interp(np.abs(U), (0, .16, .42, .8, 1), (-23, -24.5, -30, -24, -9)); el = np.radians(up + (low - up) * W); az = U * (1.36 + .0 * W); R = np.array([.1295, .1385, .144]); p = np.stack([R[0] * np.sin(az) * (1 - .10 * np.abs(np.sin(el)) * 0), -R[1] * np.cos(az) ** .86 * np.cos(el) , R[2] * np.sin(el) * (np.cos(az) ** .5 * .9 + .1)], -1) + hinge
     o = made('visor', p.reshape(-1, 3), sheet(*U.shape)); m = bmesh.new(); m.from_mesh(o.data); bmesh.ops.recalc_face_normals(m, faces=m.faces)
     if sum(f.normal.dot(f.calc_center_median() - Vector(hinge)) for f in m.faces) < 0: bmesh.ops.reverse_faces(m, faces=m.faces)
     m.to_mesh(o.data); m.free(); q = o.modifiers.new('thick', 'SOLIDIFY'); q.thickness, q.offset = .0022, -1; bpy.context.view_layer.objects.active = o; bpy.ops.object.modifier_apply(modifier=q.name); o.data.shade_smooth()
@@ -514,9 +526,9 @@ def main():
         on = ~shoe & (v[:, 2] < .200) & (v[:, 0] * sx > 0) & (arms < .1); c = (v[on, :2].min(0) + v[on, :2].max(0)) / 2; d = v[on, :2] - c; r = np.linalg.norm(d, axis=1, keepdims=True); most = .046 + .05 * step((v[on, 2:] - .165) / .035); v[on, :2] = c + d * np.minimum(1, most / r)
     f = body.f[keep[body.f].all(1)]; used = np.unique(f); to = np.full(len(v), -1); to[used] = np.arange(len(used)); cut = to[f]; fine = made('fine', v[used], cut); fine.data.update()
     low = made('clothes', v[used], cut); q = low.modifiers.new('fewer', 'DECIMATE'); q.ratio = 24000 / (2 * len(cut)); q.use_collapse_triangulate = True; bpy.context.view_layer.objects.active = low; bpy.ops.object.modifier_apply(modifier=q.name); p = points(low); hold = body.v; body.v = v; near = body.near(p); body.v = hold; tell(low, 'was', body.was[near]); tell(low, 'more', more[near]); tell(low, 'what', np.stack([np.where(shoe[near], SOCK, CLOTH) / 10, np.ones(len(p)), np.zeros(len(p))], 1)); print('clothes', len(low.data.polygons))
-    unwrapped(low, sides(low, goal)); rings = around_her(body, goal, skin, hands); under = [o for o in rings if o.name.split('.')[0] in ('skirt', 'sleeve', 'cuff')]; tucked(low, under); hold = body.tree; body.tree = over(body, [o for o in rings if not o.name.startswith('neck')]); parts = rings + extras(body, goal) + [collar(body, goal)]; body.tree = hold; shoes = boots(goal, body); hat, visor, hinge = helmet()
+    unwrapped(low, sides(low, goal)); rings = around_her(body, goal, skin, hands); under = [o for o in rings if o.name.split('.')[0] in ('skirt', 'sleeve', 'cuff')]; tucked(low, under); hold = body.tree; body.tree = over(body, rings); parts = rings + extras(body, goal) + [collar(body, goal)]; body.tree = hold; shoes = boots(goal, body); flash, tree_ = hooded(rig, skin); hat, visor, hinge = helmet(tree_)
     if '--shape' in sys.argv: return look(rig, goal, 'shape')
-    soft_ = [o for o in (*parts, *shoes)]; [tell(o, 'more', (0, 0, 0)) for o in soft_]; [unwrapped(o, smart=True) for o in (*soft_, hat)]
+    soft_ = [o for o in (*parts, *shoes)]; [tell(o, 'more', (0, 0, 0)) for o in soft_]; [unwrapped(o, np.r_[np.tile(np.r_[np.zeros(4, int), np.ones(6, int)], (len(o.data.polygons) - 2) // 10), 2, 3]) if o.name.startswith('collar') else unwrapped(o, smart=True) for o in (*soft_, hat)]
     # Each part follows the cloth below it in one piece, if it is hard, and bends with it, if it is not.
     first = body.w[near].copy(); q = points(low); along = arm_of(body, q, goal)
     for side, sx in (('L', 1), ('R', -1)): first = elbow(first, body.bones, along, step((arms[near] - .30) / .5) * (q[:, 0] * sx > 0), side)
@@ -533,13 +545,7 @@ def main():
         if o.name.startswith('collar'): w = np.zeros_like(w); up = step((p[:, 2] - 1.36) / .08) * .45; w[:, body.bones.index('Spine2')] = 1 - up; w[:, body.bones.index('Neck')] = up
         kind = o.name.split('.')[0]; at = lambda n: body.bones.index(n); side = 'L' if p[:, 0].mean() > 0 else 'R'; other = [i for i, b in enumerate(body.bones) if any(q in b for q in ('Hand', 'Finger'))]; w[:, at(f'{side} Forearm')] += w[:, other].sum(1); w[:, other] = 0
         if kind == 'cuff': k = step((.225 - p[:, 2]) / .03)[:, None]; own_ = np.zeros_like(w); own_[:, at(f'{side} Calf')] = 1; w = w * (1 - k) + own_ * k
-        if kind == 'neck':
-            tree = BVHTree.FromPolygons([tuple(q) for q in points(skin)], [tuple(q.vertices) for q in skin.data.polygons]); names = [g.name for g in skin.vertex_groups]; w = np.zeros_like(w)
-            for i, q in enumerate(p):
-                for g in skin.data.vertices[skin.data.polygons[tree.find_nearest(Vector(q))[2]].vertices[0]].groups:
-                    if names[g.group] in body.bones: w[i, at(names[g.group])] += g.weight
-            k = step((1.425 - p[:, 2]) / .055)[:, None]; own_ = np.zeros_like(w); own_[:, at('Spine2')] = 1; w = w / np.maximum(w.sum(1, keepdims=True), 1e-6) * (1 - k) + own_ * k
-        if kind in ('skirt', 'neck', 'band0', 'band1'):  # Soft, all the way round.
+        if kind in ('skirt', 'band0', 'band1'):  # Soft, all the way round.
             e = np.array([q.vertices[:] for q in o.data.edges])
             for _ in range(10): n_ = w.copy(); np.add.at(n_, e[:, 0], w[e[:, 1]]); np.add.at(n_, e[:, 1], w[e[:, 0]]); w = n_ / np.maximum(n_.sum(1, keepdims=True), 1e-6)
         weights.append(w / np.maximum(w.sum(1, keepdims=True), 1e-6))
@@ -560,19 +566,37 @@ def main():
     for o in (hat, visor): o.name = {'helmet.001': 'helmet-shape', 'helmet': 'helmet-shape'}.get(o.name, o.name); o.data.transform(Matrix.Translation(-(hinge if o is visor else Shell.mid))); o.parent = root; o.matrix_parent_inverse = Matrix.Identity(4); o.location = Vector(hinge - Shell.mid) if o is visor else (0, 0, 0)
     root.name = 'helmet'
     for o in (one, hat, visor, *[q for q in s.objects if q.name.startswith('boot')]): [o.data.attributes.remove(o.data.attributes[k]) for k in ('was', 'what', 'more', 'facing', 'part') if k in o.data.attributes]
-    hood(); bpy.ops.wm.save_as_mainfile(filepath=str(OUT.with_suffix('.blend'))); rig.data.pose_position = 'POSE'
-    bpy.ops.export_scene.gltf(filepath=str(OUT), export_format='GLB', export_animations=True, export_animation_mode='ACTIONS', export_optimize_animation_size=True, export_image_format='WEBP', export_image_quality=92, export_morph_normal=False, export_def_bones=False, export_yup=True, export_tangents=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUT.with_suffix('.blend'))); rig.data.pose_position = 'POSE'
+    bpy.ops.export_scene.gltf(filepath=str(OUT), export_format='GLB', export_animations=True, export_animation_mode='ACTIONS', export_optimize_animation_size=True, export_image_format='WEBP', export_image_quality=92, export_morph_normal=True, export_def_bones=False, export_yup=True, export_tangents=True)
     print('written', OUT.stat().st_size // 1024, 'KB', {o.name: sum(len(p.vertices) - 2 for p in o.data.polygons) for o in s.objects if o.type == 'MESH'}); rig.data.pose_position = 'REST'; look(rig, goal, 'look')
 
 
-def hood():
-    """Under a fire helmet goes a hood that does not burn. It was the cap of an astronaut; its microphones go."""
-    for o in bpy.context.scene.objects:
-        if o.type != 'MESH': continue
-        names = [m.material.name.split('.')[0] for m in o.material_slots]
-        if 'black' in names: k = names.index('black'); m = bmesh.new(); m.from_mesh(o.data); bmesh.ops.delete(m, geom=[q for q in m.faces if q.material_index == k], context='FACES'); m.to_mesh(o.data); m.free()
-        if 'cap' not in names: continue
-        t = o.material_slots[names.index('cap')].material.node_tree; i = next(n.image for n in t.nodes if n.type == 'TEX_IMAGE' and n.image.colorspace_settings.name == 'sRGB'); w, h = i.size; a = np.empty(w * h * 4, np.float32); i.pixels.foreach_get(a); a = a.reshape(h, w, 4); g = a[..., :3].mean(2); own = g / np.maximum(cv2.GaussianBlur(g, (0, 0), w / 60), .02); y, x = np.mgrid[0:h, 0:w]; knit = 1 + .10 * np.sin(x * 2 * np.pi / 5) * np.sin(y * 2 * np.pi / 5); c = np.array((.245, .235, .225))[None, None] * (np.clip(own, .5, 1.5) * knit)[..., None]; a[..., :3] = c; f = WORK / 'hood.png'; Image.fromarray((np.clip(a[::-1], 0, 1) * 255).astype(np.uint8)[..., :3]).save(f); new = bpy.data.images.load(str(f)); [setattr(n, 'image', new) for n in t.nodes if n.type == 'TEX_IMAGE' and n.image == i]
+def hooded(rig, skin):
+    """The hood that hood.py let fall into place, with the ways it lies when she turns her head. What it hides of her is not there any more."""
+    K = np.load(MADE / 'hood.npz'); v, f, row = K['rest'], K['f'], K['row']; n = int((row == 0).sum()); mid = v[row == 0].mean(0); ways = {k: K[k] for k in ('up', 'down', 'left', 'right')}
+    # Its edge round her face is folded in, and sewn.
+    edge = v[row == 0]; into = v[row == 1] - edge; into /= np.linalg.norm(into, axis=1, keepdims=True); flat = mid - edge; flat -= into * (flat * into).sum(1, keepdims=True); flat /= np.linalg.norm(flat, axis=1, keepdims=True)
+    more = [edge - into * a + flat * b for a, b in ((.0006, .0003), (.0010, .0014), (.0004, .0025), (-.010, .0028))]; k = len(v); v = np.concatenate([v, *more]); add = []; ids = np.flatnonzero(row == 0); face = {tuple(sorted(q)): q for q in f.tolist()}; sign = next((q for q in f.tolist() if ids[0] in q and ids[1] in q)); turn = sign[(sign.index(ids[0]) + 1) % 4] == ids[1]
+    for r in range(4):
+        for j in range(n): a, b = (ids[j], ids[(j + 1) % n]) if r == 0 else (k + (r - 1) * n + j, k + (r - 1) * n + (j + 1) % n); c, d = k + r * n + (j + 1) % n, k + r * n + j; add.append((b, a, d, c) if turn else (a, b, c, d))
+    o = made('hood', v, [tuple(q) for q in f.tolist()] + add); same = lambda a: np.concatenate([a, *[a[row == 0]] * 4]); o.shape_key_add(name='Basis'); [o.shape_key_add(name=q).data.foreach_set('co', (v + same(d)).astype(np.float32).ravel()) for q, d in ways.items()]
+    # The picture on it is knitting, and lies on it in metres: round her head, and down.
+    down = np.r_[0, np.cumsum([np.linalg.norm(K['rest'][row == i + 1] - K['rest'][row == i], axis=1).mean() for i in range(row.max())])]; at = np.concatenate([down[row], *[np.full(n, -.001 * (i + 1)) for i in range(4)]]); u = o.data.uv_layers.new(name='UVMap'); j = np.concatenate([np.tile(np.arange(n), row.max() + 1), *[np.arange(n)] * 4])
+    for q in o.data.polygons:
+        s = [int(j[i]) for i in q.vertices]; s = [x + n if max(s) - x > n / 2 else x for x in s]
+        for c, i, x in zip(q.loop_indices, q.vertices, s): u.data[c].uv = (x / n * .48, at[i])
+    # How much light gets into its folds.
+    tree = BVHTree.FromPolygons([tuple(p) for p in v], [tuple(q.vertices) for q in o.data.polygons]); rng = np.random.default_rng(2); d = rng.normal(size=(48, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); shade = []
+    for q in o.data.vertices: ray = d * np.sign(d @ np.array(q.normal))[:, None]; p = q.co + q.normal * .0012; shade.append(np.mean([tree.ray_cast(p, Vector(r), .05)[0] is None for r in ray]))
+    shade = np.clip(np.array(shade) * 1.1, .15, 1); c = o.data.color_attributes.new('COLOR_0', 'FLOAT_COLOR', 'POINT'); c.data.foreach_set('color', np.stack([shade] * 3 + [np.ones(len(shade))], 1).astype(np.float32).ravel()); o.data.color_attributes.active_color = c
+    m = material('hood', None, (.050, .047, .044), .92); m.node_tree.nodes.new('ShaderNodeVertexColor').layer_name = 'COLOR_0'; o.data.materials.append(m)
+    bound(o, rig, np.stack([same(K[f'w_{b}']) for b in ('Head', 'Neck', 'Spine2')], 1), ['Head', 'Neck', 'Spine2']); o.data.shade_smooth()
+    for q in bpy.context.scene.objects:
+        if q.type != 'MESH' or q is o: continue
+        names = [m.material.name.split('.')[0] if m.material else '' for m in q.material_slots]; gone = {names.index(x) for x in ('cap', 'black') if x in names}
+        if not gone and q is not skin: continue
+        M = np.array(q.matrix_world); at_ = points(q) @ M[:3, :3].T + M[:3, 3]; low = {i for i in np.flatnonzero(at_[:, 2] < 1.452)}; m = bmesh.new(); m.from_mesh(q.data); bmesh.ops.delete(m, geom=[x for x in m.faces if x.material_index in gone or (q is skin and any(y.index in low for y in x.verts))], context='FACES'); bmesh.ops.delete(m, geom=[y for y in m.verts if not y.link_faces], context='VERTS'); m.to_mesh(q.data); m.free()
+    return o, tree
 
 
 def look(rig, goal, name):

@@ -1,16 +1,16 @@
 import { CatmullRomCurve3, Matrix4, Mesh, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, RepeatWrapping, SRGBColorSpace, Vector3, type Bone, type Object3D, type SkinnedMesh, type Texture } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { all, curves, over, wait, type Script } from '../core/script';
-import { clamp, ease, smoothstep } from '../core/spring';
+import { clamp, ease, pull, smoothstep } from '../core/spring';
 import type { Rungs } from './FireEngine';
 import { bell, FOOT, HAND, hipsAt, limbAt, soft, weightAt } from './climbing';
 import { aligned, faceAs, reach, turnBy } from './limbs';
 import { tame } from './look';
 import { Pip, type Hand, type Side } from './Pip';
-import { woven } from './weave';
+import { knitting, porous, woven } from './weave';
 
 const { abs, atan2, cos, floor, max, min, PI, sin } = Math;
-const [X, Y] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0)];
+const [X, Y, Z] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)];
 const [v, w, goal, pole] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 const [q, p, r] = [new Quaternion(), new Quaternion(), new Quaternion()];
 const SIDES = ['L', 'R'] as const;
@@ -22,6 +22,12 @@ const [RUNG, ARCH] = [0.020, 0.085];
 const PALM = { long: 0.078, thick: 0.045 } as const;
 /** How far her fingers bend round a rung, and when they let go of it. */
 const [CLOSED, OPEN] = [1.0, 0.22];
+
+/** How far her head was turned each way when the hood was laid out for it, in radians. */
+const LAID = { up: 0.593, down: 0.419, round: 0.733 } as const;
+
+/** How many metres of skin the picture of her face shows from edge to edge. */
+const FACE = 0.287;
 
 /** How many metres of cloth the picture of the clothes shows from edge to edge. */
 const CLOTHES = 3.86;
@@ -110,6 +116,7 @@ export class Firefighter extends Pip {
     [this.shade, this.boots] = [shade, { L: left, R: right }];
     this.root.traverse((o) => {
       if (!(o instanceof Mesh)) return;
+      if (o.morphTargetDictionary?.left !== undefined) this.hood = o;
       const from = o.material as MeshStandardMaterial;
       const same = like?.suits.get(from.name);
       if (same) { o.material = same; return; }
@@ -119,6 +126,15 @@ export class Firefighter extends Pip {
         to.sheenColor.setRGB(0.16, 0.17, 0.2);
         woven(to, CLOTHES);
         tame(to, 3.2);
+        o.material = to;
+      }
+      if (from.name === 'skin') porous(from, FACE);
+      if (from.name === 'hood') {
+        const { slope, shade, wide } = knitting();
+        for (const picture of [slope, shade]) picture.repeat.setScalar(1 / wide);
+        const to = Object.assign(new MeshPhysicalMaterial(), { name: 'hood', color: from.color.clone(), map: shade, normalMap: slope, roughness: 0.92, metalness: 0, sheen: 0.55, sheenRoughness: 0.5, vertexColors: true });
+        to.sheenColor.setRGB(0.13, 0.125, 0.12);
+        tame(to, 2.4);
         o.material = to;
       }
       if (from.name === 'visor') { const to = Object.assign(new MeshPhysicalMaterial(), { name: 'visor', color: from.color, metalness: 1, roughness: 0.07, transparent: true, opacity: 0.90, side: 2, envMapIntensity: 1.25 }); tame(to, 12); o.material = to; }
@@ -141,6 +157,7 @@ export class Firefighter extends Pip {
       return mesh;
     };
     this.empty = { L: empty('L'), R: empty('R') };
+    for (const name of ['Spine2', 'Neck', 'Head']) this.upright.set(name, this.part(name).getWorldQuaternion(new Quaternion()));
     // The helmet goes where her head goes.
     const head = this.part('Head');
     head.attach(this.helmet);
@@ -260,6 +277,113 @@ export class Firefighter extends Pip {
   /** The middle of her face, and the top of her helmet. */
   get head(): Vector3 { return this.part('Head').getWorldPosition(new Vector3()).add(new Vector3(0, 0.09, 0)); }
   get crown(): Vector3 { const at = this.helmet.getWorldPosition(new Vector3()); return at.add(new Vector3(0, 0.135, 0)); }
+
+  // --- her head ---
+
+  /** How her chest, her neck and her head stood when she was modelled. */
+  private readonly upright = new Map<string, Quaternion>();
+  /** Where she looks by herself while she climbs, and for how long still. */
+  private readonly gaze = { at: new Vector3(), next: 0, way: 'hand' as 'hand' | 'top' | 'rung', eyes: [0, 0] as [number, number] };
+  /** How her head is turned against her chest, up, down, round to her left, and to her right. 1 is as far as the hood was laid out for: it falls as that asks. */
+  private hood: Mesh | null = null;
+  readonly turned = { up: 0, down: 0, left: 0, right: 0 };
+
+  /** What somebody on a ladder looks at: the rung the next hand goes for, before it gets there, the one in front of her, and now and then the top. */
+  private looks(dt: number): Vector3 {
+    const { gaze, look, ladder, rung, flow } = this;
+    if (!ladder || flow < 0.05) return look.goal;
+    const place = ladder();
+    gaze.next -= dt;
+    const hands = [limbAt(rung + 0.10, 0, HAND, flow), limbAt(rung + 0.10, 1, HAND, flow)] as const;
+    const i = hands.findIndex(({ t }) => t > 0 && t < 0.72);
+    if (gaze.next <= 0) {
+      gaze.way = gaze.way === 'top' || Math.random() < 0.72 ? (i >= 0 ? 'hand' : 'rung') : 'top';
+      gaze.next = gaze.way === 'top' ? 0.8 + 0.5 * Math.random() : 0.45 + 0.7 * Math.random();
+    }
+    if (gaze.way === 'top') return look.goal;
+    const hand = hands[i];
+    if (hand) gaze.at.copy(place.at(hand.from + 6.5, (i === 0 ? 1 : -1) * 0.06));
+    else if (gaze.way === 'rung') gaze.at.copy(place.at(floor(rung) + 7.6, 0));
+    return gaze.at;
+  }
+
+  /**
+   * Her eyes jump to what she looks at. When it is further away than a glance, her head follows, slower, and not all of the way; her neck bends for
+   * half of it, and her chest only a little. Whatever her body does on its way up, her head stays level: that is how people see.
+   */
+  protected override glance(dt: number): void {
+    const { look, gaze, upright, yaw: own } = this;
+    const [chest, neck, head] = [this.part('Spine2'), this.part('Neck'), this.part('Head')];
+    if (!upright.size) return super.glance(dt);
+    const across = new Vector3(cos(own), 0, -sin(own));
+    head.getWorldPosition(w);
+    w.sub(this.looks(dt)).negate();
+    const yaw = atan2(sin(atan2(w.x, w.z) - own), cos(atan2(w.x, w.z) - own));
+    const pitch = -atan2(w.y - 0.08, Math.hypot(w.x, w.z));
+    // What her eyes can do alone they do alone.
+    const beyond = (x: number, alone: number): number => Math.sign(x) * max(0, abs(x) - alone);
+    look.yaw = pull(look.yaw, clamp(beyond(yaw, 0.10) * 0.92, -1.15, 1.15), 6.2, 0.95, dt);
+    look.pitch = pull(look.pitch, clamp(beyond(pitch, 0.12) * 0.88, -0.62, 0.55), 5.8, 0.95, dt);
+    const [round, tips] = [look.yaw.at, look.pitch.at];
+    const down = this.isSitting || this.ladder ? 0 : this.lean;
+    for (const [name, share] of [['Spine1', 0.07], ['Spine2', 0.10]] as const) {
+      turnBy(this.part(name), q.setFromAxisAngle(Y, round * share).multiply(p.setFromAxisAngle(across, tips * share * 0.5 + down)));
+      this.part(name).updateWorldMatrix(false, true);
+    }
+    const rest = (name: string): Quaternion => upright.get(name) as Quaternion;
+    // How far each of them is turned from how it was modelled.
+    const body = chest.getWorldQuaternion(new Quaternion()).multiply(r.copy(rest('Spine2')).invert());
+    const carried = head.getWorldQuaternion(new Quaternion()).multiply(r.copy(rest('Head')).invert());
+    this.sways += dt;
+    const t = this.sways;
+    const alive = 0.006 * sin(t * 1.3) + 0.004 * sin(t * 2.9 + 1);
+    const level = new Quaternion().setFromAxisAngle(Y, own + round + 0.005 * sin(t * 0.9 + 2)).multiply(p.setFromAxisAngle(X, tips + alive)).multiply(p.setFromAxisAngle(Z, -0.07 * round + 0.006 * sin(t * 0.7)));
+    // A little of what her body does gets through to it.
+    level.slerp(carried, 0.12);
+    const between = body.clone().slerp(level, 0.45);
+    faceAs(neck, between.multiply(rest('Neck')));
+    neck.updateWorldMatrix(false, true);
+    faceAs(head, q.copy(level).multiply(rest('Head')));
+    head.updateWorldMatrix(false, true);
+    // The hood is told how her head stands on her chest.
+    w.set(0, 0, 1).applyQuaternion(body.copy(chest.getWorldQuaternion(new Quaternion())).multiply(r.copy(rest('Spine2')).invert()).invert().multiply(level));
+    const [side, high] = [atan2(w.x, w.z), Math.asin(clamp(w.y, -1, 1))];
+    Object.assign(this.turned, { up: max(0, high) / LAID.up, down: max(0, -high) / LAID.down, left: max(0, side) / LAID.round, right: max(0, -side) / LAID.round });
+    const { morphTargetDictionary: ways, morphTargetInfluences: much } = this.hood ?? {};
+    if (ways && much) for (const [name, share] of Object.entries(this.turned)) much[ways[name] as number] = min(1.25, share);
+    // Eyes: they get there first, hold on to it while her head comes after, and are never quite still.
+    const [ex, ey] = [clamp(yaw - round, -0.55, 0.55), clamp(pitch - tips, -0.24, 0.26)];
+    if (Math.hypot(ex - gaze.eyes[0], ey - gaze.eyes[1]) > 0.30 && this.blink > 0.25 && Math.random() < 0.4) this.blink = 0.02;
+    gaze.eyes = [ex, ey];
+    look.eyes[0] = ease(look.eyes[0], ex, 34, dt);
+    look.eyes[1] = ease(look.eyes[1], ey, 34, dt);
+    for (const s of SIDES) {
+      const eye = this.part(`${s}Eye`);
+      eye.quaternion.copy(this.ahead.get(s) as Quaternion);
+      turnBy(eye, q.setFromAxisAngle(Y, look.eyes[0]).multiply(p.setFromAxisAngle(across, look.eyes[1])));
+    }
+  }
+  private sways = Math.random() * 9;
+
+  /** A face is never quite still, and not the same on both sides. While she climbs one sees her breathe, and how she makes an effort with every step. */
+  protected override express(dt: number): void {
+    super.express(dt);
+    const t = this.sways;
+    const works = this.ladder ? this.flow : 0;
+    this.effort = ease(this.effort, works, 2.2, dt);
+    const step = this.rung - floor(this.rung);
+    const push = this.effort * bell((step - 0.30) / 0.62, 0.5);
+    const breath = this.effort * (0.5 + 0.5 * sin(t * 4.1));
+    const [slow, other] = [sin(t * 0.83) * sin(t * 0.31 + 1), sin(t * 0.67 + 2) * sin(t * 0.23)];
+    // Her lids go up and down with her eyes.
+    const [lifts, lowers] = [max(0, -this.look.eyes[1]) * 1.9, max(0, this.look.eyes[1]) * 1.3];
+    const more: Record<string, number> = {
+      blinkL: lowers, blinkR: lowers, jaw: 0.035 * breath + 0.02 * push, squintL: 0.30 * push + 0.05 * slow, squintR: 0.36 * push + 0.05 * other, browL: 0.05 * slow, browR: 0.09 * other, browUp: 0.05 * other,
+      smileL: 0.05 * slow, smileR: 0.03 * other, cheekL: 0.10 * push, cheekR: 0.13 * push, wideL: 0.05 * slow + lifts, wideR: 0.05 * slow + lifts,
+    };
+    for (const { morphTargetDictionary: names, morphTargetInfluences: much } of this.faces) if (names && much) for (const [name, value] of Object.entries(more)) { const i = names[name]; if (i !== undefined) much[i] = clamp((much[i] ?? 0) + value, 0, 1.4); }
+  }
+  private effort = 0;
 
   // --- on a ladder ---
 
