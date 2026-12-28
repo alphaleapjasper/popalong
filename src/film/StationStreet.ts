@@ -70,7 +70,7 @@ export class StationStreet extends Film {
   }
 
   private constructor(renderer: WebGLRenderer, files: Files, sounds: Sounds) {
-    super(renderer, sounds, OLD.eye, { yaw: [0, -2.5], top: 20, bottom: -17, across: [58, 34], lift: 3 }, { exposure: 1.05, contrast: 1.12 });
+    super(renderer, sounds, OLD.eye, { yaw: [0, -2.5], top: 16, bottom: -21, across: [58, 34], lift: 7 }, { exposure: 1.05, contrast: 1.12 });
     this.water = files.water;
     this.camera.far = 110;
     this.near.environment = this.keep(lightOf(renderer, files.around)).texture;
