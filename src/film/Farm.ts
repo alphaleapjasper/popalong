@@ -5,7 +5,7 @@ import { FarmTake } from './FarmTake';
 import { farmCues, horseAt, touchBox } from './farmActions';
 import { FIELDS, framing, spreadOf, type Animal, type Morning } from './farmLayout';
 import type { Maker } from './Projector';
-import type { Shot, Sounds } from './Shot';
+import type { NativeShot, Sounds } from './Shot';
 import './farm.css';
 
 const { sin, PI } = Math;
@@ -20,7 +20,7 @@ function element(name: string): HTMLDivElement {
 interface Aim { x: number; y: number; zoom: number; left: number }
 
 /** A native film on the same projector as the space book. No lighting pass is required on the device. */
-export class Farm implements Shot {
+export class Farm implements NativeShot {
   readonly native = true;
   private readonly root = element('shot');
   private readonly view = element('view');

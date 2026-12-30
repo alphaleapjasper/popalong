@@ -17,6 +17,8 @@ interface Backstage {
 interface Spot { x: number; y: number; z: number }
 interface Film {
   readonly native?: boolean;
+  isOpening?: boolean;
+  isMoving?: boolean;
   isBusy: boolean;
   beckon(id: string): void;
   targets(width: number, height: number): { id: string; bounds: { left: number; right: number; top: number; bottom: number } }[];
@@ -58,6 +60,11 @@ const OTHERS: Readonly<Record<string, readonly string[]>> = {
   'sun-3': ['sun', 'cow', 'dog', 'duck'],
   'sun-4': ['sun', 'pig', 'sheep', 'horse'],
   'sun-5': ['sun', 'rooster', 'cow', 'pig', 'sheep', 'duck'],
+  'sea-1': ['whale-1', 'starfish', 'clam'],
+  'sea-2': ['turtle-1', 'turtle-2', 'seahorse'],
+  'sea-3': ['crab-1', 'crab-2', 'crab-3', 'chest'],
+  'sea-4': ['jellyfish-1', 'jellyfish-2', 'jellyfish-3', 'jellyfish-4', 'octopus'],
+  'sea-5': ['fish-1', 'fish-2', 'fish-3', 'fish-4', 'fish-5', 'dolphin', 'pufferfish'],
   'bus-1': ['bus', 'bunny', 'light'],
   'bus-2': ['train', 'boat', 'bear'],
   'bus-3': ['digger', 'dumptruck', 'mixer'],
@@ -218,6 +225,8 @@ test.describe('a page that is made like a film', () => {
         // Native video advances on the media clock, independently of app.step.
         // Let the actual movie and the real render loop reach the end of each take.
         if (film.native) {
+          // The sea begins with a camera that comes up from the reef. Until it is there, not everybody is in the picture.
+          for (let left = 200; left > 0 && (film.isOpening || film.isMoving); left -= 1) await new Promise((go) => setTimeout(go, 50));
           const boxes = film.targets(innerWidth, innerHeight);
           const seconds: Record<string, number> = {};
           for (const { id } of boxes) {

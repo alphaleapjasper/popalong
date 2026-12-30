@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { BOOK_IDS } from '../../src/data/types';
+import { seaBook } from '../../src/data/books/sea';
 import { sunBook } from '../../src/data/books/sun';
 import { everybodyIsHere, pageIsOpen, softwareRenderer } from './helpers';
 
@@ -37,22 +38,25 @@ for (const [shape, viewport] of Object.entries(SHAPES))
         const { scene, ready, open } = (window as never as { popalong: { scene: string; ready: boolean; open: number } }).popalong;
         return scene === 'reading' && ready && open > 0.99;
       }, null, { timeout: 60_000 });
-      if (id === 'sun') {
-        // The farm is a native film even on a software renderer. Exercise actual
+      const native = [sunBook, seaBook].find((book) => book.id === id);
+      if (native) {
+        // These are native films even on a software renderer. Exercise actual
         // overlapping performances and page changes in both book shapes.
-        for (const [index, { puppets }] of sunBook.spreads.entries()) {
+        for (const [index, { puppets }] of native.spreads.entries()) {
           if (index) await page.locator('.next').click();
           await pageIsOpen(page, index + 1);
           await everybodyIsHere(page);
-          const ids = puppets.map((p) => p.id);
+          const names = puppets.map((p) => p.id);
           const active = await page.evaluate((names) => {
-            type FarmReader = Pick<Backstage, 'open'> & { projector: { showing: { isBusy: boolean; active: Map<string, number> } } };
-            const app = (window as never as { studio: FarmReader }).studio;
+            interface Performance { active?: Map<string, number>; reel?: { timeOf(id: string): number | undefined } }
+            type FilmReader = Pick<Backstage, 'open'> & { projector: { showing: Performance } };
+            const app = (window as never as { studio: FilmReader }).studio;
             for (const name of [...names, ...names]) app.open.reader.tap(name);
-            return [...app.projector.showing.active.keys()];
-          }, ids);
-          expect(active.sort()).toEqual(ids.sort());
-          await expect(page.locator('.farm-shot')).toHaveCount(1);
+            const { active, reel } = app.projector.showing;
+            return names.filter((name) => active?.has(name) ?? reel?.timeOf(name) !== undefined);
+          }, names);
+          expect(active.sort()).toEqual(names.sort());
+          await expect(page.locator(id === 'sun' ? '.farm-shot' : '.sea-shot')).toHaveCount(1);
         }
         expect(errors).toEqual([]);
         return;

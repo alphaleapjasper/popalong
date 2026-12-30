@@ -16,6 +16,12 @@ export interface Shot {
   print?(paper: CanvasRenderingContext2D): void;
   /** The highlighted word, or -1 in a pause. Never counts as a reader's tap. */
   narrate?(word: number): void;
+  /** True while the page begins by itself. The storyteller waits for it. */
+  readonly isOpening?: boolean;
+  /** True while the whole picture moves, which looks jerky if it is not drawn often enough. */
+  readonly isMoving?: boolean;
+  /** Everybody has been found. */
+  celebrate?(): void;
   /** The last frame has faded out. Stop any native playback until the next visit. */
   hide?(): void;
   /** Draws the page over whatever is on the screen. `solid` is below 1 while it fades in. */
@@ -32,6 +38,14 @@ export interface Shot {
   look(at: readonly [number, number] | null): void;
   /** The page is put away. */
   dispose(): void;
+}
+
+/** A film of photographs and videos, which needs no graphics chip and no book. */
+export interface NativeShot extends Shot {
+  readonly native: true;
+  hide(): void;
+  /** Uncovers the page below it, from one side or the other. */
+  fold(fraction: number, forward: boolean): void;
 }
 
 export type Sounds = (name: string, how?: { readonly volume?: number; readonly delay?: number; readonly rate?: number; readonly length?: number }) => void;

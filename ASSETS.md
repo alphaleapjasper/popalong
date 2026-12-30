@@ -21,6 +21,9 @@ them out and share or sell them by themselves, for example as a sound pack, a mu
   OpenAI Sound supplied the beak taps, hoofbeats, paw landings, wing beats and rooting sounds in
   `public/audio/{peck,hoof,paws,feathers,snuffle}.mp3`.
   See the [production notes and prompts](studio/shots/farm-plates.md).
+- **One, Two, Splash!** uses Google Flow (Nano Banana 3) for its cover and for every photograph of the sea. The clips in
+  `public/films/sea-*` were generated locally with MiniMax H3 from those photographs and enlarged with Real-ESRGAN.
+  Its sounds are the ones the app already had. See the [production notes and prompts](studio/shots/sea-plates.md).
 - **The pictures of the first edition**, in `art/paper-edition`, were made with Muse, an AI image generator, from the
   prompts in `art/paper-edition/prompts`. The app no longer shows them.
 - **Narration, music and most sound effects** were made with [ElevenLabs](https://elevenlabs.io)

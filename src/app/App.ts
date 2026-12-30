@@ -10,7 +10,7 @@ import { PrintQueue } from '../core/print-queue';
 import { BRISK, Tempo } from '../core/tempo';
 import { roleOf } from '../data/bookcase';
 import { findBook, LIBRARY } from '../data/library';
-import { castModels, filmFiles, filmOf, placeFiles, spreadModels, type FilmName } from '../data/files';
+import { castModels, filmFiles, filmOf, isNative, isNativeBook, placeFiles, spreadModels, type FilmName } from '../data/files';
 import { Projector } from '../film/Projector';
 import type { BookDef, BookId, LightMood } from '../data/types';
 import { ArtLoader } from '../scene/art';
@@ -347,7 +347,7 @@ export class App {
   private async fetchFirstPage({ spreads: [first] }: BookDef): Promise<void> {
     if (!first) return;
     const film = this.filmFor(first);
-    if (film === 'sun-1') {
+    if (film && isNative(film)) {
       // Keep the decoded photograph and the same local movie URLs for opening.
       // This also works when the connection disappears after choosing a book.
       const shot = await this.projector.prepare(film);
@@ -491,7 +491,7 @@ export class App {
     this.stage.setMood(book.def.spreads[0]?.mood ?? SHELF_MOOD);
     // The page can only pop up once everybody on it has arrived.
     const paper = this.prepare(book, 1);
-    if (id === 'sun') this.audio.warm();
+    if (isNativeBook(id)) this.audio.warm();
     const [delivery] = await Promise.allSettled([paper, this.fly(book, this.tableSpot(book))]);
     if (journey !== this.journey) return;
     if (delivery.status === 'rejected') {
@@ -667,7 +667,7 @@ export class App {
 
   private filmFor(spread: { scenery: string }): FilmName | null {
     const film = filmOf(spread);
-    return this.stage.canFilm || film?.startsWith('sun-') ? film : null;
+    return this.stage.canFilm || isNative(film) ? film : null;
   }
 
   /** Has a page waiting: as a pop-up, or as a film. */
@@ -713,7 +713,7 @@ export class App {
   /** Something is flying past, where every picture counts. */
   private get isQuick(): boolean {
     if (this.scene === 'shelf') return this.curtain > 0 || this.stillFor === 0;
-    return this.scene !== 'reading' || !this.open?.book.settled;
+    return this.scene !== 'reading' || !this.open?.book.settled || this.projector.isMoving;
   }
 
   private get patience(): number {
@@ -726,7 +726,7 @@ export class App {
   private frame(waited: number): number | null {
     // After a rest, everything carries on from where it was.
     const took = waited || BRISK;
-    const watching = this.visit?.id === 'sun' && this.scene === 'reading' && !this.calm.matches && document.hasFocus();
+    const watching = isNativeBook(this.visit?.id ?? '') && this.scene === 'reading' && !this.calm.matches && document.hasFocus();
     const next = this.tempo.next(Math.min(took, MAX_FRAME), { busy: this.isBusy, quick: this.isQuick, patience: this.patience, watching });
     this.usualFrame += (Math.min(MAX_FRAME, took) - this.usualFrame) * 0.12;
     // After a single hiccup everything carries on from where it was. On a computer that is always slow, the story keeps its speed instead.
