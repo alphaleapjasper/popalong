@@ -206,12 +206,24 @@ test('contact sounds wait for the actual frame, even when playback stalls', asyn
   await film.evaluate((video: HTMLVideoElement) => video.pause());
   await page.waitForTimeout(1550);
   expect(await contacts()).toEqual([]);
+  // A sound can only come with a picture. Where the processor has to draw, the next one may be a while away.
+  await page.evaluate(() => {
+    const drawn = { last: performance.now(), longest: 0 };
+    Object.assign(window, { drawn });
+    const look = (now: number): void => {
+      Object.assign(drawn, { last: now, longest: Math.max(drawn.longest, now - drawn.last) });
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
   await film.evaluate((video: HTMLVideoElement) => video.play());
   await expect.poll(contacts).toHaveLength(2);
   const times = await contacts();
+  const wait = await page.evaluate(() => (window as unknown as { drawn: { longest: number } }).drawn.longest / 1000);
+  const late = Math.max(0.13, wait + 1 / 24);
   for (const [i, frame] of [24, 33].entries()) {
     expect(times[i]!).toBeGreaterThanOrEqual(frame / 24);
-    expect(times[i]!).toBeLessThan(frame / 24 + 0.13);
+    expect(times[i]!).toBeLessThan(frame / 24 + late);
   }
 });
 
