@@ -196,7 +196,8 @@ test('contact sounds wait for the actual frame, even when playback stalls', asyn
   const contacts = () => page.evaluate(() => (window as unknown as { contacts: number[] }).contacts);
   await tap(page, 'hen');
   await expect.poll(() => playing(page, 'call')).toContain('hen');
-  await expect.poll(() => playing(page, 'call')).toEqual([]);
+  // A film that is still buffering is not "playing", but a tap then would not start the next one.
+  await expect(page.locator('video[data-animal="hen"][data-motion="call"]')).toHaveCount(0);
   await tap(page, 'hen');
   const film = page.locator('video[data-take="hen-peck"]');
   await expect(film).toBeVisible();
@@ -354,7 +355,7 @@ test('grain, grass and soil invite full movements even while another animal is p
   await turn(5);
   await touchPlace(page, 776, 734);
   await moving('sheep-hop');
-  await expect.poll(() => playing(page, 'call')).toEqual([]);
+  await expect(page.locator('video[data-take="sheep-hop"]')).toHaveCount(0);
   await tap(page, 'sheep');
   await moving('sheep');
 });
