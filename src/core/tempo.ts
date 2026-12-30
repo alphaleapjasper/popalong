@@ -16,6 +16,8 @@ const DROWSY = 3;
 
 /** What is happening on the screen. */
 export interface Goings {
+  /** The foreground page has a continuous performance, even between touches. */
+  readonly watching?: boolean;
   /** Something is going on that has to be seen through to its end. */
   readonly busy: boolean;
   /** Something is moving fast. */
@@ -56,9 +58,9 @@ export class Tempo {
   }
 
   /** Lets `dt` seconds go by. Returns how many seconds later the next picture is due, or null if this is the last one. */
-  next(dt: number, { busy, quick, patience }: Goings): number | null {
+  next(dt: number, { busy, quick, patience, watching }: Goings): number | null {
     this.patience = patience;
-    this.sinceTouch += dt;
+    this.sinceTouch = watching ? 0 : this.sinceTouch + dt;
     this.sinceBusy = busy ? 0 : this.sinceBusy + dt;
     this.hurry = quick ? LINGER : Math.max(0, this.hurry - dt);
     const isQuiet = (this.sinceTouch > patience && this.sinceBusy > Math.min(GRACE, patience)) || this.sinceTouch > LIMIT;

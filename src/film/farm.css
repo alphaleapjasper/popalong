@@ -1,0 +1,144 @@
+/* The scene sits between the turning book and its usual caption and buttons.
+   The original stage continues to receive every tap and drag. */
+.farm-shot,
+.farm-view,
+.farm-surround,
+.farm-grade,
+.farm-warmth {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.farm-shot {
+  contain: strict;
+  overflow: hidden;
+  background: #7a7061;
+}
+
+.farm-surround {
+  display: none;
+  inset: -5%;
+  background-position: center;
+  background-size: 100% 100%;
+  filter: blur(22px) brightness(0.78);
+}
+
+@media (min-aspect-ratio: 223/100) {
+  .farm-surround { display: block; }
+}
+
+.farm-land,
+.farm-land img,
+.farm-land video,
+.farm-sun,
+.farm-sun canvas {
+  position: absolute;
+  pointer-events: none;
+  object-fit: fill;
+}
+
+.farm-calls .burst {
+  font-size: min(clamp(34px, 7.4vmin, 78px), max(22px, calc((140vw - 210px) / (var(--length) + 1))));
+}
+
+/* Keep a small child's sight line to the animal's feet on long phones. */
+@media (min-aspect-ratio: 19/10) and (max-height: 500px) {
+  .farm-bar {
+    padding-bottom: max(env(safe-area-inset-bottom), 6px);
+    align-items: flex-end;
+  }
+
+  .farm-bar .caption {
+    max-width: 36em;
+    padding: 0.33em 0.72em 0.39em;
+    margin-bottom: 2px;
+  }
+}
+
+.farm-land img {
+  left: 0;
+  width: 100%;
+}
+
+.farm-sky {
+  clip-path: inset(0 0 45% 0);
+}
+
+.farm-ground {
+  clip-path: inset(49% 0 0 0);
+}
+
+.farm-plate {
+  top: 0;
+  height: 100%;
+  mask-image: linear-gradient(to bottom, transparent, #000 7%, #000 94%, transparent);
+}
+
+.farm-land video {
+  mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 90%, transparent),
+    linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  mask-composite: intersect;
+}
+
+/* One take includes the whole paddock and both animals watching the run. */
+.farm-land video[data-take='horse-run'] {
+  mask-image: none;
+}
+
+/* The duck's back is just below the cow's muzzle. */
+.farm-shot[data-page='3'] video[data-take='cow-rest'] {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 28% 100%, 28% 75%, 0 73%);
+}
+/* The wider calls include the tail. Keep the duck in front, even when she calls. */
+.farm-shot[data-page='3'] video[data-take='cow'] {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 15% 100%, 15% 56%, 0 55%);
+}
+.farm-shot[data-page='5'] video[data-take='cow'] {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 32% 100%, 32% 48%, 0 45%);
+}
+/* The tails reach the right edge of the photograph at full swing. */
+.farm-land video[data-take='cow'],
+.farm-shot[data-page='4'] video[data-take='horse'] {
+  mask-image: linear-gradient(to bottom, transparent, #000 8%, #000 90%, transparent),
+    linear-gradient(to right, transparent, #000 8%);
+}
+/* The flapping wing passes in front of the field below the cow's chin. */
+.farm-land video[data-take='duck-flap'] {
+  z-index: 1;
+  clip-path: polygon(0 0, 81% 0, 91% 18%, 100% 23%, 100% 100%, 10% 100%, 10% 68%, 0 54%);
+}
+.farm-shot[data-page='5'] video[data-take='cow-rest'] {
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 56% 100%, 56% 76%, 0 72%);
+}
+.farm-shot[data-page='5'] video[data-animal='duck'] {
+  clip-path: polygon(0 0, 71% 0, 94% 24%, 100% 40%, 100% 100%, 0 100%);
+}
+
+.farm-grade {
+  background: linear-gradient(to bottom, rgb(11 14 73 / calc(0.19 * var(--dusk))), rgb(34 9 12 / calc(0.1 * var(--dusk))) 42%, rgb(16 10 26 / calc(0.24 * var(--dusk)))),
+    radial-gradient(ellipse 76% 88% at 50% 42%, transparent 51%, rgb(37 17 6 / 18%));
+}
+.farm-warmth {
+  opacity: 0;
+  background: radial-gradient(ellipse at 46% 24%, rgb(255 218 124 / 19%), rgb(255 185 72 / 6%) 58%, transparent);
+}
+
+.farm-sun {
+  border-radius: 50%;
+  background: #ffca81;
+  box-shadow: 0 0 1.4vmin 0.4vmin #ffe9baab, 0 0 5vmin 1.8vmin #ffbd6a83;
+}
+
+.farm-sun::before {
+  content: '';
+  position: absolute;
+  inset: -125%;
+  background: radial-gradient(ellipse at 50% 52%, #ffecc87d, #ffdf9899 19%, #ffac5633 34%, transparent 67%);
+}
+
+.farm-sun canvas {
+  inset: 0;
+  height: 100%;
+  width: 100%;
+}

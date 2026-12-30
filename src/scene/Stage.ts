@@ -1,3 +1,4 @@
+import { graphics } from './graphics';
 import {
   AdditiveBlending,
   Color,
@@ -217,7 +218,7 @@ export class Stage {
   private readonly backcloth = makeBackcloth();
   private readonly lights = makeLights();
   private readonly table = makeTable();
-  private readonly sky: Sky | null;
+  private sky: Sky | null;
   /** The light the sky was last photographed in. */
   private developed: MoodColours | null = null;
   private readonly lens: Lens;
@@ -243,19 +244,19 @@ export class Stage {
   }
 
   /** A page that is made like a film, drawn over the book. Once it is solid, the book is not drawn at all. */
-  film: { readonly solid: number; render(): void; resize(width: number, height: number): void } | null = null;
+  film: { readonly solid: number; readonly native?: boolean; render(): void; resize(width: number, height: number): void } | null = null;
   /** Whether this device can show films: they need a graphics chip that can work with very bright light. */
   readonly canFilm: boolean;
 
   /** The real place the book is open in, if there is one, and the light in it. */
-  private place: { readonly place: Place; readonly light: WebGLRenderTarget } | null = null;
+  private place: { readonly place: Place; light: WebGLRenderTarget | null } | null = null;
   private shape: { readonly format: BookFormat; readonly clear: ClearMargins } | null = null;
   private fov = FOV;
   /** Where the lamp stands, seen from whatever it lights. */
   private lampStands = LAMP_OFFSET;
 
   constructor(canvas: HTMLCanvasElement, mood: LightMood) {
-    const { chip, film } = whatIsThere();
+    const { chip, film } = graphics()!;
     drawing.byHand = !chip;
     this.straight = !chip || !film;
     this.canFilm = !this.straight;
@@ -287,7 +288,25 @@ export class Stage {
     Object.assign(shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 22 });
 
     this.scene.add(this.hemisphere, this.lamp, this.backcloth, this.lights, this.table);
-    this.sky = drawing.byHand ? null : new Sky(this.renderer, LAMP_OFFSET);
+    // The sky's reflection map needs the same floating-point targets as the lens.
+    this.sky = this.straight ? null : new Sky(this.renderer, LAMP_OFFSET);
+    canvas.addEventListener('webglcontextlost', () => {
+      // Release targets against their original context before the browser replaces it.
+      this.sky?.dispose();
+      this.sky = null;
+      if (this.place) {
+        this.place.light?.dispose();
+        this.place.light = null;
+      }
+      this.scene.environment = null;
+      this.lens.dispose();
+      this.lamp.shadow.map?.dispose();
+      this.lamp.shadow.map = null;
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      if (!this.straight) this.sky = new Sky(this.renderer, LAMP_OFFSET);
+      if (this.place) this.place.light = this.reflections(this.place.place);
+    });
     this.dressSet();
     this.applyMood();
     window.addEventListener('pointermove', (event) => {
@@ -372,17 +391,23 @@ export class Stage {
     this.backcloth.material.uniforms.uShape!.value.set(Math.min(1.25, Math.max(0.7, aspect * 0.8)), 1);
   }
 
+  private reflections(place: Place): WebGLRenderTarget | null {
+    if (!graphics()?.film) return null;
+    const maker = new PMREMGenerator(this.renderer);
+    const light = maker.fromEquirectangular(place.around);
+    maker.dispose();
+    return light;
+  }
+
   /** Opens the book in a real place, or back on the table. */
   visit(place: Place | null): void {
     if (place === (this.place?.place ?? null)) return;
     if (this.roaming > 0.01 || place) this.lens.linger();
     this.place?.place.root.removeFromParent();
-    this.place?.light.dispose();
+    this.place?.light?.dispose();
     this.place = null;
     if (place) {
-      const maker = new PMREMGenerator(this.renderer);
-      this.place = { place, light: maker.fromEquirectangular(place.around) };
-      maker.dispose();
+      this.place = { place, light: this.reflections(place) };
       this.scene.add(place.root);
     }
     for (const thing of [this.table, this.backcloth, this.lights]) thing.visible = !place;
@@ -436,7 +461,7 @@ export class Stage {
     const amount = 1 - Math.exp(-MOOD_SPEED * dt);
     for (const key of ['room', 'sky', 'ground', 'key'] as const) this.mood[key].lerp(this.target[key], amount);
     for (const key of ['ambient', 'keyPower'] as const) this.mood[key] += (this.target[key] - this.mood[key]) * amount;
-    this.applyMood();
+    if (!this.film?.native || this.film.solid < 1) this.applyMood();
 
     toyUniforms.uTime.value = this.calm ? 0 : time % 3600;
     toyUniforms.uBreeze.value = this.calm ? 0 : 1;
@@ -475,6 +500,12 @@ export class Stage {
    */
   render(took: number, fresh = true): boolean {
     this.frames += 1;
+    // Do not send even a timing fence to a canvas covered by a native film.
+    if (this.film?.native && this.film.solid === 1) {
+      this.film.render();
+      return false;
+    }
+    if (this.renderer.getContext().isContextLost()) return false;
     // Everything is drawn twice where there are shadows, so they are only drawn afresh for every other picture if nobody will notice.
     const every = drawing.byHand ? 4 : fresh && this.finery < PLAINEST ? 1 : 2;
     this.renderer.shadowMap.needsUpdate = this.frames % every === 0 || !this.lamp.shadow.map;
@@ -504,9 +535,13 @@ export class Stage {
   private applyMood(): void {
     if (this.place) {
       const { sun, sky, night } = this.place.place.def;
-      this.scene.environment = this.place.light.texture;
+      this.scene.environment = this.place.light?.texture ?? null;
       this.scene.environmentIntensity = sky;
-      this.hemisphere.intensity = 0;
+      this.hemisphere.intensity = this.place.light ? 0 : sky * 1.9;
+      if (!this.place.light) {
+        this.hemisphere.color.copy(this.mood.sky).lerp(WHITE, 0.45);
+        this.hemisphere.groundColor.copy(this.mood.ground);
+      }
       this.lamp.color.set(sun.colour);
       this.lamp.intensity = sun.power;
       toyUniforms.uNight.value = night ?? 0;
@@ -527,6 +562,7 @@ export class Stage {
     toyUniforms.uRim.value.copy(room).multiplyScalar(ambient);
     if (!this.sky) {
       // Without a photograph of the sky, two flat colours have to do.
+      this.scene.environment = null;
       this.hemisphere.color.copy(sky).lerp(WHITE, 0.45);
       this.hemisphere.groundColor.copy(ground);
       this.hemisphere.intensity = ambient * 1.9;
@@ -552,20 +588,6 @@ function hasMoved(from: MoodColours, to: MoodColours, step: number): boolean {
 }
 
 const brightness = ({ room, sky }: MoodColours): number => 0.02 + (room.r + sky.r) * 0.21 + (room.g + sky.g) * 0.72 + (room.b + sky.b) * 0.07;
-
-/**
- * Asks, on a canvas of its own, whether there is a real graphics chip, and whether it can hold colours brighter than
- * white. It has to be known before the first real picture is set up.
- */
-function whatIsThere(): { readonly chip: boolean; readonly film: boolean } {
-  const gl = document.createElement('canvas').getContext('webgl2');
-  const info = gl?.getExtension('WEBGL_debug_renderer_info');
-  const name = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-  const film = Boolean(gl?.getExtension('EXT_color_buffer_float') ?? gl?.getExtension('EXT_color_buffer_half_float'));
-  gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  const isAsked = new URLSearchParams(location.search).has('look');
-  return { chip: isAsked || !/swiftshader|llvmpipe|software|basic render/i.test(name), film };
-}
 
 /** A computer that draws without a graphics chip should not be asked for the works. `?look=0` to `?look=3` overrides the guess. */
 function startingFinery(film: boolean): Finery {

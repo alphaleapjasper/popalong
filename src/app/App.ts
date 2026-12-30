@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { ACTS } from '../acts';
 import { AudioEngine } from '../audio/AudioEngine';
 import { Errands, type Errand } from '../core/errands';
 import { readableInks } from '../core/inks';
@@ -15,6 +16,7 @@ import type { BookDef, BookId, LightMood } from '../data/types';
 import { ArtLoader } from '../scene/art';
 import { Book } from '../scene/Book';
 import { Shelf } from '../scene/Shelf';
+import { Show } from '../scene/Show';
 import { Sparkles } from '../scene/Sparkles';
 import { drawing } from '../scene/matter';
 import { Stage } from '../scene/Stage';
@@ -166,8 +168,7 @@ export class App {
     canvas.addEventListener('webglcontextrestored', () => {
       this.stage.dressSet();
       this.art.reprint();
-      // Films cannot be mended, only started again.
-      this.projector.keepOnly([]);
+      this.projector.resetGraphics();
       if (this.open && this.scene === 'reading') this.fetchPage(this.open, this.open.book.current);
       this.stir();
     });
@@ -206,7 +207,7 @@ export class App {
       page: book?.current ?? 0,
       open: book?.openAmount ?? 0,
       settled: book?.settled ?? true,
-      ready: (book && this.filmOf(book, book.current) ? this.projector.solid === 1 : book?.spread(book.current)?.isUp) ?? false,
+      ready: (book && this.filmOf(book, book.current) ? this.projector.solid === 1 && !this.projector.isFading : book?.spread(book.current)?.isUp) ?? false,
       arriving: this.errands.busy,
       spreadsInBook: book?.loadedSpreads ?? 0,
       textures: this.stage.renderer.info.memory.textures,
@@ -345,7 +346,14 @@ export class App {
 
   private async fetchFirstPage({ spreads: [first] }: BookDef): Promise<void> {
     if (!first) return;
-    const film = this.stage.canFilm ? filmOf(first) : null;
+    const film = this.filmFor(first);
+    if (film === 'sun-1') {
+      // Keep the decoded photograph and the same local movie URLs for opening.
+      // This also works when the connection disappears after choosing a book.
+      const shot = await this.projector.prepare(film);
+      shot?.preload?.();
+      return;
+    }
     if (film) {
       await Promise.all(filmFiles(film).map((url) => fetch(url).then((response) => response.blob()).catch(() => undefined)));
       return;
@@ -483,6 +491,7 @@ export class App {
     this.stage.setMood(book.def.spreads[0]?.mood ?? SHELF_MOOD);
     // The page can only pop up once everybody on it has arrived.
     const paper = this.prepare(book, 1);
+    if (id === 'sun') this.audio.warm();
     const [delivery] = await Promise.allSettled([paper, this.fly(book, this.tableSpot(book))]);
     if (journey !== this.journey) return;
     if (delivery.status === 'rejected') {
@@ -510,7 +519,11 @@ export class App {
     this.scene = 'reading';
     this.travelling = null;
     const { stage, audio, hud, sparkles } = this;
-    this.open = { book, reader: new Reader(book, { stage, audio, hud, sparkles, projector: this.projector, calm: this.calm.matches }) };
+    const reader = new Reader(book, {
+      stage, audio, hud, sparkles, projector: this.projector, calm: this.calm.matches,
+      show: (world, index, shout) => new Show(world, ACTS[book.def.id][index] ?? {}, { stage, audio, sparkles, shout }),
+    });
+    this.open = { book, reader };
     if (!this.calm.matches) sparkles.warmUp();
     book.setScale(stage.pixelsPerUnit);
     book.turnTo(page);
@@ -649,13 +662,20 @@ export class App {
   /** The film of a page, if it has one and this device can show it. */
   private filmOf(book: Book, number: number): FilmName | null {
     const def = book.def.spreads[number - 1];
-    return def && this.stage.canFilm ? filmOf(def) : null;
+    return def ? this.filmFor(def) : null;
+  }
+
+  private filmFor(spread: { scenery: string }): FilmName | null {
+    const film = filmOf(spread);
+    return this.stage.canFilm || film?.startsWith('sun-') ? film : null;
   }
 
   /** Has a page waiting: as a pop-up, or as a film. */
   private async prepare(book: Book, number: number): Promise<void> {
     const film = this.filmOf(book, number);
-    await (film ? this.projector.prepare(film) : book.prepareSpread(number));
+    if (!film) return book.prepareSpread(number);
+    const shot = await this.projector.prepare(film);
+    if (shot?.print && this.visit?.id === book.def.id) book.print(number, (paper) => shot.print!(paper));
   }
 
   private toggleSound(): void {
@@ -706,7 +726,8 @@ export class App {
   private frame(waited: number): number | null {
     // After a rest, everything carries on from where it was.
     const took = waited || BRISK;
-    const next = this.tempo.next(Math.min(took, MAX_FRAME), { busy: this.isBusy, quick: this.isQuick, patience: this.patience });
+    const watching = this.visit?.id === 'sun' && this.scene === 'reading' && !this.calm.matches && document.hasFocus();
+    const next = this.tempo.next(Math.min(took, MAX_FRAME), { busy: this.isBusy, quick: this.isQuick, patience: this.patience, watching });
     this.usualFrame += (Math.min(MAX_FRAME, took) - this.usualFrame) * 0.12;
     // After a single hiccup everything carries on from where it was. On a computer that is always slow, the story keeps its speed instead.
     const passed = Math.min(took, Math.max(MAX_STEP, this.usualFrame * 1.3));

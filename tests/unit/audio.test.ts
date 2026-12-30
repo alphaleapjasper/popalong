@@ -34,13 +34,15 @@ describe('speaking', () => {
   beforeEach(() => {
     sources = [];
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn() });
-    vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) }));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)) })));
     vi.stubGlobal(
       'AudioContext',
       class {
         state = 'running';
         currentTime = 0;
         destination = {};
+        suspend = async (): Promise<void> => { this.state = 'suspended'; };
+        resume = async (): Promise<void> => { this.state = 'running'; };
         createGain = fakeGain;
         createBufferSource = (): FakeSource => new FakeSource();
         decodeAudioData = (): Promise<object> => Promise.resolve({ duration: 2 });
@@ -51,6 +53,21 @@ describe('speaking', () => {
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it('decodes the first animal in advance but stays silent until a gesture', async () => {
+    const direct = new AudioEngine();
+    direct.warm();
+    direct.preload(['cat']);
+    await settle();
+    expect(direct.ready).toBe(false);
+    expect(sources).toHaveLength(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    direct.unlock();
+    await direct.effect('cat');
+    expect(direct.ready).toBe(true);
+    expect(sources).toHaveLength(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 
   it('waits for the title to finish before anything else is read', async () => {
     void audio.speak('title');

@@ -9,6 +9,11 @@ export type Maker = (renderer: WebGLRenderer, file: (part: string) => string, so
 /** Films are only fetched by those who get to see them. */
 export type Makers = Readonly<Record<FilmName, () => Promise<Maker>>>;
 export const MAKERS: Makers = {
+  'sun-1': async () => (await import('./Farm')).Farm.load(1),
+  'sun-2': async () => (await import('./Farm')).Farm.load(2),
+  'sun-3': async () => (await import('./Farm')).Farm.load(3),
+  'sun-4': async () => (await import('./Farm')).Farm.load(4),
+  'sun-5': async () => (await import('./Farm')).Farm.load(5),
   'bus-1': async () => (await import('./BusStop')).BusStop.load,
   'bus-2': async () => (await import('./RiverSide')).RiverSide.load,
   'bus-3': async () => (await import('./Digging')).Digging.load,
@@ -77,6 +82,15 @@ export class Projector {
     return this.showing ? this.fade * this.fade * (3 - 2 * this.fade) : 0;
   }
 
+  get native(): boolean {
+    return this.showing?.native === true;
+  }
+
+  /** Native video and its playback position survive a graphics reset. */
+  resetGraphics(): void {
+    this.keepOnly([...this.loading.keys()].filter((name) => name.startsWith('sun-')));
+  }
+
   /** Whether the film is changing places with the book. */
   get isFading(): boolean {
     return this.showing !== this.wanted || (this.showing !== null && this.fade < 1);
@@ -105,8 +119,11 @@ export class Projector {
     const { showing } = this;
     if (!showing) return;
     this.fade = showing === this.wanted ? Math.min(1, this.fade + dt / FADE_IN) : Math.max(0, this.fade - dt / FADE_OUT);
-    if (this.fade === 0 && showing !== this.wanted) this.showing = this.wanted;
     showing.update(dt, time);
+    if (this.fade === 0 && showing !== this.wanted) {
+      showing.hide?.();
+      this.showing = this.wanted;
+    }
   }
 
   render(): void {

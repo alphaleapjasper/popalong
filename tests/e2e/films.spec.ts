@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { everybodyIsHere, expect, pageIsOpen, snapshot, test } from './helpers';
+import { everybodyIsHere, expect, pageIsOpen, snapshot, softwareRenderer, test } from './helpers';
 
 /** Longer than this, and a toddler has turned the page. */
 const LONGEST = 18.5;
@@ -16,6 +16,7 @@ interface Backstage {
 }
 interface Spot { x: number; y: number; z: number }
 interface Film {
+  readonly native?: boolean;
   isBusy: boolean;
   beckon(id: string): void;
   targets(width: number, height: number): { id: string; bounds: { left: number; right: number; top: number; bottom: number } }[];
@@ -52,6 +53,11 @@ const filmIsOpen = async (page: Page, number: number, book = 'space'): Promise<v
 
 /** Who can be tapped in the other films. */
 const OTHERS: Readonly<Record<string, readonly string[]>> = {
+  'sun-1': ['sun', 'cat', 'hen'],
+  'sun-2': ['sun', 'rooster', 'chick', 'hen'],
+  'sun-3': ['sun', 'cow', 'dog', 'duck'],
+  'sun-4': ['sun', 'pig', 'sheep', 'horse'],
+  'sun-5': ['sun', 'rooster', 'cow', 'pig', 'sheep', 'duck'],
   'bus-1': ['bus', 'bunny', 'light'],
   'bus-2': ['train', 'boat', 'bear'],
   'bus-3': ['digger', 'dumptruck', 'mixer'],
@@ -70,6 +76,43 @@ const OTHERS: Readonly<Record<string, readonly string[]>> = {
 
 test.describe('a page that is made like a film', () => {
   test.beforeEach(({}, { project }) => test.skip(!['laptop', 'android-phone'].includes(project.name), 'These need a screen with very few pixels.'));
+
+  test('a tap plays only the chosen farm animal and two taps can overlap with the idle motion', async ({ page }) => {
+    await openFilm(page, '?look=2', 'sun');
+    const moving = (kind = 'call') => page.evaluate((motion) =>
+      Array.from(document.querySelectorAll<HTMLVideoElement>('.farm-shot video'))
+        .filter((v) => v.dataset.motion === motion && v.currentTime > 0.08 && v.readyState >= 2 && !v.paused)
+        .map((v) => v.dataset.animal).sort(), kind);
+    const touch = async (name: string) => {
+      const box = await page.locator(`[data-puppet="${name}"]`).boundingBox();
+      if (!box) throw new Error(`Missing ${name}`);
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+    await expect.poll(() => moving('rest')).toContain('cat');
+    await expect.poll(moving).toEqual([]);
+    await touch('cat');
+    await expect.poll(moving).toEqual(['cat']);
+    await touch('hen');
+    await expect.poll(moving).toEqual(['cat', 'hen']);
+    await expect.poll(moving).toEqual([]);
+    await touch('hen');
+    await expect.poll(moving).toEqual(['hen']);
+  });
+
+  test('a reduced-motion farm still answers without moving the animals', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openFilm(page, '?look=2', 'sun');
+    const result = await page.evaluate(() => {
+      const app = (window as never as { studio: Backstage }).studio;
+      const farm = app.projector.showing!;
+      app.loop.stop();
+      app.open.reader.tap('hen');
+      for (let i = 0; i < 12; i++) app.step(1 / 40);
+      return { busy: farm.isBusy, videos: document.querySelectorAll('.farm-shot video').length };
+    });
+    expect(result).toEqual({ busy: true, videos: 0 });
+    await expect(page.getByRole('status')).toContainText('Cluck!');
+  });
 
   test('fades in over the book, makes way for the next one, comes back, and can be left', async ({ page }) => {
     await openFilm(page, '?look=2', 'space', 2);
@@ -171,8 +214,22 @@ test.describe('a page that is made like a film', () => {
       await openFilm(page, '?look=2', book, Number(number));
       const { boxes, wide, high, seconds } = await page.evaluate(async ({ name, longest }) => {
         const app = (window as never as { studio: Backstage }).studio;
-        app.loop.stop();
         const film = app.projector.film(name) as Film;
+        // Native video advances on the media clock, independently of app.step.
+        // Let the actual movie and the real render loop reach the end of each take.
+        if (film.native) {
+          const boxes = film.targets(innerWidth, innerHeight);
+          const seconds: Record<string, number> = {};
+          for (const { id } of boxes) {
+            const start = performance.now();
+            app.open.reader.tap(id);
+            while (film.isBusy && performance.now() - start < longest * 1000)
+              await new Promise((go) => setTimeout(go, 50));
+            seconds[id] = (performance.now() - start) / 1000;
+          }
+          return { boxes, wide: innerWidth, high: innerHeight, seconds };
+        }
+        app.loop.stop();
         for (let i = 0; i < 60; i += 1) app.step(1 / 40);
         const boxes = film.targets(innerWidth, innerHeight);
         const seconds: Record<string, number> = {};
@@ -224,6 +281,7 @@ test.describe('a page that is made like a film', () => {
   });
 
   test('is still a pop-up on a computer that could not draw it', async ({ page }) => {
+    await softwareRenderer(page);
     await page.goto('./#space');
     await pageIsOpen(page, 1);
     await everybodyIsHere(page);

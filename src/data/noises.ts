@@ -22,6 +22,11 @@ export const NOISES: Readonly<Record<BookId, readonly string[]>> = {
 
 /** And the sounds of the pages that are made like a film (see `src/film`). */
 export const FILM_NOISES: Readonly<Record<FilmName, readonly string[]>> = {
+  'sun-1': ['cat', 'hen', 'peck', 'purr', 'sun-snore'],
+  'sun-2': ['rooster', 'chick', 'peck', 'hen', 'sun-snore'],
+  'sun-3': ['cow', 'dog', 'paws', 'duck', 'feathers', 'sun-snore'],
+  'sun-4': ['pig', 'snuffle', 'sheep', 'horse', 'hoof', 'sun-yawn'],
+  'sun-5': ['rooster', 'cow', 'pig', 'sheep', 'paws', 'duck', 'sun-hello'],
   'bus-1': ['bump', 'bunny-hello', 'bus', 'sizzle', 'steps', 'tap-light', 'traffic-light'],
   'bus-2': ['bunny-hello', 'sailboat', 'scooter', 'sizzle', 'spray', 'train'],
   'bus-3': ['bump', 'bunny-hello', 'digger', 'dumptruck', 'mixer', 'sizzle'],

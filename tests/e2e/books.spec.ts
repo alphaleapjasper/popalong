@@ -2,11 +2,11 @@ import { type Page } from '@playwright/test';
 import { everybodyIsHere, expect, isNotStuck, openBook, pageIsOpen, picturesHaveArrived, shelfIsReady, snapshot, test, visit } from './helpers';
 
 /** Presses the picture itself, the way a finger would. */
-const touch = async (page: Page, puppet: string): Promise<void> => {
+const touch = async (page: Page, puppet: string, height = 0.6): Promise<void> => {
   await everybodyIsHere(page);
   const box = await page.locator(`[data-puppet="${puppet}"]`).boundingBox();
   if (!box) throw new Error(`${puppet} is not on the page`);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.6);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * height);
 };
 
 test('shows big books, with more peeping in from below', async ({ page }) => {
@@ -106,7 +106,8 @@ test('counts down to lift-off', async ({ page }) => {
   await page.getByRole('button', { name: 'Next page' }).click();
   await pageIsOpen(page, 2);
   for (const [id, number] of [['light-1', '5'], ['light-4', '4'], ['light-2', '3']] as const) {
-    await touch(page, id);
+    // The caption can cover the foot of a countdown tube on a wide screen.
+    await touch(page, id, 0.36);
     await expect(page.getByRole('status')).toHaveText(`Countdown light: ${number}`);
   }
 });

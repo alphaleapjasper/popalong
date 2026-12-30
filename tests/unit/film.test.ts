@@ -2,6 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { Bone, Color, Group, MeshStandardMaterial, Object3D, PerspectiveCamera, ShaderLib, Vector3, type Material, type WebGLRenderer } from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { describe, expect, it, vi } from 'vitest';
+import { sunBook } from '../../src/data/books/sun';
+import { farmCues } from '../../src/film/farmActions';
+import { FIELDS, type Morning } from '../../src/film/farmLayout';
 import { filmFile, filmFiles, filmOf } from '../../src/data/files';
 import { LIBRARY } from '../../src/data/library';
 import { FILM_NOISES } from '../../src/data/noises';
@@ -18,7 +21,7 @@ const FRAME = 1 / 60;
 
 describe('the files of a film', () => {
   it('belong to a page of a book', () => {
-    expect(LIBRARY.flatMap((book) => book.spreads).filter(filmOf).map(filmOf)).toEqual(['bus-1', 'bus-2', 'bus-3', 'bus-4', 'bus-5', 'fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5', 'space-1', 'space-2', 'space-3', 'space-4', 'space-5']);
+    expect(LIBRARY.flatMap((book) => book.spreads).filter(filmOf).map(filmOf)).toEqual(['sun-1', 'sun-2', 'sun-3', 'sun-4', 'sun-5', 'bus-1', 'bus-2', 'bus-3', 'bus-4', 'bus-5', 'fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5', 'space-1', 'space-2', 'space-3', 'space-4', 'space-5']);
   });
 
   it('come in a lighter version for phones', () => {
@@ -28,9 +31,23 @@ describe('the files of a film', () => {
 
   it('include every sound that is made in it', () => {
     // Every page has a director of its own, and only directors make sounds, or whoever they share their page with.
-    const directors = { 'bus-1': ['BusStop'], 'bus-2': ['RiverSide'], 'bus-3': ['Digging'], 'bus-4': ['OnItsWay'], 'bus-5': ['Goodbye'], 'fire-1': ['StationHall'], 'fire-2': ['StationStreet'], 'fire-3': ['StationYard'], 'fire-4': ['HighUp'], 'fire-5': ['AllGone'], 'space-1': ['Launch', 'PadFilm'], 'space-2': ['Countdown', 'PadFilm'], 'space-3': ['Orbit'], 'space-4': ['MoonWalk'], 'space-5': ['Homeward'] } as const;
+    const directors = { 'sun-1': ['Farm'], 'sun-2': [], 'sun-3': [], 'sun-4': [], 'sun-5': [], 'bus-1': ['BusStop'], 'bus-2': ['RiverSide'], 'bus-3': ['Digging'], 'bus-4': ['OnItsWay'], 'bus-5': ['Goodbye'], 'fire-1': ['StationHall'], 'fire-2': ['StationStreet'], 'fire-3': ['StationYard'], 'fire-4': ['HighUp'], 'fire-5': ['AllGone'], 'space-1': ['Launch', 'PadFilm'], 'space-2': ['Countdown', 'PadFilm'], 'space-3': ['Orbit'], 'space-4': ['MoonWalk'], 'space-5': ['Homeward'] } as const;
     const madeIn = (file: string): string[] => [...readFileSync(`src/film/${file}`, 'utf8').matchAll(/sounds\('([\w-]+)'/g)].map(([, name]) => name as string);
-    for (const [film, files] of Object.entries(directors)) expect([...FILM_NOISES[film as keyof typeof directors]].sort(), film).toEqual([...new Set(files.flatMap((file) => madeIn(`${file}.ts`)))].sort());
+    for (const [film, files] of Object.entries(directors)) {
+      const farm = sunBook.spreads.find((spread) => spread.voice === film);
+      const sounds = [...(farm?.puppets.map((p) => p.sound) ?? []), ...files.flatMap((file) => madeIn(`${file}.ts`))];
+      if (farm) {
+        // Exercise the same cue sheets as real touches, including alternate actions.
+        const page = (sunBook.spreads.indexOf(farm) + 1) as Morning;
+        for (const actor of FIELDS[page].cast) {
+          const call = farm.puppets.find((p) => p.id === actor.id)!.sound;
+          for (const name of [actor.id, actor.action?.name]) {
+            if (name) for (const cue of farmCues((sound) => sounds.push(sound), actor, call, name)) cue.run();
+          }
+        }
+      }
+      expect([...FILM_NOISES[film as keyof typeof directors]].sort(), film).toEqual([...new Set(sounds)].sort());
+    }
     const all = new Set(Object.values(directors).flat().map((file) => `${file}.ts`));
     for (const file of readdirSync('src/film')) if (!all.has(file as never)) expect(madeIn(file), file).toEqual([]);
   });

@@ -1,4 +1,4 @@
-import { Color, CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, type BufferGeometry, type Material, type Texture } from 'three';
+import { CanvasTexture, Color, CylinderGeometry, Group, Mesh, MeshPhysicalMaterial, SRGBColorSpace, type BufferGeometry, type Material, type Texture } from 'three';
 import { pageBend, pageTwist } from '../core/fold';
 import { bookFormat, type BookFormat } from '../core/layout';
 import { createLeaves, dragLeaf, goTo, isSettled, openness, releaseLeaf, stepLeaves, type LeavesState, type TurnDirection } from '../core/leaves';
@@ -53,6 +53,7 @@ export class Book {
   private spine: Mesh | null = null;
   /** Paper that cannot be seen while the book is shut. */
   private readonly inside: Mesh[] = [];
+  private readonly prints = new Map<number, () => void>();
   private plain: Texture | null = null;
   private pixels = 800;
   /** Goes up each time the book is put away, so late downloads know they are too late. */
@@ -141,8 +142,45 @@ export class Book {
     return work;
   }
 
+  /** One texture across two sheets. The left sheet opens away from the spine,
+   * so its U coordinates run in the opposite direction to the right sheet's. */
+  print(number: number, paint: (paper: CanvasRenderingContext2D) => void): void {
+    if (this.gone || this.prints.has(number)) return;
+    const { pageWidth, pageDepth } = this.format;
+    const paper = document.createElement('canvas');
+    paper.width = 1280;
+    paper.height = Math.round(paper.width * pageDepth / (2 * pageWidth));
+    const pen = paper.getContext('2d');
+    if (!pen) return;
+    paint(pen);
+    const right = new CanvasTexture(paper);
+    right.colorSpace = SRGBColorSpace;
+    right.anisotropy = 4;
+    const left = right.clone();
+    const lift = [left, right].map((texture, i) => {
+      texture.repeat.x = i === 0 ? -0.5 : 0.5;
+      texture.offset.x = 0.5;
+      const index = number - 1;
+      const sheet = this.inside[index * 2 + i]!;
+      const plain = sheet.material;
+      const picture = pageMaterial(this.pivots[index + i]?.curl ?? flatPage(pageWidth), texture);
+      sheet.material = picture;
+      return () => {
+        sheet.material = plain;
+        picture.dispose();
+        texture.dispose();
+      };
+    });
+    this.prints.set(number, () => { for (const restore of lift) restore(); });
+  }
+
   /** Lets go of pages that are too far away to be turned to next. */
   forgetFarFrom(page: number): void {
+    for (const [number, restore] of this.prints) {
+      if (Math.abs(number - page) <= 1) continue;
+      restore();
+      this.prints.delete(number);
+    }
     for (const [number, spread] of this.spreads) {
       if (Math.abs(number - page) <= 1) continue;
       spread.dispose();
@@ -223,6 +261,8 @@ export class Book {
   /** Puts the pop-ups away but keeps the cover for the shelf. */
   putAway(): void {
     this.outing += 1;
+    for (const restore of this.prints.values()) restore();
+    this.prints.clear();
     for (const spread of this.spreads.values()) spread.dispose();
     this.spreads.clear();
     this.loading.clear();
