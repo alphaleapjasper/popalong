@@ -53,6 +53,8 @@ export class Farm implements Shot {
 
   static async open(page: Morning, behind: HTMLElement, file: (part: string) => string, sounds: Sounds): Promise<Farm> {
     const plate = new Image();
+    // Some addresses forward media elsewhere. Without this the browser will not print the picture onto the pages.
+    plate.crossOrigin = 'anonymous';
     plate.fetchPriority = 'high';
     plate.src = file('plate.webp');
     const film = new Farm(page, behind, plate, file, sounds);
@@ -75,6 +77,7 @@ export class Farm implements Shot {
     this.sky.className = 'farm-sky';
     this.ground.className = 'farm-ground';
     this.ground.fetchPriority = this.sky.fetchPriority = 'low';
+    this.ground.crossOrigin = this.sky.crossOrigin = 'anonymous';
     this.ground.src = this.sky.src = file('extend.webp');
     const surround = element('surround');
     surround.style.backgroundImage = 'url("' + plate.src + '")';

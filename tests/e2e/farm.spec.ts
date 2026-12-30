@@ -64,6 +64,8 @@ test('the farm photograph spans the two sides of each turning sheet', async ({ p
     });
   });
   await expect.poll(artwork).toContainEqual([1, 0.5, -0.5, 0.5, 0.5]);
+  // A picture from a forwarded address can only be printed if it was asked for this way.
+  expect(await page.locator('.farm-shot img').evaluateAll((all) => all.map((img) => img.getAttribute('crossorigin')))).toEqual(['anonymous', 'anonymous', 'anonymous']);
   for (const number of [2, 3]) {
     await page.locator('.next').click();
     await pageIsOpen(page, number);
