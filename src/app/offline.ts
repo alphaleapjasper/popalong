@@ -1,4 +1,7 @@
+import { connectionNow, isSavingData } from './connection';
+export { isSavingData } from './connection';
 import { bookcaseModels, bookcaseVistas } from '../data/bookcase';
+import { sunBook } from '../data/books/sun';
 import { LIBRARY } from '../data/library';
 import { FILM_NOISES, NOISES } from '../data/noises';
 import { coverFile, fileSize, filmFiles, filmOf, modelFile, placeFiles, spreadModels, surfaceFile, type FileSize } from '../data/files';
@@ -19,13 +22,15 @@ function sharedFiles(size: FileSize): string[] {
 /** Everything one book needs to be read without a connection. */
 export function bookFiles(book: BookDef, size: FileSize = fileSize()): string[] {
   const puppets = book.spreads.flatMap((spread) => spread.puppets);
+  // The farm is a native film on every device, so it never needs the old pop-up sets.
+  const popups = book.id === 'sun' ? [] : book.spreads;
   const voicesUsed = [book.titleVoice ?? [], ...book.spreads.map((s) => s.voice ?? []), ...puppets.map((p) => p.say ?? [])].flat();
   return unique([
     coverFile(book.cover, size),
     coverFile(`${book.cover}-tall`, size),
-    ...book.spreads.flatMap(spreadModels).map((name) => modelFile(name, size)),
+    ...popups.flatMap(spreadModels).map((name) => modelFile(name, size)),
     // Phones are held upright. Turned on their side without a connection, they show the page on the table.
-    ...book.spreads.flatMap(({ scenery }) => placeFiles(scenery, size === 'full' ? 'wide' : 'tall')),
+    ...popups.flatMap(({ scenery }) => placeFiles(scenery, size === 'full' ? 'wide' : 'tall')),
     ...book.spreads.map(filmOf).flatMap((film) => (film ? [...filmFiles(film, size), ...FILM_NOISES[film].map(sound)] : [])),
     ...[book.music, ...voicesUsed, ...puppets.map((p) => p.sound), ...NOISES[book.id]].map(sound),
     ...sharedFiles(size),
@@ -43,16 +48,6 @@ function appFiles(): string[] {
   return ['./', './manifest.webmanifest', './icon-192.png', ...own.map((url) => url.href)];
 }
 
-interface Connection {
-  readonly saveData?: boolean;
-  readonly type?: string;
-}
-
-const connectionNow = (): Connection | undefined => (navigator as Navigator & { connection?: Connection }).connection;
-
-/** Whether the reader has asked their browser to download as little as possible. */
-export const isSavingData = (): boolean => connectionNow()?.saveData === true;
-
 /** Fifteen books are a big download, so only take them all at once where that is clearly fine. */
 function hasDataToSpare(): boolean {
   const connection = connectionNow();
@@ -69,14 +64,21 @@ async function keep(files: readonly string[]): Promise<void> {
 }
 
 /** Lets the app itself open without a connection, and saves the whole library where data is plentiful. */
-export async function startOffline(): Promise<void> {
+export async function startOffline(nativeOnly = false): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   await navigator.serviceWorker.register('./sw.js');
+  if (nativeOnly) {
+    const farm = bookFiles(sunBook).filter((url) => url.startsWith('./films/sun-') || url === coverFile(sunBook.cover) ||
+      (url.startsWith('./audio/') && !/^\.\/audio\/(word|say)-/.test(url)));
+    await keep([...appFiles(), ...(isSavingData() ? [coverFile(sunBook.cover)] : farm)]);
+    return;
+  }
   await keep([...appFiles(), ...sharedFiles(fileSize()), ...LIBRARY.flatMap((book) => [coverFile(book.cover), coverFile(`${book.cover}-tall`)])]);
   if (hasDataToSpare()) await keep(libraryFiles());
 }
 
 /** Saves every page of a book that has been opened, including the ones not reached yet. */
 export function keepBook(book: BookDef): void {
+  if (book.id === 'sun' && isSavingData()) return;
   if (import.meta.env.PROD) keep(bookFiles(book)).catch(() => undefined);
 }

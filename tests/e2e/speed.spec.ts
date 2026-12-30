@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test';
-import { everybodyIsHere, expect, openBook, pageIsOpen, shelfIsReady, snapshot, test, visit } from './helpers';
+import { everybodyIsHere, expect, openBook, pageIsOpen, shelfIsReady, snapshot, softwareRenderer, test, visit } from './helpers';
 
 const SUN = 'Wake Up, Sun!';
+const POP_UP = 'One, Two, Splash!';
 
 interface Uploads {
   /** How many pictures went to the graphics chip in each frame that had any. */
@@ -49,7 +50,8 @@ test('pictures are unpacked beforehand and handed over one at a time', async ({ 
   await watchUploads(page);
   await visit(page);
   const { perFrame: before } = await uploads(page);
-  await page.getByRole('button', { name: SUN }).click();
+  // Native videos never go through texSubImage2D. Exercise a 3D spread here.
+  await page.getByRole('button', { name: POP_UP }).click();
   await pageIsOpen(page, 1);
   await page.keyboard.press('ArrowRight');
   await pageIsOpen(page, 2);
@@ -88,20 +90,26 @@ test.describe('without a connection', () => {
   test.use({ expectNetworkErrors: true });
 
   test('a book in view has its first page ready before it is tapped', async ({ page, context }) => {
-    const asked = watchFiles(page);
+    await softwareRenderer(page);
+    const asked: string[] = [];
+    page.on('request', (request) => asked.push(new URL(request.url()).pathname.replace(/\.(webm|mp4)$/, '')));
     await visit(page);
-    await expect.poll(() => asked.some((name) => name.endsWith('silo.glb')), { timeout: 15_000 }).toBe(true);
-    await expect.poll(() => asked.some((name) => name.endsWith('sun-sleepy.glb')), { timeout: 15_000 }).toBe(true);
+    await expect.poll(() => asked, { timeout: 15_000 }).toEqual(expect.arrayContaining(
+      ['plate.webp', 'cat-rest', 'cat', 'hen-rest', 'hen'].map((file) => '/films/sun-1/full/' + file),
+    ));
     await page.waitForLoadState('networkidle');
     await context.setOffline(true);
     await page.getByRole('button', { name: SUN }).click();
     await pageIsOpen(page, 1);
     await everybodyIsHere(page);
+    await expect(page.locator('.farm-shot .farm-plate')).toBeVisible();
+    await page.locator('[data-puppet="cat"]').press('Enter');
+    await expect(page.getByRole('status')).toContainText('Meow!');
   });
 });
 
 test('the scene comes back if the device takes the graphics chip away', async ({ page }) => {
-  await openBook(page, SUN);
+  await openBook(page, POP_UP);
   await page.waitForTimeout(2500); // Until the light has settled.
   const before = await page.locator('#stage').screenshot();
   await page.evaluate(async () => {
@@ -117,6 +125,28 @@ test('the scene comes back if the device takes the graphics chip away', async ({
       return Math.abs(after.length - before.length) / before.length;
     }, { timeout: 12_000 })
     .toBeLessThan(0.08);
+});
+
+test('a graphics reset keeps the farm on screen and accepts the next tap and turn', async ({ page }) => {
+  await openBook(page, SUN);
+  await everybodyIsHere(page);
+  const plate = await page.locator('.farm-plate').elementHandle();
+  await page.evaluate(async () => {
+    const canvas = document.querySelector<HTMLCanvasElement>('#stage')!;
+    const swap = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+    if (!swap) return;
+    const restored = new Promise<void>((done) => canvas.addEventListener('webglcontextrestored', () => done(), { once: true }));
+    canvas.addEventListener('webglcontextlost', () => setTimeout(() => swap.restoreContext(), 100), { once: true });
+    swap.loseContext();
+    await restored;
+  });
+  await page.locator('[data-puppet="cat"]').press('Enter');
+  await expect(page.locator('video[data-motion="call"][data-animal="cat"]')).toBeVisible();
+  expect(await plate.evaluate((image) => image.isConnected)).toBe(true);
+  await page.locator('.next').click();
+  await pageIsOpen(page, 2);
+  await everybodyIsHere(page);
+  await expect(page.locator('.farm-shot[data-page="2"]')).toBeVisible();
 });
 
 /** How many pictures are drawn in the next second and a half. */

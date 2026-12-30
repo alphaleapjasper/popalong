@@ -67,6 +67,14 @@ describe('when the next picture is due', () => {
     expect(tempo.resting).toBe(true);
   });
 
+  it('keeps a foreground film moving at the gentle rate and rests when it loses focus', () => {
+    const tempo = new Tempo();
+    expect(pass(tempo, 120, { watching: true }).at(-1)).toBe(STEADY);
+    expect(tempo.resting).toBe(false);
+    pass(tempo, 25);
+    expect(tempo.resting).toBe(true);
+  });
+
   it('gets going again at a touch', () => {
     const tempo = new Tempo();
     pass(tempo, 100);

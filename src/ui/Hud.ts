@@ -251,6 +251,8 @@ export class Hud {
   }
 
   setPage(book: BookDef, spread: SpreadDef, number: number): void {
+    this.bursts.classList.toggle('farm-calls', book.id === 'sun');
+    this.bar.classList.toggle('farm-bar', book.id === 'sun');
     // Whole sentences stay together, so a line only breaks where a reader would pause.
     const sentences = sentencesOf(spread.text).map((sentence) => {
       const line = make('span', 'sentence');
@@ -264,7 +266,8 @@ export class Hud {
     this.words = sentences.flatMap((line) => [...line.querySelectorAll<HTMLElement>('.word')]);
     this.spokenWord = -1;
     this.script.replaceChildren(...sentences.flatMap((line) => [line, ' ']));
-    this.labelColour = book.theme.board;
+    // White letters need a darker ground than the yellow farm cover.
+    this.labelColour = book.id === 'sun' ? '#3a2f86' : book.theme.board;
     this.fitCaption();
     this.caption.setAttribute('aria-label', `${spread.text} Read it again.`);
     const last = number === book.spreads.length;
@@ -332,7 +335,9 @@ export class Hud {
     plain.textContent = text;
     this.bursts.append(burst);
     burst.append(plain, paintLetters(text, colours, parseFloat(getComputedStyle(burst).fontSize)));
-    const half = burst.offsetWidth / 2 + 12;
+    const room = this.bursts.classList.contains('farm-calls') && y < burst.offsetHeight + 100
+      ? window.innerWidth - this.sound.getBoundingClientRect().left + 10 : 12;
+    const half = Math.min(window.innerWidth / 2, burst.offsetWidth / 2 + room);
     const left = Math.min(Math.max(x, half), window.innerWidth - half);
     burst.style.left = `${left}px`;
     burst.style.top = `${Math.max(y, burst.offsetHeight + 8)}px`;

@@ -1,0 +1,30 @@
+.native-shelf {
+  isolation: isolate;
+}
+.native-shelf .shelf {
+  background: radial-gradient(ellipse at 50% 40%, #e2dec5, #b29880 75%, #93745c);
+  z-index: -1;
+}
+.native-shelf .wall {
+  height: 100%;
+}
+.native-shelf .book {
+  left: 50%;
+  top: 55%;
+  translate: -50% -50%;
+  width: min(76vw, 53vh);
+  aspect-ratio: 16 / 19;
+  background: var(--cover) center / cover no-repeat;
+  box-shadow: 0 4px 0 #fff4df, 0 7px 0 #98612a, 0 14px 35px #32180d77;
+}
+.native-leaf {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(38px, 8vw, 132px);
+  height: 100%;
+  pointer-events: none;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #b69e76, #fdf4df 7%, #fffdf7 18%, #c5ae89 42%, #8e775a 44%, #402c226e 45%, transparent);
+  filter: drop-shadow(-6px 1px 8px #3824124a);
+}

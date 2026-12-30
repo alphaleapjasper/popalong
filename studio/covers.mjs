@@ -43,7 +43,9 @@ for (const { id, cover } of books) {
         const tall = height / width > 1.5;
         const scale = width / image.width;
         // Everybody stands at the bottom, so it is the top that goes.
-        pen.drawImage(image, 0, height - image.height * scale, width, image.height * scale);
+        // Give the rooster's comb some air below the second line of the title.
+        const shift = id === 'sun' && !tall ? width * 0.055 : 0;
+        pen.drawImage(image, 0, height - image.height * scale + shift, width, image.height * scale);
         const book = window.LIBRARY.find((b) => b.id === id);
         window.stickTitle(pen, book, width * (tall ? 0.515 : 0.51), height * (tall ? 0.042 : 0.028), width * 0.85, width * (tall ? 0.27 : 0.17));
         const blob = await new Promise((done) => canvas.toBlob(done, 'image/webp', quality));

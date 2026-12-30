@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { BOOK_IDS } from '../../src/data/types';
+import { sunBook } from '../../src/data/books/sun';
+import { everybodyIsHere, pageIsOpen, softwareRenderer } from './helpers';
 
 /** Things that are meant to go off the page: the train has to get to the other end of the bridge somehow. */
 const MAY_LEAVE = new Set(['bus:2:train']);
@@ -28,13 +30,33 @@ for (const [shape, viewport] of Object.entries(SHAPES))
       await page.setViewportSize(viewport);
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
-      // The app chooses its own look, which is the quickest one if there is no graphics chip. A scene goes the same way in
-      // all of them, and `speed.spec.ts` plays one in each.
+      // This suite exercises the pop-up actors. The other renderer has its own tests in films.spec.ts.
+      await softwareRenderer(page);
       await page.goto(`./#${id}`);
       await page.waitForFunction(() => {
         const { scene, ready, open } = (window as never as { popalong: { scene: string; ready: boolean; open: number } }).popalong;
         return scene === 'reading' && ready && open > 0.99;
       }, null, { timeout: 60_000 });
+      if (id === 'sun') {
+        // The farm is a native film even on a software renderer. Exercise actual
+        // overlapping performances and page changes in both book shapes.
+        for (const [index, { puppets }] of sunBook.spreads.entries()) {
+          if (index) await page.locator('.next').click();
+          await pageIsOpen(page, index + 1);
+          await everybodyIsHere(page);
+          const ids = puppets.map((p) => p.id);
+          const active = await page.evaluate((names) => {
+            type FarmReader = Pick<Backstage, 'open'> & { projector: { showing: { isBusy: boolean; active: Map<string, number> } } };
+            const app = (window as never as { studio: FarmReader }).studio;
+            for (const name of [...names, ...names]) app.open.reader.tap(name);
+            return [...app.projector.showing.active.keys()];
+          }, ids);
+          expect(active.sort()).toEqual(ids.sort());
+          await expect(page.locator('.farm-shot')).toHaveCount(1);
+        }
+        expect(errors).toEqual([]);
+        return;
+      }
       const problems = await page.evaluate(async ({ id, may, longest }) => {
         const app = (window as never as { studio: Backstage }).studio;
         const ready = (): boolean => (window as never as { popalong: { ready: boolean } }).popalong.ready;

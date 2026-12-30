@@ -1,4 +1,5 @@
 import { PLACES } from './places';
+import { sunBook } from './books/sun';
 import { SETS } from './sets';
 import type { SpreadDef } from './types';
 
@@ -21,9 +22,12 @@ export const fileSize = (): FileSize => (typeof screen === 'undefined' ? 'full' 
  */
 const EDITION = 7;
 const edition = `?v=${EDITION}`;
+// Refresh just this book's cover and clips in existing readers' caches.
+const morningEdition = '?v=10';
 
 /** Tall covers, for upright phones and tablets, come in one size. */
-export const coverFile = (name: string, size: FileSize = fileSize()): string => `./covers/${size === 'small' && !name.endsWith('-tall') ? 'small/' : ''}${name}.webp${edition}`;
+export const coverFile = (name: string, size: FileSize = fileSize()): string =>
+  `./covers/${size === 'small' && !name.endsWith('-tall') ? 'small/' : ''}${name}.webp${name === 'cover-sun' || name === 'cover-sun-tall' ? morningEdition : edition}`;
 
 /** Phones get simpler models. Nobody can tell at that size, and they are quicker to fetch and draw. */
 export const modelFile = (name: string, size: FileSize = fileSize()): string => `./models/${size === 'small' ? 'small/' : ''}${name}.glb${edition}`;
@@ -51,7 +55,17 @@ export function placeFiles(scenery: string, shape: 'wide' | 'tall' = 'wide'): st
 }
 
 /** Pages that are made like a film instead of a pop-up: everything on them is real, and so is how it moves. */
+const farmFiles = (page: number, ...extra: string[]): readonly string[] => [
+  'plate.webp', 'extend.webp',
+  ...sunBook.spreads[page - 1]!.puppets.flatMap(({ id }) => id === 'sun' ? [] : [`${id}-rest.mp4`, `${id}.mp4`]),
+  ...extra,
+];
 const FILMS = {
+  'sun-1': farmFiles(1, 'cat-look.mp4', 'cat-wash.mp4', 'hen-peck.mp4'),
+  'sun-2': farmFiles(2, 'chick-peck.mp4'),
+  'sun-3': farmFiles(3, 'dog-look.mp4', 'dog-bow.mp4', 'duck-flap.mp4'),
+  'sun-4': farmFiles(4, 'sheep-look.mp4', 'pig-look.mp4', 'pig-root.mp4', 'horse-run.mp4'),
+  'sun-5': farmFiles(5, 'pig-look.mp4', 'sheep-look.mp4', 'sheep-hop.mp4'),
   'bus-1': ['plate.webp', 'water.webp', 'around.webp', 'cast/bus.glb', 'cast/signal.glb', 'cast/bunny.glb', 'cast/suitcase.glb', 'cast/crate.glb'],
   'bus-2': ['plate.webp', 'water.webp', 'around.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/train.glb', 'cast/boat.glb', 'cast/scooter.glb', 'cast/bear.glb', 'cast/bunny.glb'],
   'bus-3': ['plate.webp', 'water.webp', 'around.webp', 'cast/soil-colour.webp', 'cast/soil-normal.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/digger.glb', 'cast/dumper.glb', 'cast/mixer.glb', 'cast/bear.glb', 'cast/bunny.glb'],
@@ -73,8 +87,24 @@ export type FilmName = keyof typeof FILMS;
 /** The film of a page, or null if it is still a pop-up. */
 export const filmOf = ({ scenery }: Pick<SpreadDef, 'scenery'>): FilmName | null => (scenery in FILMS ? (scenery as FilmName) : null);
 
+let prefersWebM: boolean | undefined;
+
+/** Some browser builds ship only open video codecs. Download just the playable copy. */
+function farmPart(part: string): string {
+  if (!part.endsWith('.mp4') || typeof document === 'undefined') return part;
+  if (prefersWebM === undefined) {
+    const test = document.createElement('video');
+    prefersWebM = !test.canPlayType('video/mp4; codecs="avc1.64001f"') && !!test.canPlayType('video/webm; codecs="vp9"');
+  }
+  return prefersWebM ? part.slice(0, -4) + '.webm' : part;
+}
+
 /** The folder that a film is in. Phones have their own, with everything made for a small screen. The cast is in a folder that all films share. */
-export const filmFile = (film: FilmName, part: string, size: FileSize = fileSize()): string => part.startsWith('cast/') ? `./films/cast/${size}/${part.slice(5)}${edition}` : `./films/${film}/${size}/${part}${edition}`;
+export const filmFile = (film: FilmName, part: string, size: FileSize = fileSize()): string => {
+  // The farm clips are cropped to the animal. They stay at source detail on high-density phones.
+  if (film.startsWith('sun-')) return `./films/${film}/full/${farmPart(part)}${morningEdition}`;
+  return part.startsWith('cast/') ? `./films/cast/${size}/${part.slice(5)}${edition}` : `./films/${film}/${size}/${part}${edition}`;
+};
 
 export const filmFiles = (film: FilmName, size: FileSize = fileSize()): string[] => FILMS[film].map((part) => filmFile(film, part, size));
 

@@ -12,10 +12,15 @@ them out and share or sell them by themselves, for example as a sound pack, a mu
 
 ## Where they came from
 
-- **Models, surfaces, covers and icons** are made by the Python scripts in `studio`, which were written with Claude, an AI
-  assistant. The surfaces are grown from numbers. The covers and icons are path traced in Blender, and are in `art/photos`
-  without their titles. No photographs and no AI image generator were used. The method follows Squirrel View by Zambrini
+- **Models, surfaces, Blender covers and icons** are made by the Python scripts in `studio`, which were written with Claude, an AI
+  assistant. The surfaces are grown from numbers. The Blender covers and icons are path traced, and are in `art/photos`
+  without their titles. The method follows Squirrel View by Zambrini
   (see [THIRD-PARTY.md](THIRD-PARTY.md)).
+- **Wake Up, Sun!** uses OpenAI ImageGen for its cover and the landscape and portrait views of the farm.
+  The animal clips in `public/films/sun-*` were generated locally with MiniMax H3 from those images.
+  OpenAI Sound supplied the beak taps, hoofbeats, paw landings, wing beats and rooting sounds in
+  `public/audio/{peck,hoof,paws,feathers,snuffle}.mp3`.
+  See the [production notes and prompts](studio/shots/farm-plates.md).
 - **The pictures of the first edition**, in `art/paper-edition`, were made with Muse, an AI image generator, from the
   prompts in `art/paper-edition/prompts`. The app no longer shows them.
 - **Narration, music and most sound effects** were made with [ElevenLabs](https://elevenlabs.io)

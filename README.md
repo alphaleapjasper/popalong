@@ -16,6 +16,7 @@ grass and the flowers jump.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
+npm run dev -- --port 5199    # local farm review at http://localhost:5199/#sun
 npm run build      # finished site in dist/
 npm run preview    # serves dist/, including offline reading
 ```
@@ -186,7 +187,13 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
 - `Goodbye.ts` is an airfield in the evening (`airfield.ts` has its measures). `Biplane.ts` stands on its wheels until it is fast enough, and leans into a bend as far as
   its speed asks for. The cloth of `Balloon.ts` lets the sun through, and glows when the burner is on. `Windsock.ts` says where the wind comes from. No scan and no
   photograph went into this page: its sky, its meadow and its machines are all made by the scripts below.
-- `src/data/files.ts` says which pages have one. Without a graphics chip, a page is a pop-up as before.
+- [Wake Up, Sun!](studio/shots/farm-plates.md) pairs generated farm pictures with short silent films.
+  `src/film/Farm.ts` prints the picture on the turning sheets and handles taps and narration. Each animal has its own
+  idle movements and responses. The horse runs behind the piglet in one wide shot that replaces the individual films
+  for a few seconds. Tap the horse again to follow it. `FarmTake.ts` uses the playback clock for contact sounds.
+  The browser uses the same resolution on phones and computers. Open [the farm](http://localhost:5199/#sun) to try it.
+- `src/data/files.ts` lists the film pages. The farm keeps its films on a software renderer. Other 3D films switch to pop-ups.
+  With WebGL disabled entirely, `src/app/NativeFarm.ts` shows the farm cover, the five scenes and a sliding page turn.
 
 ```bash
 export FOUND=studio/places/.found           # the models in THIRD-PARTY.md, each with a model.glb: a-suit, a-glove11, a-helmet11, a-headd, a-complex, a-sls, a-wheelbot, a-marte, m-lander, m-wheel, m-hubble, m-saturn and m-saturn2,
@@ -278,7 +285,7 @@ node tools/dev/walk.mjs strip.png dog,cat --speed=0.5,1.2,2.5    # film strips f
   (plainest) to the
   address to choose for yourself.
 - The light of the sky is worked out again only when it has visibly changed (`Stage.ts`), because that is dear.
-- A computer without a graphics chip gets smooth models in a softer picture, without surfaces, fur or reflections
+- For the 3D pop-ups, a computer without a graphics chip gets smooth models in a softer picture, without surfaces, fur or reflections
   (`drawing.byHand` in `src/scene/matter.ts`).
 - Everything a book puts on the graphics chip is taken off again when the book goes back. A test checks this.
 - Only what is in view has to arrive before the bookcase opens. The rest follows, nearest first (`src/core/errands.ts`).

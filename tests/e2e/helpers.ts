@@ -18,6 +18,14 @@ export interface Snapshot {
 export const snapshot = (page: Page): Promise<Snapshot> =>
   page.evaluate(() => (window as never as { popalong: Snapshot }).popalong);
 
+/** Exercise the software renderer branch even on development machines with a GPU. */
+export const softwareRenderer = (page: Page): Promise<unknown> => page.addInitScript(() => {
+  const get = WebGL2RenderingContext.prototype.getParameter;
+  WebGL2RenderingContext.prototype.getParameter = function (key: number) {
+    return key === 0x9246 /* UNMASKED_RENDERER_WEBGL */ ? 'Software' : get.call(this, key);
+  };
+});
+
 export const pageIsOpen = async (page: Page, number: number): Promise<void> => {
   await expect
     .poll(async () => {

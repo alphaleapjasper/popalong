@@ -28,6 +28,7 @@ function readMuted(): boolean {
 /** Plays music, narration and effects. Silent until the first tap, as browsers require. */
 export class AudioEngine {
   private context: AudioContext | null = null;
+  private standby: AudioContext | null = null;
   private master: GainNode | null = null;
   private readonly channels = new Map<Channel, GainNode>();
   private readonly clips = new Map<string, Promise<AudioBuffer | null>>();
@@ -47,6 +48,18 @@ export class AudioEngine {
     return this.context?.state === 'running';
   }
 
+  /** A direct visit can make the first tap land on an animal. Prepare the expensive
+   * audio device during loading, with no connected channels until a real gesture. */
+  warm(): void {
+    if (this.context || this.standby) return;
+    try {
+      this.standby = new AudioContext();
+      if (this.standby.state === 'running') void this.standby.suspend().catch(() => undefined);
+    } catch {
+      // Some devices require even construction to wait for the first tap.
+    }
+  }
+
   /** Must be called from a tap or key press. */
   unlock(): void {
     if (!this.context) this.start();
@@ -55,7 +68,8 @@ export class AudioEngine {
   }
 
   private start(): void {
-    const context = new AudioContext();
+    const context = this.standby ?? new AudioContext();
+    this.standby = null;
     this.context = context;
     this.master = context.createGain();
     this.master.gain.value = this.silent ? 0 : 1;
@@ -106,11 +120,11 @@ export class AudioEngine {
   }
 
   preload(names: Iterable<string>): void {
-    if (this.context) for (const name of names) void this.clip(name);
+    const context = this.context ?? this.standby;
+    if (context) for (const name of names) void this.clip(name, context);
   }
 
-  private clip(name: string): Promise<AudioBuffer | null> {
-    const context = this.context;
+  private clip(name: string, context = this.context): Promise<AudioBuffer | null> {
     if (!context) return Promise.resolve(null);
     const cached = this.clips.get(name);
     if (cached) return cached;
