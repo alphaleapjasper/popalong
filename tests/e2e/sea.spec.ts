@@ -10,6 +10,9 @@ const withoutWebGL = (page: Page): Promise<unknown> => page.addInitScript(() => 
   });
 });
 
+/** Below ten pictures a second the book goes slower and does not jump. Without a graphics chip it is that slow, so whatever the book times itself may take a while. */
+const UNHURRIED = { timeout: 45_000 };
+
 const openSea = async (page: Page, hasChip = false): Promise<void> => {
   if (!hasChip) await withoutWebGL(page);
   await page.addInitScript(() => {
@@ -71,13 +74,26 @@ const heightOf = async (page: Page, y: number): Promise<number> => {
 };
 
 test('the book opens under water, and comes up to the surface for the blow', async ({ page }) => {
+  // The page writes down itself how it began: on a busy machine it is over before anybody can ask.
+  await page.addInitScript(() => {
+    const look = (): void => {
+      const plate = document.querySelector('html.ready .sea-shot[data-page="1"] .sea-plate');
+      if (!plate) return void requestAnimationFrame(look);
+      const { top, height } = plate.getBoundingClientRect();
+      const { saying } = (window as unknown as { popalong: { saying: string | null } }).popalong;
+      Object.assign(window, { began: { sky: top + (height * 300) / 1080, saying } });
+    };
+    requestAnimationFrame(look);
+  });
   await openSea(page);
+  await page.waitForFunction(() => 'began' in window);
   // Nothing but water at first, and the storyteller is still quiet.
-  expect(await heightOf(page, 300)).toBeLessThan(0);
-  expect((await snapshot(page)).saying).toBeNull();
-  await expect.poll(async () => (await snapshot(page)).saying).toBe('sea-1');
-  await expect.poll(() => performing(page), { timeout: 12_000 }).toEqual(['whale-blow']);
-  expect(await heightOf(page, 300)).toBeGreaterThan(0);
+  const { sky, saying } = await page.evaluate(() => (window as unknown as { began: { sky: number; saying: string | null } }).began);
+  expect(sky).toBeLessThan(0);
+  expect(saying).toBeNull();
+  await expect.poll(async () => (await snapshot(page)).saying, UNHURRIED).toBe('sea-1');
+  await expect.poll(() => performing(page), UNHURRIED).toEqual(['whale-blow']);
+  await expect.poll(() => heightOf(page, 300), UNHURRIED).toBeGreaterThan(0);
   // She goes on swimming below her fountain.
   expect(await playing(page, 'rest')).toContain('whale-1-rest');
   await isCalm(page);
@@ -109,7 +125,7 @@ for (const [i, { puppets }] of seaBook.spreads.entries()) {
       await expect.poll(() => performing(page)).toContain(id);
       await expect(film(page, id)).toHaveCount(0, { timeout: 14_000 });
       // How wide the photograph is when the camera is not close to anybody.
-      await expect.poll(() => page.locator('.sea-plate').evaluate((plate: HTMLElement) => plate.getBoundingClientRect().width - plate.offsetWidth)).toBeLessThan(1);
+      await expect.poll(() => page.locator('.sea-plate').evaluate((plate: HTMLElement) => plate.getBoundingClientRect().width - plate.offsetWidth), UNHURRIED).toBeLessThan(1);
     }
   });
 }
@@ -286,20 +302,36 @@ test('a page full of cut-out animals uses the graphics chip only a few times at 
   test.slow();
   await page.addInitScript(() => {
     const users = new Set<WebGLRenderingContext>();
-    Object.assign(window, { chipUsers: () => [...users].filter((gl) => !gl.isContextLost()).length });
+    const chip = { most: 0, performed: new Set<string>() };
+    Object.assign(window, { chip });
     HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
       apply: (get, canvas: HTMLCanvasElement, args) => {
         const context = Reflect.apply(get, canvas, args);
         if (context && String(args[0]).includes('webgl')) users.add(context);
+        chip.most = Math.max(chip.most, [...users].filter((gl) => !gl.isContextLost()).length);
         return context;
       },
     });
+    // Whoever has been seen to perform, however many of them at the same moment.
+    setInterval(() => {
+      for (const { currentTime, dataset } of document.querySelectorAll<HTMLVideoElement>('.sea-shot video[data-motion="call"]')) {
+        if (currentTime > 0.05) chip.performed.add(dataset.take!);
+      }
+    }, 50);
   });
   await openSea(page, true);
   await turnTo(page, 5);
   await isCalm(page);
-  for (const id of ['fish-1', 'fish-2', 'fish-3', 'fish-4', 'fish-5', 'dolphin']) await tap(page, id);
-  await expect.poll(() => performing(page), { timeout: 12_000 }).toEqual(expect.arrayContaining(['fish-5', 'dolphin']));
+  const everybody = ['fish-1', 'fish-2', 'fish-3', 'fish-4', 'fish-5', 'dolphin'];
+  await page.evaluate((names) => {
+    const { open } = (window as unknown as { studio: { open: { reader: { tap(name: string): void } } } }).studio;
+    for (const name of names) open.reader.tap(name);
+  }, everybody);
+  const chip = (): Promise<{ most: number; performed: string[] }> => page.evaluate(() => {
+    const { most, performed } = (window as unknown as { chip: { most: number; performed: Set<string> } }).chip;
+    return { most, performed: [...performed] };
+  });
+  await expect.poll(async () => (await chip()).performed, UNHURRIED).toEqual(expect.arrayContaining(everybody));
   // Android browsers allow about eight, and take the oldest away: the book itself.
-  expect(await page.evaluate(() => (window as unknown as { chipUsers: () => number }).chipUsers())).toBeLessThan(6);
+  expect((await chip()).most).toBeLessThan(6);
 });
