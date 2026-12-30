@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bookFiles, libraryFiles } from '../../src/app/offline';
-import { coverFile, filmFiles, filmOf, modelFile, placeFile, placeFiles, setModels, surfaceFile } from '../../src/data/files';
+import { coverFile, filmFiles, filmOf, isNativeBook, modelFile, placeFile, placeFiles, setModels, surfaceFile } from '../../src/data/files';
 import { findBook, LIBRARY } from '../../src/data/library';
 
 describe('saving the books for offline reading', () => {
@@ -14,7 +14,7 @@ describe('saving the books for offline reading', () => {
     expect(files).toContain(`./audio/${book.music}.mp3`);
     for (const spread of book.spreads) {
       expect(files).toContain(`./audio/${spread.voice}.mp3`);
-      if (book.id === 'sun') {
+      if (isNativeBook(book.id)) {
         for (const clip of filmFiles(filmOf(spread)!)) expect(files).toContain(clip);
       } else {
         for (const prop of setModels(spread.scenery)) expect(files).toContain(modelFile(prop));
@@ -22,7 +22,7 @@ describe('saving the books for offline reading', () => {
       for (const puppet of spread.puppets) {
         expect(files).toContain(`./audio/${puppet.sound}.mp3`);
         if (puppet.say) expect(files).toContain(`./audio/${puppet.say}.mp3`);
-        if (book.id !== 'sun') expect(files).toContain(modelFile(puppet.art));
+        if (!isNativeBook(book.id)) expect(files).toContain(modelFile(puppet.art));
       }
     }
   });

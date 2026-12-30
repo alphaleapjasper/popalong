@@ -21,7 +21,7 @@ const FRAME = 1 / 60;
 
 describe('the files of a film', () => {
   it('belong to a page of a book', () => {
-    expect(LIBRARY.flatMap((book) => book.spreads).filter(filmOf).map(filmOf)).toEqual(['sun-1', 'sun-2', 'sun-3', 'sun-4', 'sun-5', 'bus-1', 'bus-2', 'bus-3', 'bus-4', 'bus-5', 'fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5', 'space-1', 'space-2', 'space-3', 'space-4', 'space-5']);
+    expect(LIBRARY.flatMap((book) => book.spreads).filter(filmOf).map(filmOf)).toEqual(['sun-1', 'sun-2', 'sun-3', 'sun-4', 'sun-5', 'sea-1', 'sea-2', 'sea-3', 'sea-4', 'sea-5', 'bus-1', 'bus-2', 'bus-3', 'bus-4', 'bus-5', 'fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5', 'space-1', 'space-2', 'space-3', 'space-4', 'space-5']);
   });
 
   it('come in a lighter version for phones', () => {
@@ -33,6 +33,7 @@ describe('the files of a film', () => {
     // Every page has a director of its own, and only directors make sounds, or whoever they share their page with.
     const directors = { 'sun-1': ['Farm'], 'sun-2': [], 'sun-3': [], 'sun-4': [], 'sun-5': [], 'bus-1': ['BusStop'], 'bus-2': ['RiverSide'], 'bus-3': ['Digging'], 'bus-4': ['OnItsWay'], 'bus-5': ['Goodbye'], 'fire-1': ['StationHall'], 'fire-2': ['StationStreet'], 'fire-3': ['StationYard'], 'fire-4': ['HighUp'], 'fire-5': ['AllGone'], 'space-1': ['Launch', 'PadFilm'], 'space-2': ['Countdown', 'PadFilm'], 'space-3': ['Orbit'], 'space-4': ['MoonWalk'], 'space-5': ['Homeward'] } as const;
     const madeIn = (file: string): string[] => [...readFileSync(`src/film/${file}`, 'utf8').matchAll(/sounds\('([\w-]+)'/g)].map(([, name]) => name as string);
+    // The sea keeps its sounds in one list. See sea.test.ts
     for (const [film, files] of Object.entries(directors)) {
       const farm = sunBook.spreads.find((spread) => spread.voice === film);
       const sounds = [...(farm?.puppets.map((p) => p.sound) ?? []), ...files.flatMap((file) => madeIn(`${file}.ts`))];

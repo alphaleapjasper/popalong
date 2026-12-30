@@ -28,7 +28,7 @@ async function openShelf(canvas: HTMLCanvasElement, host: HTMLElement): Promise<
   let reader: { readonly snapshot: Snapshot } | undefined;
   Object.defineProperty(window, 'popalong', { get: () => reader?.snapshot ?? opening });
   const nativeOnly = !graphics();
-  const Shelf = nativeOnly ? (await import('./app/NativeFarm')).NativeFarm : (await import('./app/App')).App;
+  const Shelf = nativeOnly ? (await import('./app/NativeShelf')).NativeShelf : (await import('./app/App')).App;
   const app = new Shelf(canvas, host);
   reader = app;
   if (import.meta.env.DEV) Object.defineProperty(window, 'studio', { value: app });

@@ -192,8 +192,15 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
   idle movements and responses. The horse runs behind the piglet in one wide shot that replaces the individual films
   for a few seconds. Tap the horse again to follow it. `FarmTake.ts` uses the playback clock for contact sounds.
   The browser uses the same resolution on phones and computers. Open [the farm](http://localhost:5199/#sun) to try it.
-- `src/data/files.ts` lists the film pages. The farm keeps its films on a software renderer. Other 3D films switch to pop-ups.
-  With WebGL disabled entirely, `src/app/NativeFarm.ts` shows the farm cover, the five scenes and a sliding page turn.
+- [One, Two, Splash!](studio/shots/sea-plates.md) is made the same way, under and above the sea. The first page opens in the ocean:
+  the camera starts by the reef, below the whale, and comes up to the surface as she blows. The page is a sharp photograph, and only
+  a small piece of it around each animal is ever filmed. Everybody has a film for when nobody touches them and another one for a tap,
+  and every film begins and ends on the photograph, so anything can follow anything. Sunlight (`SeaLight.ts`) and drifting specks
+  (`SeaDust.ts`) are worked out live and take no space. `SeaReel.ts` plays the films, `CutOut.ts`
+  cuts out whoever passes in front of others, `seaLayout.ts` has the places and `seaCues.ts`
+  the sounds. Open [the sea](http://localhost:5199/#sea) to try it.
+- `src/data/files.ts` lists the film pages. The farm and the sea (`NATIVE_BOOKS`) keep their films on a software renderer. Other 3D films
+  switch to pop-ups. With WebGL disabled entirely, `src/app/NativeShelf.ts` shows these two covers, their scenes and a sliding page turn.
 
 ```bash
 export FOUND=studio/places/.found           # the models in THIRD-PARTY.md, each with a model.glb: a-suit, a-glove11, a-helmet11, a-headd, a-complex, a-sls, a-wheelbot, a-marte, m-lander, m-wheel, m-hubble, m-saturn and m-saturn2,

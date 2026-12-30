@@ -451,3 +451,22 @@ button {
     transition: none;
   }
 }
+
+/* Pages that are photographs and films from edge to edge. */
+.film-calls .burst {
+  font-size: min(clamp(34px, 7.4vmin, 78px), max(22px, calc((140vw - 210px) / (var(--length) + 1))));
+}
+
+/* Keep a small child's sight line to the animals' feet on long phones. */
+@media (min-aspect-ratio: 19/10) and (max-height: 500px) {
+  .film-bar {
+    padding-bottom: max(env(safe-area-inset-bottom), 6px);
+    align-items: flex-end;
+  }
+
+  .film-bar .caption {
+    max-width: 36em;
+    padding: 0.33em 0.72em 0.39em;
+    margin-bottom: 2px;
+  }
+}

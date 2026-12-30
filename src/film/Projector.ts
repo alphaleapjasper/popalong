@@ -1,5 +1,5 @@
 import type { WebGLRenderer } from 'three';
-import { filmFile, type FilmName } from '../data/files';
+import { filmFile, isNative, type FilmName } from '../data/files';
 import type { Shot, Sounds } from './Shot';
 
 /** Seconds that a film takes to fade in over the book, and out again. */
@@ -14,6 +14,11 @@ export const MAKERS: Makers = {
   'sun-3': async () => (await import('./Farm')).Farm.load(3),
   'sun-4': async () => (await import('./Farm')).Farm.load(4),
   'sun-5': async () => (await import('./Farm')).Farm.load(5),
+  'sea-1': async () => (await import('./Sea')).Sea.load(1),
+  'sea-2': async () => (await import('./Sea')).Sea.load(2),
+  'sea-3': async () => (await import('./Sea')).Sea.load(3),
+  'sea-4': async () => (await import('./Sea')).Sea.load(4),
+  'sea-5': async () => (await import('./Sea')).Sea.load(5),
   'bus-1': async () => (await import('./BusStop')).BusStop.load,
   'bus-2': async () => (await import('./RiverSide')).RiverSide.load,
   'bus-3': async () => (await import('./Digging')).Digging.load,
@@ -88,10 +93,15 @@ export class Projector {
 
   /** Native video and its playback position survive a graphics reset. */
   resetGraphics(): void {
-    this.keepOnly([...this.loading.keys()].filter((name) => name.startsWith('sun-')));
+    this.keepOnly([...this.loading.keys()].filter(isNative));
   }
 
   /** Whether the film is changing places with the book. */
+  /** The whole picture moves, such as a camera that comes up from the reef. */
+  get isMoving(): boolean {
+    return this.showing?.isMoving === true;
+  }
+
   get isFading(): boolean {
     return this.showing !== this.wanted || (this.showing !== null && this.fade < 1);
   }

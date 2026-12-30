@@ -63,6 +63,8 @@ export class Reader {
   private page = 0;
   private play: PlayState = { found: [] };
   private hasRisen = false;
+  /** The page is up, but it begins without words. */
+  private isWaiting = false;
   private quietFor = 0;
   private spokenPage = 0;
   /** The word to carry on from, when a tap has interrupted the story. */
@@ -107,7 +109,7 @@ export class Reader {
     if (this.page !== 0) this.parts.audio.hush();
     this.stopShow();
     this.page = page;
-    this.hasRisen = false;
+    this.hasRisen = this.isWaiting = false;
     this.quietFor = 0;
     this.spokenPage = 0;
     this.pickUpAt = null;
@@ -187,6 +189,10 @@ export class Reader {
     this.show?.update(dt);
     this.watch();
     if (!this.hasRisen && this.book.openAmount > OPEN_ENOUGH && this.isUp) this.rise();
+    if (this.isWaiting && !this.film?.isOpening) {
+      this.isWaiting = false;
+      void this.readWhenQuiet();
+    }
     const word = def.voice && this.spokenPage === this.page ? this.parts.audio.wordAt(def.voice) : -1;
     this.parts.hud.setSpokenWord(word);
     this.film?.narrate?.(word);
@@ -208,7 +214,8 @@ export class Reader {
     this.hasRisen = true;
     if (!this.play.found.length) for (const puppet of this.book.spread(this.page)?.puppets ?? []) puppet.reset();
     if (!this.film) void this.parts.audio.effect('pop', { volume: 0.7 });
-    if (this.spokenPage !== this.page) void this.readWhenQuiet();
+    this.isWaiting = this.film?.isOpening ?? false;
+    if (this.spokenPage !== this.page && !this.isWaiting) void this.readWhenQuiet();
     this.placeButtons();
   }
 
@@ -307,6 +314,7 @@ export class Reader {
     void audio.effect('found-all', { delay: 0.9, volume: bedtime ? 0.4 : 0.8 });
     if (last && !bedtime) void audio.effect('cheer', { delay: 1.3, volume: 0.7 });
     hud.setNextReady(true);
+    this.film?.celebrate?.();
   }
 
   /** A tap on the grass still gets an answer: the flowers jump, and everybody looks. */

@@ -1,32 +1,36 @@
 import { AudioEngine } from '../audio/AudioEngine';
 import { clamp, smoothstep } from '../core/spring';
 import { BRISK, Tempo } from '../core/tempo';
-import { sunBook } from '../data/books/sun';
-import { coverFile, filmFile, filmOf } from '../data/files';
-import { Farm } from '../film/Farm';
-import type { Morning } from '../film/farmLayout';
+import { coverFile, filmFile, filmOf, isNativeBook, type NativeBook } from '../data/files';
+import { LIBRARY } from '../data/library';
+import type { BookDef } from '../data/types';
+import { OPENERS } from '../film/openers';
+import type { NativeShot } from '../film/Shot';
 import { Hud } from '../ui/Hud';
 import type { Snapshot } from './App';
 import { watchGestures } from './gestures';
 import { Loop } from './loop';
 import { isSavingData } from './connection';
 import { Reader } from './Reader';
-import './nativeFarm.css';
+import './nativeShelf.css';
 
-interface Preview { to: number; film?: Farm; progress: number }
+interface Preview { to: number; film?: NativeShot; progress: number }
+
+const BOOKS = LIBRARY.filter(({ id }) => isNativeBook(id));
+const coverOf = ({ cover }: BookDef): string => new URL(coverFile(cover), document.baseURI).href;
 
 /**
- * Some browsers have WebGL completely disabled, even in software. Keep the farm
- * available there with the same reader, gesture recogniser, sound, controls and film.
- * The only shelf item here is the book that can run entirely without a 3D stage.
+ * Some browsers have WebGL completely disabled, even in software. The books that are made of photographs and films can still
+ * be read there, with the same reader, gestures, sounds and buttons. Only those are on this shelf.
  */
-export class NativeFarm {
+export class NativeShelf {
   private readonly audio = new AudioEngine();
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private readonly hud: Hud;
-  private readonly reader: Reader;
-  private readonly projector = { showing: null as Farm | null, solid: 0, isFading: false, film: (): Farm | null => this.projector.showing };
-  private readonly pages = new Map<number, Promise<Farm>>();
+  private reader: Reader;
+  private book: BookDef = BOOKS[0]!;
+  private readonly projector = { showing: null as NativeShot | null, solid: 0, isFading: false, film: (): NativeShot | null => this.projector.showing };
+  private readonly pages = new Map<number, Promise<NativeShot>>();
   private readonly loop = new Loop((dt) => this.draw(dt || BRISK));
   private readonly tempo = new Tempo();
   private readonly leaf = document.createElement('div');
@@ -37,26 +41,24 @@ export class NativeFarm {
   private drag = 0;
   private ahead = 0;
   private preview: Preview | null = null;
-  private turn: { progress: number; from: number; to: number; film: Farm; previous: Farm | null } | null = null;
+  private turn: { progress: number; from: number; to: number; film: NativeShot; previous: NativeShot | null } | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement, host: HTMLElement) {
     host.classList.add('native-shelf');
-    // Resolve here, before the CSS in assets/ interprets a relative URL.
-    const cover = new URL(coverFile(sunBook.cover), document.baseURI);
-    host.style.setProperty('--cover', 'url("' + cover.href + '")');
     this.leaf.className = 'native-leaf';
     this.leaf.hidden = true;
     canvas.after(this.leaf);
-    this.hud = new Hud(host, [sunBook], {
-      openBook: () => this.open(), home: () => this.home(),
+    this.hud = new Hud(host, BOOKS, {
+      openBook: (id) => this.open(id), home: () => this.home(),
       tapPuppet: (id) => this.reader.tap(id), readAgain: () => this.reader.readAloud(),
       back: () => this.go(-1), next: () => this.go(1),
       toggleSound: () => { this.audio.setMuted(!this.audio.muted); this.hud.setMuted(this.audio.muted); },
       tapWall: () => {}, previewBook: () => {},
     });
     this.hud.setMuted(this.audio.muted);
-    this.reader = new Reader({ def: sunBook, pageCount: sunBook.spreads.length, spread: () => undefined, openAmount: 1 },
-      { audio: this.audio, hud: this.hud, projector: this.projector, calm: this.calm });
+    // The address of a cover is worked out here, before the styles in assets/ make something else of it.
+    for (const book of BOOKS) host.querySelector<HTMLElement>(`[data-book="${book.id}"]`)?.style.setProperty('--cover', `url("${coverOf(book)}")`);
+    this.reader = this.readerOf(this.book);
     watchGestures(canvas, {
       tap: (point) => { if (this.ready) this.reader.tapAt(point); },
       canDrag: () => this.ready,
@@ -86,7 +88,7 @@ export class NativeFarm {
       this.reader.placeButtons();
       stir();
     });
-    window.addEventListener('popstate', () => location.hash === '#sun' ? this.open() : this.close());
+    window.addEventListener('popstate', () => this.followAddress());
     document.addEventListener('visibilitychange', () => {
       this.audio.setAsleep(document.hidden);
       if (document.hidden) this.loop.stop();
@@ -106,24 +108,42 @@ export class NativeFarm {
   }
 
   async start(): Promise<void> {
-    if (location.hash === '#sun') this.open();
-    else this.close();
+    this.followAddress();
   }
 
-  private open(): void {
-    if (this.requested) return;
-    if (location.hash !== '#sun') history.pushState({ book: 'sun' }, '', '#sun');
+  /** Shows what the address says: a book, or the shelf. */
+  private followAddress(): void {
+    const id = location.hash.slice(1);
+    if (this.requested && id === this.book.id) return;
+    const isBook = BOOKS.some((book) => book.id === id);
+    if (this.requested || !isBook) this.close();
+    if (isBook) this.open(id);
+  }
+
+  private readerOf(def: BookDef): Reader {
+    return new Reader({ def, pageCount: def.spreads.length, spread: () => undefined, openAmount: 1 },
+      { audio: this.audio, hud: this.hud, projector: this.projector, calm: this.calm });
+  }
+
+  private open(id: string): void {
+    const book = BOOKS.find((one) => one.id === id);
+    if (this.requested || !book) return;
+    if (book !== this.book) {
+      this.book = book;
+      this.reader = this.readerOf(book);
+    }
+    if (location.hash !== `#${id}`) history.pushState({ book: id }, '', `#${id}`);
     this.hud.hideShelf();
     this.hud.showTravelling();
-    void this.audio.playMusic(sunBook.music);
-    if (sunBook.titleVoice) void this.audio.speak(sunBook.titleVoice, 0.1);
+    void this.audio.playMusic(book.music);
+    if (book.titleVoice) void this.audio.speak(book.titleVoice, 0.1);
     void this.request(1);
     this.audio.warm();
   }
 
   private home(): void {
     if (!this.requested) return;
-    if (history.state?.book === 'sun') history.back();
+    if (history.state?.book === this.book.id) history.back();
     else {
       history.replaceState(null, '', location.pathname + location.search);
       this.close();
@@ -144,13 +164,13 @@ export class NativeFarm {
     this.audio.hush();
     void this.audio.playMusic('music-shelf');
     this.hud.hideReader();
-    this.hud.showShelf('sun');
+    this.hud.showShelf(this.book.id);
   }
 
   private go(by: 1 | -1): void {
     if (!this.ready) return;
     const next = this.page + by;
-    if (next < 1 || next > sunBook.spreads.length) this.home();
+    if (next < 1 || next > this.book.spreads.length) this.home();
     else void this.request(next);
   }
 
@@ -160,7 +180,7 @@ export class NativeFarm {
     if (!this.ready) return;
     this.drag = by * clamp(progress);
     const to = this.page + by;
-    if (this.calm || to < 1 || to > sunBook.spreads.length) return;
+    if (this.calm || to < 1 || to > this.book.spreads.length) return;
     if (this.preview?.to !== to) {
       this.endPreview();
       const preview: Preview = { to, progress: 0 };
@@ -185,11 +205,11 @@ export class NativeFarm {
     this.leaf.hidden = true;
   }
 
-  private load(page: number): Promise<Farm> {
+  private load(page: number): Promise<NativeShot> {
     const cached = this.pages.get(page);
     if (cached) return cached;
-    const name = filmOf(sunBook.spreads[page - 1]!)!;
-    const work = Farm.open(page as Morning, this.canvas, (part) => filmFile(name, part), (name, how) => void this.audio.effect(name, how));
+    const name = filmOf(this.book.spreads[page - 1]!)!;
+    const work = OPENERS[this.book.id as NativeBook](page, this.canvas, (part) => filmFile(name, part), (name, how) => void this.audio.effect(name, how));
     this.pages.set(page, work);
     work.catch(() => { if (this.pages.get(page) === work) this.pages.delete(page); });
     return work;
@@ -203,7 +223,7 @@ export class NativeFarm {
     }
     // Let the films on this page get a head start before competing for bandwidth.
     window.clearTimeout(this.ahead);
-    if (page && page < sunBook.spreads.length && !isSavingData()) {
+    if (page && page < this.book.spreads.length && !isSavingData()) {
       const prepareNext = (): void => {
         if (this.page !== page || this.requested !== page) return;
         if (this.projector.showing?.isBusy) this.ahead = window.setTimeout(prepareNext, 900);
@@ -291,7 +311,7 @@ export class NativeFarm {
     projector.showing?.render(projector.solid);
     this.pictures++;
     return this.tempo.next(dt, {
-      busy: !!this.audio.saying || this.reader.isBusy, quick: !!this.turn || !!this.preview || this.reader.isBusy,
+      busy: !!this.audio.saying || this.reader.isBusy, quick: !!this.turn || !!this.preview || this.reader.isBusy || !!projector.showing?.isMoving,
       watching: !this.calm && document.hasFocus(), patience: document.hasFocus() ? 30 : 5,
     });
   }

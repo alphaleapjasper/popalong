@@ -1,10 +1,9 @@
 import { connectionNow, isSavingData } from './connection';
 export { isSavingData } from './connection';
 import { bookcaseModels, bookcaseVistas } from '../data/bookcase';
-import { sunBook } from '../data/books/sun';
 import { LIBRARY } from '../data/library';
 import { FILM_NOISES, NOISES } from '../data/noises';
-import { coverFile, fileSize, filmFiles, filmOf, modelFile, placeFiles, spreadModels, surfaceFile, type FileSize } from '../data/files';
+import { coverFile, fileSize, filmFiles, filmOf, isNativeBook, modelFile, placeFiles, spreadModels, surfaceFile, type FileSize } from '../data/files';
 import { pictured } from '../scene/surfaces';
 import type { BookDef } from '../data/types';
 import voices from '../data/voice.json';
@@ -22,8 +21,8 @@ function sharedFiles(size: FileSize): string[] {
 /** Everything one book needs to be read without a connection. */
 export function bookFiles(book: BookDef, size: FileSize = fileSize()): string[] {
   const puppets = book.spreads.flatMap((spread) => spread.puppets);
-  // The farm is a native film on every device, so it never needs the old pop-up sets.
-  const popups = book.id === 'sun' ? [] : book.spreads;
+  // These are films on every device, so they never need the old pop-up sets.
+  const popups = isNativeBook(book.id) ? [] : book.spreads;
   const voicesUsed = [book.titleVoice ?? [], ...book.spreads.map((s) => s.voice ?? []), ...puppets.map((p) => p.say ?? [])].flat();
   return unique([
     coverFile(book.cover, size),
@@ -68,9 +67,10 @@ export async function startOffline(nativeOnly = false): Promise<void> {
   if (!('serviceWorker' in navigator)) return;
   await navigator.serviceWorker.register('./sw.js');
   if (nativeOnly) {
-    const farm = bookFiles(sunBook).filter((url) => url.startsWith('./films/sun-') || url === coverFile(sunBook.cover) ||
-      (url.startsWith('./audio/') && !/^\.\/audio\/(word|say)-/.test(url)));
-    await keep([...appFiles(), ...(isSavingData() ? [coverFile(sunBook.cover)] : farm)]);
+    const books = LIBRARY.filter(({ id }) => isNativeBook(id));
+    const covers = books.map(({ cover }) => coverFile(cover));
+    const films = books.flatMap((book) => bookFiles(book)).filter((url) => url.startsWith('./films/') || url.startsWith('./audio/'));
+    await keep([...appFiles(), ...covers, ...(isSavingData() ? [] : films)]);
     return;
   }
   await keep([...appFiles(), ...sharedFiles(fileSize()), ...LIBRARY.flatMap((book) => [coverFile(book.cover), coverFile(`${book.cover}-tall`)])]);
@@ -79,6 +79,6 @@ export async function startOffline(nativeOnly = false): Promise<void> {
 
 /** Saves every page of a book that has been opened, including the ones not reached yet. */
 export function keepBook(book: BookDef): void {
-  if (book.id === 'sun' && isSavingData()) return;
+  if (isNativeBook(book.id) && isSavingData()) return;
   if (import.meta.env.PROD) keep(bookFiles(book)).catch(() => undefined);
 }

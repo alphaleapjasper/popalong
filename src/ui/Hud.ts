@@ -1,5 +1,6 @@
 import type { Bounds, Point } from '../core/pick';
 import { sentencesOf } from '../core/sentences';
+import { isNativeBook } from '../data/files';
 import type { BookDef, BookId, SpreadDef } from '../data/types';
 import { ICONS, type Icon } from './icons';
 import { paintButton, paintLabel, paintLetter, type Tones, type Word } from './paint';
@@ -251,8 +252,8 @@ export class Hud {
   }
 
   setPage(book: BookDef, spread: SpreadDef, number: number): void {
-    this.bursts.classList.toggle('farm-calls', book.id === 'sun');
-    this.bar.classList.toggle('farm-bar', book.id === 'sun');
+    this.bursts.classList.toggle('film-calls', isNativeBook(book.id));
+    this.bar.classList.toggle('film-bar', isNativeBook(book.id));
     // Whole sentences stay together, so a line only breaks where a reader would pause.
     const sentences = sentencesOf(spread.text).map((sentence) => {
       const line = make('span', 'sentence');
@@ -335,7 +336,7 @@ export class Hud {
     plain.textContent = text;
     this.bursts.append(burst);
     burst.append(plain, paintLetters(text, colours, parseFloat(getComputedStyle(burst).fontSize)));
-    const room = this.bursts.classList.contains('farm-calls') && y < burst.offsetHeight + 100
+    const room = this.bursts.classList.contains('film-calls') && y < burst.offsetHeight + 100
       ? window.innerWidth - this.sound.getBoundingClientRect().left + 10 : 12;
     const half = Math.min(window.innerWidth / 2, burst.offsetWidth / 2 + room);
     const left = Math.min(Math.max(x, half), window.innerWidth - half);

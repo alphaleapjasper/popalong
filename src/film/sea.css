@@ -1,0 +1,153 @@
+/* Pages under and above the sea. They lie between the turning book and its words and buttons, and the stage still gets every tap. */
+.sea-shot,
+.sea-view,
+.sea-surround,
+.sea-grade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.sea-shot {
+  contain: strict;
+  overflow: hidden;
+  background: #0c4560;
+}
+
+.sea-land,
+.sea-land img,
+.sea-land canvas,
+.sea-land video {
+  position: absolute;
+  pointer-events: none;
+  object-fit: fill;
+}
+
+/* Only on screens that are even wider than the photograph. */
+.sea-surround {
+  display: none;
+  inset: -5%;
+  background-position: center;
+  background-size: 100% 100%;
+  filter: blur(22px) brightness(0.8);
+}
+
+@media (min-aspect-ratio: 223/100) {
+  .sea-surround {
+    display: block;
+  }
+}
+
+/* The page is in the middle of the tall picture, at the same width. 2988 / 1280 : 9 / 16 */
+.sea-tall {
+  left: 0;
+  top: calc((100% - 415%) / 2);
+  width: 100%;
+  height: 415%;
+}
+
+.sea-plate {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(to bottom, transparent, #000 10%, #000 90%, transparent);
+}
+
+/* Whoever is cut out of their film is seen on a canvas. */
+.sea-source {
+  visibility: hidden;
+}
+
+/* Each film melts into the photograph around it. How far on which side is worked out from where it is. */
+.sea-rest,
+.sea-call {
+  --corner: linear-gradient(#000, #000);
+  z-index: 1;
+  mask-image: linear-gradient(to bottom, transparent, #000 var(--melt-top), #000 calc(100% - var(--melt-bottom)), transparent),
+    linear-gradient(to right, transparent, #000 var(--melt-left), #000 calc(100% - var(--melt-right)), transparent), var(--corner);
+  mask-composite: intersect;
+}
+
+/* Animals are in front of waves and seagrass. */
+.sea-rest:not([data-take^='waves'], [data-take^='surface'], [data-take^='grass'], [data-take^='palm']) {
+  z-index: 2;
+}
+
+.sea-call {
+  z-index: 3;
+}
+
+/* The nearest crab is in front of the other two, and the right one runs along in front of the chest. The seahorse is in front of the turtles, whose films show it standing still, and the octopus is in front of the jellyfish. The little fish are cut out, so they can be in front of the dolphin and the pufferfish, whose films show them standing still. */
+.sea-call[data-take='crab-2'],
+.sea-call[data-take='crab-3'],
+.sea-rest[data-take='seahorse-rest'],
+.sea-call[data-take='seahorse'],
+.sea-rest[data-take='octopus-rest'],
+.sea-call[data-take='octopus'],
+.sea-rest[data-take^='fish'],
+.sea-call[data-take^='fish'] {
+  z-index: 4;
+}
+
+/* A fountain that opens upwards from the water. The waves on either side of it go on rolling. */
+.sea-call[data-take='whale-blow'] {
+  mask-image: linear-gradient(to bottom, transparent, #000 5%, #000 76%, transparent 86%), linear-gradient(to right, transparent, #000 6%, #000 94%, transparent),
+    conic-gradient(from -26deg at 44% 92%, transparent, #000 11deg 48deg, transparent 58deg);
+}
+
+/* Two jellyfish hang into the upper right corner of this film. */
+.sea-rest[data-take='octopus-rest'] {
+  --corner: linear-gradient(to bottom left, transparent 27%, #000 35%);
+}
+
+/* Light and specks belong to the water, in front of everybody in it. */
+.sea-light,
+.sea-dust {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sea-grade {
+  z-index: 6;
+  background: radial-gradient(ellipse 78% 90% at 50% 45%, transparent 55%, rgb(0 22 40 / 20%));
+}
+
+.sea-bubble {
+  --rise: -20;
+  position: absolute;
+  z-index: 7;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
+  border-radius: 50%;
+  font-size: clamp(12px, 2.2vmin, 22px);
+  background: radial-gradient(circle at 32% 26%, #fffffff2 0 7%, #ffffff57 13%, transparent 34%),
+    radial-gradient(circle, transparent 52%, #d6f6ff4d 74%, #ffffffb8 92%, #ffffff30 100%);
+  opacity: 0;
+  animation: sea-bubble 1.6s cubic-bezier(0.3, 0.4, 0.6, 1) both;
+}
+
+@keyframes sea-bubble {
+  0% {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+  12% {
+    opacity: 0.95;
+  }
+  50% {
+    translate: var(--sway) calc(var(--pixel) * var(--rise) / 200);
+  }
+  88% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 calc(var(--pixel) * var(--rise) / 100);
+    transform: scale(1.15);
+  }
+}

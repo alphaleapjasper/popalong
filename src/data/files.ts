@@ -1,7 +1,8 @@
 import { PLACES } from './places';
 import { sunBook } from './books/sun';
+import { seaFiles } from '../film/seaLayout';
 import { SETS } from './sets';
-import type { SpreadDef } from './types';
+import type { BookId, SpreadDef } from './types';
 
 export type FileSize = 'full' | 'small';
 
@@ -24,10 +25,12 @@ const EDITION = 7;
 const edition = `?v=${EDITION}`;
 // Refresh just this book's cover and clips in existing readers' caches.
 const morningEdition = '?v=10';
+const seaEdition = '?v=8';
+const COVER_EDITIONS: Readonly<Record<string, string>> = { 'cover-sun': morningEdition, 'cover-sea': seaEdition };
 
 /** Tall covers, for upright phones and tablets, come in one size. */
 export const coverFile = (name: string, size: FileSize = fileSize()): string =>
-  `./covers/${size === 'small' && !name.endsWith('-tall') ? 'small/' : ''}${name}.webp${name === 'cover-sun' || name === 'cover-sun-tall' ? morningEdition : edition}`;
+  `./covers/${size === 'small' && !name.endsWith('-tall') ? 'small/' : ''}${name}.webp${COVER_EDITIONS[name.replace(/-tall$/, '')] ?? edition}`;
 
 /** Phones get simpler models. Nobody can tell at that size, and they are quicker to fetch and draw. */
 export const modelFile = (name: string, size: FileSize = fileSize()): string => `./models/${size === 'small' ? 'small/' : ''}${name}.glb${edition}`;
@@ -66,6 +69,11 @@ const FILMS = {
   'sun-3': farmFiles(3, 'dog-look.mp4', 'dog-bow.mp4', 'duck-flap.mp4'),
   'sun-4': farmFiles(4, 'sheep-look.mp4', 'pig-look.mp4', 'pig-root.mp4', 'horse-run.mp4'),
   'sun-5': farmFiles(5, 'pig-look.mp4', 'sheep-look.mp4', 'sheep-hop.mp4'),
+  'sea-1': seaFiles(1),
+  'sea-2': seaFiles(2),
+  'sea-3': seaFiles(3),
+  'sea-4': seaFiles(4),
+  'sea-5': seaFiles(5),
   'bus-1': ['plate.webp', 'water.webp', 'around.webp', 'cast/bus.glb', 'cast/signal.glb', 'cast/bunny.glb', 'cast/suitcase.glb', 'cast/crate.glb'],
   'bus-2': ['plate.webp', 'water.webp', 'around.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/train.glb', 'cast/boat.glb', 'cast/scooter.glb', 'cast/bear.glb', 'cast/bunny.glb'],
   'bus-3': ['plate.webp', 'water.webp', 'around.webp', 'cast/soil-colour.webp', 'cast/soil-normal.webp', 'cast/smoke-a.webp', 'cast/smoke-b.webp', 'cast/digger.glb', 'cast/dumper.glb', 'cast/mixer.glb', 'cast/bear.glb', 'cast/bunny.glb'],
@@ -81,16 +89,22 @@ const FILMS = {
   'space-3': ['telescope.glb', 'cast/ship.glb', 'cast/earth-day.webp', 'cast/earth-more.webp', 'cast/milkyway.webp'],
   'space-4': ['plate.webp', 'around.webp', 'earth.webp', 'pack.glb', 'rover.glb', 'cast/pip.glb', 'cast/bot.glb', 'cast/alien.glb'],
   'space-5': ['asteroid.glb', 'cast/ship.glb', 'cast/alien.glb', 'cast/saturn.webp', 'cast/saturn-ring.webp', 'cast/mars-colour.webp', 'cast/mars-normal.webp', 'cast/milkyway.webp'],
-} as const;
+} as const satisfies Readonly<Record<string, readonly string[]>>;
 export type FilmName = keyof typeof FILMS;
 
 /** The film of a page, or null if it is still a pop-up. */
 export const filmOf = ({ scenery }: Pick<SpreadDef, 'scenery'>): FilmName | null => (scenery in FILMS ? (scenery as FilmName) : null);
 
+/** Books that are made of photographs and videos from the first page to the last. They need neither models nor a graphics chip. */
+export const NATIVE_BOOKS = ['sun', 'sea'] as const satisfies readonly BookId[];
+export type NativeBook = (typeof NATIVE_BOOKS)[number];
+export const isNativeBook = (id: string): id is NativeBook => (NATIVE_BOOKS as readonly string[]).includes(id);
+export const isNative = (film: FilmName | null): boolean => film !== null && isNativeBook(film.slice(0, film.indexOf('-')));
+
 let prefersWebM: boolean | undefined;
 
 /** Some browser builds ship only open video codecs. Download just the playable copy. */
-function farmPart(part: string): string {
+function videoPart(part: string): string {
   if (!part.endsWith('.mp4') || typeof document === 'undefined') return part;
   if (prefersWebM === undefined) {
     const test = document.createElement('video');
@@ -101,8 +115,8 @@ function farmPart(part: string): string {
 
 /** The folder that a film is in. Phones have their own, with everything made for a small screen. The cast is in a folder that all films share. */
 export const filmFile = (film: FilmName, part: string, size: FileSize = fileSize()): string => {
-  // The farm clips are cropped to the animal. They stay at source detail on high-density phones.
-  if (film.startsWith('sun-')) return `./films/${film}/full/${farmPart(part)}${morningEdition}`;
+  // These films are cropped to whoever is in them. They stay at source detail on high-density phones.
+  if (isNative(film)) return `./films/${film}/full/${videoPart(part)}${film.startsWith('sun-') ? morningEdition : seaEdition}`;
   return part.startsWith('cast/') ? `./films/cast/${size}/${part.slice(5)}${edition}` : `./films/${film}/${size}/${part}${edition}`;
 };
 
