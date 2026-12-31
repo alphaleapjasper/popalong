@@ -151,3 +151,21 @@
     transform: scale(1.15);
   }
 }
+
+/* Coco's garden. */
+/* Whatever grows behind Coco has a film without Coco, and Coco is cut out of the photograph and of every film. */
+.sea-shot[data-book='coco'] .photo-skin {
+  z-index: 4;
+}
+
+.sea-shot[data-book='coco'] :is(.sea-rest, .sea-call)[data-take^='coco'] {
+  z-index: 5;
+}
+
+.sea-shot[data-book='coco'] .sea-dust {
+  z-index: 6;
+}
+
+.sea-shot[data-book='coco'] {
+  background: #1a2412;
+}

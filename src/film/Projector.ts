@@ -14,6 +14,11 @@ export const MAKERS: Makers = {
   'sun-3': async () => (await import('./Farm')).Farm.load(3),
   'sun-4': async () => (await import('./Farm')).Farm.load(4),
   'sun-5': async () => (await import('./Farm')).Farm.load(5),
+  'coco-1': async () => (await import('./Coco')).Coco.load(1),
+  'coco-2': async () => (await import('./Coco')).Coco.load(2),
+  'coco-3': async () => (await import('./Coco')).Coco.load(3),
+  'coco-4': async () => (await import('./Coco')).Coco.load(4),
+  'coco-5': async () => (await import('./Coco')).Coco.load(5),
   'sea-1': async () => (await import('./Sea')).Sea.load(1),
   'sea-2': async () => (await import('./Sea')).Sea.load(2),
   'sea-3': async () => (await import('./Sea')).Sea.load(3),
@@ -96,12 +101,12 @@ export class Projector {
     this.keepOnly([...this.loading.keys()].filter(isNative));
   }
 
-  /** Whether the film is changing places with the book. */
   /** The whole picture moves, such as a camera that comes up from the reef. */
   get isMoving(): boolean {
     return this.showing?.isMoving === true;
   }
 
+  /** Whether the film is changing places with the book. */
   get isFading(): boolean {
     return this.showing !== this.wanted || (this.showing !== null && this.fade < 1);
   }

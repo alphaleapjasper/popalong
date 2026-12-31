@@ -60,7 +60,7 @@ describe('the films of a page', () => {
 
   const open = async () => {
     const { SeaReel } = await import('../../src/film/SeaReel');
-    const reel = new SeaReel(page, 1, (part) => part);
+    const reel = new SeaReel(page, SEA[1], (part) => part);
     return { reel, whale: SEA[1].cast[0]!, clam: SEA[1].cast[2]! };
   };
 
@@ -128,7 +128,7 @@ describe('the films of a page', () => {
     const { SeaReel } = await import('../../src/film/SeaReel');
     for (const [number, kind] of [[3, 'crab'], [4, 'jellyfish'], [5, 'fish']] as const) {
       land.clear();
-      const reel = new SeaReel(page, number, (part) => part);
+      const reel = new SeaReel(page, SEA[number], (part) => part);
       const alike = SEA[number].cast.filter(({ id }) => id.startsWith(`${kind}-`));
       run(1, reel);
       const paces = alike.map(({ rest }) => film(rest.name)!.playbackRate);
@@ -145,7 +145,7 @@ describe('the films of a page', () => {
 
   it('cuts the crabs out of their films, so that the waves go on behind their claws', async () => {
     const { SeaReel } = await import('../../src/film/SeaReel');
-    const reel = new SeaReel(page, 3, (part) => part);
+    const reel = new SeaReel(page, SEA[3], (part) => part);
     const crab = SEA[3].cast[0]!;
     run(0.5, reel);
     expect(cut('crab-1-rest')?.style.opacity).toBe('1');

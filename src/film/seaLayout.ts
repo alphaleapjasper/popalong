@@ -1,4 +1,4 @@
-import { smoothstep } from '../core/spring';
+import { clamp, smoothstep } from '../core/spring';
 import { seaBook } from '../data/books/sea';
 import type { Sunlight } from './SeaLight';
 
@@ -27,6 +27,8 @@ export interface Take {
   readonly isFromMiddle?: boolean;
   /** They are cut out of their film, because something moves behind them. The film shows the picture above and the outline below. */
   readonly isCutOut?: boolean;
+  /** Coco is in it, whose skin can have any colour. Below the picture is how far each spot has moved, up to this many pixels of the photograph. */
+  readonly far?: number;
   /** What follows at once. */
   readonly then?: Take;
 }
@@ -42,7 +44,8 @@ export interface Swimmer {
   readonly rest: Take;
 }
 
-interface Water {
+/** Everything about a page that is a photograph: who is on it, what they do, and what the camera and the light do. */
+export interface Water {
   readonly cast: readonly Swimmer[];
   /** What moves by itself and belongs to nobody, such as waves on a beach. */
   readonly scenery?: readonly Take[];
@@ -52,19 +55,25 @@ interface Water {
   readonly finale: readonly string[];
   /** How far down the surface of the water is, in shares of the picture. Nothing bubbles above it. */
   readonly surface: number;
+  /** What is in the middle between everybody, across the photograph, if that is not its own middle. Narrow screens need it. */
+  readonly middle?: number;
+  /** Whom the camera stays with, whoever is tapped. Without it, it goes to the one that was tapped. */
+  readonly gaze?: string;
+  /** Whether pollen drifts in the sunlight, as it does in a garden. */
+  readonly hasPollen?: boolean;
   /** How the sun plays in the water, if there is any on the page. */
   readonly sun?: Sunlight;
   /** The page begins with a dive: the camera comes up from below this height, in pixels of the photograph. */
   readonly dive?: number;
 }
 
-type Where = Pick<Take, 'then' | 'isFromMiddle' | 'isCutOut'> & { readonly isRestCutOut?: boolean; readonly told?: Take; readonly hit: Box; readonly box: Box; readonly rest: Box; readonly top?: number; readonly pause?: number; readonly pace?: number };
+type Where = Pick<Take, 'then' | 'isFromMiddle' | 'isCutOut' | 'far'> & { readonly restFar?: number; readonly isRestCutOut?: boolean; readonly told?: Take; readonly hit: Box; readonly box: Box; readonly rest: Box; readonly top?: number; readonly pause?: number; readonly pace?: number };
 
-const swimmer = (id: string, { hit, box, rest, top, pause, pace, told, isRestCutOut, ...more }: Where): Swimmer => ({
+export const swimmer = (id: string, { hit, box, rest, top, pause, pace, told, isRestCutOut, restFar, ...more }: Where): Swimmer => ({
   id, hit,
   call: { name: id, box, ...(top === undefined ? {} : { top }), ...more },
   ...(told ? { told } : {}),
-  rest: { name: `${id}-rest`, box: rest, ...(pause === undefined ? {} : { pause }), ...(pace === undefined ? {} : { pace }), ...(isRestCutOut ? { isCutOut: true } : {}) },
+  rest: { name: `${id}-rest`, box: rest, ...(pause === undefined ? {} : { pause }), ...(pace === undefined ? {} : { pace }), ...(isRestCutOut ? { isCutOut: true } : {}), ...(restFar === undefined ? {} : { far: restFar }) },
 });
 
 /** The whale breathes out, up into the sky, while she goes on swimming below. */
@@ -148,24 +157,40 @@ export const swimmerOf = (page: Depth, id: string): Swimmer | undefined => SEA[p
 export const actsOf = ({ call, told }: Swimmer): Take[] => [...(told ? [told] : []), call, ...(call.then ? [call.then] : [])];
 
 /** The files of a page, in the order in which they are wanted. */
-export function seaFiles(page: Depth): string[] {
-  const { cast, scenery = [] } = SEA[page];
+export function filesOf({ cast, scenery = [] }: Pick<Water, 'cast' | 'scenery'>): string[] {
   const films = [...cast.map(({ rest }) => rest), ...scenery, ...cast.flatMap(actsOf)];
   return ['plate.webp', 'tall.webp', ...new Set(films.map(({ name }) => `${name}.mp4`))];
 }
+
+export const seaFiles = (page: Depth): string[] => filesOf(SEA[page]);
 
 /** Where to touch somebody. A fish in the air is still the fish that was tapped. */
 export const whereabouts = ({ id, hit }: Swimmer, isCalling = false): Box => (isCalling && id.startsWith('fish') ? [hit[0], 300, hit[2], hit[3]] : hit);
 
 const HIGH = 2 * Math.tan((19 * Math.PI) / 180);
 
-/** Where the photograph goes on a screen of this shape. Upright screens show more sky and more sea floor instead of cutting anybody off. */
-export function seaFraming(aspect: number): { width: number; height: number; left: number; top: number } {
+/** Where the camera looks when somebody is tapped or beckons, and how close it comes: closer on a small screen. */
+export function closeUp(swimmer: Swimmer, cast: readonly Swimmer[], gaze: string | undefined, upright: boolean): { readonly at: readonly [x: number, y: number]; readonly zoom: number } {
+  const followed = cast.find(({ id }) => id === gaze);
+  const [l, t, r, b] = (followed ?? swimmer).hit;
+  const at = [(l + r) / 2, (t + b) / 2] as const;
+  // So close that everybody can still be seen, and tapped.
+  if (followed) return { at, zoom: upright ? 1.015 : 1.04 };
+  return { at, zoom: upright ? 1.2 : 1.03 + 0.09 * (1 - (r - l) / PHOTO.width) };
+}
+
+/**
+ * Where the photograph goes on a screen of this shape. Upright screens show more sky and more sea floor instead of cutting anybody off.
+ * `middle` is the place that is wanted in the middle of the screen, as far as the photograph reaches.
+ */
+export function seaFraming(aspect: number, middle: number = PHOTO.width / 2): { width: number; height: number; left: number; top: number } {
   const upright = 1 - smoothstep(0.65, 1.56, aspect);
   const width = HIGH * Math.min(2.23, aspect * (1.002 + 0.118 * upright));
   const height = (width * PHOTO.height) / PHOTO.width;
   // Room for the words at the bottom. The sea floor goes on below the photograph, and long screens leave out some of the sky.
   const long = smoothstep(1.78, 2.3, aspect);
   const lift = (0.075 + 0.05 * long) * (1 - upright) - 0.035 * upright;
-  return { width, height, left: -width / 2, top: height / 2 + HIGH * lift };
+  const spare = Math.max(0, (width - HIGH * aspect) / 2);
+  const aside = clamp(width * (0.5 - middle / PHOTO.width), -spare, spare);
+  return { width, height, left: aside - width / 2, top: height / 2 + HIGH * lift };
 }
