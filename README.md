@@ -199,8 +199,13 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
   (`SeaDust.ts`) are worked out live and take no space. `SeaReel.ts` plays the films, `CutOut.ts`
   cuts out whoever passes in front of others, `seaLayout.ts` has the places and `seaCues.ts`
   the sounds. Open [the sea](http://localhost:5199/#sea) to try it.
-- `src/data/files.ts` lists the film pages. The farm and the sea (`NATIVE_BOOKS`) keep their films on a software renderer. Other 3D films
-  switch to pop-ups. With WebGL disabled entirely, `src/app/NativeShelf.ts` shows these two covers, their scenes and a sliding page turn.
+- [What Colour Is Coco?](studio/shots/coco-plates.md) has one photographed chameleon that is every colour. Coco was only ever photographed and filmed in pale
+  skin. The colours are small soft pictures of what a coloured skin does to the light (`tint-*.webp`), and `CocoSkin.ts` puts them on live, in a wave from
+  the nose to the tail. The lower half of each of Coco's films says which spot of the resting skin every point belongs to, so stripes and scales keep their colour
+  while Coco waves. Everybody who is tapped, or named in the story, lends Coco a colour. `Pollen.ts` drifts through the light and swirls away from a tap.
+  `PhotoPage.ts` is what this book and the sea share. Open [the garden](http://localhost:5199/#coco) to try it.
+- `src/data/files.ts` lists the film pages. The farm, the sea and Coco's garden (`NATIVE_BOOKS`) keep their films on a software renderer. Other 3D films
+  switch to pop-ups. With WebGL disabled entirely, `src/app/NativeShelf.ts` shows these three covers, their scenes and a sliding page turn.
 
 ```bash
 export FOUND=studio/places/.found           # the models in THIRD-PARTY.md, each with a model.glb: a-suit, a-glove11, a-helmet11, a-headd, a-complex, a-sls, a-wheelbot, a-marte, m-lander, m-wheel, m-hubble, m-saturn and m-saturn2,

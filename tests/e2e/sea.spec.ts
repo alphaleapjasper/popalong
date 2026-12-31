@@ -1,71 +1,11 @@
 import type { Page } from '@playwright/test';
 import { seaBook } from '../../src/data/books/sea';
-import { SEA, type Depth } from '../../src/film/seaLayout';
+import { SEA } from '../../src/film/seaLayout';
 import { everybodyIsHere, expect, pageIsOpen, shelfIsReady, snapshot, test, visit } from './helpers';
+import { everythingIsAlive, film, keepPaintings, openPhotos, performing, playing, storyIsOver, tap, turnTo, UNHURRIED, withoutWebGL } from './photos';
 
-/** The counting book needs no graphics chip, so these leave it out. farm.spec.ts looks at the printed pages. */
-const withoutWebGL = (page: Page): Promise<unknown> => page.addInitScript(() => {
-  HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
-    apply: (get, canvas, args) => String(args[0]).includes('webgl') ? null : Reflect.apply(get, canvas, args),
-  });
-});
-
-/** Below ten pictures a second the book goes slower and does not jump. Without a graphics chip it is that slow, so whatever the book times itself may take a while. */
-const UNHURRIED = { timeout: 45_000 };
-
-const openSea = async (page: Page, hasChip = false): Promise<void> => {
-  if (!hasChip) await withoutWebGL(page);
-  await page.addInitScript(() => {
-    const told = new Set<string>();
-    Object.assign(window, { told });
-    setInterval(() => {
-      const { saying } = (window as unknown as { popalong?: { saying: string | null } }).popalong ?? {};
-      if (saying) told.add(saying);
-    }, 50);
-  });
-  await page.goto('./#sea');
-  await page.waitForFunction(() => document.querySelector('html.ready .sea-shot[data-page="1"]'));
-  // Browsers are silent until somebody touches something. A child has tapped on the cover by now.
-  await page.keyboard.press('Shift');
-};
-
-const turnTo = async (page: Page, number: number): Promise<void> => {
-  for (let n = (await snapshot(page)).page + 1; n <= number; n += 1) {
-    await everybodyIsHere(page);
-    await page.locator('.next').click();
-    await pageIsOpen(page, n);
-  }
-  await everybodyIsHere(page);
-};
-
-/** The films of one kind that can be seen to move: what everybody does all the time, or what a tap sets off. */
-const playing = (page: Page, kind: 'rest' | 'call'): Promise<string[]> => page.evaluate((motion) =>
-  Array.from(document.querySelectorAll<HTMLVideoElement>(`.sea-shot video[data-motion="${motion}"]`))
-    .filter((v) => v.currentTime > 0.05 && v.readyState >= 2 && !v.paused && Number(v.style.opacity) > 0.5)
-    .map((v) => v.dataset.take!).sort(), kind);
-const performing = (page: Page): Promise<string[]> => playing(page, 'call');
-
-/** What moves on a page when nobody touches it. The chest only lifts its lid now and then. */
-const alive = (page: Depth): string[] => [...SEA[page].cast.map(({ rest }) => rest), ...(SEA[page].scenery ?? [])]
-  .filter(({ pause }) => pause === undefined).map(({ name }) => name).sort();
-
-const tap = async (page: Page, id: string): Promise<void> => {
-  const box = await page.locator(`[data-puppet="${id}"]`).boundingBox();
-  if (!box) throw new Error(`Nowhere to touch ${id}`);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-};
-
-const film = (page: Page, take: string) => page.locator(`.sea-shot video[data-take="${take}"]`);
-
-/** Nobody is performing, and the story has been told. */
-const isCalm = async (page: Page): Promise<void> => {
-  await page.waitForFunction(() => {
-    const { told, popalong } = window as unknown as { told: Set<string>; popalong: { page: number } };
-    return told.has(`sea-${popalong.page}`);
-  }, null, { timeout: 20_000 });
-  await expect.poll(async () => (await snapshot(page)).saying, { timeout: 20_000 }).toBeNull();
-  await expect(page.locator('.sea-call')).toHaveCount(0, { timeout: 20_000 });
-};
+const openSea = (page: Page, hasChip = false): Promise<void> => openPhotos(page, 'sea', hasChip);
+const isCalm = (page: Page): Promise<void> => storyIsOver(page, 'sea');
 
 /** Where a height in the photograph is on the screen. */
 const heightOf = async (page: Page, y: number): Promise<number> => {
@@ -95,7 +35,7 @@ test('the book opens under water, and comes up to the surface for the blow', asy
   await expect.poll(() => performing(page), UNHURRIED).toEqual(['whale-blow']);
   await expect.poll(() => heightOf(page, 300), UNHURRIED).toBeGreaterThan(0);
   // She goes on swimming below her fountain.
-  expect(await playing(page, 'rest')).toContain('whale-1-rest');
+  await expect.poll(() => playing(page, 'rest'), UNHURRIED).toContain('whale-1-rest');
   await isCalm(page);
 });
 
@@ -105,7 +45,7 @@ test('nobody ever stands still, on any page', async ({ page }) => {
   for (const number of [1, 2, 3, 4, 5] as const) {
     await turnTo(page, number);
     await isCalm(page);
-    await expect.poll(async () => (await playing(page, 'rest')).filter((name) => alive(number).includes(name)), { timeout: 15_000 }).toEqual(alive(number));
+    await everythingIsAlive(page, SEA[number]);
   }
 });
 
@@ -129,13 +69,6 @@ for (const [i, { puppets }] of seaBook.spreads.entries()) {
     }
   });
 }
-
-/** Browsers forget what a graphics chip has painted right after showing it. To look at it, it has to be kept. */
-const keepPaintings = (page: Page) => page.addInitScript(() => {
-  HTMLCanvasElement.prototype.getContext = new Proxy(HTMLCanvasElement.prototype.getContext, {
-    apply: (get, canvas, [kind, more]) => Reflect.apply(get, canvas, [kind, kind === 'webgl' ? { ...more, preserveDrawingBuffer: true } : more]),
-  });
-});
 
 /** How solid somebody who is cut out of their film is at some places of it, from 0 to 255. */
 const solidAt = (page: Page, take: string, places: readonly (readonly [x: number, y: number])[]): Promise<number[]> =>
@@ -249,10 +182,10 @@ test('without movement the photographs, words and sounds are still there', async
   expect(await heightOf(page, 300)).toBeGreaterThan(0);
 });
 
-test('both film books stand on the shelf without WebGL, and leave nothing playing there', async ({ page }) => {
+test('all three film books stand on the shelf without WebGL, and leave nothing playing there', async ({ page }) => {
   await withoutWebGL(page);
   await visit(page);
-  await expect(page.locator('.book')).toHaveCount(2);
+  await expect(page.locator('.book')).toHaveCount(3);
   await page.getByRole('button', { name: seaBook.title }).click();
   await pageIsOpen(page, 1);
   await turnTo(page, 2);

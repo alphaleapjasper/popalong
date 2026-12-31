@@ -1,5 +1,6 @@
 import { PLACES } from './places';
 import { sunBook } from './books/sun';
+import { gardenFiles } from '../film/cocoLayout';
 import { seaFiles } from '../film/seaLayout';
 import { SETS } from './sets';
 import type { BookId, SpreadDef } from './types';
@@ -26,7 +27,9 @@ const edition = `?v=${EDITION}`;
 // Refresh just this book's cover and clips in existing readers' caches.
 const morningEdition = '?v=10';
 const seaEdition = '?v=8';
-const COVER_EDITIONS: Readonly<Record<string, string>> = { 'cover-sun': morningEdition, 'cover-sea': seaEdition };
+const gardenEdition = '?v=9';
+const COVER_EDITIONS: Readonly<Record<string, string>> = { 'cover-sun': morningEdition, 'cover-sea': seaEdition, 'cover-coco': gardenEdition };
+const FILM_EDITIONS: Readonly<Record<NativeBook, string>> = { sun: morningEdition, sea: seaEdition, coco: gardenEdition };
 
 /** Tall covers, for upright phones and tablets, come in one size. */
 export const coverFile = (name: string, size: FileSize = fileSize()): string =>
@@ -69,6 +72,11 @@ const FILMS = {
   'sun-3': farmFiles(3, 'dog-look.mp4', 'dog-bow.mp4', 'duck-flap.mp4'),
   'sun-4': farmFiles(4, 'sheep-look.mp4', 'pig-look.mp4', 'pig-root.mp4', 'horse-run.mp4'),
   'sun-5': farmFiles(5, 'pig-look.mp4', 'sheep-look.mp4', 'sheep-hop.mp4'),
+  'coco-1': gardenFiles(1),
+  'coco-2': gardenFiles(2),
+  'coco-3': gardenFiles(3),
+  'coco-4': gardenFiles(4),
+  'coco-5': gardenFiles(5),
   'sea-1': seaFiles(1),
   'sea-2': seaFiles(2),
   'sea-3': seaFiles(3),
@@ -96,10 +104,11 @@ export type FilmName = keyof typeof FILMS;
 export const filmOf = ({ scenery }: Pick<SpreadDef, 'scenery'>): FilmName | null => (scenery in FILMS ? (scenery as FilmName) : null);
 
 /** Books that are made of photographs and videos from the first page to the last. They need neither models nor a graphics chip. */
-export const NATIVE_BOOKS = ['sun', 'sea'] as const satisfies readonly BookId[];
+export const NATIVE_BOOKS = ['sun', 'sea', 'coco'] as const satisfies readonly BookId[];
 export type NativeBook = (typeof NATIVE_BOOKS)[number];
 export const isNativeBook = (id: string): id is NativeBook => (NATIVE_BOOKS as readonly string[]).includes(id);
-export const isNative = (film: FilmName | null): boolean => film !== null && isNativeBook(film.slice(0, film.indexOf('-')));
+const bookOf = (film: FilmName): string => film.slice(0, film.indexOf('-'));
+export const isNative = (film: FilmName | null): boolean => film !== null && isNativeBook(bookOf(film));
 
 let prefersWebM: boolean | undefined;
 
@@ -116,7 +125,8 @@ function videoPart(part: string): string {
 /** The folder that a film is in. Phones have their own, with everything made for a small screen. The cast is in a folder that all films share. */
 export const filmFile = (film: FilmName, part: string, size: FileSize = fileSize()): string => {
   // These films are cropped to whoever is in them. They stay at source detail on high-density phones.
-  if (isNative(film)) return `./films/${film}/full/${videoPart(part)}${film.startsWith('sun-') ? morningEdition : seaEdition}`;
+  const book = bookOf(film);
+  if (isNativeBook(book)) return `./films/${film}/full/${videoPart(part)}${FILM_EDITIONS[book]}`;
   return part.startsWith('cast/') ? `./films/cast/${size}/${part.slice(5)}${edition}` : `./films/${film}/${size}/${part}${edition}`;
 };
 

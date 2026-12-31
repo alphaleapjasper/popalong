@@ -1,7 +1,7 @@
 import { isSavingData } from '../app/connection';
 import { clamp, smoothstep } from '../core/spring';
-import { CutOut } from './CutOut';
-import { actsOf, PHOTO, SEA, seaFiles, type Box, type Depth, type Swimmer, type Take } from './seaLayout';
+import { CutOut, type Painter } from './CutOut';
+import { actsOf, filesOf, PHOTO, type Box, type Swimmer, type Take, type Water } from './seaLayout';
 
 /** Something that happens at a moment of a film, on the film's own clock. */
 export interface Cue {
@@ -13,9 +13,12 @@ interface Strip {
   readonly take: Take;
   readonly video: HTMLVideoElement;
   readonly url: string;
-  /** Where the film is seen instead, if somebody is cut out of it. */
-  readonly cutOut?: CutOut;
+  /** Where the film is seen instead, if it is not shown as it is. */
+  readonly painter?: Painter;
 }
+
+/** For somebody whose film has to be painted in a way of its own. */
+export type PainterOf = (take: Take, video: HTMLVideoElement) => Painter | undefined;
 
 interface Call {
   readonly swimmer: Swimmer;
@@ -69,8 +72,8 @@ export class SeaReel {
   private started = false;
   private readonly savingData = isSavingData();
 
-  constructor(private readonly land: HTMLElement, private readonly page: Depth, private readonly file: (part: string) => string) {
-    const { cast, scenery = [] } = SEA[page];
+  constructor(private readonly land: HTMLElement, private readonly layout: Water, private readonly file: (part: string) => string, private readonly painterOf?: PainterOf) {
+    const { cast, scenery = [] } = layout;
     const idle = (take: Take): Omit<Rest, 'swimmer'> => ({ strip: this.strip(take, true), runs: false, solid: 0, peace: take.pause ?? 0 });
     this.rests = [...scenery.map(idle), ...cast.map((swimmer) => ({ swimmer, ...idle(swimmer.rest) }))];
     for (const take of cast.flatMap(actsOf)) if (!this.strips.has(take.name)) this.strip(take, false);
@@ -97,9 +100,9 @@ export class SeaReel {
     video.defaultPlaybackRate = video.playbackRate = take.pace ?? 1;
     video.dataset.take = take.name;
     video.dataset.motion = isRest ? 'rest' : 'call';
-    const cutOut = take.isCutOut ? new CutOut(video, take.box) : undefined;
-    const seen = cutOut?.canvas ?? video;
-    if (cutOut) video.className = 'sea-source';
+    const painter = this.painterOf?.(take, video) ?? (take.isCutOut ? new CutOut(video, take.box) : undefined);
+    const seen = painter?.canvas ?? video;
+    if (painter) video.className = 'sea-source';
     seen.className = isRest ? 'sea-rest' : 'sea-call';
     seen.dataset.take = take.name;
     const [l, t, r, b] = take.box;
@@ -108,28 +111,28 @@ export class SeaReel {
       width: `${((r - l) / PHOTO.width) * 100}%`, height: `${((b - t) / PHOTO.height) * 100}%`,
     });
     for (const [name, value] of Object.entries(SeaReel.melt(take.box))) seen.style.setProperty(name, value);
-    const strip = { take, video, url: this.file(`${take.name}.mp4`), cutOut };
+    const strip = { take, video, url: this.file(`${take.name}.mp4`), painter };
     this.strips.set(take.name, strip);
     return strip;
   }
 
   private place(strip: Strip): void {
     SeaReel.show(strip, 0);
-    this.land.append(strip.video, ...(strip.cutOut ? [strip.cutOut.canvas] : []));
+    this.land.append(strip.video, ...(strip.painter ? [strip.painter.canvas] : []));
   }
 
-  private static take({ video, cutOut }: Strip): void {
+  private static take({ video, painter }: Strip): void {
     video.remove();
-    cutOut?.canvas.remove();
+    painter?.canvas.remove();
   }
 
-  private static show({ video, cutOut }: Strip, solid: number): void {
+  private static show({ video, painter }: Strip, solid: number): void {
     const opacity = String(solid);
     if (video.style.opacity !== opacity) {
       video.style.opacity = opacity;
-      if (cutOut) cutOut.canvas.style.opacity = opacity;
+      if (painter) painter.canvas.style.opacity = opacity;
     }
-    if (solid > 0) cutOut?.paint();
+    if (solid > 0) painter?.paint();
   }
 
   private fetch({ video, url }: Strip): void {
@@ -142,7 +145,7 @@ export class SeaReel {
     this.started = true;
     document.addEventListener('visibilitychange', this.visibility);
     for (const { strip } of this.rests) this.fetch(strip);
-    if (!this.savingData) this.waiting = seaFiles(this.page).flatMap((file) => this.strips.get(file.replace('.mp4', '')) ?? []);
+    if (!this.savingData) this.waiting = filesOf(this.layout).flatMap((file) => this.strips.get(file.replace('.mp4', '')) ?? []);
   }
 
   /** Whether somebody is performing. */

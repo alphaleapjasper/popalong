@@ -1,7 +1,4 @@
-import type { Cue } from './SeaReel';
-import type { Sounds } from './Shot';
-
-type Note = readonly [at: number, sound: string, volume: number, rate?: number, length?: number];
+import { scoreOf, type Note } from './score';
 
 /** What is heard in every film, and when. Timed by hand, on the film's own clock. */
 const SCORE: Readonly<Record<string, readonly Note[]>> = {
@@ -31,9 +28,4 @@ const SCORE: Readonly<Record<string, readonly Note[]>> = {
   pufferfish: [[0.2, 'pufferfish', 0.9], [2.1, 'pop', 0.4, 0.8]],
 };
 
-/** Every sound of a film, for the list of files to fetch. */
-export const soundsIn = (take: string): string[] => [...new Set((SCORE[take] ?? []).map(([, sound]) => sound))];
-
-/** `level` is lower for something nobody asked for, so that the storyteller can be heard. */
-export const seaCues = (play: Sounds, take: string, level = 1): Cue[] =>
-  (SCORE[take] ?? []).map(([at, sound, volume, rate = 1, length]) => ({ at, run: () => play(sound, { volume: volume * level, rate, ...(length ? { length } : {}) }) }));
+export const { soundsIn, cues: seaCues } = scoreOf(SCORE);
