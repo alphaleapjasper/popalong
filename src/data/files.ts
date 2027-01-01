@@ -1,5 +1,6 @@
 import { PLACES } from './places';
 import { sunBook } from './books/sun';
+import { files as lionFiles } from '../film/lionLayout';
 import { gardenFiles } from '../film/cocoLayout';
 import { seaFiles } from '../film/seaLayout';
 import { SETS } from './sets';
@@ -26,10 +27,11 @@ const EDITION = 7;
 const edition = `?v=${EDITION}`;
 // Refresh just this book's cover and clips in existing readers' caches.
 const morningEdition = '?v=10';
-const seaEdition = '?v=8';
-const gardenEdition = '?v=9';
-const COVER_EDITIONS: Readonly<Record<string, string>> = { 'cover-sun': morningEdition, 'cover-sea': seaEdition, 'cover-coco': gardenEdition };
-const FILM_EDITIONS: Readonly<Record<NativeBook, string>> = { sun: morningEdition, sea: seaEdition, coco: gardenEdition };
+const seaEdition = '?v=13';
+const gardenEdition = '?v=12';
+const lionEdition = '?v=11';
+const COVER_EDITIONS: Readonly<Record<string, string>> = { 'cover-sun': morningEdition, 'cover-sea': seaEdition, 'cover-coco': gardenEdition, 'cover-lion': lionEdition };
+const FILM_EDITIONS: Readonly<Record<NativeBook, string>> = { sun: morningEdition, sea: seaEdition, coco: gardenEdition, lion: lionEdition };
 
 /** Tall covers, for upright phones and tablets, come in one size. */
 export const coverFile = (name: string, size: FileSize = fileSize()): string =>
@@ -67,6 +69,11 @@ const farmFiles = (page: number, ...extra: string[]): readonly string[] => [
   ...extra,
 ];
 const FILMS = {
+  'lion-1': lionFiles(1),
+  'lion-2': lionFiles(2),
+  'lion-3': lionFiles(3),
+  'lion-4': lionFiles(4),
+  'lion-5': lionFiles(5),
   'sun-1': farmFiles(1, 'cat-look.mp4', 'cat-wash.mp4', 'hen-peck.mp4'),
   'sun-2': farmFiles(2, 'chick-peck.mp4'),
   'sun-3': farmFiles(3, 'dog-look.mp4', 'dog-bow.mp4', 'duck-flap.mp4'),
@@ -104,7 +111,7 @@ export type FilmName = keyof typeof FILMS;
 export const filmOf = ({ scenery }: Pick<SpreadDef, 'scenery'>): FilmName | null => (scenery in FILMS ? (scenery as FilmName) : null);
 
 /** Books that are made of photographs and videos from the first page to the last. They need neither models nor a graphics chip. */
-export const NATIVE_BOOKS = ['sun', 'sea', 'coco'] as const satisfies readonly BookId[];
+export const NATIVE_BOOKS = ['sun', 'sea', 'coco', 'lion'] as const satisfies readonly BookId[];
 export type NativeBook = (typeof NATIVE_BOOKS)[number];
 export const isNativeBook = (id: string): id is NativeBook => (NATIVE_BOOKS as readonly string[]).includes(id);
 const bookOf = (film: FilmName): string => film.slice(0, film.indexOf('-'));

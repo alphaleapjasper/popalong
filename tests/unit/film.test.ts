@@ -21,7 +21,7 @@ const FRAME = 1 / 60;
 
 describe('the files of a film', () => {
   it('belong to a page of a book', () => {
-    expect(LIBRARY.flatMap((book) => book.spreads).filter(filmOf).map(filmOf)).toEqual(['sun-1', 'sun-2', 'sun-3', 'sun-4', 'sun-5', 'sea-1', 'sea-2', 'sea-3', 'sea-4', 'sea-5', 'coco-1', 'coco-2', 'coco-3', 'coco-4', 'coco-5', 'bus-1', 'bus-2', 'bus-3', 'bus-4', 'bus-5', 'fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5', 'space-1', 'space-2', 'space-3', 'space-4', 'space-5']);
+    expect(LIBRARY.flatMap((book) => book.spreads).filter(filmOf).map(filmOf)).toEqual(['sun-1', 'sun-2', 'sun-3', 'sun-4', 'sun-5', 'sea-1', 'sea-2', 'sea-3', 'sea-4', 'sea-5', 'coco-1', 'coco-2', 'coco-3', 'coco-4', 'coco-5', 'bus-1', 'bus-2', 'bus-3', 'bus-4', 'bus-5', 'lion-1', 'lion-2', 'lion-3', 'lion-4', 'lion-5', 'fire-1', 'fire-2', 'fire-3', 'fire-4', 'fire-5', 'space-1', 'space-2', 'space-3', 'space-4', 'space-5']);
   });
 
   it('come in a lighter version for phones', () => {

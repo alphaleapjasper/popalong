@@ -185,7 +185,7 @@ test('without movement the photographs, words and sounds are still there', async
 test('all three film books stand on the shelf without WebGL, and leave nothing playing there', async ({ page }) => {
   await withoutWebGL(page);
   await visit(page);
-  await expect(page.locator('.book')).toHaveCount(3);
+  await expect(page.locator('.book')).toHaveCount(4);
   await page.getByRole('button', { name: seaBook.title }).click();
   await pageIsOpen(page, 1);
   await turnTo(page, 2);

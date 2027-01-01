@@ -28,6 +28,8 @@ them out and share or sell them by themselves, for example as a sound pack, a mu
   for the garden of the last page, in which the chameleon from Flow sits. The clips in
   `public/films/coco-*` were generated locally with MiniMax H3 from those photographs. Its sounds are the ones the app already had. See the
   [production notes and prompts](studio/shots/coco-plates.md).
+- **The Lion and the Mouse** uses Muse for its cover and for every photograph. The clips in `public/films/lion-*` were generated locally with MiniMax H3 from those
+  photographs. Its sounds are the ones the app already had. See the [production notes and prompts](studio/shots/lion-plates.md).
 - **The pictures of the first edition**, in `art/paper-edition`, were made with Muse, an AI image generator, from the
   prompts in `art/paper-edition/prompts`. The app no longer shows them.
 - **Narration, music and most sound effects** were made with [ElevenLabs](https://elevenlabs.io)

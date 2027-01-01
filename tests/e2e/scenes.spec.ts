@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { BOOK_IDS } from '../../src/data/types';
 import { cocoBook } from '../../src/data/books/coco';
 import { seaBook } from '../../src/data/books/sea';
+import { lionBook } from '../../src/data/books/lion';
 import { sunBook } from '../../src/data/books/sun';
 import { everybodyIsHere, pageIsOpen, softwareRenderer } from './helpers';
 
@@ -39,7 +40,7 @@ for (const [shape, viewport] of Object.entries(SHAPES))
         const { scene, ready, open } = (window as never as { popalong: { scene: string; ready: boolean; open: number } }).popalong;
         return scene === 'reading' && ready && open > 0.99;
       }, null, { timeout: 60_000 });
-      const native = [sunBook, seaBook, cocoBook].find((book) => book.id === id);
+      const native = [sunBook, seaBook, cocoBook, lionBook].find((book) => book.id === id);
       if (native) {
         // These are native films even on a software renderer. Exercise actual
         // overlapping performances and page changes in both book shapes.

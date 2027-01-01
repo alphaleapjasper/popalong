@@ -9,6 +9,11 @@ export type Maker = (renderer: WebGLRenderer, file: (part: string) => string, so
 /** Films are only fetched by those who get to see them. */
 export type Makers = Readonly<Record<FilmName, () => Promise<Maker>>>;
 export const MAKERS: Makers = {
+  'lion-1': async () => (await import('./LionBook')).LionBook.load(1),
+  'lion-2': async () => (await import('./LionBook')).LionBook.load(2),
+  'lion-3': async () => (await import('./LionBook')).LionBook.load(3),
+  'lion-4': async () => (await import('./LionBook')).LionBook.load(4),
+  'lion-5': async () => (await import('./LionBook')).LionBook.load(5),
   'sun-1': async () => (await import('./Farm')).Farm.load(1),
   'sun-2': async () => (await import('./Farm')).Farm.load(2),
   'sun-3': async () => (await import('./Farm')).Farm.load(3),
