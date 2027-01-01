@@ -55,6 +55,11 @@ const filmIsOpen = async (page: Page, number: number, book = 'space'): Promise<v
 
 /** Who can be tapped in the other films. */
 const OTHERS: Readonly<Record<string, readonly string[]>> = {
+  'lion-1': ['lion', 'mouse', 'meerkat'],
+  'lion-2': ['lion', 'mouse', 'meerkat'],
+  'lion-3': ['lion', 'mouse', 'meerkat'],
+  'lion-4': ['lion', 'mouse', 'meerkat'],
+  'lion-5': ['friends', 'meerkat', 'butterfly', 'bird'],
   'sun-1': ['sun', 'cat', 'hen'],
   'sun-2': ['sun', 'rooster', 'chick', 'hen'],
   'sun-3': ['sun', 'cow', 'dog', 'duck'],

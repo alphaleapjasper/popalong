@@ -57,6 +57,8 @@ export interface Water {
   readonly surface: number;
   /** What is in the middle between everybody, across the photograph, if that is not its own middle. Narrow screens need it. */
   readonly middle?: number;
+  /** So many points of the photograph have to be seen from left to right on a phone, if that is more than usual. */
+  readonly reach?: number;
   /** Whom the camera stays with, whoever is tapped. Without it, it goes to the one that was tapped. */
   readonly gaze?: string;
   /** Whether pollen drifts in the sunlight, as it does in a garden. */
@@ -183,9 +185,11 @@ export function closeUp(swimmer: Swimmer, cast: readonly Swimmer[], gaze: string
  * Where the photograph goes on a screen of this shape. Upright screens show more sky and more sea floor instead of cutting anybody off.
  * `middle` is the place that is wanted in the middle of the screen, as far as the photograph reaches.
  */
-export function seaFraming(aspect: number, middle: number = PHOTO.width / 2): { width: number; height: number; left: number; top: number } {
+export function seaFraming(aspect: number, middle: number = PHOTO.width / 2, reach = 0): { width: number; height: number; left: number; top: number } {
   const upright = 1 - smoothstep(0.65, 1.56, aspect);
-  const width = HIGH * Math.min(2.23, aspect * (1.002 + 0.118 * upright));
+  // A little closer on upright screens. Never less than this, or the tall photograph would end before a long phone does.
+  const closer = clamp(PHOTO.width / Math.max(reach, 1) - 1.002, 0.068, 0.118);
+  const width = HIGH * Math.min(2.23, aspect * (1.002 + closer * upright));
   const height = (width * PHOTO.height) / PHOTO.width;
   // Room for the words at the bottom. The sea floor goes on below the photograph, and long screens leave out some of the sky.
   const long = smoothstep(1.78, 2.3, aspect);

@@ -165,7 +165,7 @@ export class PhotoPage implements NativeShot {
   }
 
   resize(width: number, height: number): void {
-    this.frame = seaFraming(width / height, this.content.layout.middle);
+    this.frame = seaFraming(width / height, this.content.layout.middle, this.content.layout.reach);
     const { frame } = this;
     const pixel = height / HIGH;
     Object.assign(this.land.style, {
