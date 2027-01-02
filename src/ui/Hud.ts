@@ -15,6 +15,7 @@ export interface HudEvents {
   readonly back: () => void;
   readonly readAgain: () => void;
   readonly toggleSound: () => void;
+  readonly toggleFullScreen: () => void;
   readonly tapPuppet: (id: string) => void;
 }
 
@@ -27,6 +28,7 @@ const TONES = {
   back: { face: '#8fb8cc', side: '#3c6c88' },
   home: { face: '#d08a74', side: '#8c4434' },
   sound: { face: '#e4dcc4', side: '#a89468' },
+  full: { face: '#e4dcc4', side: '#a89468' },
 } as const satisfies Record<string, Tones>;
 /** How long a word takes to light up. */
 const LIGHT_UP_MS = 130;
@@ -104,6 +106,7 @@ export class Hud {
   private readonly notice = make('div', 'note', { role: 'alert', hidden: '' });
   private readonly status = make('p', 'visually-hidden', { role: 'status' });
   private readonly sound: HTMLButtonElement;
+  private readonly full: HTMLButtonElement;
   private readonly next: HTMLButtonElement;
   private readonly back: HTMLButtonElement;
   private noteTimer = 0;
@@ -148,7 +151,9 @@ export class Hud {
     this.bar.append(this.back, this.caption, this.next);
     this.reader.append(this.disc('home', 'Back to the books', ICONS.home, events.home), this.touchables, this.bar);
     this.sound = this.disc('sound', 'Sound', ICONS.soundOn, events.toggleSound);
-    host.append(this.masthead, this.shelf, this.reader, this.sound, this.bursts, this.notice, this.status);
+    this.full = this.disc('full', 'Full screen', ICONS.fill, events.toggleFullScreen);
+    this.full.hidden = true;
+    host.append(this.masthead, this.shelf, this.reader, this.full, this.sound, this.bursts, this.notice, this.status);
     const watch = new ResizeObserver(() => this.paintAll());
     for (const { button } of this.discs.values()) watch.observe(button);
     watch.observe(this.caption);
@@ -328,6 +333,16 @@ export class Hud {
     this.sound.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
   }
 
+  /** Only where the browser can do it. */
+  offerFullScreen(): void {
+    this.full.hidden = false;
+  }
+
+  setFullScreen(isFull: boolean): void {
+    this.redraw('full', { icon: isFull ? ICONS.shrink : ICONS.fill });
+    this.full.setAttribute('aria-label', isFull ? 'Leave full screen' : 'Full screen');
+  }
+
   burst(text: string, x: number, y: number, colours: readonly string[]): void {
     const burst = make('div', text.length <= 1 ? 'burst number' : 'burst');
     burst.style.setProperty('--length', String(text.length));
@@ -337,7 +352,7 @@ export class Hud {
     this.bursts.append(burst);
     burst.append(plain, paintLetters(text, colours, parseFloat(getComputedStyle(burst).fontSize)));
     const room = this.bursts.classList.contains('film-calls') && y < burst.offsetHeight + 100
-      ? window.innerWidth - this.sound.getBoundingClientRect().left + 10 : 12;
+      ? window.innerWidth - (this.full.hidden ? this.sound : this.full).getBoundingClientRect().left + 10 : 12;
     const half = Math.min(window.innerWidth / 2, burst.offsetWidth / 2 + room);
     const left = Math.min(Math.max(x, half), window.innerWidth - half);
     burst.style.left = `${left}px`;
