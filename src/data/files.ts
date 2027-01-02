@@ -1,5 +1,6 @@
 import { PLACES } from './places';
 import { sunBook } from './books/sun';
+import { files as hareFiles } from '../film/hareLayout';
 import { files as lionFiles } from '../film/lionLayout';
 import { gardenFiles } from '../film/cocoLayout';
 import { seaFiles } from '../film/seaLayout';
@@ -30,8 +31,9 @@ const morningEdition = '?v=10';
 const seaEdition = '?v=13';
 const gardenEdition = '?v=12';
 const lionEdition = '?v=11';
-const COVER_EDITIONS: Readonly<Record<string, string>> = { 'cover-sun': morningEdition, 'cover-sea': seaEdition, 'cover-coco': gardenEdition, 'cover-lion': lionEdition };
-const FILM_EDITIONS: Readonly<Record<NativeBook, string>> = { sun: morningEdition, sea: seaEdition, coco: gardenEdition, lion: lionEdition };
+const hareEdition = '?v=14';
+const COVER_EDITIONS: Readonly<Record<string, string>> = { 'cover-sun': morningEdition, 'cover-sea': seaEdition, 'cover-coco': gardenEdition, 'cover-lion': lionEdition, 'cover-hare': hareEdition };
+const FILM_EDITIONS: Readonly<Record<NativeBook, string>> = { sun: morningEdition, sea: seaEdition, coco: gardenEdition, lion: lionEdition, hare: hareEdition };
 
 /** Tall covers, for upright phones and tablets, come in one size. */
 export const coverFile = (name: string, size: FileSize = fileSize()): string =>
@@ -69,6 +71,11 @@ const farmFiles = (page: number, ...extra: string[]): readonly string[] => [
   ...extra,
 ];
 const FILMS = {
+  'hare-1': hareFiles(1),
+  'hare-2': hareFiles(2),
+  'hare-3': hareFiles(3),
+  'hare-4': hareFiles(4),
+  'hare-5': hareFiles(5),
   'lion-1': lionFiles(1),
   'lion-2': lionFiles(2),
   'lion-3': lionFiles(3),
@@ -111,7 +118,7 @@ export type FilmName = keyof typeof FILMS;
 export const filmOf = ({ scenery }: Pick<SpreadDef, 'scenery'>): FilmName | null => (scenery in FILMS ? (scenery as FilmName) : null);
 
 /** Books that are made of photographs and videos from the first page to the last. They need neither models nor a graphics chip. */
-export const NATIVE_BOOKS = ['sun', 'sea', 'coco', 'lion'] as const satisfies readonly BookId[];
+export const NATIVE_BOOKS = ['sun', 'sea', 'coco', 'lion', 'hare'] as const satisfies readonly BookId[];
 export type NativeBook = (typeof NATIVE_BOOKS)[number];
 export const isNativeBook = (id: string): id is NativeBook => (NATIVE_BOOKS as readonly string[]).includes(id);
 const bookOf = (film: FilmName): string => film.slice(0, film.indexOf('-'));

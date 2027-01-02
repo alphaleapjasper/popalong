@@ -205,7 +205,8 @@ an astronaut, a robot, and a rocket that is flown by its engines. The book opens
   while Coco waves. Everybody who is tapped, or named in the story, lends Coco a colour. `Pollen.ts` drifts through the light and swirls away from a tap.
   `PhotoPage.ts` is what this book and the sea share. Open [the garden](http://localhost:5199/#coco) to try it.
 - [The Lion and the Mouse](studio/shots/lion-plates.md) is made of photographs like the sea. `lionLayout.ts` has the places, `lionCues.ts` the sounds, and `PhotoPage.ts` is what these books share. Open [it](http://localhost:5199/#lion) to try it.
-- `src/data/files.ts` lists the film pages. The farm, the sea, Coco's garden and the lion's savannah (`NATIVE_BOOKS`) keep their films on a software renderer. Other 3D films
+- [The Tortoise and the Hare](studio/shots/hare-plates.md) is made of photographs like the sea. `hareLayout.ts` has the places, `hareCues.ts` the sounds, and `PhotoPage.ts` is what these books share. Open [it](http://localhost:5199/#hare) to try it.
+- `src/data/files.ts` lists the film pages. The farm, the sea, Coco's garden, the lion's savannah and the hare's race (`NATIVE_BOOKS`) keep their films on a software renderer. Other 3D films
   switch to pop-ups. With WebGL disabled entirely, `src/app/NativeShelf.ts` shows these three covers, their scenes and a sliding page turn.
 
 ```bash

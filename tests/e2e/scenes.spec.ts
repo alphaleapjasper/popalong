@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { BOOK_IDS } from '../../src/data/types';
 import { cocoBook } from '../../src/data/books/coco';
 import { seaBook } from '../../src/data/books/sea';
+import { hareBook } from '../../src/data/books/hare';
 import { lionBook } from '../../src/data/books/lion';
 import { sunBook } from '../../src/data/books/sun';
 import { everybodyIsHere, pageIsOpen, softwareRenderer } from './helpers';
@@ -40,7 +41,7 @@ for (const [shape, viewport] of Object.entries(SHAPES))
         const { scene, ready, open } = (window as never as { popalong: { scene: string; ready: boolean; open: number } }).popalong;
         return scene === 'reading' && ready && open > 0.99;
       }, null, { timeout: 60_000 });
-      const native = [sunBook, seaBook, cocoBook, lionBook].find((book) => book.id === id);
+      const native = [sunBook, seaBook, cocoBook, lionBook, hareBook].find((book) => book.id === id);
       if (native) {
         // These are native films even on a software renderer. Exercise actual
         // overlapping performances and page changes in both book shapes.
@@ -49,15 +50,20 @@ for (const [shape, viewport] of Object.entries(SHAPES))
           await pageIsOpen(page, index + 1);
           await everybodyIsHere(page);
           const names = puppets.map((p) => p.id);
-          const active = await page.evaluate((names) => {
-            interface Performance { active?: Map<string, number>; reel?: { timeOf(id: string): number | undefined } }
+          const { active, leader } = await page.evaluate((names) => {
+            interface Performance { active?: Map<string, number>; reel?: { timeOf(id: string): number | undefined }; content?: { layout: { cast: { id: string; call: { isScene?: boolean } }[] } } }
             type FilmReader = Pick<Backstage, 'open'> & { projector: { showing: Performance } };
             const app = (window as never as { studio: FilmReader }).studio;
             for (const name of [...names, ...names]) app.open.reader.tap(name);
-            const { active, reel } = app.projector.showing;
-            return names.filter((name) => active?.has(name) ?? reel?.timeOf(name) !== undefined);
+            const { active, reel, content } = app.projector.showing;
+            return {
+              active: names.filter((name) => active?.has(name) ?? reel?.timeOf(name) !== undefined),
+              leader: content?.layout.cast.find(({ call }) => call.isScene)?.id,
+            };
           }, names);
-          expect(active.sort()).toEqual(names.sort());
+          // Everybody is in a big scene together. Whoever is touched after it has begun waits until it is over.
+          const busy = leader ? names.slice(0, names.indexOf(leader) + 1) : names;
+          expect(active.sort()).toEqual([...busy].sort());
           await expect(page.locator(id === 'sun' ? '.farm-shot' : '.sea-shot')).toHaveCount(1);
         }
         expect(errors).toEqual([]);

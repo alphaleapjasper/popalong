@@ -31,6 +31,25 @@ export interface Take {
   readonly far?: number;
   /** What follows at once. */
   readonly then?: Take;
+  /** Everybody on the page is in it, and plays together. Nobody has a film of their own while it lasts. */
+  readonly isScene?: boolean;
+  /** Where the camera looks on the way: at which second, at which place of the photograph, and how close. */
+  readonly path?: readonly Look[];
+}
+
+export type Look = readonly [at: number, x: number, y: number, zoom: number];
+
+/** Something in the landscape that answers a touch: a tree full of birds, or a puddle. It is not in the story, and nobody has to find it. */
+export type Extra = Omit<Swimmer, 'rest' | 'told'>;
+
+/** Where the camera is between two looks. It sets off slowly and arrives slowly. */
+export function lookAlong(path: readonly Look[], time: number): { readonly x: number; readonly y: number; readonly zoom: number } | null {
+  const next = path.findIndex(([at]) => at > time);
+  const [from, to] = next < 0 ? [path.at(-1), path.at(-1)] : [path[Math.max(0, next - 1)], path[next]];
+  if (!from || !to) return null;
+  const share = from === to ? 0 : smoothstep(from[0], to[0], time);
+  const between = (i: 1 | 2 | 3): number => from[i] + (to[i] - from[i]) * share;
+  return { x: between(1), y: between(2), zoom: between(3) };
 }
 
 export interface Swimmer {
@@ -47,6 +66,11 @@ export interface Swimmer {
 /** Everything about a page that is a photograph: who is on it, what they do, and what the camera and the light do. */
 export interface Water {
   readonly cast: readonly Swimmer[];
+  readonly extras?: readonly Extra[];
+  /** Whether the wind blows through the grass and the flowers of the photograph. `supple.webp` says where they are. */
+  readonly hasWind?: boolean;
+  /** Films that reach the top of the photograph have the colours that are seen there, and need not melt into the sky. */
+  readonly isSkyMatched?: boolean;
   /** What moves by itself and belongs to nobody, such as waves on a beach. */
   readonly scenery?: readonly Take[];
   /** Who acts out which word of the story. */
@@ -69,7 +93,7 @@ export interface Water {
   readonly dive?: number;
 }
 
-type Where = Pick<Take, 'then' | 'isFromMiddle' | 'isCutOut' | 'far'> & { readonly restFar?: number; readonly isRestCutOut?: boolean; readonly told?: Take; readonly hit: Box; readonly box: Box; readonly rest: Box; readonly top?: number; readonly pause?: number; readonly pace?: number };
+type Where = Pick<Take, 'isScene' | 'path' | 'then' | 'isFromMiddle' | 'isCutOut' | 'far'> & { readonly restFar?: number; readonly isRestCutOut?: boolean; readonly told?: Take; readonly hit: Box; readonly box: Box; readonly rest: Box; readonly top?: number; readonly pause?: number; readonly pace?: number };
 
 export const swimmer = (id: string, { hit, box, rest, top, pause, pace, told, isRestCutOut, restFar, ...more }: Where): Swimmer => ({
   id, hit,
@@ -156,12 +180,12 @@ export const spreadAt = (page: Depth) => seaBook.spreads[page - 1]!;
 export const swimmerOf = (page: Depth, id: string): Swimmer | undefined => SEA[page].cast.find((one) => one.id === id);
 
 /** Everything somebody can do, whether for a tap or for the storyteller. */
-export const actsOf = ({ call, told }: Swimmer): Take[] => [...(told ? [told] : []), call, ...(call.then ? [call.then] : [])];
+export const actsOf = ({ call, told }: Extra & Partial<Pick<Swimmer, 'rest' | 'told'>>): Take[] => [...(told ? [told] : []), call, ...(call.then ? [call.then] : [])];
 
 /** The files of a page, in the order in which they are wanted. */
-export function filesOf({ cast, scenery = [] }: Pick<Water, 'cast' | 'scenery'>): string[] {
-  const films = [...cast.map(({ rest }) => rest), ...scenery, ...cast.flatMap(actsOf)];
-  return ['plate.webp', 'tall.webp', ...new Set(films.map(({ name }) => `${name}.mp4`))];
+export function filesOf({ cast, extras = [], hasWind, scenery = [] }: Pick<Water, 'cast' | 'extras' | 'hasWind' | 'scenery'>): string[] {
+  const films = [...cast.map(({ rest }) => rest), ...scenery, ...cast.flatMap(actsOf), ...extras.flatMap(actsOf)];
+  return ['plate.webp', 'tall.webp', ...(hasWind ? ['supple.webp'] : []), ...new Set(films.map(({ name }) => `${name}.mp4`))];
 }
 
 export const seaFiles = (page: Depth): string[] => filesOf(SEA[page]);
@@ -178,8 +202,11 @@ export function closeUp(swimmer: Swimmer, cast: readonly Swimmer[], gaze: string
   const at = [(l + r) / 2, (t + b) / 2] as const;
   // So close that everybody can still be seen, and tapped.
   if (followed) return { at, zoom: upright ? 1.015 : 1.04 };
-  return { at, zoom: upright ? 1.2 : 1.03 + 0.09 * (1 - (r - l) / PHOTO.width) };
+  return { at, zoom: upright ? 1.15 : 1.03 + 0.09 * (1 - (r - l) / PHOTO.width) };
 }
+
+/** The same for something small in the landscape, which would be missed from further away. */
+export const closeTo = ([l, t, r, b]: Box, upright: boolean): { readonly at: readonly [x: number, y: number]; readonly zoom: number } => ({ at: [(l + r) / 2, (t + b) / 2], zoom: upright ? 1.55 : 1.3 });
 
 /**
  * Where the photograph goes on a screen of this shape. Upright screens show more sky and more sea floor instead of cutting anybody off.

@@ -1,7 +1,8 @@
 import { isSavingData } from '../app/connection';
 import { clamp, smoothstep } from '../core/spring';
+import type { Cover } from './Breeze';
 import { CutOut, type Painter } from './CutOut';
-import { actsOf, filesOf, PHOTO, type Box, type Swimmer, type Take, type Water } from './seaLayout';
+import { actsOf, filesOf, PHOTO, type Box, type Extra, type Look, type Swimmer, type Take, type Water } from './seaLayout';
 
 /** Something that happens at a moment of a film, on the film's own clock. */
 export interface Cue {
@@ -21,7 +22,7 @@ interface Strip {
 export type PainterOf = (take: Take, video: HTMLVideoElement) => Painter | undefined;
 
 interface Call {
-  readonly swimmer: Swimmer;
+  readonly swimmer: Extra;
   readonly take: Take;
   readonly strip: Strip;
   readonly cues: Cue[];
@@ -54,6 +55,8 @@ const [MELT_IN, MELT_OUT] = [0.18, 0.18];
 const SWITCH = 0.06;
 /** Pixels of the photograph across which a film melts into it, and across which the photograph melts into the sky and the sea floor. */
 const [SEAM, HEM] = [30, 108];
+/** The same where a film already has the colours of the sky: just enough to hide a line. */
+const HAIR = 4;
 /** Whoever is called finishes the movement they are in within about this many seconds, but never faster than this. */
 const [HURRY, FASTEST] = [0.5, 4];
 /** After this long without a new picture, it is not coming. */
@@ -69,23 +72,25 @@ export class SeaReel {
   private readonly rests: readonly Rest[];
   /** Films that have not been fetched yet, one after the other. */
   private waiting: Strip[] = [];
+  /** Who was touched last while everybody was busy in a scene. */
+  private afterScene: (() => void) | null = null;
   private started = false;
   private readonly savingData = isSavingData();
 
   constructor(private readonly land: HTMLElement, private readonly layout: Water, private readonly file: (part: string) => string, private readonly painterOf?: PainterOf) {
-    const { cast, scenery = [] } = layout;
+    const { cast, extras = [], scenery = [] } = layout;
     const idle = (take: Take): Omit<Rest, 'swimmer'> => ({ strip: this.strip(take, true), runs: false, solid: 0, peace: take.pause ?? 0 });
     this.rests = [...scenery.map(idle), ...cast.map((swimmer) => ({ swimmer, ...idle(swimmer.rest) }))];
-    for (const take of cast.flatMap(actsOf)) if (!this.strips.has(take.name)) this.strip(take, false);
+    for (const take of [...cast, ...extras].flatMap(actsOf)) if (!this.strips.has(take.name)) this.strip(take, false);
   }
 
   /** Every side melts, except where the photograph ends as well. */
-  private static melt([l, t, r, b]: Box): Record<string, string> {
+  private melt([l, t, r, b]: Box): Record<string, string> {
     const share = (pixels: number, whole: number): string => `${((100 * pixels) / whole).toFixed(2)}%`;
     return {
       '--melt-left': share(l === 0 ? 0 : SEAM, r - l),
       '--melt-right': share(r === PHOTO.width ? 0 : SEAM, r - l),
-      '--melt-top': share(t === 0 ? HEM : SEAM, b - t),
+      '--melt-top': share(t !== 0 ? SEAM : this.layout.isSkyMatched ? HAIR : HEM, b - t),
       '--melt-bottom': share(b === PHOTO.height ? HEM : SEAM, b - t),
     };
   }
@@ -110,7 +115,7 @@ export class SeaReel {
       left: `${(l / PHOTO.width) * 100}%`, top: `${(t / PHOTO.height) * 100}%`,
       width: `${((r - l) / PHOTO.width) * 100}%`, height: `${((b - t) / PHOTO.height) * 100}%`,
     });
-    for (const [name, value] of Object.entries(SeaReel.melt(take.box))) seen.style.setProperty(name, value);
+    for (const [name, value] of Object.entries(this.melt(take.box))) seen.style.setProperty(name, value);
     const strip = { take, video, url: this.file(`${take.name}.mp4`), painter };
     this.strips.set(take.name, strip);
     return strip;
@@ -153,6 +158,25 @@ export class SeaReel {
     return this.calls.size > 0;
   }
 
+  /** The film in which everybody is, while it plays. Nobody does anything else meanwhile. */
+  private get scene(): Call | undefined {
+    return [...this.calls.values()].find(({ take }) => take.isScene);
+  }
+
+  /** Where the camera goes in the scene, and how far it is. Nothing while there is none. */
+  get view(): { readonly who: string; readonly path: readonly Look[]; readonly time: number; readonly top?: number } | null {
+    const call = this.scene;
+    if (!call?.take.path) return null;
+    const { path, top } = call.take;
+    return { who: call.swimmer.id, path, time: call.strip.video.currentTime, ...(top === undefined ? {} : { top }) };
+  }
+
+  /** Every film that lies on the photograph, and how solid it is. */
+  get covers(): Cover[] {
+    const seen = [...this.rests.filter(({ runs }) => runs).map(({ strip }) => strip), ...[...this.calls.values()].map(({ strip }) => strip)];
+    return seen.map(({ take: { box }, video }) => ({ box, solid: Number(video.style.opacity) || 0 }));
+  }
+
   /** Seconds since somebody began their performance. */
   timeOf(id: string): number | undefined {
     return this.calls.get(id)?.strip.video.currentTime;
@@ -167,9 +191,13 @@ export class SeaReel {
   }
 
   /** `cues` are asked for by the name of a film, because one film can be followed by another. */
-  play(swimmer: Swimmer, take: Take, cuesOf: (take: string) => readonly Cue[], isClaimed: boolean): boolean {
+  play(swimmer: Extra, take: Take, cuesOf: (take: string) => readonly Cue[], isClaimed: boolean): boolean {
     const strip = this.strips.get(take.name);
     if (!strip || this.calls.has(swimmer.id)) return false;
+    if (this.scene) {
+      if (isClaimed) this.afterScene = () => void this.play(swimmer, take, cuesOf, isClaimed);
+      return false;
+    }
     const call: Call = { swimmer, take, strip, cues: [...cuesOf(take.name)], cuesOf, isClaimed, stalled: 0, last: 0, suspended: false, until: this.untilPose(swimmer, take), isMatched: false };
     this.calls.set(swimmer.id, call);
     this.fetch(strip);
@@ -180,12 +208,12 @@ export class SeaReel {
     return true;
   }
 
-  private restOf({ id }: Swimmer): Rest | undefined {
+  private restOf({ id }: Extra): Rest | undefined {
     return this.rests.find(({ swimmer }) => swimmer?.id === id);
   }
 
   /** How much of their resting film is left until somebody is in the pose in which a film begins. */
-  private untilPose(swimmer: Swimmer, { beside, isFromMiddle }: Take): number {
+  private untilPose(swimmer: Extra, { beside, isFromMiddle }: Take): number {
     const rest = this.restOf(swimmer);
     if (beside || !rest?.runs || rest.solid < 1 || rest.strip.take.pause !== undefined) return NaN;
     const { duration, currentTime } = rest.strip.video;
@@ -273,6 +301,11 @@ export class SeaReel {
     this.preload();
     this.fetchAhead();
     for (const call of [...this.calls.values()]) this.updateCall(call, dt);
+    if (this.afterScene && !this.scene) {
+      const answer = this.afterScene;
+      this.afterScene = null;
+      answer();
+    }
     for (const rest of this.rests) this.updateRest(rest, dt);
   }
 
@@ -292,12 +325,20 @@ export class SeaReel {
     if (video.readyState < 2 || video.seeking || !Number.isFinite(video.duration)) return;
     while (call.cues.length && call.cues[0]!.at <= video.currentTime) call.cues.shift()!.run();
     SeaReel.show(call.strip, smoothstep(0, call.isMatched ? SWITCH : MELT_IN, video.currentTime) * smoothstep(0, MELT_OUT, video.duration - video.currentTime));
+    if (call.take.isScene && video.currentTime > MELT_IN) this.takeOver(call);
+  }
+
+  /** Whoever was in the middle of something is in the scene now. What happens in the landscape beside it comes to its own end: it would vanish at a stroke. */
+  private takeOver(scene: Call): void {
+    const [left, top, right, bottom] = scene.take.box;
+    const isCovered = ({ swimmer, take: { box: [l, t, r, b] } }: Call): boolean => this.layout.cast.some(({ id }) => id === swimmer.id) || (l >= left && t >= top && r <= right && b <= bottom);
+    for (const other of [...this.calls.values()]) if (other !== scene && isCovered(other)) this.stop(other);
   }
 
   /** Nobody rests and performs at the same time. One film melts away while the other appears, and is not decoded any more. */
   private updateRest(rest: Rest, dt: number): void {
     const { video, take } = rest.strip;
-    const call = rest.swimmer && this.calls.get(rest.swimmer.id);
+    const call = this.scene ?? (rest.swimmer && this.calls.get(rest.swimmer.id));
     const isWanted = !call || !!call.take.beside;
     if (!rest.runs) {
       if (isWanted && (rest.peace -= dt) <= 0) this.runRest(rest);
@@ -338,6 +379,7 @@ export class SeaReel {
 
   hide(): void {
     this.started = false;
+    this.afterScene = null;
     this.waiting = [];
     document.removeEventListener('visibilitychange', this.visibility);
     for (const call of [...this.calls.values()]) this.stop(call);

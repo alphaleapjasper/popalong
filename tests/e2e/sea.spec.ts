@@ -51,7 +51,8 @@ test('nobody ever stands still, on any page', async ({ page }) => {
 
 for (const [i, { puppets }] of seaBook.spreads.entries()) {
   test(`everybody on page ${i + 1} of the sea answers with a film of their own, and goes back to where they were`, async ({ page }) => {
-    test.setTimeout(120_000);
+    // Without a graphics chip every animal takes a while, and the last page has seven of them.
+    test.setTimeout(60_000 + puppets.length * 25_000);
     await openSea(page);
     await turnTo(page, i + 1);
     await expect(page.locator('.sea-shot')).toHaveCount(1);
@@ -185,7 +186,7 @@ test('without movement the photographs, words and sounds are still there', async
 test('all three film books stand on the shelf without WebGL, and leave nothing playing there', async ({ page }) => {
   await withoutWebGL(page);
   await visit(page);
-  await expect(page.locator('.book')).toHaveCount(4);
+  await expect(page.locator('.book')).toHaveCount(5);
   await page.getByRole('button', { name: seaBook.title }).click();
   await pageIsOpen(page, 1);
   await turnTo(page, 2);

@@ -22,6 +22,11 @@ export const NOISES: Readonly<Record<BookId, readonly string[]>> = {
 
 /** And the sounds of the pages that are made like a film (see `src/film`). */
 export const FILM_NOISES: Readonly<Record<FilmName, readonly string[]>> = {
+  'hare-1': ['bluebird', 'breeze', 'butterfly', 'feathers', 'hare', 'paws', 'slide', 'tap-light', 'tortoise', 'whistle', 'whoosh', 'zoom'],
+  'hare-2': ['butterfly', 'cheer', 'frog-soft', 'paws', 'slide', 'snuffle', 'splash', 'steps', 'whoosh', 'zoom'],
+  'hare-3': ['breeze', 'butterfly', 'feathers', 'mole', 'sneeze', 'snuffle', 'squirrel', 'sun-snore', 'tap-light'],
+  'hare-4': ['butterfly', 'deer', 'feathers', 'mole', 'snuffle', 'steps', 'sun-snore', 'tap-light'],
+  'hare-5': ['bluebird', 'boing', 'bounce', 'breeze', 'cheer', 'clap', 'feathers', 'pop-balloon', 'snuffle', 'tap-light', 'whistle', 'whoosh'],
   'lion-1': ['boing', 'bounce', 'meerkat', 'mouse', 'sun-snore'],
   'lion-2': ['boing', 'bounce', 'lion', 'meerkat', 'mouse'],
   'lion-3': ['boing', 'bounce', 'lion-laugh', 'meerkat', 'mouse'],
