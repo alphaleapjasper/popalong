@@ -218,7 +218,7 @@ test('remembers that the sound is off', async ({ page }) => {
 test('fills the whole screen and comes back without losing the page', async ({ page }) => {
   await page.goto('./');
   const can = await page.evaluate(() => document.fullscreenEnabled || Boolean((document as { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled));
-  const button = page.getByRole('button', { name: 'Full screen' });
+  const button = page.getByRole('button', { name: 'Full screen', exact: true });
   if (!can) return expect(button).toBeHidden();
   await openBook(page, 'Wake Up, Sun!');
   await page.getByRole('button', { name: 'Next page' }).click();
