@@ -1,12 +1,13 @@
 import type { PickTarget, Point } from '../core/pick';
 import { clamp, pull, smoothstep, still } from '../core/spring';
+import { Breeze } from './Breeze';
 import { Pollen } from './Pollen';
 import { SeaDust } from './SeaDust';
 import { SeaLight } from './SeaLight';
 import type { BookId, SpreadDef } from '../data/types';
 import { SeaReel, type Cue, type PainterOf } from './SeaReel';
 import { picture } from './picture';
-import { closeUp, PHOTO, seaFraming, TALL, whereabouts, type Box, type Swimmer, type Water } from './seaLayout';
+import { closeTo, closeUp, lookAlong, PHOTO, seaFraming, TALL, whereabouts, type Box, type Look, type Swimmer, type Water } from './seaLayout';
 import type { NativeShot, Sounds } from './Shot';
 import './sea.css';
 
@@ -82,6 +83,8 @@ export class PhotoPage implements NativeShot {
   private readonly reel: SeaReel;
   private readonly light: SeaLight | null;
   private readonly dust: SeaDust | Pollen | null;
+  private readonly supple: HTMLImageElement | null;
+  private readonly breeze: Breeze | null;
   private readonly sayings: ReadonlyMap<string, string>;
   private readonly answering = new Map<string, number>();
   private frame = seaFraming(1);
@@ -112,7 +115,9 @@ export class PhotoPage implements NativeShot {
     const surround = layer('surround');
     surround.style.backgroundImage = `url("${this.plate.src}")`;
     this.dress = content.dress?.(this.plate);
-    this.land.append(this.tall, this.plate, ...(this.dress ? [this.dress.canvas] : []));
+    this.supple = content.layout.hasWind ? picture('sea-supple', file('supple.webp'), true) : null;
+    this.breeze = this.supple && new Breeze(this.plate, this.supple);
+    this.land.append(this.tall, this.plate, ...(this.breeze ? [this.breeze.canvas] : []), ...(this.dress ? [this.dress.canvas] : []));
     this.view.append(surround, this.land);
     // The dark corners belong to the screen, and stay there when the camera moves.
     this.root.append(this.view, layer('grade'));
@@ -126,7 +131,7 @@ export class PhotoPage implements NativeShot {
 
   /** What has to be there before the page can be seen. */
   private get pictures(): readonly HTMLImageElement[] {
-    return [this.plate, this.tall, ...(this.dress?.pictures ?? [])];
+    return [this.plate, this.tall, ...(this.supple ? [this.supple] : []), ...(this.dress?.pictures ?? [])];
   }
 
   private swimmerOf(id: string): Swimmer | undefined {
@@ -174,6 +179,7 @@ export class PhotoPage implements NativeShot {
     });
     this.view.style.setProperty('--pixel', `${pixel}px`);
     this.dust?.resize(frame.width * pixel, frame.height * pixel);
+    this.breeze?.resize(frame.width * pixel);
     this.steady();
   }
 
@@ -273,12 +279,31 @@ export class PhotoPage implements NativeShot {
     this.focus(swimmer, 1.2);
   }
 
-  /** There is nobody at that place, but water always answers. */
-  look(at: readonly [number, number] | null): void {
-    if (this.calm || !at) return;
+  private pathAt(path: readonly Look[], time: number): Pick<Aim, 'x' | 'y' | 'zoom'> {
+    const look = lookAlong(path, time) ?? { x: PHOTO.width / 2, y: PHOTO.height / 2, zoom: 1 };
+    const [x, y] = this.spot(look.x, look.y);
+    return { x, y, zoom: look.zoom };
+  }
+
+  /** A place on the screen, from -1 to 1 both ways, in shares of the photograph. */
+  private under(at: readonly [number, number]): readonly [u: number, v: number] {
     const [x, y] = [((at[0] * innerWidth) / innerHeight) * (HIGH / 2), (at[1] * HIGH) / 2];
     const { left, top, width, height } = this.frame;
-    this.fizz(((x - this.x.at) / this.scale.at - left) / width, (top - (y + this.y.at) / this.scale.at) / height);
+    return [((x - this.x.at) / this.scale.at - left) / width, (top - (y + this.y.at) / this.scale.at) / height];
+  }
+
+  /** There is nobody at that place, but water and grass always answer, and so does whatever lives in the landscape. */
+  look(at: readonly [number, number] | null): void {
+    if (this.calm || !at) return;
+    const [u, v] = this.under(at);
+    const [x, y] = [u * PHOTO.width, v * PHOTO.height];
+    const extra = this.content.layout.extras?.find(({ hit: [l, t, r, b] }) => x >= l && x <= r && y >= t && y <= b);
+    if (extra && this.reel.play(extra, extra.call, (take) => this.content.cues(this.sounds, take), true)) {
+      const { at: middle, zoom } = closeTo(extra.call.box, this.frame.width < HIGH);
+      const [across, down] = this.spot(...middle);
+      this.aim = { x: across, y: down, zoom, top: this.spot(0, extra.call.box[1])[1], who: extra.id, left: 0 };
+    }
+    this.fizz(u, v);
   }
 
   /** Bubbles rise from a place under water, up to the surface and no further. */
@@ -314,6 +339,7 @@ export class PhotoPage implements NativeShot {
       this.updateFilms(dt);
       this.light?.update(time);
       this.dust?.update(dt, time);
+      this.breeze?.update(dt, time, this.reel.covers);
     }
     this.updateCamera(dt);
   }
@@ -330,6 +356,9 @@ export class PhotoPage implements NativeShot {
   private updateCamera(dt: number): void {
     if (this.aim) this.aim.left -= dt;
     if (this.aim && this.aim.left <= 0 && (!this.aim.who || this.reel.timeOf(this.aim.who) === undefined)) this.aim = null;
+    // In a scene it goes along, whoever has begun it.
+    const { view } = this.reel;
+    if (view) this.aim = { ...this.pathAt(view.path, view.time), who: view.who, left: 0, ...(view.top === undefined ? {} : { top: this.spot(0, view.top)[1] }) };
     const { aim } = this;
     const zoom = aim?.zoom ?? 1;
     const rate = aim ? 5.2 : 4.4;
@@ -356,7 +385,9 @@ export class PhotoPage implements NativeShot {
   }
 
   render(solid = 1): void {
-    if (!this.root.isConnected) this.behind.after(this.root);
+    if (!this.root.isConnected) {
+      this.behind.after(this.root);
+    }
     const opacity = String(solid);
     if (this.root.style.opacity !== opacity) this.root.style.opacity = opacity;
     const { scale, y } = this.dive();
@@ -404,6 +435,7 @@ export class PhotoPage implements NativeShot {
   dispose(): void {
     this.hide();
     this.light?.dispose();
+    this.breeze?.dispose();
     this.dress?.dispose();
   }
 }

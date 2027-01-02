@@ -30,7 +30,7 @@ interface Sheet {
   readonly film: WebGLTexture | null;
 }
 
-function shader(gl: WebGLRenderingContext, kind: number, source: string): WebGLShader | null {
+export function shader(gl: WebGLRenderingContext, kind: number, source: string): WebGLShader | null {
   const made = gl.createShader(kind);
   if (!made) return null;
   gl.shaderSource(made, source);

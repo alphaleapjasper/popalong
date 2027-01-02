@@ -3,8 +3,8 @@ import { everybodyIsHere, expect, pageIsOpen, snapshot, softwareRenderer, test }
 
 /** Longer than this, and a toddler has turned the page. */
 const LONGEST = 18.5;
-/** Unless it is a whole story: getting on the bus, waving from the window, once round the town, and home again. Or round the houses, up the ladder, and putting out a fire. Or down the strip, round the balloon, and back on the ground. */
-const STORIES: Readonly<Record<string, number>> = { 'bus-1 bunny': 26, 'bus-4 fire': 26, 'bus-5 plane': 26, 'fire-1 boots': 26, 'fire-2 engine': 26 };
+/** Unless it is a whole story: getting on the bus, waving from the window, once round the town, and home again. Or round the houses, up the ladder, and putting out a fire. Or down the strip, round the balloon, and back on the ground. Or the robin who calls, and with that starts the whole race. */
+const STORIES: Readonly<Record<string, number>> = { 'bus-1 bunny': 26, 'bus-4 fire': 26, 'bus-5 plane': 26, 'fire-1 boots': 26, 'fire-2 engine': 26, 'hare-1 robin': 26 };
 
 /** Enough of the app to play a film without waiting for it. */
 interface Backstage {
@@ -55,6 +55,11 @@ const filmIsOpen = async (page: Page, number: number, book = 'space'): Promise<v
 
 /** Who can be tapped in the other films. */
 const OTHERS: Readonly<Record<string, readonly string[]>> = {
+  'hare-1': ['hare', 'tortoise', 'robin'],
+  'hare-2': ['hare', 'tortoise', 'hedgehog'],
+  'hare-3': ['hare', 'ladybird', 'mole'],
+  'hare-4': ['tortoise', 'hare', 'mole', 'ladybird'],
+  'hare-5': ['tortoise', 'hare', 'robin', 'hedgehog', 'balloons'],
   'lion-1': ['lion', 'mouse', 'meerkat'],
   'lion-2': ['lion', 'mouse', 'meerkat'],
   'lion-3': ['lion', 'mouse', 'meerkat'],
