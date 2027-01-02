@@ -8,6 +8,7 @@ import { OPENERS } from '../film/openers';
 import type { NativeShot } from '../film/Shot';
 import { Hud } from '../ui/Hud';
 import type { Snapshot } from './App';
+import { fullScreenFor, NO_FULL_SCREEN, type FullScreen } from './FullScreen';
 import { watchGestures } from './gestures';
 import { Loop } from './loop';
 import { isSavingData } from './connection';
@@ -27,6 +28,7 @@ export class NativeShelf {
   private readonly audio = new AudioEngine();
   private readonly calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private readonly hud: Hud;
+  private readonly fullScreen: FullScreen;
   private reader: Reader;
   private book: BookDef = BOOKS[0]!;
   private readonly projector = { showing: null as NativeShot | null, solid: 0, isFading: false, film: (): NativeShot | null => this.projector.showing };
@@ -53,9 +55,11 @@ export class NativeShelf {
       tapPuppet: (id) => this.reader.tap(id), readAgain: () => this.reader.readAloud(),
       back: () => this.go(-1), next: () => this.go(1),
       toggleSound: () => { this.audio.setMuted(!this.audio.muted); this.hud.setMuted(this.audio.muted); },
+      toggleFullScreen: () => void this.fullScreen.toggle().then((isDone) => { if (!isDone) this.hud.note(NO_FULL_SCREEN); }),
       tapWall: () => {}, previewBook: () => {},
     });
     this.hud.setMuted(this.audio.muted);
+    this.fullScreen = fullScreenFor(this.hud);
     // The address of a cover is worked out here, before the styles in assets/ make something else of it.
     for (const book of BOOKS) host.querySelector<HTMLElement>(`[data-book="${book.id}"]`)?.style.setProperty('--cover', `url("${coverOf(book)}")`);
     this.reader = this.readerOf(this.book);
@@ -73,7 +77,7 @@ export class NativeShelf {
     window.addEventListener('focus', stir);
     for (const event of ['pointerup', 'keydown']) window.addEventListener(event, () => { this.audio.unlock(); stir(); }, { capture: true });
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') this.home();
+      if (e.key === 'Escape' && !this.fullScreen.isFull) this.home();
       if (e.key === 'ArrowRight') this.go(1);
       if (e.key === 'ArrowLeft') this.go(-1);
     });

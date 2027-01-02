@@ -215,6 +215,25 @@ test('remembers that the sound is off', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Turn sound on' })).toBeVisible();
 });
 
+test('fills the whole screen and comes back without losing the page', async ({ page }) => {
+  await page.goto('./');
+  const can = await page.evaluate(() => document.fullscreenEnabled || Boolean((document as { webkitFullscreenEnabled?: boolean }).webkitFullscreenEnabled));
+  const button = page.getByRole('button', { name: 'Full screen', exact: true });
+  if (!can) return expect(button).toBeHidden();
+  await openBook(page, 'Wake Up, Sun!');
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await pageIsOpen(page, 2);
+  await button.click();
+  const back = page.getByRole('button', { name: 'Leave full screen' });
+  await expect(back).toBeVisible();
+  expect(await page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+  await pageIsOpen(page, 2);
+  await back.click();
+  await expect(button).toBeVisible();
+  expect(await page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+  await pageIsOpen(page, 2);
+});
+
 test('picks the story up again after a tap interrupts it', async ({ page }) => {
   await openBook(page, 'Stomp, Stomp, Dinosaurs!');
   const saying = async (): Promise<string | null> => (await snapshot(page)).saying;

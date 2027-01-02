@@ -197,7 +197,8 @@ button {
 }
 
 .home,
-.sound {
+.sound,
+.full {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 14px);
 }
@@ -210,8 +211,13 @@ button {
   right: var(--edge);
 }
 
+.full {
+  right: calc(var(--edge) + var(--disc) + 12px);
+}
+
 .home,
-.sound {
+.sound,
+.full {
   --disc: clamp(48px, 6.6vmin, 66px);
 }
 

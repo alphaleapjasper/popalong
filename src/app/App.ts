@@ -23,6 +23,7 @@ import { Stage } from '../scene/Stage';
 import { loadSurfaces } from '../scene/surfaces';
 import type { Chore } from '../scene/Wall';
 import { Hud } from '../ui/Hud';
+import { fullScreenFor, NO_FULL_SCREEN, type FullScreen } from './FullScreen';
 import { Flight, type Landing } from './flight';
 import { watchGestures, type Gestures } from './gestures';
 import { Loop } from './loop';
@@ -110,6 +111,7 @@ export class App {
   private readonly stage: Stage;
   private readonly projector: Projector;
   private readonly hud: Hud;
+  private readonly fullScreen: FullScreen;
   private readonly gestures: Gestures;
   private readonly tempo = new Tempo();
   /** Draws the pictures, and stops when there is nothing new to see. */
@@ -186,9 +188,11 @@ export class App {
       back: () => this.turn(-1),
       readAgain: () => this.open?.reader.readAloud(),
       toggleSound: () => this.toggleSound(),
+      toggleFullScreen: () => void this.toggleFullScreen(),
       tapPuppet: (id) => this.open?.reader.tap(id),
     });
     this.hud.setMuted(this.audio.muted);
+    this.fullScreen = fullScreenFor(this.hud);
     this.gestures = watchGestures(canvas, {
       tap: (point) => this.open?.reader.tapAt(point),
       canDrag: () => this.scene === 'reading',
@@ -247,7 +251,7 @@ export class App {
       }
       if (event.key === 'ArrowRight') this.turn(1);
       else if (event.key === 'ArrowLeft') this.turn(-1);
-      else if (event.key === 'Escape') this.leave();
+      else if (event.key === 'Escape' && !this.fullScreen.isFull) this.leave();
     });
     window.addEventListener('resize', () => {
       window.clearTimeout(this.resizeTimer);
@@ -676,6 +680,10 @@ export class App {
     if (!film) return book.prepareSpread(number);
     const shot = await this.projector.prepare(film);
     if (shot?.print && this.visit?.id === book.def.id) book.print(number, (paper) => shot.print!(paper));
+  }
+
+  private async toggleFullScreen(): Promise<void> {
+    if (!(await this.fullScreen.toggle())) this.hud.note(NO_FULL_SCREEN);
   }
 
   private toggleSound(): void {
