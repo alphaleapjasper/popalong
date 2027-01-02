@@ -94,6 +94,11 @@ export class ArtLoader {
     this.anisotropy = value;
   }
 
+  /** Gives a picture that was painted here to the graphics chip, in its turn. Left to the drawing, two large ones could meet in one frame and make it stutter. */
+  handOver(texture: Texture): Promise<void> {
+    return this.press.add(() => this.upload(texture));
+  }
+
   /** Downloads things that will probably be wanted soon. */
   async fetchAhead(names: readonly string[]): Promise<void> {
     await Promise.all(names.filter((name) => !this.models.has(name) && !this.covers.has(name)).map((name) => this.packed(name)));
