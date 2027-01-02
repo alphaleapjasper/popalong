@@ -157,7 +157,7 @@ export class Book {
     right.colorSpace = SRGBColorSpace;
     right.anisotropy = 4;
     const left = right.clone();
-    const lift = [left, right].map((texture, i) => {
+    const lay = (): (() => void)[] => [left, right].map((texture, i) => {
       texture.repeat.x = i === 0 ? -0.5 : 0.5;
       texture.offset.x = 0.5;
       const index = number - 1;
@@ -168,10 +168,21 @@ export class Book {
       return () => {
         sheet.material = plain;
         picture.dispose();
-        texture.dispose();
       };
     });
-    this.prints.set(number, () => { for (const restore of lift) restore(); });
+    let lift: (() => void)[] = [];
+    const restore = (): void => {
+      for (const undo of lift) undo();
+      left.dispose();
+      right.dispose();
+    };
+    this.prints.set(number, restore);
+    const show = (): void => {
+      // Somebody may have leafed on, or put the book away, before it was its turn.
+      if (this.prints.get(number) === restore) lift = lay();
+    };
+    // If it cannot be handed over beforehand, drawing the page does it.
+    this.art.handOver(right).then(show, show);
   }
 
   /** Lets go of pages that are too far away to be turned to next. */

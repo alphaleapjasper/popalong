@@ -58,7 +58,8 @@ sites are public to everyone, and always on `https`, so offline reading works.
 - `src/film` has the pages that are made like a film.
 - `src/app` runs the bookcase, page turning and taps.
 - `studio` is where the models are sculpted, their surfaces are grown and the covers are photographed.
-- `tools` turns recordings into web files. `tools/dev` has screenshots and contact sheets.
+- `tools` turns recordings into web files. `tools/dev` has screenshots and contact sheets. `tools/test-parts.ts` shares
+  the browser tests out among GitHub's machines by how long they take.
 
 ## Change what somebody does
 
